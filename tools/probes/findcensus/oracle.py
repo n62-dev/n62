@@ -6,12 +6,16 @@
 #   {"kind": "skip", "reason": "..."}             no oracle for this function, these argument kinds, or unstable
 #   {"kind": "items", "items": [...]}             a list argument: one of the above per element, the list's element i in place of
 #                                                 the list (every list argument the same length), as Giac maps a function over a list
+# A298: the process caps its own memory (cap_memory); a sample past the cap is the skip "oracle memory cap (<n> MB)".
 # Each function follows the definition in Giac's help line (doc/aide_cas, the English line), written here with mpmath (1.3.0):
 # no value is copied from Giac. Integer functions are computed with Python integers.
 # Run: tests/golden/.venv/bin/python -I tools/probes/findcensus/oracle.py < requests.json
-import json, signal, sys
+import json, os, resource, signal, sys
 from mpmath import mp, mpf, mpc, sqrt, exp, log, pi, e, factorial, isfinite, isint
 import mpmath as M
+
+
+MEM_MB = 0  # A298: the memory cap main() set, for the skip's reason
 
 
 class Skip(Exception):
@@ -301,7 +305,9 @@ def guarded(f):
         return {"kind": "skip", "reason": "another argument count"}
     except (ZeroDivisionError, ValueError):
         return {"kind": "novalue"}
-    except (OverflowError, MemoryError):
+    except MemoryError:
+        return {"kind": "skip", "reason": f"oracle memory cap ({MEM_MB} MB)"}
+    except OverflowError:
         return {"kind": "skip", "reason": "oracle overflow"}
 
 
@@ -320,7 +326,20 @@ def one(q):
     return {"kind": "items", "items": [guarded(lambda i=i: scalar(name, args, i)) for i in range(lens.pop())]}
 
 
+def cap_memory():
+    """A298: the oracle's own address-space limit, N62_ORACLE_MEM_MB (default 4096; 0: none), so one runaway case ends in a MemoryError,
+    a skip, and not in the kernel's out-of-memory kill of the whole lane. Returns the cap in MB."""
+    mb = int(os.environ.get("N62_ORACLE_MEM_MB") or 4096)
+    if mb > 0:
+        hard = resource.getrlimit(resource.RLIMIT_AS)[1]
+        soft = mb << 20 if hard == resource.RLIM_INFINITY else min(mb << 20, hard)
+        resource.setrlimit(resource.RLIMIT_AS, (soft, hard))
+    return mb
+
+
 def main():
+    global MEM_MB
+    MEM_MB = cap_memory()
     out = []
     signal.signal(signal.SIGALRM, _alarm)
     for q in json.load(sys.stdin):

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { describe, expect, it, vi } from "vitest";
 import { CATEGORIES, categoryItems } from "./categories.ts";
-import { constChipOf, findMenu, itemRow, makeIndexIdle, pauseWhile, preview, unitNote, warmFirstKeys } from "./finder.ts";
+import { constChipOf, findMenu, libraryItems, itemRow, makeIndexIdle, pauseWhile, preview, unitNote, warmFirstKeys } from "./finder.ts";
 import { FIRST_KEYS, forgetLastSearch, search } from "./rank.ts";
 import { makeIndex } from "./testIndex.ts";
 import type { FindItem, IndexItem } from "./types.ts";
@@ -61,9 +61,9 @@ describe.skipIf(!full)("Find on the generated index", () => {
     const complex = menu.categories.find((c) => c.id === "cat:complex")?.submenu;
     expect(complex?.items.map((it) => it.id)).toEqual(["fn:arg", "fn:re", "fn:im", "fn:conj"]);
     const arith = menu.categories.find((c) => c.id === "cat:arith")?.submenu;
-    expect(arith?.items.map((it) => it.id)).toEqual(["fn:abs", "fn:floor", "fn:ceil", "fn:frac", "fn:irem", "fn:gcd", "fn:lcm", "fn:factorial", "fn:comb", "fn:sigfig", "fn:max", "fn:min"]);
+    expect(arith?.items.map((it) => it.id)).toEqual(["fn:abs", "fn:floor", "fn:ceil", "fn:frac", "fn:irem", "fn:gcd", "fn:lcm", "fn:factorial", "fn:comb", "fn:perm", "fn:sigfig", "fn:max", "fn:min"]);
     const trig = menu.categories.find((c) => c.id === "cat:trig")?.submenu;
-    expect(trig?.items.map((it) => it.id)).toEqual(["fn:sin", "fn:cos", "fn:tan", "fn:asin", "fn:acos", "fn:atan", "fn:sinh", "fn:cosh", "fn:tanh", "fn:atan2"]);
+    expect(trig?.items.map((it) => it.id)).toEqual(["fn:sin", "fn:cos", "fn:tan", "fn:asin", "fn:acos", "fn:atan", "fn:sinh", "fn:cosh", "fn:tanh", "fn:atan2", "tmpl:dms"]);
   });
 
   // G222: the normal and t distributions (density, cumulative, inverse) are curated, each with a golden case that exists
@@ -164,6 +164,66 @@ describe.skipIf(!full)("Find on the generated index", () => {
   it("picking a row runs the pick with its item", () => {
     menu.search("det")[0]?.run?.();
     expect(picked.map((it) => it.id)).toEqual(["fn:det"]);
+  });
+});
+
+// R508: the library's functions (a user function with a description) are in the Math key's Find too
+describe.skipIf(!full)("Find with live items (R508)", () => {
+  const index = makeIndex(raw);
+  const pump: FindItem = { id: "userfn:pump_head", kind: "userfn", names: ["pump_head"], title: "pump_head", desc: "pump curve of P-101", tier: 0, insert: "\\operatorname{pump\\_head}\\left(#0\\right)" };
+  const live = [pump];
+  const menu = findMenu(index, () => {}, undefined, undefined, live);
+
+  it("a library function is found by its name and by a word of its description, with the description in its preview", () => {
+    expect(menu.search("pump")[0]?.id).toBe("userfn:pump_head");
+    expect(menu.search("curve").map((r) => r.id)).toContain("userfn:pump_head");
+    const r = menu.search("pump").find((x) => x.id === "userfn:pump_head");
+    expect(r?.preview).toBe("pump_head(…) · pump curve of P-101");
+  });
+
+  it("a built-in still comes first on an equal match", () => {
+    expect(menu.search("sin")[0]?.id).toBe("fn:sin");
+    const tie: FindItem = { ...pump, id: "userfn:sin", names: ["sin"], title: "sin" };
+    const ids = findMenu(index, () => {}, undefined, undefined, [tie]).search("sin").map((r) => r.id);
+    expect(ids.indexOf("fn:sin")).toBeLessThan(ids.indexOf("userfn:sin"));
+  });
+
+  it("without live items nothing of the user's is listed, and the categories are unchanged", () => {
+    const plain = findMenu(index, () => {});
+    expect(plain.search("pump").map((r) => r.id)).not.toContain("userfn:pump_head");
+    expect(menu.categories.map((c) => c.id)).toEqual(plain.categories.map((c) => c.id));
+    expect(menu.categories).toHaveLength(12);
+  });
+
+  it("only functions with a description are library items, and a slot's Find has none", () => {
+    const n = { time: 1, preview: "" };
+    const names = [{ name: "pump_head", kind: "fn", desc: "pump curve", ...n }, { name: "typed", kind: "fn", ...n }, { name: "A", kind: "var", desc: "a value", ...n }] as unknown as Parameters<typeof libraryItems>[0];
+    expect(libraryItems(names, false).map((it) => it.id)).toEqual(["userfn:pump_head"]);
+    expect(libraryItems(names, true)).toEqual([]);
+  });
+
+  it("a first key with live items gives a fresh search's hits and reads the warmed index part", () => {
+    const ix = makeIndex(raw);
+    const liveP: FindItem[] = [{ ...pump, id: "userfn:pa", names: ["pa"], title: "pa" }, pump];
+    forgetLastSearch();
+    const fresh = FIRST_KEYS.split("").map((ch) => search(ix.prepared, ch, { live: liveP, limit: 5000 }).map((h) => h.item.id));
+    forgetLastSearch();
+    FIRST_KEYS.split("").forEach((ch) => search(ix.prepared, ch));
+    const all = ix.prepared.items;
+    ix.prepared.items = []; // the index part can only come from the kept results; the live items are read
+    try {
+      const warm = FIRST_KEYS.split("").map((ch) => search(ix.prepared, ch, { live: liveP, limit: 5000 }).map((h) => h.item.id));
+      expect(warm).toEqual(fresh);
+      expect(warm[FIRST_KEYS.indexOf("p")]).toContain("userfn:pump_head");
+    } finally {
+      ix.prepared.items = all;
+    }
+  });
+
+  it("a pick of a live row runs the pick with its item", () => {
+    const picked: FindItem[] = [];
+    findMenu(index, (it) => void picked.push(it), undefined, undefined, live).search("pump")[0]?.run?.();
+    expect(picked.map((it) => it.id)).toEqual(["userfn:pump_head"]);
   });
 });
 

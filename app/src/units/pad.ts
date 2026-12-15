@@ -13,6 +13,7 @@ import { padUnitCells, type PadUnitCell } from "./padCells.ts";
 import { unitPad } from "./padView.svelte.ts";
 import type { PadAction } from "./slot.ts";
 import { cellText, type CellLeg } from "./userCells.svelte.ts";
+import { unitRuns } from "./symbol.ts";
 
 /** What a pad press hands on: R24a's actions, plus the keys that are not the slot's: Find (Math; `into`: an empty user
  *  cell, whose pick sets that leg, R24d), the next slot (Enter), evaluate now (Enter, flick up), and × (units in a row
@@ -57,14 +58,15 @@ interface RawSpec {
 }
 const spec = raw as unknown as RawSpec;
 
+/** The op cells; their x is the operand, marked as spec/keyboard.yaml marks it (R864: a backtick pair, the variable face). */
 const OPS: Readonly<Record<string, { text: string; emit: PadEmit }>> = {
   per: { text: "÷", emit: { do: "per" } },
-  inverse: { text: "x⁻¹", emit: { do: "power", n: -1 } },
+  inverse: { text: "`x`⁻¹", emit: { do: "power", n: -1 } },
   product: { text: "×", emit: { do: "times" } },
-  square: { text: "x²", emit: { do: "power", n: 2 } },
-  sqrt: { text: "√x", emit: { do: "sqrt" } },
-  cube: { text: "x³", emit: { do: "power", n: 3 } },
-  fourth: { text: "x⁴", emit: { do: "power", n: 4 } },
+  square: { text: "`x`²", emit: { do: "power", n: 2 } },
+  sqrt: { text: "√`x`", emit: { do: "sqrt" } },
+  cube: { text: "`x`³", emit: { do: "power", n: 3 } },
+  fourth: { text: "`x`⁴", emit: { do: "power", n: 4 } },
 };
 const KEEP: Readonly<Record<string, { text: () => string; emit: PadEmit }>> = {
   find: { text: () => unitText("units.pad.find"), emit: { do: "find" } },
@@ -116,6 +118,14 @@ export class UnitPad {
 
   get cells(): readonly PadCell[] {
     return [...this.#cells.values()];
+  }
+
+  /** R583: a unit cell's legend as the nodes it is drawn with when it holds a variant (gal_US: gal, US lowered; symbol.ts); else
+   *  undefined, and Keypad draws the legend as any other. */
+  legend(s: string, k: Key): (string | HTMLElement)[] | undefined {
+    const runs = k.pad === "unit" || k.pad === "user" ? unitRuns(s) : [];
+    const sub = (t: string): HTMLElement => Object.assign(document.createElement("sub"), { textContent: t, style: "font-size:.7em;line-height:0;vertical-align:-.25em" });
+    return runs.some((r) => r.sub) ? runs.map((r) => (r.sub ? sub(r.t) : r.t)) : undefined;
   }
 
   cell(key: string): PadCell | undefined {

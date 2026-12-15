@@ -11,10 +11,10 @@ test("⇤ and ⇥ (Shift + Undo, Shift + Redo) go to the line's ends", async ({ 
   expect(await entryValue(page)).toBe("9123");
   await tap(page, ["left", "shift", "redo", "d5"]);
   expect(await entryValue(page)).toBe("91235");
-  // from inside a fraction too: ⇤ leaves the box for the start of the line
+  // from inside a fraction too: ⇤ leaves the box for the start of the line (a digit there gains a ×, R985)
   await tap(page, ["bksp", "bksp", "bksp", "bksp", "bksp"]);
   await tap(page, ["d1", "d2", "div", "d3", "d4", "shift", "undo", "d7"]);
-  expect(await entryValue(page)).toBe("7\\frac{12}{34}");
+  expect(await entryValue(page)).toBe("7\\times\\frac{12}{34}");
 });
 
 test("Undo, then Redo: one press each (R146)", async ({ page }) => {
@@ -73,18 +73,24 @@ test("Esc: stops a running job, goes back a sheet level, drops a pick, closes Se
   await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
   await tap(page, ["esc"]);
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
-  // Settings (R49, a level of the sheet): Esc goes back one level, the root closes
+  // Settings › Mode (R927, the chip): a sheet opened at that level, Esc closes it (R704); Settings opened at its root: Esc goes back a level, then closes
   await page.getByTestId("chip-format").tap();
-  await page.getByTestId("menu").locator('[data-id="settings"]').tap();
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings");
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
   await tap(page, ["esc"]);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode");
+  await expect(page.getByTestId("menu")).toHaveCount(0);
+  await tap(page, ["help", "d3"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Numbers");
+  await tap(page, ["esc"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
   await tap(page, ["esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
   // otherwise it clears the line; a hardware Escape is the same key
   await tap(page, ["d7", "esc"]);
   expect(await entryValue(page)).toBe("");
+  // (R1014: a touch device with a keyboard starts in type mode, where its first Escape goes to keys mode and wipes nothing)
   await tap(page, ["d8"]);
+  await page.keyboard.press("Escape");
+  expect(await entryValue(page)).toBe("8");
   await page.keyboard.press("Escape");
   expect(await entryValue(page)).toBe("");
   await tap(page, ["d4", "add", "d4", "enter"]);

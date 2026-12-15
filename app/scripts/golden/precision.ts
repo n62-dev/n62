@@ -2,6 +2,7 @@
 // stage precision
 import { runPrecisionCase, markText } from "../../src/goldenRun.ts";
 import { retryTimeMiss, tookProblem } from "./retry.ts";
+import { clockBar, clockLimit, ranOutOfTime } from "./clock.ts";
 import { cases, freshHost, report, expectAt, lostAnswer } from "./lib.ts";
 
 export async function stagePrecision(): Promise<void> {
@@ -27,7 +28,13 @@ export async function stagePrecision(): Promise<void> {
       const ms = performance.now() - t0;
       const { shown, mark, input, digits, problems } = run;
       // G58: `budgetMs`, the wall time of the case (its Enter): it answers or is refused within it.
-      if (c.budgetMs !== undefined && ms > c.budgetMs) problems.push(tookProblem(ms, c.budgetMs));
+      // A283: on a GitHub runner a missed budget only reports (TIMING line); an answer that is a stop for time still fails below
+      const budget = c.budgetMs === undefined ? undefined : clockLimit(process.env, c.budgetMs);
+      if (budget !== undefined && ms > budget && ranOutOfTime(shown)) {
+        problems.push(tookProblem(ms, budget));
+        console.log(`  precision ${c.id}: ran out of time (Stopped: it took too long), not a clock bar: it still fails`);
+      }
+      else if (budget !== undefined && clockBar(process.env, `precision ${c.id}`, ms, budget, "ms")) problems.push(tookProblem(ms, budget));
       if (c.expect !== undefined) {
         // ⚠ n: the result shows only its n confirmed digits; those must be the oracle's.
         const want = mark?.mark === "⚠" && mark.n !== undefined && mark.n < digits ? expectAt(String(c.expect), Math.max(1, mark.n)) : String(c.expect);
@@ -39,7 +46,9 @@ export async function stagePrecision(): Promise<void> {
       const timeOnly = c.budgetMs !== undefined && c.mark === undefined;
       if (c.expect === undefined && !(timeOnly && shown.startsWith("error: ")) && lostAnswer(shown, input)) problems.push(`answer is not a number: ${shown}`);
       if (c.mark) {
-        if (!mark || mark.mark !== c.mark) problems.push(`mark ${markText(mark) ?? "none"}, expect ${c.mark}`);
+        // G814: a counted "⚠n" (⚠0: no digit confirmed) is checked with its count, as home.yaml's
+        const want = /^⚠\d+$/.test(c.mark) ? markText(mark) : mark?.mark;
+        if (!mark || want !== c.mark) problems.push(`mark ${markText(mark) ?? "none"}, expect ${c.mark}`);
       }
       return { problems };
     };

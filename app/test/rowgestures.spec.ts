@@ -6,18 +6,16 @@
 // row's bar keeps Store ▶ and Copy ›. Values are derived (2+3 = 5).
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, open, setClipboard, tap, touch, useClipboardLock } from "./helpers.ts";
+import { entryValue, open, openCopyAs, pickedRow, setClipboard, tap, touch, unitsKey } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
-
-useClipboardLock(); // first hook: the lock is held before the page opens (copy.spec, rows.spec, the core list)
 
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
 const rows = (page: Page) => page.locator("article.item[data-status]");
 const results = (page: Page) => rows(page).locator(".result");
 const menu = (page: Page) => page.getByTestId("menu");
-const bar = (page: Page) => page.getByTestId("row-actions");
+const bar = pickedRow; // R940: a pick draws no buttons
 
 async function ready(page: Page, query = ""): Promise<void> {
   await open(page, query);
@@ -39,12 +37,37 @@ async function swipe(page: Page, share: number, steps = 12): Promise<void> {
   await finger(page, "row:last", { dx: share * width, steps, ...(steps > 2 && { still: STILL_MS }) });
 }
 
+// R904 (owner, 2026-11-23): the notice names the text the clipboard got, not the row's drawing (6.022 140 76E23 drawn, 24 digits
+// written out copied); a short copy is named whole. Values derived: 6.02214076·10²³ written out; 72 typed with k m is 72 km.
+test("a hold on 6.02214076ᴇ23 names the 24 copied digits, not the drawn 6.022 140 76E23", async ({ page }) => {
+  await ready(page);
+  await enter(page, ["d6", "dot", "d0", "d2", "d2", "d1", "d4", "d0", "d7", "d6", "emark", "d2", "d3"]);
+  await setClipboard(page, "before");
+  await finger(page, "result:last", { ms: 700 });
+  await expect.poll(() => clipboard(page)).toBe("602214076000000000000000");
+  await expect(page.getByTestId("notice")).toHaveText("Copied 24 digits: 602 214 076…");
+});
+
+test("a hold on a short result (72 km) names the copy whole", async ({ page }) => {
+  await ready(page);
+  await tap(page, ["d7", "d2"]);
+  await unitsKey(page); // the units key
+  await tap(page, ["d4", "d9", "enter"]); // k m, Enter: the view's row 72 km in Home
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", "km");
+  await tap(page, ["esc"]);
+  await page.waitForFunction(() => window.n62.unitView === undefined);
+  await setClipboard(page, "before");
+  await finger(page, "result:last", { ms: 700 });
+  await expect.poll(() => clipboard(page)).toBe("72 km");
+  await expect(page.getByTestId("notice")).toHaveText("Copied: 72 km");
+});
+
 test("a hold on a result copies its full value and says so; no menu opens, the row is not picked", async ({ page }) => {
   await ready(page);
   await enter(page, ["d2", "add", "d3"], ["d1", "div", "d3"]);
   await setClipboard(page, "before");
   await finger(page, "result:last", { ms: 700 });
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 0.333 333 333 333");
+  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.333 333 333 333…"); // R904: the copy's start and its count
   await expect.poll(() => clipboard(page)).toBe("0.3333333333333333333333333333333333333333"); // Copy: every confirmed digit to P (docs/04 2.6)
   await page.waitForTimeout(300);
   await expect(menu(page)).toHaveCount(0); // the nine-item menu on a hold is gone
@@ -271,19 +294,19 @@ test("a running row does not slide", async ({ page }) => {
   await expect(page.getByTestId("undo-note")).toHaveCount(0);
 });
 
-test("the picked row's bar holds Store ▶ and Copy ›; Copy › opens its five for that row", async ({ page }) => {
+test("the picked row's Copy as › (☰ 5) opens its five for that row", async ({ page }) => {
   await ready(page);
   await enter(page, ["d1", "div", "d3"], ["d2", "add", "d3"]);
   await setClipboard(page, "before");
   await results(page).first().tap();
-  await expect(bar(page).getByRole("button")).toHaveText(["Store ▶", "Copy ›"]);
-  await bar(page).getByRole("button", { name: "Copy ›" }).tap();
+  await expect(bar(page)).toHaveCount(1);
+  await openCopyAs(page);
   await expect(menu(page).getByRole("menuitem")).toHaveText([/Full value/, /As shown/, /Exact/, /LaTeX/, /Python/]);
   await menu(page).locator('[data-id="exact"]').tap();
   await expect.poll(() => clipboard(page)).toBe("1/3"); // the picked row's, not the last one's
-  await expect(bar(page)).toHaveCount(0); // the pick ended with the button
-  // ☰ keeps its four (Delete for TalkBack, which cannot swipe; R830)
+  await expect(bar(page)).toHaveCount(0); // the pick ended with the act
+  // ☰ keeps its five (Delete for TalkBack, which cannot swipe; R830, R939)
   await page.getByTestId("menu-button").tap();
-  await expect(menu(page).locator(".row[data-id]")).toHaveCount(4);
+  await expect(menu(page).locator(".row[data-id]")).toHaveCount(5);
   await expect(menu(page).locator('.row[data-id="delete"]')).toBeVisible();
 });

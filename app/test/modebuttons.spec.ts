@@ -3,7 +3,7 @@
 // that saves a press: a tap on a button sets the value and closes the sheet. The digits chip opens the digits list
 // itself. By keys nothing changes: ◀ ▶ move the mark with the sheet open, a digit steps the row, Enter closes. Fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { open, sheet, sheetKey, tap } from "./helpers.ts";
+import { expectChip, open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
 const opt = (page: Page, row: string, id: string) => sheet(page).locator(`[data-id="${row}"] [data-option="${id}"]`);
@@ -21,7 +21,7 @@ test.describe("by touch", () => {
     await opt(page, "format", "sci").tap();
     await expect(sheet(page)).toHaveCount(0);
     expect(await setting(page, "format")).toBe("sci");
-    await expect(page.getByTestId("chip-format")).toHaveText("SCI 12 ▾");
+    await expectChip(page, "SCI 12 ▾");
   });
 
   test("STD → PFX in 2 taps", async ({ page }) => {
@@ -61,27 +61,27 @@ test.describe("by touch", () => {
 
   test("the chip, then Significant digits opens its list; 20 is one more tap; ◀ from that list goes up to Mode", async ({ page }) => {
     await page.getByTestId("chip-format").tap();
-    await tap(page, ["d3"]);
-    await expect(title(page)).toHaveText("Mode › Significant digits");
+    await tap(page, ["d4"]); // (R927: Preset is row 1)
+    await expect(title(page)).toHaveText("Settings › Mode › Significant digits");
     await expect(sheet(page).locator('[data-id="12"]')).toHaveAttribute("data-selected", "true");
     await sheetKey(page, ["left"]);
-    await expect(title(page)).toHaveText("Mode");
-    await tap(page, ["esc"]);
+    await expect(title(page)).toHaveText("Settings › Mode");
+    await tap(page, ["esc", "esc"]);
     await expect(sheet(page)).toHaveCount(0);
     await page.getByTestId("chip-format").tap();
-    await tap(page, ["d3"]);
+    await tap(page, ["d4"]);
     await sheet(page).locator('[data-id="20"]').tap();
     await expect(sheet(page)).toHaveCount(0);
     expect(await setting(page, "digits")).toBe(20);
   });
 
-  test("a tap on a row's name steps its value forward and the sheet stays; digits keep their ◀ ▶ row", async ({ page }) => {
+  test("a tap on a row's name steps its value forward and the sheet stays; Digits is a go-to row (R876: value ›, no ◀ ▶)", async ({ page }) => {
     await page.getByTestId("chip-format").tap();
     await sheet(page).locator('[data-id="format"] .label').tap();
     expect(await setting(page, "format")).toBe("sci");
     await expect(sheet(page)).toBeVisible();
     await expect(opt(page, "format", "sci")).toHaveAttribute("aria-pressed", "true");
-    await expect(sheet(page).locator('[data-id="digits"]').getByTestId("step-up")).toHaveCount(1);
+    await expect(sheet(page).locator('[data-id="digits"]').getByTestId("step-up")).toHaveCount(0);
     await expect(sheet(page).locator('[data-id="format"]').getByTestId("step-up")).toHaveCount(0);
   });
 });
@@ -94,7 +94,7 @@ test.describe("by keys", () => {
     await expect(sheet(page)).toBeVisible();
     await sheetKey(page, ["left", "left"]);
     await expect(opt(page, "format", "pfx")).toHaveAttribute("aria-pressed", "true"); // round the end
-    await sheetKey(page, ["up", "d1"]); // Angle row: the digit steps it
+    await sheetKey(page, ["up", "d2"]); // Angle row: the digit steps it
     expect(await setting(page, "angle")).toBe("deg");
     await expect(sheet(page)).toBeVisible();
     await tap(page, ["enter"]);
@@ -121,7 +121,7 @@ for (const [w, h] of [
     for (const b of await buttons.evaluateAll((els) => els.map((e) => e.getBoundingClientRect())))
       expect(b.width >= 44 && b.height >= 44).toBe(true);
     // R770: the sheet is in the viewport (about 250 px at 360 × 767): the list scrolls inside its box and its last row scrolls into view
-    const last = sheet(page).getByRole("menuitem").last();
+    const last = sheet(page).locator('[role^="menuitem"]').last();
     await last.scrollIntoViewIfNeeded();
     const [list, row] = await Promise.all([sheet(page).locator(".list").boundingBox(), last.boundingBox()]);
     expect(row && list && row.y + row.height <= list.y + list.height + 0.5 && row.y >= list.y - 0.5).toBe(true);

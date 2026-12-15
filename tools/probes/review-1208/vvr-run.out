@@ -1,0 +1,25 @@
+== vr-sigma-pfx.mts
+STD 5 ± 12345678901234: row "5 ± 1.2E13" headline "0 ± 1.2E13"
+SCI 5 ± 12345678901234: row "5E0 ± 1.2E13" headline "0E13 ± 1.2E13"
+ENG 5 ± 12345678901234: row "5E0 ± 12E12" headline "0E12 ± 12E12"
+PFX 5 ± 12345678901234: row "5 ± 12000000000000" headline "0 T ± 12 T"
+STD 3.7 ± 12345678901234: row "3.7 ± 1.2E13" headline "0 ± 1.2E13"
+SCI 3.7 ± 12345678901234: row "3.7E0 ± 1.2E13" headline "0E13 ± 1.2E13"
+ENG 3.7 ± 12345678901234: row "3.7E0 ± 12E12" headline "0E12 ± 12E12"
+PFX 3.7 ± 12345678901234: row "3.7 ± 12000000000000" headline "0 T ± 12 T"
+STD 374849718764 ± 12345678901234: row "374849718764 ± 1.2E13" headline "0 ± 1.2E13"
+SCI 374849718764 ± 12345678901234: row "3.74849718764E11 ± 120E11" headline "0E13 ± 1.2E13"
+ENG 374849718764 ± 12345678901234: row "374.849718764E9 ± 12000E9" headline "0E12 ± 12E12"
+PFX 374849718764 ± 12345678901234: row "374.849718764 G ± 12000 G" headline "0 T ± 12 T"
+STD 24237932984 ± 1100000000000: row "24237932984 ± 1.1E12" headline "0 ± 1.1E12"
+SCI 24237932984 ± 1100000000000: row "2.4237932984E10 ± 110E10" headline "0E12 ± 1.1E12"
+ENG 24237932984 ± 1100000000000: row "24.237932984E9 ± 1100E9" headline "0E12 ± 1.1E12"
+PFX 24237932984 ± 1100000000000: row "24.237932984 G ± 1100 G" headline "0 T ± 1.1 T"
+== vvr-omega.mts
+parse \omega_{n}+1 => "omega_n+1"
+cas omega_n+1 => {"text":"omega_n+1","latex":"\\mathrm{omega\\_n}+1"}
+drawn => "\\mathrm{omega}_{n}+1"
+== vr-silent-deleted-row.mts
+A deleted its last row r3: rowsKept = true (true: no offer; B's file brings r3 back)
+A deleted a middle row r2: rowsKept = true (true: no offer; r2 comes back)
+control, A cleared Home: rowsKept = false (false: an offer, R964)

@@ -3,13 +3,9 @@
 // trip, by key sequences on the real engine. Expected values are derived: the decimal expansion of 1/3 and 2/3.
 import { expect, test, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
-import { COPY, KEYCOPY, KEYPASTE, PASTE, entryValue, recordVibrations, vibrations, lastResult, open, savePicker, savedText, setClipboard, tap, useClipboardLock } from "./helpers.ts";
+import { COPY, entryValue, KEYCOPY, KEYPASTE, lastResult, open, openCopyAs, PASTE, recordVibrations, savedText, savePicker, setClipboard, tap, vibrations } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
-// The system clipboard is one for the whole browser: these tests run one after another.
-test.describe.configure({ mode: "serial" });
-
-useClipboardLock(); // R74f1: first hook, so the lock is held before the page opens
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -36,12 +32,6 @@ const pickMenu = async (page: Page, label: string): Promise<void> => {
   await page.getByRole("menuitem", { name: new RegExp(`^\\d ${label}$`) }).click();
 };
 
-/** The picked row's bar → Copy › (R830: ☰ has no Copy row; a pick is made first, the last row, when none is) → the item. */
-const openCopyAs = async (page: Page): Promise<void> => {
-  if ((await page.getByTestId("row-actions").count()) === 0) await tap(page, ["up"]);
-  await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
-  await expect(page.getByTestId("menu")).toBeVisible();
-};
 const pickCopyAs = async (page: Page, label: string): Promise<void> => {
   await openCopyAs(page);
   await page.getByRole("menuitem", { name: new RegExp(`^\\d ${label}$`) }).click();
@@ -51,7 +41,7 @@ test("Shift + Select (COPY) copies the full value of the last result, not the 12
   await thirds(page);
   await expect(lastResult(page)).toHaveAttribute("data-text", "0.666666666667");
   await tap(page, COPY);
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 0.666 666 666 667");
+  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.666 666 666 666…");
   await expect.poll(() => clipboard(page)).toBe(TWO_THIRDS);
 });
 
@@ -70,7 +60,7 @@ test("Menu with a picked row copies that row, not the last result (R13, S2 I1)",
   await done(page, 3);
   await tap(page, ["up", "up"]);
   await pickCopyAs(page, "Full value");
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 0.666 666 666 667");
+  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.666 666 666 666…");
   await expect.poll(() => clipboard(page)).toBe(TWO_THIRDS);
 });
 
@@ -82,7 +72,7 @@ test("Shift + Select copies the picked row's full value, what a hold on that res
   await setClipboard(page, "");
   await tap(page, ["up", "up"]); // 1÷3 picked
   await tap(page, KEYCOPY);
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 0.333 333 333 333");
+  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.333 333 333 333…");
   await expect.poll(() => clipboard(page)).toBe(THIRD);
   await tap(page, ["d1", "div", "d3", "enter"]);
   await done(page, 3);
@@ -125,7 +115,7 @@ test("Shift + Deselect (PASTE) pastes a number as the keyboard's own LaTeX", asy
   await tap(page, ["esc"]);
   await setClipboard(page, "1.5-2*i");
   await tap(page, PASTE);
-  await expect.poll(() => entryValue(page)).toBe("1.5-2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(1.5-2\\imaginaryI\\right)"); // R988: one term on the empty line, brackets
 });
 
 test("Paste refuses what is not a number, and says so", async ({ page }) => {
@@ -155,7 +145,7 @@ test("Menu: Copy as › As shown, Exact, LaTeX", async ({ page }) => {
   await done(page, 1);
   await pickCopyAs(page, "As shown");
   await expect.poll(() => clipboard(page)).toBe("0.333333333333");
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 0.333 333 333 333"); // R832: the bar's rows name the copy
+  await expect(page.getByTestId("notice")).toHaveText("Copied: 0.333 333 333 333"); // R832, R904: the bar's rows name the copy (here the 12 digits it holds)
   await pickCopyAs(page, "Exact");
   await expect.poll(() => clipboard(page)).toBe("1/3");
   await expect(page.getByTestId("notice")).toHaveText("Copied: 1/3");
@@ -170,7 +160,7 @@ test("Menu: Copy as › Python gives the row as a sympy script (R181)", async ({
   await done(page, 1);
   await pickCopyAs(page, "Python");
   await expect.poll(() => clipboard(page)).toContain("Rational(1, 3)");
-  expect((await clipboard(page)).split("\n")[0]).toMatch(/^# N62 .*Copy as Python/);
+  expect((await clipboard(page)).split("\n")[0]).toMatch(/^# n62 .*Copy as Python/);
 });
 
 test("☰ 4 Export › Python saves the session as n62-<date>.py (R181)", async ({ page }) => {
@@ -193,7 +183,7 @@ test("Menu: Copy exact is on for an exact result and off for one that is only di
   await done(page, 1);
   await openCopyAs(page);
   await expect(page.getByRole("menuitem", { name: /Exact$/ })).toBeEnabled(); // 2² = 4
-  await tap(page, ["esc", "esc", "shift", "enter", "d1", "div", "d3", "enter"]); // back out of Copy › and let the pick go; approx(1/3)
+  await tap(page, ["esc", "esc", "d1", "div", "d3", "shift", "enter"]); // back out of Copy › and let the pick go; 1/3, then ≈ (R576) enters approx(1/3)
   await done(page, 2);
   await tap(page, ["esc"]);
   await openCopyAs(page);
@@ -222,6 +212,40 @@ test("Menu: Share session opens the share sheet where the platform has one", asy
   await pickMenu(page, "Share session");
   await expect(page.getByTestId("notice")).toHaveText("Shared");
   expect(await page.evaluate(() => (window as unknown as { __shared: { text: string }[] }).__shared[0]?.text)).toBe("12 = 12");
+});
+
+// R584 (F364): the √ key then 2 is MathLive's `\\sqrt2`, no braces; every text route writes it sqrt(2), none leaves a backslash
+test("R584: √2 by keys: Share session, the work report and the CSV write sqrt(2), no backslash", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { __shared: unknown[] }).__shared = [];
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: (d: unknown) => ((window as unknown as { __shared: unknown[] }).__shared.push(d), Promise.resolve()),
+    });
+  });
+  await savePicker(page, "fake");
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await tap(page, ["shift", "sq", "d2", "enter"]);
+  await done(page, 1);
+  await pickMenu(page, "Share session");
+  await expect(page.getByTestId("notice")).toHaveText("Shared");
+  const shared = await page.evaluate(() => (window as unknown as { __shared: { text: string }[] }).__shared[0]?.text);
+  expect(shared).toMatch(/^sqrt\(2\) ≈ 1\.41421356237309504880/);
+  expect(shared).not.toContain("\\");
+  await tap(page, ["@menu", "d4"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
+  await page.getByTestId("menu").locator('[data-id="csv"]').tap();
+  await expect(page.getByTestId("notice")).toHaveText("CSV saved");
+  const csv = await savedText(page);
+  expect(csv?.text.split("\r\n")[1]).toMatch(/^sqrt\(2\),1\.41421356237309504880/);
+  expect(csv?.text).not.toContain("\\");
+  await tap(page, ["@menu", "d4"]);
+  await page.getByRole("menuitem", { name: /^\d Work report$/ }).click();
+  await expect(page.getByTestId("notice")).toHaveText("Work report saved");
+  const report = await savedText(page);
+  expect(report?.text).toContain("- Input: `sqrt(2)`");
+  expect(report?.text).not.toContain("\\");
 });
 
 test("Menu: Clear history empties the view", async ({ page }) => {
@@ -283,7 +307,8 @@ test("a key right after Paste waits for the pasted number: ÷ with a slow clipbo
 
 // G784: Copy writes the names the screen shows. The letters i and β are names the parser stores as the stand-ins i_ and
 // beta_ (engine/standIns.ts, R58b); Giac prints those, the screen draws the letters, and Copy writes the letters too.
-/** The line typed on the hardware keyboard (its i is the letter, a name), then Enter. */
+/** The line typed on the hardware keyboard (its i is the letter, a name), then Enter. The word is rainbows: rainbow itself is
+ *  the R881 egg (Enter turns the colour mode on, no row), so the product of names this test needs has one letter more. */
 async function typed(page: Page, s: string, n: number): Promise<void> {
   await page.locator("math-field").first().focus();
   await page.keyboard.type(s);
@@ -291,14 +316,14 @@ async function typed(page: Page, s: string, n: number): Promise<void> {
   await done(page, n);
 }
 
-test("G784: 2i and rainbow (hardware i) copy as 2*i and r*a*i*n*b*o*w; β·2 (Chars) as β*2; As shown and Exact the same names", async ({ page }) => {
+test("G784: 2i and rainbows (hardware i) copy as 2*i and r*a*i*n*b*o*w*s; β·2 (Chars) as β*2; As shown and Exact the same names", async ({ page }) => {
   await typed(page, "2i", 1);
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
   await expect(page.getByTestId("notice")).toHaveText("Copied: 2*i");
-  await typed(page, "rainbow", 2);
+  await typed(page, "rainbows", 2);
   await tap(page, KEYCOPY);
-  await expect.poll(() => clipboard(page)).toBe("r*a*i*n*b*o*w");
+  await expect.poll(() => clipboard(page)).toBe("r*a*i*n*b*o*w*s");
   await tap(page, ["shift", "vars"]);
   await page.getByTestId("menu").locator('[data-id="beta"]').tap();
   await tap(page, ["mul", "d2", "enter"]);
@@ -326,11 +351,11 @@ test("G784 controls: 2+3·i with Shift + 2 (the constant) and e² from the eˣ k
 });
 
 // G784f1: Paste reads one number, so a copied name cannot come back as its row (docs/04 2.6; whether Paste reads names: decisions.md,
-// Needs the user). A text N62 copied from a row with a name (a stand-in turned into its letter) is refused, named, not read as
+// Needs the user). A text n62 copied from a row with a name (a stand-in turned into its letter) is refused, named, not read as
 // another value: `2*i` from the name i would paste as the constant i (principle 3). The copy is remembered across a reload.
 const NAME_NOTICE = "Paste: the copy holds a name, not a number";
 
-test("G784f1: Paste of 2i (hardware i) copied by N62 is refused, the line stays empty; after a reload too", async ({ page }) => {
+test("G784f1: Paste of 2i (hardware i) copied by n62 is refused, the line stays empty; after a reload too", async ({ page }) => {
   await typed(page, "2i", 1);
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
@@ -370,13 +395,13 @@ test("G784f1: a hold on the 2i row's result and Copy as › As shown, Exact are 
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
   await tap(page, KEYPASTE);
-  await expect.poll(() => entryValue(page)).toBe("2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2\\imaginaryI\\right)"); // R988: one term on the empty line
 });
 
 test("G784f1 controls: 2*i set from outside pastes the constant i; r*a*i*n*b*o*w and β*2 refused as before; 2+3·i (Shift + 2) copied pastes back", async ({ page }) => {
   await setClipboard(page, "2*i");
   await tap(page, PASTE);
-  await expect.poll(() => entryValue(page)).toBe("2\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2\\imaginaryI\\right)"); // R988: one term on the empty line
   await tap(page, ["esc"]);
   for (const s of ["r*a*i*n*b*o*w", "β*2"]) {
     await setClipboard(page, s);
@@ -389,5 +414,5 @@ test("G784f1 controls: 2*i set from outside pastes the constant i; r*a*i*n*b*o*w
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2+3*i");
   await tap(page, KEYPASTE);
-  await expect.poll(() => entryValue(page)).toBe("2+3\\imaginaryI");
+  await expect.poll(() => entryValue(page)).toBe("\\left(2+3\\imaginaryI\\right)");
 });

@@ -3,6 +3,7 @@
 // the form that makes or changes a unit, the check against Find) is ownUnitsSheet.svelte.ts, loaded when the row opens
 // (the level's first draw starts it; SubMenu.loading: keys pressed meanwhile wait for it) and drawn as soon as it is in (`code` is reactive).
 import type { MenuItem } from "../apps/types.ts";
+import { lazyOnce } from "../lazyOnce.ts";
 import { findText as t } from "../i18n/enFind.ts";
 import { presetText as pt } from "../i18n/enPresets.ts";
 import type { DecimalMark } from "../state/session.svelte.ts";
@@ -10,17 +11,16 @@ import type { SettingsEnv } from "./yourKeys.ts";
 
 type Code = typeof import("./ownUnitsSheet.svelte.ts");
 let code = $state.raw<Code | null>(null);
-let loading: Promise<void> | undefined;
+const door = lazyOnce(() =>
+  import("./ownUnitsSheet.svelte.ts").then(async (m) => {
+    await m.ready();
+    code = m;
+  }),
+);
 
 function load(): Promise<void> | null {
   if (code) return null;
-  return (loading ??= import("./ownUnitsSheet.svelte.ts").then(
-    async (m) => {
-      await m.ready();
-      code = m;
-    },
-    () => void (loading = undefined), // (the next opening tries again)
-  ));
+  return door().catch(() => undefined); // (a failed load is forgotten: the next opening tries again)
 }
 
 export function ownUnitsItem(env: SettingsEnv, mark: () => DecimalMark): MenuItem {

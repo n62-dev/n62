@@ -8,7 +8,7 @@ import { aboutText as t } from "../i18n/enAbout.ts";
 import { partLabel } from "./aboutItems.ts";
 import type { CreditBlock } from "./sheet.svelte.ts";
 
-export const SITE_URL = "https://n62.dev";
+const SITE_URL = "https://n62.dev";
 
 /** The credits' text: pure, so a test can read it. */
 export function creditBlocks(parts: typeof about.parts): CreditBlock[] {

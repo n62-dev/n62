@@ -1,10 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R174: the words of A93's "Why trust it" section, with no node import, so README.md's generator (facts.mts) and the in-app page
-// (app/src/views/aboutItems.ts, from `virtual:about`'s `trust`) build the same sentences from the same counts.
+// R174: the rules of A93's trust words, with no node import: the generator of tests/golden/README.md (facts.mts) builds its sentences
+// with them, and the in-app page (app/src/views/trustText.ts, R1018: its own paragraph) fills its counts the same way. R372: the words
+// are in app/src/i18n/enTrust.ts (a table with {name} placeholders for the counts).
+import { enTrust } from "../../app/src/i18n/enTrust.ts";
 
-/** The date of the author's source that the sentence names ("his 22 Nov source"); the one constant beside the Status column.
+/** A table of words: enTrust, or another language's. */
+export type TrustTable = Readonly<Record<string, string>>;
+
+/** The word of `key` in the table; a key a table lacks is shown as itself, so a gap is seen. */
+export function word(table: TrustTable, key: string): string {
+  return table[key] ?? key;
+}
+
+/** A sentence of the section: "golden", "patches" or "gate" (`trust.<name>` in the table). */
+export function sentence(table: TrustTable, name: "golden" | "patches" | "gate"): string {
+  return word(table, `trust.${name}`);
+}
+
+/** A trap's words: part is "label", "double" or "truth" (`trap.<id>.<part>` in the table). "" when the table has none. */
+export function trapWord(table: TrustTable, id: string, part: "label" | "double" | "truth"): string {
+  return table[`trap.${id}.${part}`] ?? "";
+}
+
+/** The template with each {name} replaced by its value. */
+export function fill(template: string, values: Readonly<Record<string, string>>): string {
+  return template.replace(/\{(\w+)\}/g, (_, k: string) => values[k] ?? `{${k}}`);
+}
+
+/** The date of the author's source that the sentence names ("his 11 Dec 2026 source"); the one constant beside the Status column.
  *  `aboutTrust` carries it in `patches.authorDate` for the page. */
-export const AUTHOR_SOURCE_DATE = "22 Nov";
+export const AUTHOR_SOURCE_DATE = "11 Dec 2026";
 
 /** The counts the sentences read: facts.mts's `TrustFacts`, and `virtual:about`'s `trust`, both have them. */
 export interface TrustCounts {
@@ -33,27 +58,18 @@ export function group(n: number): string {
 }
 
 /** The three paragraphs of the section's prose, separated by a blank line. */
-export function trustSentences(f: TrustCounts, authorDate: string = AUTHOR_SOURCE_DATE): string {
+export function trustSentences(f: TrustCounts, authorDate: string = AUTHOR_SOURCE_DATE, table: TrustTable = enTrust): string {
   const g = f.golden, p = f.patches;
   return [
-    `${group(g.answers)} recorded answers, ${group(g.open)} of them open cases. ${group(g.computed)} expected values are computed independently of Giac (${group(g.mpmath)} by mpmath, ${group(g.exact)} by exact arithmetic); ${group(g.crossChecked)} more are hand-derived or reference values cross-checked by machine; the other ${group(g.handOrGuard)} are hand-derived expected results or behaviour guards.`,
-    `${group(p.total)} Giac patches. ${group(p.sent)} sent to the author: he wrote that ${group(p.reported)} should be integrated and applied ${group(p.applied)} in his ${authorDate} source, with differences being resolved; ${group(p.waiting)} more wait for his answer; ${group(p.notSent)} not sent.`,
-    "When the engine, the parser or the units change, the golden gate re-runs the answers; when a golden file changes, the oracle recomputes the expected values.",
+    fill(sentence(table, "golden"), { answers: group(g.answers), open: group(g.open), computed: group(g.computed), mpmath: group(g.mpmath), exact: group(g.exact), crossChecked: group(g.crossChecked), handOrGuard: group(g.handOrGuard) }),
+    fill(sentence(table, "patches"), { total: group(p.total), sent: group(p.sent), reported: group(p.reported), applied: group(p.applied), authorDate, waiting: group(p.waiting), notSent: group(p.notSent) }),
+    sentence(table, "gate"),
   ].join("\n\n");
 }
 
 export const TRAP_CAPTION = "*The sign of the first double depends on the order the expression is evaluated in; the other doubles are what a plain IEEE double returns.*";
 
-/** How a refusal is written: the word and the quote marks. README's table uses markdown's, the page the level's own. */
-export interface ShownStyle {
-  readonly refused: string;
-  readonly open: string;
-  readonly close: string;
-}
-export const MARKDOWN_STYLE: ShownStyle = { refused: "refused", open: '"', close: '"' };
-
-/** What N62 shows for a trap (R174f1): the golden row's mark and value; a row with no mark is a refusal and says so. One rule for
- *  README's table and the page, so a changed golden mark changes both. */
-export function trapShown(mark: string, expect: string, style: ShownStyle = MARKDOWN_STYLE): string {
-  return mark ? `${mark} ${expect}` : `${style.refused}: ${style.open}${expect}${style.close}`;
+/** What N62 shows for a trap (R174f1): the golden row's mark and value; a row with no mark is a refusal and says so. */
+export function trapShown(mark: string, expect: string): string {
+  return mark ? `${mark} ${expect}` : `refused: "${expect}"`;
 }

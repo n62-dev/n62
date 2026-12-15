@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Desktop keys (sandra, 2026-12-12): keys mode, one keyboard key per keypad key by grid position (places.yaml), type mode
+     for literal text. Self-contained mockup for NOTE.md; tokens from app/src/style.css (N62 Dark :159, N62 Light :204) at 9ec1bac4a. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N62 desktop keys: the keypad on the keyboard (mockup)</title>
+<style>
+  :root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #262626; color: #eee; }
+  .page { padding: 16px 20px 48px; max-width: 1960px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 4px 0 6px; } h2 { font-size: 16px; margin: 22px 0 8px; }
+  p.lead { margin: 0 0 10px; color: #ccc; max-width: 1150px; line-height: 1.45; font-size: 14px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 8px 0 12px; }
+  .controls fieldset { border: 1px solid #555; border-radius: 6px; padding: 4px 8px; display: flex; gap: 6px; align-items: center; }
+  .controls legend { font-size: 11px; color: #aaa; padding: 0 4px; }
+  button.t { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 4px; border: 1px solid #666; background: #383838; color: #eee; cursor: pointer; }
+  button.t[aria-pressed="true"] { background: #eee; color: #111; border-color: #eee; }
+  .note { font-size: 12px; color: #aaa; margin: 6px 0 0; }
+
+  .dark {
+    --bg: #092726; --panel: #0e2f2e; --line: #335b59; --key-num: #194241; --key-fn: #123736; --key-enter: #529997; --on-enter: #000;
+    --text: #ebf6f6; --muted: #abccca; --key-text: #ebf6f6; --key-muted: #abccca; --key-shift: #ffa800; --key-alpha: #26d8d3;
+    --key-on: #eff5f5; --on-key-on: #000; --ring: #529997; --approx: #6ae5e2; --pick: #134947; --row-alt: #112e2d; --dead: #749392;
+    --g-fn: #1d5654; --g-op: #6b4a12; --g-mv: #2f3f6a; --g-cl: #3e2f5c;
+  }
+  .light {
+    --bg: #cae6e5; --panel: #e0f3f2; --line: #88adab; --key-num: #eefaf9; --key-fn: #d7efee; --key-enter: #c26a00; --on-enter: #000;
+    --text: #062424; --muted: #314e4d; --key-text: #062424; --key-muted: #314e4d; --key-shift: #5b2400; --key-alpha: #005b5a;
+    --key-on: #001616; --on-key-on: #fff; --ring: #368281; --approx: #005b5a; --pick: #a9d9d8; --row-alt: #c1dddc; --dead: #587271;
+    --g-fn: #b6e0de; --g-op: #f4d6a6; --g-mv: #c9d3f1; --g-cl: #dccff0;
+  }
+  /* ---- section A: the keyboard and the keypad side by side ---- */
+  .map { display: flex; gap: 22px; align-items: flex-start; padding: 14px; border-radius: 10px; background: var(--bg); color: var(--text); overflow-x: auto; }
+  .kb { --u: 50px; position: relative; flex: none; }
+  .kbrow { display: flex; gap: 4px; margin-bottom: 4px; }
+  .kk { position: relative; height: calc(var(--u) * 1.04); width: calc(var(--u) * var(--w, 1) + 4px * (var(--w, 1) - 1)); border-radius: 6px; flex: none;
+    background: var(--key-num); box-shadow: 0 1px 0 rgba(0,0,0,.4); font-size: 11px; line-height: 1.1; padding: 3px 4px; box-sizing: border-box; overflow: hidden; }
+  .kk.gap { background: transparent; box-shadow: none; }
+  .kk .cap { position: absolute; left: 4px; top: 3px; font: 600 12px/1 ui-monospace, Menlo, monospace; color: var(--key-muted); }
+  .kk .fnn { position: absolute; left: 4px; right: 3px; bottom: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .kk .sh { position: absolute; right: 4px; top: 3px; font-size: 10.5px; color: var(--key-shift); white-space: nowrap; }
+  .kk.g-fn { background: var(--g-fn); } .kk.g-op { background: var(--g-op); } .kk.g-mv { background: var(--g-mv); } .kk.g-cl { background: var(--g-cl); }
+  .kk.g-un { background: transparent; outline: 1px dashed var(--line); box-shadow: none; }
+  .kk.g-un .fnn { color: var(--dead); font-weight: 400; font-size: 10.5px; }
+  .kk.hl, .pk.hl { outline: 3px solid var(--key-shift) !important; outline-offset: 1px; }
+  .legendbox { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 12px; color: #ccc; }
+  .legendbox span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -2px; background: var(--c); border: 1px dashed #777; }
+  .pkpad { flex: none; width: 400px; }
+  .pkgrid { display: grid; gap: 5px; margin-bottom: 5px; }
+  .pk { position: relative; height: 48px; border-radius: 7px; background: var(--key-num); display: grid; grid-template-rows: 14px 1fr; padding: 1px 5px; box-sizing: border-box; font-size: 15px; }
+  .pk.fn, .pk.nav, .pk.ctl, .pk.op { background: var(--key-fn); }
+  .pk.enter { background: var(--key-enter); color: var(--on-enter); }
+  .pk .ps { font-size: 10.5px; color: var(--key-shift); white-space: nowrap; overflow: hidden; }
+  .pk.enter .ps { color: var(--on-enter); }
+  .pk .pf { align-self: center; justify-self: center; white-space: nowrap; }
+  .pk .pl { position: absolute; top: 2px; right: 4px; font: 700 10.5px/13px ui-monospace, Menlo, monospace; padding: 0 3px; border-radius: 3px; background: var(--key-on); color: var(--on-key-on); }
+  .pk.pad { background: var(--g-mv); }
+
+  /* ---- section B: the app ---- */
+  .stagewrap { position: relative; overflow: hidden; border: 1px solid #555; }
+  .screen { transform-origin: 0 0; position: absolute; left: 0; top: 0; }
+  .frame { width: 100%; height: 100%; background: var(--bg); }
+  .app { width: 100%; height: 100%; color: var(--text); display: grid; grid-template-columns: minmax(0, 1fr) var(--keys-wide);
+    grid-template-rows: 28px minmax(0, 1fr); margin: 0 auto; max-width: 1600px; }
+  .stage { grid-area: 1 / 1 / -1 / 2; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+  .history { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 16px; gap: 2px; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 10px; border-radius: 6px; font-size: 20px; }
+  .row:nth-child(odd) { background: var(--row-alt); } .row .in { color: var(--muted); } .row .mark { color: var(--approx); margin-right: 6px; }
+  .row.picked { background: var(--pick); outline: 2px solid var(--ring); }
+  .entry { margin: 8px 16px 14px; border: 2px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 26px; min-height: 40px; display: flex; align-items: center; background: var(--panel); }
+  .entry .caret { display: inline-block; width: 2px; height: 1.1em; background: var(--text); margin: 0 1px; vertical-align: middle; }
+  .keysmode .entry .caret { width: 0.55em; opacity: 0.55; }
+  .entry .ph { display: inline-block; border: 1px dashed var(--muted); width: 0.7em; height: 0.9em; vertical-align: middle; margin: 0 2px; }
+  .bar { grid-area: 1 / 2; display: flex; align-items: center; gap: 4px; padding: 0 6px; font-size: 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .bar .track { display: flex; background: var(--bg); border-radius: 6px; padding: 2px; }
+  .bar .seg { width: 54px; text-align: center; padding: 3px 0; border-radius: 5px; font-weight: 600; } .bar .seg.on { background: var(--key-on); color: var(--on-key-on); }
+  .bar .modes { margin-left: auto; border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; display: flex; gap: 6px; }
+  .keys { grid-area: 2 / 2; display: flex; flex-direction: column; gap: 6px; padding: 6px; min-height: 0; }
+  .g6, .g5 { display: grid; gap: 6px; position: relative; }
+  .g6 { grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); flex: 6; }
+  .g5 { grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(4, 1fr); flex: 4; }
+  .key { position: relative; display: grid; grid-template-rows: 14px 1fr 14px; border-radius: 8px; background: var(--key-num); color: var(--key-text); padding: 2px 6px; min-width: 0; box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+  .key.fn, .key.op, .key.ctl, .key.nav { background: var(--key-fn); }
+  .key.enter { background: var(--key-enter); color: var(--on-enter); }
+  .key .sh { font-size: 12px; color: var(--key-shift); white-space: nowrap; line-height: 14px; overflow: hidden; } .key.enter .sh { color: var(--on-enter); }
+  .key .face { align-self: center; justify-self: center; font-size: 18px; white-space: nowrap; }
+  .key.fn .face, .key.nav .face, .key.ctl .face { font-size: 15px; }
+  .key .al { font-size: 12px; color: var(--key-alpha); line-height: 14px; }
+  .key .kl { position: absolute; top: 2px; right: 5px; font: 700 11px/13px ui-monospace, Menlo, monospace; padding: 0 3px; border-radius: 3px; color: var(--key-muted); border: 1px solid var(--line); }
+  .keysmode .key .kl { background: var(--key-on); color: var(--on-key-on); border-color: var(--key-on); }
+  .key .kl.hit { outline: 2px solid var(--key-shift); outline-offset: 1px; }
+  .padwhole { position: relative; grid-row: 1 / 4; grid-column: 3 / 5; }
+  .padwhole .c { position: absolute; inset: 0; border-radius: 50%; background: var(--key-fn); display: grid; place-items: center; text-align: center; line-height: 2.2; }
+  .panel { grid-row: 1 / 4; grid-column: 3 / 5; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); padding: 6px 9px;
+    display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; line-height: 1.35; overflow: hidden; z-index: 2; pointer-events: none; }
+  .panel .chip { font: 700 12px/18px ui-monospace, Menlo, monospace; padding: 0 7px; border-radius: 4px; border: 1px solid var(--line); }
+  .keysmode .panel .chip { background: var(--key-on); color: var(--on-key-on); border-color: var(--key-on); }
+  .panel .hint { color: var(--muted); }
+  .panel kbd { font: 600 11.5px ui-monospace, Menlo, monospace; padding: 0 3px; border-radius: 3px; border: 1px solid var(--line); color: var(--text); }
+  .hidden { display: none !important; }
+
+  /* ---- section C ---- */
+  .walk { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .walk section { background: #333; border-radius: 8px; padding: 10px 12px; }
+  .walk h3 { margin: 0 0 6px; font-size: 14px; }
+  .walk ol { margin: 0; padding-left: 22px; font: 13px/1.6 ui-monospace, Menlo, monospace; }
+  .walk li.cur { background: #ffa80033; outline: 1px solid #ffa800; border-radius: 3px; }
+  .walk .sum { margin: 6px 0; font-size: 13px; color: #ddd; line-height: 1.45; }
+  kbd.k { font: 600 12px ui-monospace, Menlo, monospace; background: #444; border: 1px solid #777; border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Desktop keys: the keypad laid on the keyboard (mockup)</h1>
+  <p class="lead"><b>Keys mode</b> (the main way, maths included): each keyboard key presses the keypad key at its place, by physical position
+    (<code>KeyboardEvent.code</code>), so QWERTY and QWERTZ use the same keys. Left hand: the function rows (Vars = Q, Find = W, Tmpl = E …).
+    Right hand: the operators, unshifted, in the keypad's order (xʸ ÷ × − + on Y U I O P); h j k l the arrows; n m Select, Deselect.
+    The digits stay digits. <b>Shift + a key</b> is its Shift layer (its top-left legend). <b>Tab</b>: type mode, literal text (a name);
+    <b>Esc</b> or Tab back. Dashed keys are not mapped: they type their character as today.</p>
+  <div class="controls">
+    <fieldset><legend>Layout</legend><button class="t" data-lay="us" aria-pressed="true">QWERTY (US)</button><button class="t" data-lay="de">QWERTZ (German)</button></fieldset>
+    <fieldset><legend>Look</legend><button class="t" data-theme="dark" aria-pressed="true">N62 Dark</button><button class="t" data-theme="light">N62 Light</button></fieldset>
+  </div>
+
+  <h2>A. The keyboard and the keypad (hover a key: its partner lights)</h2>
+  <div class="map dark" id="map">
+    <div class="kb" id="kb"></div>
+    <div class="pkpad" id="pk"></div>
+  </div>
+  <div class="legendbox" id="legend"></div>
+
+  <h2>B. The app, wide layout, a keyboard in use</h2>
+  <div class="controls">
+    <fieldset><legend>Window</legend><button class="t" data-size="1366x768" aria-pressed="true">1366 × 768</button><button class="t" data-size="1920x1080">1920 × 1080</button></fieldset>
+    <fieldset><legend>State</legend><button class="t" data-state="keys" aria-pressed="true">Keys mode</button><button class="t" data-state="type">Type mode (Tab)</button>
+      <button class="t" data-state="picked">Keys mode, a row picked (k)</button><button class="t" data-state="touch">Touch (no keyboard)</button></fieldset>
+  </div>
+  <div class="stagewrap" id="wrap"><div class="screen" id="screen"><div class="frame dark" id="frame"><div class="app" id="app">
+    <div class="stage"><div class="history" id="history"></div><div class="entry" id="entry"></div></div>
+    <div class="bar"><span>⊞▾</span><span class="track"><span class="seg on">⌂ Home</span><span class="seg">∫ CAS</span></span><span class="modes"><span>STD</span><span>12 ▾</span><span>│</span><span>RAD</span></span><span>☰</span></div>
+    <div class="keys"><div class="g6" id="g6"></div><div class="g5" id="g5"></div></div>
+  </div></div></div></div>
+  <p class="note" id="sizeNote"></p>
+
+  <h2>C. Walk-throughs (press “Step” to light each key on A and B)</h2>
+  <div class="walk" id="walks"></div>
+  <p class="note">A press is one key event as N62 counts it (docs/04 5.2: Shift + a key is one press); keys down counts every key, Shift too.
+    From an empty Home line in RAD. Values: 2·sin(π/6)+√2 = √2+1 ≈ 2.41421356237 (derived; oracle mpmath, 30 digits);
+    1200 kg × 2.5 m/s² = 3000 kg·m/s² = 3000 N (derived).</p>
+</div>
+<script>
+// ---- the keypad (spec/keyboard.yaml): [id,row,col,span,cls,face,shift,alpha]
+const KP = [
+  ["u1",0,0,1,"nav","＋","",""],["u2",0,1,1,"nav","＋","",""],["up",0,2,2,"pad","▲","",""],["help",0,4,1,"nav","⚙","Help",""],["esc",0,5,1,"nav","Esc","Clear",""],
+  ["u3",1,0,1,"nav","＋","",""],["u4",1,1,1,"nav","＋","",""],["left",1,2,1,"pad","◀","",""],["right",1,3,1,"pad","▶","",""],["undo",1,4,1,"nav","Undo","⇤",""],["redo",1,5,1,"nav","Redo","⇥",""],
+  ["u5",2,0,1,"nav","＋","",""],["u6",2,1,1,"nav","＋","",""],["down",2,2,2,"pad","▼","",""],["select",2,4,1,"nav","Select","Copy",""],["deselect",2,5,1,"nav","Deselect","Paste",""],
+  ["vars",3,0,1,"fn","Vars ▾","Chars ▾","A"],["math",3,1,1,"fn","Find ▾","Mem ▾","B"],["tmpl",3,2,1,"fn","Tmpl ▾","Units","C"],["x",3,3,1,"fn","<i>x</i>","<i>y</i>","D"],["frac",3,4,1,"fn","a b/c","","E"],["bksp",3,5,1,"ctl","⌫","Del",""],
+  ["pow",4,0,1,"fn","<i>x</i><sup><i>y</i></sup>","<sup><i>n</i></sup>√","F"],["sin",4,1,1,"fn","sin","sin⁻¹","G"],["cos",4,2,1,"fn","cos","cos⁻¹","H"],["tan",4,3,1,"fn","tan","tan⁻¹","I"],["ln",4,4,1,"fn","ln","e<sup><i>x</i></sup>","J"],["log",4,5,1,"fn","log","10<sup><i>x</i></sup>","K"],
+  ["sq",5,0,1,"fn","<i>x</i>²","√","L"],["neg",5,1,1,"fn","(−)","|<i>x</i>|","M"],["paren",5,2,1,"op","( )","∥","N"],["comma",5,3,1,"op",",","±","O"],["enter",5,4,2,"enter","Enter","≈",""],
+  ["emark",6,0,1,"fn","ᴇ","Store ▾","P"],["d7",6,1,1,"num","7","List ▾","Q"],["d8",6,2,1,"num","8","{ }","R"],["d9",6,3,1,"num","9","α∞ ▾","S"],["div",6,4,1,"op","÷","<i>x</i>⁻¹","T"],
+  ["alpha",7,0,1,"ctl","alpha","a","A"],["d4",7,1,1,"num","4","Mat ▾","U"],["d5",7,2,1,"num","5","[ ]","V"],["d6",7,3,1,"num","6","≤≠ ▾","W"],["mul",7,4,1,"op","×","∡","X"],
+  ["shift",8,0,1,"ctl","shift","⇧",""],["d1",8,1,1,"num","1","σ ▾","Y"],["d2",8,2,1,"num","2","<i>i</i>","Z"],["d3",8,3,1,"num","3","π","#"],["sub",8,4,1,"op","−","Base ▾",":"],
+  ["fmt",9,0,1,"ctl","Fmt","Cycle ▾",""],["d0",9,1,1,"num","0","%",""],["dot",9,2,1,"num",".","=",""],["space",9,3,1,"num","␣","_",""],["add",9,4,1,"op","+","Ans",";"],
+];
+// ---- places.yaml: keypad id → KeyboardEvent.code
+const PLACE = { vars:"KeyQ", math:"KeyW", tmpl:"KeyE", x:"KeyR", frac:"KeyT", bksp:"Backspace", sin:"KeyA", cos:"KeyS", tan:"KeyD", ln:"KeyF", log:"KeyG",
+  sq:"KeyZ", neg:"KeyX", paren:"KeyC", comma:"KeyV", enter:"Enter", pow:"KeyY", div:"KeyU", mul:"KeyI", sub:"KeyO", add:"KeyP", emark:"KeyB", alpha:"Tab",
+  shift:"ShiftLeft", fmt:"Backquote", dot:"Period", space:"Space", left:"KeyH", down:"KeyJ", up:"KeyK", right:"KeyL", select:"KeyN", deselect:"KeyM", esc:"Escape",
+  u1:"F7", u2:"F8", u3:"F9", u4:"F10", u5:"F11", u6:"F12",
+  d1:"Digit1", d2:"Digit2", d3:"Digit3", d4:"Digit4", d5:"Digit5", d6:"Digit6", d7:"Digit7", d8:"Digit8", d9:"Digit9", d0:"Digit0" };
+const GROUP = { fn: ["vars","math","tmpl","x","frac","sin","cos","tan","ln","log","sq","neg","paren","comma","emark"], op: ["pow","div","mul","sub","add"],
+  mv: ["left","down","up","right"], cl: ["select","deselect","esc","alpha","fmt","shift","u1","u2","u3","u4","u5","u6"] };
+const groupOf = (id) => Object.keys(GROUP).find((g) => GROUP[g].includes(id)) ?? "dg";
+const CODE2ID = Object.fromEntries(Object.entries(PLACE).map(([k, v]) => [v, k]));
+CODE2ID.Comma = "comma"; CODE2ID.ShiftRight = "shift";
+const kpById = Object.fromEntries(KP.map((k) => [k[0], k]));
+const strip = (h) => h.replace(/<[^>]+>/g, "").replace(/ ▾/, "");
+// ---- the keyboard: rows of [code, width]
+const ANSI = [
+  [["Escape",1],["_g",1],["F1",1],["F2",1],["F3",1],["F4",1],["_g",.5],["F5",1],["F6",1],["F7",1],["F8",1],["_g",.5],["F9",1],["F10",1],["F11",1],["F12",1]],
+  [["Backquote",1],["Digit1",1],["Digit2",1],["Digit3",1],["Digit4",1],["Digit5",1],["Digit6",1],["Digit7",1],["Digit8",1],["Digit9",1],["Digit0",1],["Minus",1],["Equal",1],["Backspace",2]],
+  [["Tab",1.5],["KeyQ",1],["KeyW",1],["KeyE",1],["KeyR",1],["KeyT",1],["KeyY",1],["KeyU",1],["KeyI",1],["KeyO",1],["KeyP",1],["BracketLeft",1],["BracketRight",1],["Backslash",1.5]],
+  [["CapsLock",1.75],["KeyA",1],["KeyS",1],["KeyD",1],["KeyF",1],["KeyG",1],["KeyH",1],["KeyJ",1],["KeyK",1],["KeyL",1],["Semicolon",1],["Quote",1],["Enter",2.25]],
+  [["ShiftLeft",2.25],["KeyZ",1],["KeyX",1],["KeyC",1],["KeyV",1],["KeyB",1],["KeyN",1],["KeyM",1],["Comma",1],["Period",1],["Slash",1],["ShiftRight",2.75]],
+  [["_g",3.75],["Space",6.25]],
+];
+const ISO = ANSI.map((r) => r.slice());
+ISO[2] = ISO[2].slice(0, 13).concat([["Enter",1.5]]);
+ISO[3] = ISO[3].slice(0, 12).concat([["Backslash",1],["EnterB",1.25]]);
+ISO[4] = [["ShiftLeft",1.25],["IntlBackslash",1]].concat(ISO[4].slice(1));
+const CAPS = {
+  us: { Backquote:"`", Minus:"-", Equal:"=", BracketLeft:"[", BracketRight:"]", Backslash:"\\", Semicolon:";", Quote:"'", Comma:",", Period:".", Slash:"/" },
+  de: { Backquote:"^", Minus:"ß", Equal:"´", BracketLeft:"Ü", BracketRight:"+", Backslash:"#", Semicolon:"Ö", Quote:"Ä", Comma:",", Period:".", Slash:"-", IntlBackslash:"<", KeyY:"Z", KeyZ:"Y" },
+};
+const NAMES = { Escape:"Esc", Backspace:"⌫", Tab:"Tab", CapsLock:"Caps", Enter:"Enter", EnterB:"", ShiftLeft:"Shift", ShiftRight:"Shift", Space:"" };
+function cap(code, lay) {
+  if (CAPS[lay][code] !== undefined) return CAPS[lay][code];
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  return NAMES[code] ?? code;
+}
+// unmapped keys: what they type today (the type-mode path, R31)
+const TYPED = { us: { Minus:"types −", Equal:"types =", BracketLeft:"types [", BracketRight:"types ]", Backslash:"—", Semicolon:"types ;", Quote:"—", Slash:"types ÷", CapsLock:"—" },
+  de: { Minus:"(ß)", Equal:"dead ´", BracketLeft:"(ü)", BracketRight:"types +", Backslash:"types #", Semicolon:"(ö)", Quote:"(ä)", Slash:"types −", IntlBackslash:"types <", CapsLock:"—" } };
+// what a keyboard key does in keys mode: [tap, shift, group]
+function fnOf(code, lay) {
+  if (/^F[2345]$/.test(code)) return [["Symb","Plot","Num","Units"][+code[1] - 2], "", "cl"];
+  if (code === "F6") return ["(free)", "", "un"];
+  if (code === "F1") return ["Help", "", "cl"];
+  if (code === "EnterB") return ["", "", "dg"];
+  const id = CODE2ID[code];
+  if (!id) return [TYPED[lay][code] ?? "", "", code.startsWith("F") ? "dg" : "un"];
+  if (id === "alpha") return ["type mode", "", "cl"];
+  if (id === "shift") return ["layer", "", "cl"];
+  if (id === "left") return ["◀", "⇤", "mv"]; if (id === "right") return ["▶", "⇥", "mv"]; if (id === "up") return ["▲", "", "mv"]; if (id === "down") return ["▼", "", "mv"];
+  if (/^u\d$/.test(id)) return ["U" + id[1], "", "cl"];
+  const k = kpById[id];
+  return [id === "deselect" ? "Desel." : strip(k[5]), strip(k[6]), groupOf(id)];
+}
+let lay = "us", theme = "dark", state = "keys", size = [1366, 768], walk = null, step = -1;
+function drawKb() {
+  const kb = document.getElementById("kb"); kb.innerHTML = "";
+  for (const row of (lay === "us" ? ANSI : ISO)) {
+    const r = document.createElement("div"); r.className = "kbrow";
+    for (const [code, w] of row) {
+      const d = document.createElement("div"); d.style.setProperty("--w", w);
+      if (code === "_g") { d.className = "kk gap"; r.appendChild(d); continue; }
+      const [t, s, g] = fnOf(code, lay);
+      d.className = `kk g-${g}`; d.dataset.code = code;
+      d.innerHTML = (cap(code, lay) === t ? "" : `<span class="cap">${cap(code, lay)}</span>`) + `${s ? `<span class="sh">${s}</span>` : ""}<span class="fnn">${t}</span>`;
+      d.title = `${code}: ${t}${s ? ` / Shift: ${s}` : ""}`;
+      r.appendChild(d);
+    }
+    kb.appendChild(r);
+  }
+  const c = (v) => getComputedStyle(document.getElementById("map")).getPropertyValue(v);
+  document.getElementById("legend").innerHTML = [["--g-fn","functions (left hand, keypad rows 3–5, ᴇ)"],["--g-op","operators (right hand, unshifted)"],["--g-mv","h j k l: the round pad"],["--g-cl","Select, Deselect, Esc, Tab, Fmt; the F row: Help, Symb, Plot, Num, Units (slot 2), U1–U6 (fallback Alt+1 … 6)"],["--key-num","digits, ⌫, Enter, . and space (Shift: their layer)"],["","not mapped: types its character as today"]]
+    .map(([v, t]) => `<span style="--c:${v ? c(v) : "transparent"}">${t}</span>`).join("");
+}
+function kpLabel(id) {
+  const c = PLACE[id];
+  if (!c || /^Digit/.test(c) || ["dot","space","enter","bksp","shift"].includes(id)) return "";
+  return cap(c, lay);
+}
+function drawPk() {
+  const pk = document.getElementById("pk"); pk.innerHTML = "";
+  const top = document.createElement("div"); top.className = "pkgrid"; top.style.gridTemplateColumns = "repeat(6,1fr)";
+  const bot = document.createElement("div"); bot.className = "pkgrid"; bot.style.gridTemplateColumns = "repeat(5,1fr)";
+  for (const [id, r, c, span, cls, face, sh] of KP) {
+    const d = document.createElement("div"); d.className = `pk ${cls}`; d.dataset.id = id;
+    d.style.gridRow = String((r < 6 ? r : r - 6) + 1); d.style.gridColumn = `${c + 1} / span ${span}`;
+    const l = kpLabel(id);
+    d.innerHTML = `<span class="ps">${sh}</span><span class="pf">${face}</span>` + (l ? `<span class="pl">${l}</span>` : "");
+    (r < 6 ? top : bot).appendChild(d);
+  }
+  pk.append(top, bot);
+  const n = document.createElement("div"); n.className = "note"; n.style.color = "var(--muted)";
+  n.innerHTML = "The keypad draws each key's keyboard key in the top line's free corner (the user's layout, here " + (lay === "us" ? "QWERTY" : "QWERTZ") +
+    "). ⚙ and Help: Alt+Shift+M and F1; Undo, Redo: Ctrl+Z, Ctrl+Y (today's keys). U1–U6: F7–F12, Alt+1 … 6 where a tab keeps the F key. F5: the Units app; F6 kept free. The numpad keeps its digits and signs.";
+  pk.appendChild(n);
+}
+function link() {
+  document.getElementById("map").onmouseover = (e) => {
+    document.querySelectorAll(".hl").forEach((x) => x.classList.remove("hl"));
+    const kk = e.target.closest(".kk"), pk = e.target.closest(".pk");
+    if (kk) { kk.classList.add("hl"); const id = CODE2ID[kk.dataset.code]; if (id) document.querySelector(`.pk[data-id="${id}"]`)?.classList.add("hl"); }
+    if (pk) { pk.classList.add("hl"); const c = PLACE[pk.dataset.id]; if (c) document.querySelector(`.kk[data-code="${c}"]`)?.classList.add("hl"); }
+  };
+}
+// ---- section B
+const g6 = document.getElementById("g6"), g5 = document.getElementById("g5");
+function drawApp() {
+  g6.innerHTML = ""; g5.innerHTML = "";
+  for (const [id, r, c, span, cls, face, sh, al] of KP) {
+    if (cls === "pad") continue;
+    const el = document.createElement("div"); el.className = `key ${cls}`; el.dataset.key = id;
+    el.style.gridRow = String((r < 6 ? r : r - 6) + 1); el.style.gridColumn = `${c + 1} / span ${span}`;
+    const l = kpLabel(id);
+    el.innerHTML = `<span class="sh">${sh}</span><span class="face">${face}</span><span class="al">${al}</span>` + (l ? `<span class="kl" data-k="${id}">${l}</span>` : "");
+    (r < 6 ? g6 : g5).appendChild(el);
+  }
+  const pad = document.createElement("div"); pad.className = "padwhole"; pad.id = "pad"; pad.innerHTML = `<div class="c">▲<br>◀&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;▶<br>▼</div>`; g6.appendChild(pad);
+  const panel = document.createElement("div"); panel.className = "panel"; panel.id = "panel"; g6.appendChild(panel);
+}
+const ROWS = [["1200×2.5", "3000", ""], ["ln(10)", "2.30258509299", "≈"], ["π/6", "0.523598775598", "≈"]];
+function renderApp() {
+  const frame = document.getElementById("frame");
+  const hw = state !== "touch" || !!walk;
+  const keys = walk ? true : state === "keys" || state === "picked";
+  frame.className = `frame ${theme}${hw && keys ? " keysmode" : ""}`;
+  document.querySelectorAll(".key .kl").forEach((c) => { c.classList.toggle("hidden", !hw); c.classList.toggle("hit", !!walk && step >= 0 && walk.steps[step][2] === c.dataset.k); });
+  document.getElementById("panel").classList.toggle("hidden", !hw);
+  document.getElementById("pad").classList.toggle("hidden", hw);
+  const h = document.getElementById("history");
+  const extra = walk && step === walk.steps.length - 1 ? [[walk.input, walk.result, ""]] : [];
+  h.innerHTML = ROWS.concat(extra).map(([i, o, m], n, all) => `<div class="row${state === "picked" && !walk && n === all.length - 1 ? " picked" : ""}"><span class="in">${i}</span><span class="out">${m ? `<span class="mark">${m}</span>` : ""}${o}</span></div>`).join("");
+  const line = walk && step >= 0 ? walk.steps[step][3] : state === "picked" ? "" : state === "type" ? "2·<i>R1</i>" : "2·sin(π/6)+";
+  document.getElementById("entry").innerHTML = `${line}<span class="caret"></span>`;
+  const mode = keys ? "KEYS" : "TYPE";
+  let body;
+  if (state === "picked" && !walk) body = `<div class="hint">The picked row:</div><div><kbd>Enter</kbd> result on the line · <kbd>${cap("KeyH", lay)}</kbd> input back · <kbd>⇧${cap("KeyB", lay)}</kbd> Store · <kbd>⇧${cap("KeyN", lay)}</kbd> Copy · <kbd>${cap("KeyJ", lay)}</kbd> <kbd>${cap("KeyK", lay)}</kbd> next, before · <kbd>Esc</kbd> drop</div>`;
+  else if (mode === "KEYS") body = `<div>each key presses the keypad key at its place</div><div><kbd>⇧</kbd> + key: its top-left layer</div><div><kbd>${cap("KeyH", lay)}</kbd><kbd>${cap("KeyJ", lay)}</kbd><kbd>${cap("KeyK", lay)}</kbd><kbd>${cap("KeyL", lay)}</kbd> move · <kbd>Tab</kbd> type a name</div>`;
+  else body = `<div class="hint">Letters, digits and signs type as they are (a name: R1, ΔT). <kbd>Esc</kbd> or <kbd>Tab</kbd>: back to keys.</div>`;
+  document.getElementById("panel").innerHTML = `<div><span class="chip">${mode}</span> <span class="hint">${mode === "KEYS" ? "the keypad on your keys" : "literal text"}</span></div>${body}`;
+  const [W, H] = size, screen = document.getElementById("screen");
+  screen.style.width = W + "px"; screen.style.height = H + "px";
+  const kw = Math.min(560, Math.max(400, Math.round(0.42 * W)));
+  document.getElementById("app").style.setProperty("--keys-wide", kw + "px");
+  const s = Math.min(1, (document.querySelector(".page").clientWidth - 2) / W);
+  screen.style.transform = `scale(${s})`;
+  const wrap = document.getElementById("wrap"); wrap.style.width = W * s + "px"; wrap.style.height = H * s + "px";
+  document.getElementById("sizeNote").textContent = `Drawn at ${W} × ${H} CSS px${s < 1 ? `, shown at ${Math.round(s * 100)} %` : ""}; keypad column ${kw} px (--keys-wide). While a keyboard is in use the round pad's cells show the keys panel; a touch there reaches the pad and turns it back.`;
+}
+// ---- section C: each step [keyboard code, shift?, keypad id, line after]
+const PH = "<span class='ph'></span>";
+const WALKS = [
+  { title: "2·sin(π/6)+√2 in keys mode", input: "2·sin(π/6)+√2", result: "√2+1", steps: [
+    ["Digit2",0,"d2","2"],["KeyI",0,"mul","2·"],["KeyA",0,"sin",`2·sin(${PH})`],["Digit3",1,"d3","2·sin(π)"],["KeyU",0,"div",`2·sin(π/${PH})`],
+    ["Digit6",0,"d6","2·sin(π/6)"],["KeyL",1,"right","2·sin(π/6)"],["KeyP",0,"add","2·sin(π/6)+"],["KeyZ",1,"sq",`2·sin(π/6)+√${PH}`],["Digit2",0,"d2","2·sin(π/6)+√2"],["Enter",0,"enter",""]],
+    sum: "<b>11 presses, 14 keys down</b>, no chord but Shift. Shift + l (⇥) leaves the fraction and the bracket at once. Today's Alt chords: 11 presses, 18 keys down. Type mode with names (sin( sqrt( and Alt+P for π): 18 presses, 24 keys down." },
+  { title: "Units: 1200 kg × 2.5 m/s² (Shift + Tmpl, units on this)", input: "1200 kg × 2.5 m/s²", result: "3000 N", steps: [
+    ["Digit1",0,"d1","1"],["Digit2",0,"d2","12"],["Digit0",0,"d0","120"],["Digit0",0,"d0","1200"],["KeyI",0,"mul","1200·"],["Digit2",0,"d2","1200·2"],["Period",0,"dot","1200·2."],["Digit5",0,"d5","1200·2.5"],
+    ["KeyE",1,"tmpl","1200·2.5 (Units)"],["Enter",0,"enter",`1200 ${PH}·2.5 ${PH}`],["Digit4",0,"d4",`1200 k${PH}·2.5 ${PH}`],["Digit6",0,"d6",`1200 kg·2.5 ${PH}`],["Enter",0,"enter",`1200 kg·2.5 ${PH}`],
+    ["Digit9",0,"d9","1200 kg·2.5 m"],["KeyU",0,"div",`1200 kg·2.5 m/${PH}`],["Digit3",0,"d3","1200 kg·2.5 m/s"],["KeyZ",0,"sq","1200 kg·2.5 m/s²"],["Enter",0,"enter",""]],
+    sum: "<b>18 presses, 19 keys down</b>: the same 18 as the phone's taps on the decided flow (owner, 2026-12-11). In a unit box the unit pad lies on the keys, so each key presses the cell at its place: k = 4, g = 6, m = 9, s = 3 (spec/unit-pad.yaml; digits already press these cells today, hwkeys.ts:158), ÷ = u, x² = z. Letters pressing unit cells in a box is owner decision 3 (NOTE 5.2)." },
+];
+function drawWalks() {
+  const w = document.getElementById("walks");
+  w.innerHTML = WALKS.map((W, i) => `<section><h3>${W.title}</h3><ol>${W.steps.map(([c, s, id], n) => `<li data-w="${i}" data-n="${n}"><kbd class="k">${s ? "⇧" : ""}${cap(c, lay)}</kbd> → ${s ? strip(kpById[id][6]) || "⇥" : strip(kpById[id][5])}</li>`).join("")}</ol>
+    <div class="sum">${W.sum}</div><button class="t" data-step="${i}">Step ▶</button></section>`).join("") +
+    `<section><h3>The same keys on QWERTZ</h3><div class="sum">The places are physical (KeyboardEvent.code), so a German or Swiss board presses the same keys: x² and √ sit on its <b>Y</b> cap (KeyZ),
+    xʸ on its <b>Z</b> cap (KeyY). The caps drawn on the keypad come from the user's layout (Chromium's keyboard map; else QWERTY until a key is pressed). Switch Layout above: the lists and both pictures follow.</div></section>`;
+  w.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => {
+    const i = +b.dataset.step;
+    if (walk !== WALKS[i]) { walk = WALKS[i]; step = -1; }
+    step++; if (step >= walk.steps.length) { walk = null; step = -1; }
+    document.querySelectorAll(".walk li").forEach((li) => li.classList.toggle("cur", walk === WALKS[+li.dataset.w] && +li.dataset.n === step));
+    document.querySelectorAll(".hl").forEach((x) => x.classList.remove("hl"));
+    if (walk && step >= 0) {
+      const [c, , id] = walk.steps[step];
+      document.querySelector(`.kk[data-code="${c}"]`)?.classList.add("hl");
+      document.querySelector(`.pk[data-id="${id}"]`)?.classList.add("hl");
+    }
+    renderApp();
+  }));
+}
+function press(b, sel) { document.querySelectorAll(sel).forEach((x) => x.setAttribute("aria-pressed", String(x === b))); }
+function all() { document.getElementById("map").className = `map ${theme}`; drawKb(); drawPk(); drawApp(); drawWalks(); link(); renderApp(); }
+document.querySelectorAll("[data-lay]").forEach((b) => b.addEventListener("click", () => { lay = b.dataset.lay; press(b, "[data-lay]"); all(); }));
+document.querySelectorAll("[data-theme]").forEach((b) => b.addEventListener("click", () => { theme = b.dataset.theme; press(b, "[data-theme]"); all(); }));
+document.querySelectorAll("[data-size]").forEach((b) => b.addEventListener("click", () => { size = b.dataset.size.split("x").map(Number); press(b, "[data-size]"); renderApp(); }));
+document.querySelectorAll("[data-state]").forEach((b) => b.addEventListener("click", () => { state = b.dataset.state; walk = null; step = -1; press(b, "[data-state]"); renderApp(); }));
+addEventListener("resize", renderApp);
+all();
+</script>
+</body>
+</html>

@@ -74,6 +74,35 @@ describe("checkBackup (r11 section 3.4)", () => {
     expect(migrateSettings(older.parts["settings"]).settings.look.pops).toBe(true); // a missing field: on
     expect(refused(withLook({ ...defaultLook(), pops: "no" })).part).toBe("settings");
   });
+  it("R932: a settings part whose look has Find opens full screen, or lacks it (an older file), restores; a wrong type is refused", () => {
+    const withLook = (look: Record<string, unknown>) => withPart("settings", at({ schema: SETTINGS_SCHEMA, ...migrateSettings({}).settings, look }));
+    const on = checkBackup(bytes(withLook({ ...defaultLook(), findFull: true }))) as CheckedBackup;
+    expect(on.ok).toBe(true);
+    expect(migrateSettings(on.parts["settings"]).settings.look.findFull).toBe(true);
+    const older = checkBackup(bytes(withLook({ family: "n62", brightness: "system", contrast: false, plain: false, shadow: true, pops: true }))) as CheckedBackup;
+    expect(older.ok).toBe(true);
+    expect(migrateSettings(older.parts["settings"]).settings.look.findFull).toBe(false); // a missing field: off
+    expect(refused(withLook({ ...defaultLook(), findFull: "yes" })).part).toBe("settings");
+  });
+  it("R781: a settings part whose look has Hand Left restores it; an older file without it reads Right; a wrong value is refused", () => {
+    const withLook = (look: Record<string, unknown>) => withPart("settings", at({ schema: SETTINGS_SCHEMA, ...migrateSettings({}).settings, look }));
+    const left = checkBackup(bytes(withLook({ ...defaultLook(), hand: "left" }))) as CheckedBackup;
+    expect(left.ok).toBe(true);
+    expect(migrateSettings(left.parts["settings"]).settings.look.hand).toBe("left");
+    const older = checkBackup(bytes(withLook({ family: "n62", brightness: "system", contrast: false, plain: false, shadow: true, pops: true, findFull: false }))) as CheckedBackup;
+    expect(older.ok).toBe(true);
+    expect(migrateSettings(older.parts["settings"]).settings.look.hand).toBe("right"); // a missing field: Right
+    expect(refused(withLook({ ...defaultLook(), hand: "up" })).part).toBe("settings");
+  });
+  it("R884: a settings part with Uncertainty Rounded to σ restores it; an older one without the field reads as the default", () => {
+    const { uncertainty: _u, ...older } = migrateSettings({}).settings;
+    const round = checkBackup(bytes(withPart("settings", at({ schema: SETTINGS_SCHEMA, ...migrateSettings({}).settings, uncertainty: "round" })))) as CheckedBackup;
+    expect(round.ok).toBe(true);
+    expect(migrateSettings(round.parts["settings"]).settings.uncertainty).toBe("round");
+    const old = checkBackup(bytes(withPart("settings", at({ schema: SETTINGS_SCHEMA, ...older })))) as CheckedBackup;
+    expect(old.ok).toBe(true);
+    expect(migrateSettings(old.parts["settings"]).settings.uncertainty).toBe("sigma");
+  });
   it("accepts a record stored before versions (stamp 0) and a byte order mark", () => {
     const r = checkBackup(bytes("﻿" + JSON.stringify(withPart("view", at("home", 0)))));
     expect(r.ok && r.parts["view"]).toBe("home");
@@ -94,7 +123,7 @@ describe("checkBackup (r11 section 3.4)", () => {
 
   // one bad file per refusal, in the order of r11 section 3.4
   it("1. over 4 MB, before anything is decoded", () => {
-    expect(refused(new Uint8Array(MAX_BACKUP_BYTES + 1)).message).toBe(dataText("refuse.size"));
+    expect(refused(new Uint8Array(MAX_BACKUP_BYTES + 1)).message).toBe(dataText("refuse.size", { mb: MAX_BACKUP_BYTES / 2 ** 20 }));
   });
   it("1. not UTF-8", () => {
     expect(refused(new Uint8Array([0x7b, 0xff, 0x7d])).message).toBe(dataText("refuse.utf8"));
@@ -110,7 +139,7 @@ describe("checkBackup (r11 section 3.4)", () => {
     for (const n of ["1", 0, 1.5, -1, null]) expect(refused({ ...good(), "n62-backup": n }).message, String(n)).toBe(dataText("refuse.format"));
   });
   it("2. a newer format", () => {
-    expect(refused({ ...good(), "n62-backup": 2 }).message).toBe("Made by a newer N62 (backup format 2; this one reads up to 1)");
+    expect(refused({ ...good(), "n62-backup": 2 }).message).toBe("Made by a newer n62 (backup format 2; this one reads up to 1)");
   });
   it("3. parts missing or not an object", () => {
     for (const p of [undefined, [], "x", null]) expect(refused({ ...good(), parts: p }).message).toBe(dataText("refuse.parts"));
@@ -133,7 +162,7 @@ describe("checkBackup (r11 section 3.4)", () => {
   it("4. a part newer than DATA_VERSION, with its message and name, even when another part is also broken", () => {
     const f = withPart("defs", at([], DATA_VERSION + 1));
     (f["parts"] as Record<string, unknown>)["history"] = at({ home: [row("1", "pending")] });
-    expect(refused(f)).toEqual({ ok: false, part: "defs", message: `Definitions: made by a newer N62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})` });
+    expect(refused(f)).toEqual({ ok: false, part: "defs", message: `Definitions: made by a newer n62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})` });
   });
   it("2 before 3: a newer format with an unknown part is refused for its format", () => {
     expect(refused({ ...withPart("defsStarts", at(0)), "n62-backup": 2 }).message).toContain("backup format 2");
@@ -184,7 +213,7 @@ describe("the repeated rules agree with the start's readers", () => {
     decimalMark: ["point", "comma", "dot"],
     digits: [1, 12, 30, 31, 0, -1, 12.5, "12", 1e3],
     fixDecimals: [0, 4, 12, 13, -1, 2.5, "4"],
-    uncertainty: ["sigma", "muted", "concise", 1, null], // R40
+    uncertainty: ["sigma", "muted", "round", "concise", 1, null], // R40, R884
     marks: ["muted", "colour", "reason", "color", "", 1, null], // R124
     groupSep: ["thin", "apos", "comma", "'", ",", "", 1, null], // R125
     barSlot: ["cas", "function", "solve", "nosuchapp", "home", "", 1, null], // R782
@@ -209,7 +238,7 @@ describe("the repeated rules agree with the start's readers", () => {
       null,
       "on",
     ],
-    look: [defaultLook(), defaultLook(true, true), { ...defaultLook(), shadow: false }, { shadow: "no" }, { ...defaultLook(), pops: false }, { pops: 1 }, { ...defaultLook(), family: "nope" }, {}, "dark", { plain: true }, { family: "nord", dim: 1 }, { contrast: "yes" }, { family: "nord", toString: 1 }],
+    look: [defaultLook(), defaultLook(true, true), { ...defaultLook(), shadow: false }, { shadow: "no" }, { ...defaultLook(), pops: false }, { pops: 1 }, { ...defaultLook(), findFull: true }, { findFull: "yes" }, { ...defaultLook(), family: "nope" }, {}, "dark", { plain: true }, { family: "nord", dim: 1 }, { contrast: "yes" }, { family: "nord", toString: 1 }],
   };
   // R122: a nested group (haptics, look) passes when migrateSettings keeps every field it holds; one it lacks is filled.
   const keepsAll = (read: unknown, v: unknown): boolean =>

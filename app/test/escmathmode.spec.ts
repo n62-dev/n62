@@ -3,6 +3,8 @@
 // MathLive's own keydown handler, inside the field's shadow root, took Escape first and switched the field to its LaTeX
 // mode: every key typed after it went into MathLive's blue LaTeX buffer and the line stayed empty until a second
 // Escape threw the buffer away. Key sequences on the real engine; expected values are derived (7 + 1 = 8, 4 = 4).
+// R1014: these run as a Pixel 7, so a session starts in type mode (letters as typed): a physical Escape's last step goes
+// to keys mode and wipes nothing, and the next one clears the line.
 import { expect, test, type Page } from "@playwright/test";
 import { entryValue, lastResult, open, tap } from "./helpers.ts";
 
@@ -29,8 +31,10 @@ test.describe("R582: a physical Escape leaves the field in maths", () => {
     await resultIs(page, "8", 1);
   });
 
-  test("Home, desktop: 2+3 typed, Escape clears the line, 4 typed and Enter gives 4 (the 4 was lost)", async ({ page }) => {
+  test("Home, desktop: 2+3 typed, Escape twice clears the line, 4 typed and Enter gives 4 (the 4 was lost)", async ({ page }) => {
     await page.keyboard.type("2+3");
+    expect(await entryValue(page)).toBe("2+3");
+    await page.keyboard.press("Escape");
     expect(await entryValue(page)).toBe("2+3");
     await page.keyboard.press("Escape");
     expect(await entryValue(page)).toBe("");
@@ -50,7 +54,7 @@ test.describe("R582: a physical Escape leaves the field in maths", () => {
     await resultIs(page, "8", 1);
   });
 
-  test("Function Symb: x typed, Escape clears the line, 2x typed reaches the line", async ({ page }) => {
+  test("Function Symb: x typed, Escape twice clears the line, 2x typed reaches the line", async ({ page }) => {
     await tap(page, ["@symb"]);
     await page.waitForFunction(() => window.n62.shell.app === "function" && window.n62.shell.loading === null);
     await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
@@ -58,7 +62,11 @@ test.describe("R582: a physical Escape leaves the field in maths", () => {
     await page.keyboard.type("x");
     await expect.poll(() => entryValue(page)).toBe("x");
     await page.keyboard.press("Escape");
+    expect(await entryValue(page)).toBe("x");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => entryValue(page)).toBe("");
     expect(await mode(page)).toBe("math");
+    await page.keyboard.press("Tab"); // back to type mode: x is a letter again
     await page.keyboard.type("2x");
     await expect.poll(() => entryValue(page)).toBe("2x");
   });

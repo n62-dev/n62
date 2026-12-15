@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An entry's LaTeX as plain text (R134): what a shared session and the why line write for people. Its own module so the
 // why line (in the tidy chunk) does not pull the copy code of text.ts with it.
+import { noGapsOf } from "../entry/macros.ts";
+import { drawLatex } from "../input/products.ts";
 import type { TextOptions } from "./text.ts";
 
 /** A fraction part or exponent: bare when it is one token (a bound may still be one command, `\pi`), else in brackets. */
@@ -19,6 +21,8 @@ const fracPart = (s: string): string => {
 /** The braces of a list and of a piecewise (R306) while the groups are read: kept apart from LaTeX's `{…}`. */
 const OPEN = "\uE000";
 const CLOSE = "\uE001";
+/** R354: the place of a product of names (input/products.ts) while the text is built; "·" at the end. */
+const PRODUCT = "\uE002";
 
 /** The LaTeX commands an entry may hold that are one character or word in plain text: the Greek letters (the Symbols
  *  palette's and the constants' and units' symbols) and its other cells (spec/keyboard.yaml `symbols:`, text.test.ts
@@ -183,12 +187,23 @@ function derivatives(s: string): string {
   return out;
 }
 
+/** `s` with each `\ansv{…}` (R836) written by `f`: its value in, text out. */
+export const mapAnsv = (s: string, f: (shown: string) => string): string =>
+  macroCalls(s, "ansv", 1).reduceRight((o, c) => o.slice(0, c.start) + f(c.args[0] ?? "") + o.slice(c.end), s);
+
+/** R836: a history row's frozen Ans (`\ansv{shown}`) as the value the row showed: its group gaps dropped (`0.333 333` is one number
+ *  in text), and a value that is not a plain unsigned number in brackets, so `^2` after it reads as the row computed it. */
+const ansValueText = (shown: string, decimalComma?: boolean): string => {
+  const v = noGapsOf(shown, decimalComma);
+  return /^\d[\d.]*$/.test(v) ? v : `(${v})`;
+};
+
 /** An entry as plain text for a shared session: the LaTeX as typed (the parser's output is for the engine, not for people).
  *  Wrappers and chips first (a chip's symbol is LaTeX too), then the commands, then `\mathrm`, so `\to\mathrm{m}` is
  *  read as `\to` and `m`, never `\tom`. */
 export function entryText(latex: string, o: TextOptions = {}): string {
   const sep = o.decimalComma === true ? ";" : ","; // the decimal comma setting: `;` between elements, as Copy writes a list (R100)
-  let s = evaluateAt(latex.replace(/\\char"5E\s?/g, "^")); // the one-line caret
+  let s = evaluateAt(mapAnsv(drawLatex(latex, PRODUCT), (v) => ansValueText(v, o.decimalComma === true)).replace(/\\char"5E\s?/g, "^")); // the one-line caret; R836: Ans as the value it had
   s = s.replace(/\\(?:left|right)(?![A-Za-z])/g, "");
   s = environments(s, sep).replace(/\\\{/g, OPEN).replace(/\\\}/g, CLOSE); // a list's braces, R306
   s = s.replace(/(\d)\\tfrac(?![A-Za-z])/g, "$1 \\tfrac"); // the mixed number: `2\tfrac12` is "2 1/2", not "21/2"
@@ -197,8 +212,10 @@ export function entryText(latex: string, o: TextOptions = {}): string {
   s = unwrap(unwrap(unwrap(unwrap(s, "const", 2, 1), "res", 2, 1), "unit", 2, 1), "pfx", 2, 1);
   s = s.replace(/\\([_&%])/g, "$1").replace(/\\([A-Za-z]+)/g, (m, name: string) => COMMANDS[name] ?? m);
   // \mathrm after the commands (so `\to\mathrm{m}` is not `\tom`); a symbol like `deg^{2}` holds braces
-  s = unwrap(unwrap(unwrap(s, "mathrm", 1, 0), "operatorname", 1, 0), "text", 1, 0);
+  // R354: a name entered as one (`\operatorname{\Delta T}`) is one word, its space dropped
+  s = unwrap(unwrap(unwrap(s, "mathrm", 1, 0), "operatorname", 1, 0, (b) => b.replace(/\s+/g, "")), "text", 1, 0);
   s = s.replace(/\\(?:t|d)?frac(?!\{)(\w)(\w)/g, "\\frac{$1}{$2}"); // MathLive writes \frac13 for 1/3
+  s = s.replace(/\\sqrt\s*(\\(?!(?:t|d)?frac|sqrt|left|right|begin)[A-Za-z]+|\w|[^\x00-\x7F])/g, "\\sqrt{$1}"); // and \sqrt2, \sqrt\imaginaryI for √2, √i (R584): one token (a command too) is the group
   // the groups with no brace inside, innermost first: repeated, so `\frac{\mathrm{M}m^{2}}{s}` gets its exponent first
   for (let n = 0; n < 6; n++) {
     const was = s;
@@ -218,6 +235,7 @@ export function entryText(latex: string, o: TextOptions = {}): string {
     .replace(/\\blacktriangleright/g, "▶")
     .replace(/\\pm(?![A-Za-z])/g, "±")
     .replace(/\\[,;:! ]/g, " ")
+    .replace(/\s*\uE002\s*/g, "·") // PRODUCT
     .replace(/\\ans(?![A-Za-z])/g, "Ans")
     .replace(/[{}]/g, "")
     .replace(/\s+/g, " ")
@@ -229,9 +247,9 @@ export function entryText(latex: string, o: TextOptions = {}): string {
 /** G232: LaTeX for a `.tex` file: N62's own and KaTeX's macros are not LaTeX. `\class` and `\htmlStyle` (the unit label, PFX,
  *  the muted digits, a rare pair) keep only their body; each chip keeps the symbol it draws (its second argument; a
  *  constant's upright, as the field draws it); `\ans` is `\mathrm{Ans}`, and `\exponentialE`, `\imaginaryI`, `\emark` and
- *  `\blacktriangleright` are their plain forms. */
+ *  `\blacktriangleright` are their plain forms; a product of names takes its `\cdot` (R354). */
 export function exportLatex(latex: string): string {
-  let s = unwrap(unwrap(latex, "class", 2, 1), "htmlStyle", 2, 1);
+  let s = unwrap(unwrap(mapAnsv(drawLatex(latex, "\\cdot "), (v) => (/^\d[\d.\\,;:! ]*$/.test(v) ? v : `\\left(${v}\\right)`)), "class", 2, 1), "htmlStyle", 2, 1); // R836: a frozen Ans as its value
   s = unwrap(unwrap(unwrap(s, "res", 2, 1), "unit", 2, 1), "pfx", 2, 1);
   return unwrap(s, "const", 2, 1, (b) => `\\mathrm{${b}}`)
     .replace(/\\ans(?![A-Za-z])/g, "\\mathrm{Ans}")

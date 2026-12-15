@@ -7,7 +7,7 @@ import { EngineHost, type GiacApi } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { defaultCasSettings } from "./types.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
-import { mayCombineLists, mayPowerMatrix, NO_BODIES, nonSquarePower, type Bodies } from "./nonsquare.ts";
+import { divisionRefusal, mayCombineLists, mayPowerMatrix, NO_BODIES, nonSquarePower, type Bodies } from "./nonsquare.ts";
 
 describe("mayPowerMatrix", () => {
   it("needs an operator and a list or a name", () => {
@@ -17,6 +17,25 @@ describe("mayPowerMatrix", () => {
     expect(mayPowerMatrix("1/3+2^64")).toBe(false);
     expect(mayPowerMatrix("sin(pi/6)")).toBe(false);
     expect(mayPowerMatrix("[1,2]+[3,4]")).toBe(false);
+  });
+});
+
+describe("divisionRefusal", () => {
+  // shapeCodes: n+1 a flat vector of n, LIST+n+1 a flat list, -(r*100000+c) an r by c matrix, -1 no matrix, 0 no list
+  const m22 = -200002;
+  it("G555: a list or matrix over a matrix, and operands of different size", () => {
+    expect(divisionRefusal([m22, m22])).toBe("matrixOverMatrix");
+    expect(divisionRefusal([-100003, m22])).toBe("matrixOverMatrix");
+    expect(divisionRefusal([3, m22])).toBe("matrixOverMatrix");
+    expect(divisionRefusal([1000000003, m22])).toBe("matrixOverMatrix");
+    expect(divisionRefusal([4, m22])).toBe("lengthsDiffer");
+    expect(divisionRefusal([m22, 4])).toBe("lengthsDiffer");
+    expect(divisionRefusal([m22, 3])).toBe("lengthsDiffer");
+    expect(divisionRefusal([3, 4])).toBe("lengthsDiffer");
+    expect(divisionRefusal([-1, m22])).toBe("lengthsDiffer");
+    expect(divisionRefusal([3, 3])).toBeNull();
+    expect(divisionRefusal([0, m22])).toBeNull();
+    expect(divisionRefusal([m22, 0])).toBeNull();
   });
 });
 
@@ -471,6 +490,25 @@ describe.skipIf(!giacAvailable())("G225f1 operands of different shape", () => {
     expect(home("sb([1,2],[3,4])")).toMatchObject({ ok: true, display: "11" });
     home("sk(p):=p+[1,2,3]");
     expect(home("sk(su)")).toMatchObject(differ);
+  });
+
+  // G555 (F306): Giac's `/` of two lists is element by element; a list or matrix over a matrix is refused, operands of
+  // different size get the shapes refusal. Kept: [1,2]/[3,4] = [1/3,1/2] and 2/[[1,2],[3,4]] = [[-4,2],[3,-1]] by hand.
+  it("G555 refuses a body's division of a matrix by a matrix and of different sizes, and stores nothing", () => {
+    const over = { ok: false, error: "matrixOverMatrix" };
+    home("dva:=[[1,2],[3,4]]");
+    home("dvb:=[[2,0],[0,4]]");
+    expect(home("dva/dvb")).toMatchObject(over);
+    expect(home("dvr:=dva/dvb")).toMatchObject(over);
+    expect(home("dvr")).toMatchObject({ ok: true, display: "dvr" });
+    expect(cas("dvs:=dva/dvb")).toMatchObject(over);
+    expect(cas("dvs")).toMatchObject({ ok: true, text: "dvs" });
+    home("dv(p,q):=p/q");
+    expect(home("dv(dva,dvb)")).toMatchObject(over);
+    expect(cas("dv(dva,dvb)")).toMatchObject(over);
+    expect(home("dv([1,2],[3,4,5])")).toMatchObject(differ);
+    expect(home("dv([1,2],[3,4])")).toMatchObject({ ok: true, display: "[0.333333333333,0.5]" });
+    expect(home("dv(2,dva)")).toMatchObject({ ok: true, display: "[[-4,2],[3,-1]]" });
   });
 
   it("an operand that cannot be evaluated again is ⚠, in Home and CAS", () => {

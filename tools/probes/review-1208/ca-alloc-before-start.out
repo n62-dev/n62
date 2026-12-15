@@ -1,0 +1,2 @@
+before start(): {"pair":{"display":"ΔT","engine":"DeltaT_"},"fresh":true}
+after start():  {"pair":{"display":"ΔT","engine":"DeltaT"},"fresh":false}

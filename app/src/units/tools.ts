@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R92: the units menu's Tools (spec/units-menu.yaml `tools`, docs/04 4.3). The G2's six unit tools are places of the
+// R92: the units menu's Tools (spec/units-menu.yaml `tools`, docs/04 4.3). The G2's unit tools are places of the
 // unit view, so each row runs that place's own action: the end slot (CONVERT and UFACTOR, one place, one row), the SI
-// form (MKSA: the row's SI chip), the alternatives (USIMPLIFY: the row), the unit alone (UPART: a tap on the result's
-// unit, not built yet) and the number into Home (UVAL: the result as Home's chip, the way back); R353 adds ours, Store in
+// form (MKSA: the row's SI chip), the alternatives (USIMPLIFY: the row) and the number into Home (UVAL: the result as
+// Home's chip, the way back); UPART (the unit alone) is not offered (owner, 2026-11-16, R507); R353 adds ours, Store in
 // a name (Store ▶ on the result: its chip into "Store in"). No new key, no new command. A row whose place has nothing to
 // act on is drawn disabled with its reason. Loaded with the unit view.
 import { unitText } from "../i18n/enUnits.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { Shown } from "./result.ts";
 
-export type ToolId = "end" | "si" | "alts" | "unit" | "number" | "store";
+export type ToolId = "end" | "si" | "alts" | "number" | "store";
 
 export interface UnitTool {
   readonly id: ToolId;
@@ -39,8 +39,13 @@ export function unitTools(shown: Shown, act: ToolActs): UnitTool[] {
   const need = unitText("units.tool.needsResult");
   const off = (id: ToolId, reason: string): UnitTool => ({ id, reason });
   const end: UnitTool = { id: "end", run: () => act.end() };
-  const unit = off("unit", unitText("units.tool.notBuilt"));
-  if (shown.kind !== "result") return [end, off("si", need), off("alts", need), unit, off("number", need), off("store", need)];
+  if (shown.kind === "formula") {
+    // R347: a formula has no number for Home or a name; its row of other units is there (SI without a prefix)
+    const num = unitText("units.tool.needsNumber");
+    const si = shown.alts.find((a) => a.kind === "si");
+    return [end, si ? { id: "si", run: () => act.alt(si) } : off("si", unitText("units.tool.isSI")), { id: "alts", run: () => act.alts() }, off("number", num), off("store", num)];
+  }
+  if (shown.kind !== "result") return [end, off("si", need), off("alts", need), off("number", need), off("store", need)];
   const pure = shown.dimension === "";
   const noUnit = unitText("units.tool.needsUnit");
   const si = shown.alts.find((a) => a.kind === "si");
@@ -48,7 +53,6 @@ export function unitTools(shown: Shown, act: ToolActs): UnitTool[] {
     end,
     pure ? off("si", noUnit) : si ? { id: "si", run: () => act.alt(si) } : off("si", unitText("units.tool.isSI")),
     pure ? off("alts", noUnit) : { id: "alts", run: () => act.alts() },
-    unit,
     { id: "number", run: () => act.home() },
     store(act),
   ];

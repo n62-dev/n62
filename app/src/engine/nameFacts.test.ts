@@ -47,6 +47,18 @@ describe.skipIf(!giacAvailable())("a stored name keeps its σ and unit (G371)", 
     expect(mark(r)).toBe("≈");
   });
 
+  it("R551: W·2 records its one term, keyed by W (the sheet names it from the run, not from what W holds later)", () => {
+    const row = home(ROW, { G });
+    home("W:=pasr_1", undefined, { "1": chipOf({ status: "done", ...homeItem(row, true) })! });
+    const r = home("W*2");
+    expect(r.uncTerms?.map((t) => t.key)).toEqual(["pasn_W"]);
+    expect(r.uncTerms?.[0]?.uy).toBe(r.facts.uncSigma);
+    expect(Number(r.uncTerms?.[0]?.t)).toBeCloseTo(Number(r.facts.uncSigma) ** 2, 12);
+    // an input of two σ sources keeps G274's terms as before; one with no σ input records none
+    expect(home("W*pasc_G", { G }).uncTerms?.map((t) => t.key).sort()).toEqual(["G", "pasn_W"]);
+    expect(home("3*2").uncTerms).toBeUndefined();
+  });
+
   it("the row stored by name (G·…▶V) keeps σ too, and a chain step from it (V·2 ▶ M) carries σ on", () => {
     home(`V:=${ROW}`, { G });
     expect(sigma8(entry("V")?.facts?.uncSigma)).toBe("0.015448769");

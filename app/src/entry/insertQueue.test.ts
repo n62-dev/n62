@@ -36,8 +36,16 @@ vi.mock("./field.ts", () => ({
     add(): void {}
   },
   // R746: the line as it is when the insert lands
-  putText: (c: { field: FakeField; chip(s: string, k: { value: string; exact: boolean }): string }, shown: string, term: boolean | { value: string; exact: boolean }) =>
-    c.field.insert(!term ? shown : term !== true && !shown.includes("\\frac") ? c.chip(shown, term) : `${/\d$/.test(c.field.value) ? "\\times" : ""}${shown}`),
+  putText: (c: { field: FakeField; chip(s: string, k: { value: string; exact: boolean }): string }, shown: string, term: boolean | "pick" | { value: string; exact: boolean }) =>
+    c.field.insert(
+      !term
+        ? shown
+        : term === "pick" // R937: a pick beside a number gets its ×
+          ? `${/\d$/.test(c.field.value) ? "\\times" : ""}${shown}`
+          : term !== true && !shown.includes("\\frac")
+            ? c.chip(shown, term)
+            : `${/\d$/.test(c.field.value) ? "\\times" : ""}${shown}`,
+    ),
 }));
 vi.mock("./hwkeys.ts", () => ({ hardwareKey: () => false }));
 vi.mock("./namemarks.ts", () => ({ NameMarks: class { setNames(): void {} } }));
@@ -111,7 +119,7 @@ describe("an insert before the field keeps its place among the keys (R298)", () 
     entry.insertResult("5", chip);
     entry.insertConst("c", "c", { value: "299792458", exact: true });
     press("d4");
-    expect(await up()).toBe(`23${resChip(1, "5")}${constChip("c", "c")}4`);
+    expect(await up()).toBe(`23\\times${resChip(1, "5")}${constChip("c", "c")}4`); // (R937: the chip beside the 3 gets its ×)
   });
   test("2, then an exact result as its maths (R746): the × is read from the line the insert lands on", async () => {
     const { entry, press, up } = ctx();
@@ -127,7 +135,7 @@ describe("an insert before the field keeps its place among the keys (R298)", () 
     entry.insertResult("5", chip, true);
     press("d3");
     entry.insertResult("\\frac{1}{2}", chip);
-    expect(await up()).toBe(`2\\times\\frac{5}{6}${resChip(2, "5")}3${resChip(1, "\\frac{1}{2}")}`); // (a deferred chip takes its number on the field)
+    expect(await up()).toBe(`2\\times\\frac{5}{6}${resChip(2, "5")}3\\times${resChip(1, "\\frac{1}{2}")}`); // (a deferred chip takes its number on the field; R937: and its × beside the 3)
   });
   test("5, Store ▶, the store sheet's A: 5▶A", async () => {
     const { entry, press, up } = ctx();
@@ -189,7 +197,7 @@ describe("controls", () => {
     entry.insert("3");
     entry.insertResult("5", chip);
     press("sub", "d1");
-    expect(entry.value).toBe(`23${resChip(1, "5")}-1`);
+    expect(entry.value).toBe(`23\\times${resChip(1, "5")}-1`); // (R937)
   });
   test("R832: a recalled input put at the caret takes its chips in, renumbered when its key holds another value", async () => {
     const { entry, up } = ctx();

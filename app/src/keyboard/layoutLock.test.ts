@@ -31,28 +31,30 @@ import type { FindItem } from "../find/types.ts";
 import { Session, type HistoryItem } from "../state/session.svelte.ts";
 import { fakeKv } from "../state/fakeKv.ts";
 import { baseItems } from "../views/baseSheet.ts";
-import { BAR_ITEMS, FOLDED_BAR_ITEMS } from "../views/barItems.ts";
+import { BAR_ITEMS, FOLDED_APP_BAR_ITEMS, FOLDED_BAR_ITEMS } from "../views/barItems.ts";
 import { matrixRows, MATRIX_ROWS } from "../views/matrixSheet.ts";
+import { listRows, LIST_ROWS } from "../views/listSheet.ts";
 import { modeItems, settingsSections } from "../views/modeSheet.ts";
 import { loadKeyboard, keyboard } from "./keyboard.ts";
 import { UserKeys } from "./userKeys.svelte.ts";
-import { applyMoves, compareLayout, compareToRelease, layerPins, LIST_BUILDERS, listSlots, modifierPins, paletteSlots, parseLock, releaseLock, UNPINNED_LISTS, type Lock, type Pins } from "./layoutLock.ts";
+import { desktop, readDesktop } from "./desktopKeys.ts";
+import { applyMoves, compareLayout, compareToRelease, decisionsText, layerPins, LIST_BUILDERS, listSlots, modifierPins, paletteSlots, parseLock, placePins, releaseLock, UNPINNED_LISTS, type Lock, type Pins } from "./layoutLock.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const LOCK = "spec/layout-lock.yaml";
 const read = (p: string): string => readFileSync(join(root, p), "utf8");
 const specDoc = (): { keys: Record<string, unknown>[] } => parse(read("spec/keyboard.yaml")) as { keys: Record<string, unknown>[] };
-const decisions = read("docs/decisions.md");
+const decisions = decisionsText(root);
 const ids = (rows: readonly { id: string }[]): Record<string, string> => listSlots(rows.map((r) => r.id));
 
 /** The Find items by id as the shipped app has them: the generated index, so a row whose Find item is missing there
- *  renumbers the matrix sheet and fails the lock. Without the index (FIND_INDEX not required) the sheet's own ids stand in. */
+ *  renumbers the matrix or the list sheet and fails the lock. Without the index (FIND_INDEX not required) the sheet's own ids stand in. */
 function findItems(): ReadonlyMap<string, FindItem> {
   const file = join(root, "app/src/find/_gen/find-index.json");
   if (!existsSync(file)) {
     if (process.env["FIND_INDEX"] === "required") throw new Error("layout lock: FIND_INDEX=required but the generated Find index is missing (npm run index)");
-    console.info("layout lock: no generated Find index, the matrix rows are stubs");
-    return new Map(MATRIX_ROWS.map(({ id }) => [id, { id } as unknown as FindItem]));
+    console.info("layout lock: no generated Find index, the matrix and list rows are stubs");
+    return new Map([...MATRIX_ROWS, ...LIST_ROWS].map(({ id }) => [id, { id } as unknown as FindItem]));
   }
   return makeIndex(JSON.parse(readFileSync(file, "utf8")) as IndexItem[]).byId;
 }
@@ -85,7 +87,10 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
   const env = { userKeys: new UserKeys(fakeKv()), data: () => {} };
   const clip = new ClipActions({ items: [] } as unknown as Session, { showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
   const menu = clip.menu();
-  const copy = clip.copyItem({ status: "done" } as HistoryItem); // R830: Copy › is the picked row's button
+  const copy = clip.copyItem({ status: "done" } as HistoryItem); // R830: Copy › is the picked row's Copy (R940: no button; Copy as › is ☰ 5)
+  // R1008: ☰ on a picked Units row: Home's rows, then The number into Home
+  const unitRow = { id: 1, status: "done" } as HistoryItem;
+  const unitsClip = new ClipActions({ items: [unitRow], view: "units" } as unknown as Session, { showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} });
   const shell = new AppShell({} as Calc, fakeKv(), { value: "", set() {}, clear() {} }, () => session.settings);
   shell.toggleApps();
   await shell.sheetPending;
@@ -106,11 +111,13 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
     chars: paletteSlots(kb.chars),
     "home-menu": ids(menu),
     "home-copy": ids(copy.submenu?.items ?? []),
+    "units-row-menu": ids(unitsClip.menu(unitRow)),
     mode: ids(modeItems(session, env)),
     settings: ids(settingsSections(session, env)),
     apps: ids(shell.sheet?.level.items ?? []),
     base: ids(baseItems(session, item)),
     matrix: ids(matrixRows(find, (it): MenuItem => ({ id: it.id, label: it.id }), [], () => ({ title: "", items: [] }))),
+    lists: ids(listRows(find, (it): MenuItem => ({ id: it.id, label: it.id }), [], () => {})),
     "function-symb": ids(fn.menu("symb")),
     "function-plot": ids(fn.menu("plot")),
     "function-num": ids(fn.menu("num")),
@@ -124,7 +131,9 @@ async function built(kb = keyboard, find: ReadonlyMap<string, FindItem> = findIt
     "units-view": ids(unitViewMenu(makeIndex([]), unitTools({ kind: "none" }, { end() {}, alt() {}, alts() {}, home() {}, store() {}, storeRefused: () => undefined }), () => {})),
     bar: listSlots(BAR_ITEMS),
     "folded-bar": listSlots(FOLDED_BAR_ITEMS),
+    "folded-bar-app": listSlots(FOLDED_APP_BAR_ITEMS),
     modifiers: modifierPins(() => new Session(new FakeCalc(), fakeKv())),
+    places: placePins(desktop.places),
   };
 }
 
@@ -183,7 +192,7 @@ describe("every numbered list is in the lock (R299)", () => {
       .filter((f) => /\.(ts|svelte)$/.test(f) && !/\.test\.ts$/.test(f) && !f.includes("_gen"))
       .filter((f) => /\bshowMenu\(|^\s*menu\(view: ViewId\)/m.test(readFileSync(join(src, f), "utf8")))
       .sort();
-  const KEYPAD = new Set(["layers", "tmpl", "relations", "symbols", "chars", "modifiers"]);
+  const KEYPAD = new Set(["layers", "tmpl", "relations", "symbols", "chars", "modifiers", "places"]);
   it("every file that opens a numbered list is in the registry, or is listed with why its rows have no fixed digit", () => {
     const known = new Set([...Object.values(LIST_BUILDERS).flat(), ...Object.keys(UNPINNED_LISTS)]);
     expect(openers().filter((f) => !known.has(f))).toEqual([]);
@@ -218,6 +227,7 @@ describe("every numbered list is in the lock (R299)", () => {
     expect(Object.values(actual["stat-linreg"] ?? {})).toEqual(["stat.slope", "stat.intercept", "stat.r2"]);
     expect(Object.values(actual["stat-stats1"] ?? {})).toHaveLength(6);
     expect(Object.values(actual["matrix"] ?? {}).at(-1)).toBe("matrix:new");
+    expect(Object.values(actual["lists"] ?? {})).toEqual(["fn:stats1", "fn:linreg", "fn:mean", "fn:median", "fn:stddevp", "fn:stddev", "fn:sem"]); // R330
   });
   it("a matrix row whose Find item is missing from the index renumbers the sheet and fails the lock", async () => {
     const byId = new Map(findItems());
@@ -240,20 +250,20 @@ describe("a pinned key layer cannot change unnoticed (altered copies of the spec
   it("a layer copied into a reserved cell names that cell", () => {
     const p = problems(
       spec((k) => {
-        key(k, "fmt")["shift"] = key(k, "select")["shift"];
-        (key(k, "fmt")["label"] as Record<string, string>)["shift"] = "$key.copy";
+        key(k, "frac")["shift"] = key(k, "select")["shift"];
+        (key(k, "frac")["label"] as Record<string, string>)["shift"] = "$key.copy";
       }),
     );
-    expect(p).toEqual(['layers/fmt.shift: reserved in the lock but live ("special copy"): record the fill in the lock']); // (R322: Shift + Fmt is reserved)
+    expect(p).toEqual(['layers/frac.shift: reserved in the lock but live ("special copy"): record the fill in the lock']); // (Shift + a b/c is reserved; R871 filled Shift + Fmt)
   });
   it("a reserved cell turned live is not in the lock yet", () => {
     const p = problems(
       spec((k) => {
-        key(k, "d7")["shift"] = { special: "memory" };
-        (key(k, "d7")["label"] as Record<string, string>)["shift"] = "$key.memory";
+        key(k, "frac")["shift"] = { special: "memory" };
+        (key(k, "frac")["label"] as Record<string, string>)["shift"] = "$key.memory";
       }),
     );
-    expect(p).toEqual(['layers/d7.shift: reserved in the lock but live ("special memory"): record the fill in the lock']);
+    expect(p).toEqual(['layers/frac.shift: reserved in the lock but live ("special memory"): record the fill in the lock']); // (R330 filled Shift + 7)
   });
   it("a layer that was dead and is live has no line in the lock", () => {
     const p = problems(
@@ -279,6 +289,33 @@ describe("a pinned key layer cannot change unnoticed (altered copies of the spec
   });
 });
 
+describe("the desktop keys' places are in the lock (R1013)", () => {
+  type Desktop = { keys: Record<string, Record<string, unknown>>; actionPlaces: Record<string, string>; numpad: Record<string, string> };
+  const places = (edit: (d: Desktop) => void): Pins => {
+    const d = structuredClone((parse(read("spec/keyboard.yaml")) as { desktop: Desktop }).desktop);
+    edit(d);
+    return { ...actual, places: placePins(readDesktop(d).places) };
+  };
+  it("pins every key's place, the digits, the bar's actions and the numpad", () => {
+    expect(lock.pins["places"]?.["sin"]).toBe("KeyA");
+    expect(lock.pins["places"]?.["comma"]).toBe("KeyV also Comma");
+    expect(lock.pins["places"]?.["d7"]).toBe("digit 7");
+    expect(lock.pins["places"]?.["help"]).toBe("by Alt+Shift+M F1");
+    expect(lock.pins["places"]?.["action.units"]).toBe("F5");
+    expect([lock.pins["places"]?.["shift.down"], lock.pins["places"]?.["shift.up"]]).toEqual(["undo", "redo"]); // R1031
+    expect(lock.pins["places"]?.["numpad.NumpadAdd"]).toBe("add");
+    expect(Object.keys(lock.pins["places"] ?? {}).length).toBeGreaterThan(keyboard.keys.length);
+  });
+  it("a changed place names its key", () => {
+    expect(problems(places((d) => (d.keys["sin"]!["place"] = "CapsLock")))).toEqual(['places/sin: pinned "KeyA", now "CapsLock"']);
+    expect(problems(places((d) => (d.actionPlaces["units"] = "F6")))).toEqual(['places/action.units: pinned "F5", now "F6"']);
+    expect(problems(places((d) => (d.numpad["NumpadAdd"] = "sub")))).toEqual(['places/numpad.NumpadAdd: pinned "add", now "sub"']);
+  });
+  it("a place taken away names its key", () => {
+    expect(problems(places((d) => delete d.keys["sin"]!["place"]))).toEqual(['places/sin: pinned "KeyA" is gone']);
+  });
+});
+
 describe("a numbered list cannot change unnoticed (altered copies of the lists)", () => {
   const rows = (section: string): string[] => Object.values(actual[section] ?? {});
   it("a row gone names its slot, and the rows after it shift into the gap", () => {
@@ -288,7 +325,7 @@ describe("a numbered list cannot change unnoticed (altered copies of the lists)"
   });
   it("a row inserted before a pinned row moves it", () => {
     const p = problems(with_("settings", () => listSlots(["extra", ...rows("settings")])));
-    expect(p[0]).toBe('settings/1: pinned "appearance", now "extra" ("appearance" is at 2)');
+    expect(p[0]).toBe('settings/1: pinned "mode", now "extra" ("mode" is at 2)'); // (R927: Mode is Settings' row 1)
   });
   it("two rows swapped", () => {
     const r = rows("mode");
@@ -398,8 +435,32 @@ describe("a move is a line the owner's decision backs", () => {
     expect(check("Fixture")).toEqual(refused("Fixture"));
     expect(check("heading")).toEqual(refused("heading"));
   });
-  it("the real lock's moves (if any) name entries of the real decisions.md", () => {
+  it("the real lock's moves (if any) name entries of the real decisions.md or its archive", () => {
     expect(problems().filter((p) => p.startsWith("move "))).toEqual([]);
+  });
+  it("an entry moved to the archive still backs a move (pass 249 archived Settings over Mode)", () => {
+    const archive = read("docs/archive/decisions-2026-10.md");
+    const m = lock.moves.find((x) => x.decision === "Settings over Mode");
+    expect(archive).toContain("**Settings over Mode (owner, R927):**");
+    if (m === undefined) throw new Error("the lock has no move of Settings over Mode");
+    expect(applyMoves({ pins: lock.pins, moves: [m] }, archive).problems).toEqual([]);
+    expect(applyMoves({ pins: lock.pins, moves: [m] }, decisionsText(root)).problems).toEqual([]);
+  });
+  it("decisionsText reads docs/decisions.md and each docs/archive/decisions-*.md, nothing else of the archive", () => {
+    const d = mkdtempSync(join(tmpdir(), "decisions-"));
+    try {
+      mkdirSync(join(d, "docs/archive"), { recursive: true });
+      writeFileSync(join(d, "docs/decisions.md"), "**Kept (owner):** now\n");
+      writeFileSync(join(d, "docs/archive/decisions-2026-10.md"), "**Moved (owner):** then\n");
+      writeFileSync(join(d, "docs/archive/brief-2026-10.md"), "**Elsewhere (owner):** not a decision\n");
+      const text = decisionsText(d);
+      const move = (decision: string): Lock => ({ pins: { layers: { "undo.primary": "a" } }, moves: [{ entry: "layers/undo.primary", from: "a", to: "b", version: "v0.2", decision }] });
+      expect(applyMoves(move("Kept"), text).problems).toEqual([]);
+      expect(applyMoves(move("Moved"), text).problems).toEqual([]);
+      expect(applyMoves(move("Elsewhere"), text).problems).toEqual(['move layers/undo.primary: decisions.md has no entry titled "Elsewhere"']);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
   it("R863: Settings and Help swapped at row 0, col 4 are two moves; the pinned lines stay, and without the moves the lock fails", () => {
     expect(lock.pins["layers"]?.["help.primary"]).toBe("special help");
@@ -414,6 +475,14 @@ describe("a move is a line the owner's decision backs", () => {
       'layers/help.shift: pinned "special settings", now "special help"',
     ]);
   });
+  it("R977: the chip's number is pinned after its word, open and folded; without its moves the lock fails", () => {
+    const pinned = applyMoves(lock, decisions).pins;
+    expect(Object.values(pinned["bar"] ?? {})).toEqual(["fold", "apps", "home", "slot", "mode", "digits", "angle", "menu"]);
+    expect(Object.values(pinned["folded-bar"] ?? {})).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu", "reserved"]);
+    const r977 = lock.moves.filter((m) => /^(folded-)?bar\//.test(m.entry) && m.decision === "Owner answers 2026-12-07");
+    expect(r977.map((m) => m.entry)).toEqual(["bar/6", "bar/7", "folded-bar/5", "folded-bar/6", "folded-bar/7"]);
+    expect(problems(actual, { ...lock, moves: lock.moves.filter((m) => !r977.includes(m)) })).toContain('bar/6: pinned "angle", now "digits" ("angle" is at 7)');
+  });
   it("needs a version and an existing line", () => {
     expect(compareLayout(edited(), { ...settled(), moves: [{ ...move, version: "soon" }] }, fixture)[0]).toContain('version "soon" is no version');
     expect(compareLayout(actual, { ...settled(), moves: [{ ...move, entry: "layers/nokey.shift" }] }, fixture)[0]).toBe("move layers/nokey.shift: no such line in the lock");
@@ -427,7 +496,7 @@ describe("the last release's lock (altered copies of the lock)", () => {
   it("passes when the lock only grew", () => {
     const grown = pinned("base", "5", "bin16");
     expect(compareToRelease("v0.1.0", lock, grown)).toEqual([]);
-    const filled = pinned("layers", "d7.shift", "special memory");
+    const filled = pinned("layers", "frac.shift", "special memory");
     expect(compareToRelease("v0.1.0", lock, filled)).toEqual([]);
   });
   it("fails for a live line edited in place, whatever the layout shows", () => {

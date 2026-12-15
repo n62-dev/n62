@@ -1,0 +1,11 @@
+"poisson_icdf(1000,0.5)" => {"ok":true,"path":"exact","display":"1000","approximate":false,"exact":"1000"}
+   value re 0.1e4  20.5 ms
+"poisson_icdf(20000,0.5)" => {"ok":true,"path":"exact","display":"20000","approximate":false,"exact":"20000"}
+   value re 0.2e5  7.3 ms
+"poisson_icdf(90000,0.5)" => {"ok":true,"path":"exact","display":"90000","approximate":false,"exact":"90000"}
+   value re 0.9e5  30.0 ms
+"binomial_icdf(100000,0.9,0.5)" => {"ok":true,"path":"exact","display":"90000","approximate":false,"exact":"90000"}
+   value re 0.9e5  81.1 ms
+"binomial_icdf(250000,0.4,0.5)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: binomial_icdf: more than 100000 steps Error: Bad Argument Value","approximate":true,"error":"engine"}
+"poisson_icdf(150000,10^-6)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: poisson_icdf: more than 100000 steps Error: Bad Argument Value","approximate":true,"error":"engine"}
+# exit 0 22:37:26

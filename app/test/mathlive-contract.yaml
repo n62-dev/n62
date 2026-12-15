@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# R518: what the entry line assumes about MathLive, as data (read by mathlive-contract.spec.ts). Every row names the file
+# that relies on it (`by`, a table's default, or a row's own fourth element). Values read on MathLive 0.111.1 (Chromium,
+# the Pixel 7 profile) on 2026-12-04; a row that moves on an upgrade names the code to look at, not only a red grid case.
+# ML_CONTRACT=<copy of this file> runs the spec on a copy (the red-first check: edit one row, the spec names its file).
+
+# How MathLive numbers a line (boxes.ts:9-12): offset o is the cursor position after atom o; an atom's parts come before
+# it, one level deeper, each branch from an empty sentinel. Each row: [offset, depth, latex at that offset, by?].
+lines:
+  - name: a bracket pair after a name
+    latex: '5\sin\left(23\right)'
+    by: "app/src/entry/boxes.ts (the header's own example; nodeAt, isPair, pairAfter)"
+    rows:
+      - [0, 0, ""]
+      - [1, 0, "5"]
+      - [2, 0, '\sin', "app/src/entry/delete.ts (nameGap) and stops.ts (a name before its pair)"]
+      - [3, 1, ""]
+      - [4, 1, "2"]
+      - [5, 1, "3"]
+      - [6, 0, '\left(23\right)']
+  - name: a fraction
+    latex: '5\frac{2}{3}'
+    by: "app/src/entry/boxes.ts (boxTemplate: the sentinels of numerator and denominator)"
+    rows:
+      - [0, 0, ""]
+      - [1, 0, "5"]
+      - [2, 1, ""]
+      - [3, 1, "2"]
+      - [4, 1, "", "app/src/entry/boxes.ts (endsBox; r6 section 7: a part's last atom is followed by the next part's sentinel)"]
+      - [5, 1, "3"]
+      - [6, 0, '\frac{2}{3}']
+  - name: a power
+    latex: '5^{23}'
+    by: "app/src/entry/boxes.ts (the power node, nodeAt's last section)"
+    rows:
+      - [0, 0, ""]
+      - [1, 0, "5"]
+      - [2, 1, ""]
+      - [3, 1, "2"]
+      - [4, 1, "3"]
+      - [5, 0, '^{23}', "app/src/entry/delete.ts (into, A1: latexAt(end).startsWith(^))"]
+  - name: a root with an index
+    latex: '\sqrt[3]{8}'
+    by: "app/src/entry/boxes.ts (boxTemplate: the index comes before the radicand, the main box last)"
+    rows:
+      - [0, 0, ""]
+      - [1, 1, ""]
+      - [2, 1, "3"]
+      - [3, 1, ""]
+      - [4, 1, "8"]
+      - [5, 0, '\sqrt[3]{8}']
+  - name: a matrix
+    latex: '5\begin{pmatrix}2 & \placeholder{}\\ \placeholder{} & \placeholder{}\end{pmatrix}'
+    by: "app/src/entry/boxes.ts (table: the cells in reading order, each from its sentinel)"
+    rows:
+      - [0, 0, ""]
+      - [1, 0, "5"]
+      - [2, 1, ""]
+      - [3, 1, "2"]
+      - [4, 1, ""]
+      - [5, 1, '\placeholder{}']
+      - [6, 1, ""]
+      - [7, 1, '\placeholder{}']
+      - [8, 1, ""]
+      - [9, 1, '\placeholder{}']
+      - [10, 0, '\begin{pmatrix}2 & \placeholder{}\\ \placeholder{} & \placeholder{}\end{pmatrix}', "app/src/entry/matgrow.ts (PMATRIX, the matrix atom's latex)"]
+  - name: a piecewise
+    latex: '\begin{cases}x & \text{if }x=0\\ 1 & \text{if }x=1\end{cases}'
+    by: "app/src/entry/boxes.ts (table, IF_MARK and ifMarkEnd: a condition cell starts with three text atoms)"
+    rows:
+      - [0, 0, ""]
+      - [1, 1, ""]
+      - [2, 1, "x"]
+      - [3, 1, ""]
+      - [4, 1, '\text{i}', "app/src/entry/boxes.ts (IF_MARK) and stops.ts (MARK_AHEAD)"]
+      - [5, 1, '\text{f}', "app/src/entry/boxes.ts (IF_MARK)"]
+      - [6, 1, '\text{ }', "app/src/entry/boxes.ts (IF_MARK)"]
+      - [7, 1, "x"]
+      - [8, 1, "="]
+      - [9, 1, "0"]
+      - [10, 1, ""]
+      - [11, 1, "1"]
+      - [12, 1, ""]
+      - [13, 1, '\text{i}', "app/src/entry/boxes.ts (IF_MARK)"]
+      - [14, 1, '\text{f}', "app/src/entry/boxes.ts (IF_MARK)"]
+      - [15, 1, '\text{ }', "app/src/entry/boxes.ts (IF_MARK)"]
+      - [16, 1, "x"]
+      - [17, 1, "="]
+      - [18, 1, "1"]
+      - [19, 0, '\begin{cases}x & \text{if }x=0\\ 1 & \text{if }x=1\end{cases}']
+
+# The serialised forms the code matches. Each: the line set, the offset read, and how its latex must look
+# (equals, startsWith, endsWith), with its depth when the code reads that too.
+forms:
+  - name: evaluate-at is a pair \left.…\right| with a subscript atom after it
+    latex: '\left.2\right|_{x=3}'
+    by: "app/src/entry/boxes.ts (isEvalPair, evalAt)"
+    at:
+      - { o: 1, depth: 1, equals: "" }
+      - { o: 3, depth: 0, startsWith: '\left.', endsWith: '\right|' }
+      - { o: 4, depth: 1, equals: "" }
+      - { o: 6, depth: 1, equals: "=" }
+      - { o: 8, depth: 0, startsWith: "_", by: 'app/src/entry/boxes.ts (boxTemplate: l.startsWith("_"))' }
+  - name: the decimal comma is a group atom {,} with its parts one level deeper
+    latex: '2{,}5'
+    by: "app/src/entry/numberRun.ts (PART, before) and oneTerm.ts"
+    at:
+      - { o: 1, depth: 0, equals: "2" }
+      - { o: 2, depth: 1, equals: "" }
+      - { o: 3, depth: 1, equals: "," }
+      - { o: 4, depth: 0, equals: "{,}" }
+      - { o: 5, depth: 0, equals: "5" }
+  - name: an inserted #? is a \placeholder{} atom
+    insert: '5\frac{#?}{#?}'
+    by: "app/src/entry/boxes.ts (PLACEHOLDER, boxEmpty) and matgrow.ts"
+    value: '5\frac{\placeholder{}}{\placeholder{}}'
+    at:
+      - { o: 3, depth: 1, equals: '\placeholder{}' }
+      - { o: 5, depth: 1, equals: '\placeholder{}' }
+  - name: a subscript is an atom of its own after its base
+    latex: 'x_1'
+    by: "app/src/entry/boxes.ts (the subscript atom) and namemarks.ts (x_1 is another name)"
+    at:
+      - { o: 1, depth: 0, equals: "x" }
+      - { o: 4, depth: 0, equals: "_1" }
+
+# The settings makeField sets (app/src/entry/field.ts, makeField). `static`: on the class; `accessor`: MathLive defines the
+# name as a getter and setter (a renamed option would leave a plain property our assignment made). `json`: the value read
+# back after mount, as JSON; `type`: its typeof.
+settings:
+  - { name: fontsDirectory, static: true, accessor: true, json: "null" }
+  - { name: soundsDirectory, static: true, accessor: true, json: "null" }
+  - { name: plonkSound, static: true, accessor: true, json: "null" }
+  # (MathLive keeps null as one null per key sound)
+  - { name: keypressSound, static: true, accessor: true, json: '{"spacebar":null,"return":null,"delete":null,"default":null}' }
+  # (a static data field: no accessor tells it from a property we made; softkeyboard.spec.ts checks what it does)
+  - { name: restoreFocusWhenDocumentFocused, static: true, accessor: false, json: "false" }
+  - { name: mathVirtualKeyboardPolicy, accessor: true, json: '"manual"' }
+  - { name: menuItems, accessor: true, json: "[]" }
+  - { name: smartFence, accessor: true, json: "true" }
+  - { name: smartMode, accessor: true, json: "false" }
+  - { name: inlineShortcuts, accessor: true, json: "{}" }
+  - { name: removeExtraneousParentheses, accessor: true, json: "true" }
+  - { name: onInsertStyle, accessor: true, type: function }
+  - { name: macros, accessor: true, type: object }

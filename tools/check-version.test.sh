@@ -43,7 +43,7 @@ Builds:
     subdir: android/app
 
 AutoUpdateMode: Version
-UpdateCheckMode: Tags
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+\$
 CurrentVersion: $8
 CurrentVersionCode: $9
 YML
@@ -93,6 +93,11 @@ expect "literal with = and single quotes" 0 "$tmp/l1" v0.1.0
 
 # a missing file is an error
 rm "$tmp/ok/fdroid/dev.n62.calc.yml"; expect "no recipe" 1 "$tmp/ok"
+
+# the update check reads release tags only (A253): the line without the pattern is refused
+tree "$tmp/u1" 0.1.0 0.1.0 1 0.1.0 1 v0.1.0 0.1.0 1
+sed -i 's|^UpdateCheckMode: .*|UpdateCheckMode: Tags|' "$tmp/u1/fdroid/dev.n62.calc.yml"
+expect "UpdateCheckMode without the release-tag pattern" 1 "$tmp/u1"
 
 # the newest build entry counts, wherever it stands in the list
 tree "$tmp/n1" 0.1.0 0.1.0 1 0.1.0 1 v0.1.0 0.1.0 1

@@ -4,12 +4,12 @@
 // 2026-11-20): the sign is on the folded bar (R724) and, with a hardware keyboard in use, on the unfolded one; with the keys up
 // the keys show the state. The sign counts nothing; an empty slot is not a button. The fake engine.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entryValue, flick, hwOn, open, tap, touch } from "./helpers.ts";
+import { entryValue, flick, hwOn, open, tap, tapCounts, touch } from "./helpers.ts";
 
 const slot = (p: Page | Locator) => p.getByTestId("mod-slot");
 const sign = (p: Page | Locator, which: "shift" | "alpha") => p.getByTestId(`mod-${which}`);
 const shiftKey = (p: Page) => p.locator('[data-key="shift"]');
-const counts = (p: Page) => p.evaluate(() => ({ shift: window.n62.session.taps.counts.shift, alpha: window.n62.session.taps.counts.alpha, presses: window.n62.session.taps.counts.presses }));
+const counts = (p: Page) => tapCounts(p).then((c) => ({ shift: c.shift, alpha: c.alpha, presses: c.presses }));
 const mods = (p: Page) =>
   p.evaluate(() => {
     const s = window.n62.session;

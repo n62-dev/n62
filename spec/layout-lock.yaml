@@ -12,15 +12,22 @@
 # a live line pinned there is missing or edited.
 #
 # Sections (`section/slot`): layers `<key id>.<layer>` = `<kind> <name>` | reserved; tmpl, relations, symbols, chars (the palettes of
-# Tmpl, Shift + 6, Shift + 9, Shift + Vars): `row,col` = the cell's id; home-menu, home-copy (☰ in Home and CAS, four rows since R830, and the picked row's Copy ›), mode (Mode's rows),
+# Tmpl, Shift + 6, Shift + 9, Shift + Vars): `row,col` = the cell's id; home-menu, home-copy (☰ in Home and CAS, four rows since R830 and Copy as › at 5 since R939, and the picked row's Copy ›), mode (Mode's rows),
+# units-row-menu (R1008: ☰ on a picked Units row, Home's rows then The number into Home at 6),
 # settings (Settings' sections: Your keys and Data are in the shipped app, so all seven are pinned), apps, base (Shift + −),
-# matrix (Shift + 4; New is row 9), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
+# matrix (Shift + 4; New is row 9), lists (Shift + 7, R330), function-symb / function-plot / function-num and solve-symb / solve-num (each app view's ☰, Plot
 # with an answer and Solve with an unknown selected, so their last rows are there), stat-linreg and stat-stats1 (R184's sheets),
 # units-menu (the unit Find's category rows), units-cell (its "put on a cell" sheet, U1 to U6), units-view (the unit view's ☰,
-# R862: Tools' six rows, then Constants), bar (the bar's controls left to
-# right, R722) and folded-bar (the folded bar's, R724): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
+# R862: Tools' rows, then Constants), bar (the bar's controls left to
+# right, R722), folded-bar (the folded bar's, R724; R940: no Store or Copy) and folded-bar-app (Plot's, R928): `digit` = the row's id. Rows of stored content (names, matrices) are not pinned.
+# places (R1013): the desktop keys' place table (spec/keyboard.yaml `desktop:`; layoutLock.ts placePins): `<key id>` = its
+# KeyboardEvent.code, `digit <n>` or `by <desktop keys>`; `action.<name>`, `numpad.<code>`; `shift.<arrow>` = the key
+# that Shift + that arrow's place presses (R1031: Shift + J and K). Places are muscle memory too.
 # modifiers (R726): `<key>.<gesture>` = the state it leaves (off, arm, lock, capsLock, lowerLock, lower), built by running a Session.
 # app/src/keyboard/layoutLock.ts LIST_BUILDERS names the files that build each list; a file that opens a new one must be there.
+# Hand (R781; owner's yes 2026-11-20; docs/06 section 3b): Settings › Appearance › Hand = Left draws this layout mirrored, every key's
+# column and the bar's order right to left (`bar:`, `folded-bar:`, `folded-bar-app:` keep their digits). These lines pin Right, the default;
+# Left is no move: no layer, row, digit or id changes, and the round pad's ◀ ▶ zones keep their sides.
 schema: 1
 layers:
   "up.primary": "cmd moveUp"
@@ -87,12 +94,12 @@ layers:
   "comma.shift": "insert \\pm"
   "comma.alpha": "type O"
   "enter.primary": "special enter"
-  "enter.shift": "insert \\operatorname{approx}\\left(#0\\right)"
+  "enter.shift": "special approxLine"
   "emark.primary": "insert \\emark"
   "emark.shift": "insert \\blacktriangleright"
   "emark.alpha": "type P"
   "d7.primary": "type 7"
-  "d7.shift": "reserved"
+  "d7.shift": "special lists"
   "d7.alpha": "type Q"
   "d8.primary": "type 8"
   "d8.shift": "insert \\left\\{#0\\right\\} | line insert \\left\\{#0\\right\\}"
@@ -130,7 +137,7 @@ layers:
   "sub.shift": "special base"
   "sub.alpha": "type :"
   "fmt.primary": "special fmt"
-  "fmt.shift": "reserved"
+  "fmt.shift": "special fmtSettings"
   "d0.primary": "type 0"
   "d0.shift": "insert \\%"
   "dot.primary": "type ."
@@ -140,6 +147,72 @@ layers:
   "add.primary": "type +"
   "add.shift": "insert \\ans"
   "add.alpha": "type ;"
+places:
+  "u1": "F7"
+  "u2": "F8"
+  "u3": "F9"
+  "u4": "F10"
+  "u5": "F11"
+  "u6": "F12"
+  "up": "KeyK also ArrowUp"
+  "down": "KeyJ also ArrowDown"
+  "left": "KeyH also ArrowLeft"
+  "right": "KeyL also ArrowRight"
+  "help": "by Alt+Shift+M F1"
+  "esc": "Escape"
+  "undo": "by Ctrl+Z Home"
+  "redo": "by Ctrl+Y End"
+  "select": "KeyN"
+  "deselect": "KeyM"
+  "vars": "KeyQ"
+  "math": "KeyW"
+  "tmpl": "KeyE"
+  "x": "KeyR"
+  "frac": "KeyT"
+  "bksp": "Backspace"
+  "pow": "KeyY"
+  "sin": "KeyA"
+  "cos": "KeyS"
+  "tan": "KeyD"
+  "ln": "KeyF"
+  "log": "KeyG"
+  "sq": "KeyZ"
+  "neg": "KeyX"
+  "paren": "KeyC"
+  "comma": "KeyV also Comma"
+  "enter": "Enter"
+  "emark": "KeyB"
+  "d7": "digit 7"
+  "d8": "digit 8"
+  "d9": "digit 9"
+  "div": "KeyU"
+  "alpha": "Tab"
+  "d4": "digit 4"
+  "d5": "digit 5"
+  "d6": "digit 6"
+  "mul": "KeyI"
+  "shift": "Shift"
+  "d1": "digit 1"
+  "d2": "digit 2"
+  "d3": "digit 3"
+  "sub": "KeyO"
+  "fmt": "Backquote"
+  "d0": "digit 0"
+  "dot": "Period"
+  "space": "Space"
+  "add": "KeyP"
+  "action.symb": "F2"
+  "action.plot": "F3"
+  "action.num": "F4"
+  "action.units": "F5"
+  "shift.down": "undo"
+  "shift.up": "redo"
+  "numpad.NumpadDivide": "div"
+  "numpad.NumpadMultiply": "mul"
+  "numpad.NumpadSubtract": "sub"
+  "numpad.NumpadAdd": "add"
+  "numpad.NumpadDecimal": "dot"
+  "numpad.NumpadEnter": "enter"
 tmpl:
   "0,0": "frac"
   "0,1": "power"
@@ -249,6 +322,14 @@ home-menu:
   "2": "share"
   "3": "clear"
   "4": "export"
+  "5": "copy-as"
+units-row-menu:
+  "1": "delete"
+  "2": "share"
+  "3": "clear"
+  "4": "export"
+  "5": "copy-as"
+  "6": "tohome"
 home-copy:
   "1": "full"
   "2": "shown"
@@ -270,11 +351,13 @@ settings:
   "5": "data"
   "6": "counters"
   "7": "help"
+  "8": "help"
 apps:
   "1": "home"
   "2": "cas"
   "3": "function"
   "4": "solve"
+  "5": "units" # R1008: Units, the place (growth)
 base:
   "1": "hex"
   "2": "bin"
@@ -290,6 +373,14 @@ matrix:
   "7": "fn:det"
   "8": "fn:inv"
   "9": "matrix:new"
+lists:
+  "1": "fn:stats1"
+  "2": "fn:linreg"
+  "3": "fn:mean"
+  "4": "fn:median"
+  "5": "fn:stddevp"
+  "6": "fn:stddev"
+  "7": "fn:sem"
 
 function-symb:
   "1": "clear"
@@ -377,6 +468,7 @@ bar:
   "5": "mode"
   "6": "angle"
   "7": "menu"
+  "8": "menu" # R977: ☰ one slot on (moves:)
 folded-bar:
   "1": "unfold"
   "2": "home"
@@ -385,6 +477,15 @@ folded-bar:
   "5": "angle"
   "6": "store"
   "7": "copy"
+  "8": "menu"
+folded-bar-app:
+  "1": "unfold"
+  "2": "home"
+  "3": "slot"
+  "4": "symb"
+  "5": "plot"
+  "6": "num"
+  "7": "angle"
   "8": "menu"
 modifiers:
   "shift.tap": "arm"
@@ -418,3 +519,29 @@ units-view:
 moves:
   - { entry: layers/help.primary, from: "special help", to: "special settings", version: v0.1.1, decision: "Settings on the tap of row 0, col 4, Help on Shift" }
   - { entry: layers/help.shift, from: "special settings", to: "special help", version: v0.1.1, decision: "Settings on the tap of row 0, col 4, Help on Shift" }
+  - { entry: mode/1, from: "angle", to: "preset", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: mode/2, from: "format", to: "angle", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: mode/3, from: "digits", to: "format", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: mode/4, from: "entry", to: "digits", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: mode/5, from: "preset", to: "entry", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: mode/6, from: "settings", to: "reserved", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: settings/1, from: "appearance", to: "mode", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: settings/2, from: "numbers", to: "appearance", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: settings/3, from: "vibration", to: "numbers", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: settings/4, from: "keys", to: "vibration", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: settings/5, from: "data", to: "keys", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: settings/6, from: "counters", to: "data", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: settings/7, from: "help", to: "counters", version: v0.1.0, decision: "Settings over Mode" }
+  - { entry: folded-bar/6, from: "store", to: "menu", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: folded-bar/7, from: "copy", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: folded-bar/8, from: "menu", to: "reserved", version: v0.1.1, decision: "No buttons on a picked row" }
+  - { entry: units-view/4, from: "utool:unit", to: "utool:number", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/5, from: "utool:number", to: "utool:store", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/6, from: "utool:store", to: "ucat:const", version: v0.1.1, decision: "The unit alone row is gone" }
+  - { entry: units-view/7, from: "ucat:const", to: "reserved", version: v0.1.1, decision: "The unit alone row is gone" }
+  # R977 (u05, the owner's yes of 2026-12-07): the chip's number `digits` after its word `mode`; the angle word and ☰ one slot on
+  - { entry: bar/6, from: "angle", to: "digits", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: bar/7, from: "menu", to: "angle", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: folded-bar/5, from: "angle", to: "digits", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: folded-bar/6, from: "menu", to: "angle", version: v0.1.1, decision: "Owner answers 2026-12-07" }
+  - { entry: folded-bar/7, from: "reserved", to: "menu", version: v0.1.1, decision: "Owner answers 2026-12-07" }

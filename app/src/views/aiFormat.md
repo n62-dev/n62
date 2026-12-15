@@ -3,9 +3,9 @@
      `{version}` becomes DATA_VERSION, `{libraryVersion}` the version a library file is stamped with
      (LIBRARY_FORMAT.written, G342), and these comment lines are left out. views/aiFormat.test.ts imports the worked
      example on the real engine, so the copied text never lies. Rules: engine/library.ts, docs/archive/r10-connector.md 1. -->
-# N62 file formats (text 1: a library file is stamped {libraryVersion}, a backup's records {version})
+# n62 file formats (text 1: a library file is stamped {libraryVersion}, a backup's records {version})
 
-You are writing a file for N62, a calculator app for engineers whose engine is Giac (the CAS of Xcas). Write only what this text allows. The app checks the whole file before it changes anything, and refuses all of it at the first problem, with the line number.
+You are writing a file for n62, a calculator app for engineers whose engine is Giac (the CAS of Xcas). Write only what this text allows. The app checks the whole file before it changes anything, and refuses all of it at the first problem, with the line number.
 
 ## Part 1: a library of functions and values
 
@@ -19,7 +19,7 @@ You are writing a file for N62, a calculator app for engineers whose engine is G
 ### Names
 - ASCII letters, digits and `_`, starting with a letter; each name once per file.
 - Not a Giac built-in (`sq`, `Beta`, `median`, …): the app refuses it and says which.
-- Not one of N62's own names: a name that starts with `pas` (lower case), a name that ends in `_` (except the letters N62 writes so: `beta_`, `gamma_`, `epsilon_`, `Gamma_`, `Phi_`, `Pi_`, `Psi_`, `e_`, `i_`), and its helpers such as `sigfig` and `pcasans`.
+- Not one of n62's own names: a name that starts with `pas` (lower case), a name that ends in `_` (except the letters n62 writes so: `beta_`, `gamma_`, `epsilon_`, `Gamma_`, `Phi_`, `Pi_`, `Psi_`, `e_`, `i_`), and its helpers such as `sigfig` and `pcasans`.
 - A name the user already defined differently is listed, and replaced only once the user agrees.
 
 ### The description
@@ -28,12 +28,12 @@ You are writing a file for N62, a calculator app for engineers whose engine is G
 ### Test lines
 - `// test: <expression>` after a definition, as many as you like. After the whole file is defined, each must give `true` (or 1), or the file is refused.
 - One expression per test. A test must not assign a name or change a setting.
-- Tests run on plain Giac: in radians, without N62's exact-first evaluation. Write exact values (`2+2+8/3`, `5/2`) and a tolerance where a float is involved (`abs(f(2)-1.234) < 1e-9`). A test is a guard, not a proof.
+- Tests run on plain Giac: in radians, without n62's exact-first evaluation. Write exact values (`2+2+8/3`, `5/2`) and a tolerance where a float is involved (`abs(f(2)-1.234) < 1e-9`). A test is a guard, not a proof.
 - Giac's `==` between symbolic expressions compares their form: write `simplify(a - b) == 0`, not `a == b`.
 
 ### Bodies and values
 - Raw Giac in radians: `sin(x)` takes radians; the app follows the user's angle mode when the function is called.
-- `==` and `!=` in a body that is not a program are N62's value test, as typed on the keys (`f(x):=x==1/2`); a `// test:` line and a program (braces, `;`) keep Giac's `==`.
+- `==` and `!=` in a body that is not a program are n62's value test, as typed on the keys (`f(x):=x==1/2`); a `// test:` line and a program (braces, `;`) keep Giac's `==`.
 - A decimal such as `9.81` is a Giac float. Write an exact constant as a fraction: `980665/100000`.
 - A body assigns only its parameters and names declared with `local`. A value assigns nothing.
 - Nothing may change the engine's state: no setting (`Digits`, `angle_radian`, …), no `purge`, `restart`, `assume`, `read`, `write`, `sto`, `=>`, and no string that Giac evaluates (`expr("…")`).
@@ -44,7 +44,7 @@ You are writing a file for N62, a calculator app for engineers whose engine is G
 - A line at column 0 that is not a comment, a blank line or a definition (`assume(x>0)`, `1+1`).
 - A second statement after `;`; a bracket never closed; an indented line outside a definition; a test line before any definition.
 - A body or value that changes the engine's state or assigns a name that is not local.
-- A built-in name, one of N62's own names, the same name twice.
+- A built-in name, one of n62's own names, the same name twice.
 - A definition without its description, or a description over 120 characters.
 - A test that does not give `true`.
 
@@ -79,7 +79,7 @@ g0:=980665/100000
 The backup is one JSON file. It holds the app's own stored records, so you write only the three parts below and leave every other part out (`settings`, `history`, `defs` and the rest belong to the app). The user restores the file under Settings › Data › Restore from a file. The app checks the whole file first and refuses all of it at the first problem, naming the part; a restore that passes first keeps what it replaces, for one Undo.
 
 ### The envelope
-- Strict JSON, UTF-8, at most 4 MB.
+- Strict JSON, UTF-8, at most 9 MB.
 - `"n62-backup"`: the whole number `1`.
 - `"dataVersion"` (`{version}`) and `"made"` (an ISO date-time) are information; write them.
 - `"parts"`: an object with any of `userKeys`, `unitPadCells`, `presets`. A file with only one of them is a valid backup. Any other part name is accepted only if the app writes it itself; do not write one.
@@ -87,7 +87,7 @@ The backup is one JSON file. It holds the app's own stored records, so you write
 - A ticked part replaces the app's whole part, not a piece of it: slots the file does not hold go back to their defaults. To keep what the user has, work from their own backup file (Settings › Data › Save a backup) and change only these parts; the user unticks the other parts in the restore sheet.
 
 ### Part `userKeys`: the six free keys
-- `value` is an object whose keys are `u1` … `u6`. Each holds up to three slots, named by layer: `primary` (the tap), `shift` (a flick up) and `alpha` (a flick down).
+- `value` is an object whose keys are `u1` … `u6`. Each holds up to three slots, named by layer: `primary` (the tap), `shift` (a flick up) and `alpha` (a flick down; drawn and fired only while the app's Third layer (Alpha) switch is on).
 - A slot is `{ "label": "…", "action": { … } }`, or `null` to empty that slot. A slot that is not written keeps its default (empty).
 - `label`: non-empty text, drawn on the key; keep it to a few characters.
 - `action`: an object with exactly one of these four fields (the app's own `sample`, `chip`, `units` and `line` extras are accepted but not meant for you, so do not write them):
@@ -108,13 +108,13 @@ The backup is one JSON file. It holds the app's own stored records, so you write
 - A preset is `{ "id": n, "name": "…", "groups": { … } }`. `id`: a whole number from 1, each once. `name`: non-empty, each once (capitals and outer spaces do not tell two names apart). `next`: a whole number greater than every id. `active`: `null`, or the id of the preset to show as the last one applied.
 - `groups` holds at least one of the groups below, each an object of the fields it sets. Applying a preset sets the fields it holds and leaves every other setting alone. A field with a value the app cannot read is left alone. Write only the fields listed here.
 - `mode`: `angle` = "rad" or "deg"; `format` = "std", "sci", "eng" or "pfx"; `digits` = a whole number from 1 to 30; `entry` = "textbook" or "line".
-- `numbers`: `decimalMark` = "point" or "comma"; `fixDecimals` = a whole number from 0 to 12; `uncertainty` = "sigma" or "muted"; `marks` = "muted", "colour" or "reason"; `groupSep` = "thin", "apos" or "comma".
-- `look`: `family` = "n62", "bw" or "solarized"; `brightness` = "system", "light" or "dark"; `contrast` = true or false; `plain` = true or false; `shadow` = true or false; `pops` = true or false.
+- `numbers`: `decimalMark` = "point" or "comma"; `fixDecimals` = a whole number from 0 to 12; `uncertainty` = "sigma", "muted" or "round"; `marks` = "muted", "colour" or "reason"; `groupSep` = "thin", "apos" or "comma".
+- `look`: `family` = "n62", "bw" or "solarized"; `brightness` = "system", "light" or "dark"; `contrast` = true or false; `plain` = true or false; `shadow` = true or false; `pops` = true or false; `findFull` = true or false; `hand` = "right" or "left".
 - `vibration`: `on` = true or false; `strength` = a whole number from 0 to 100; `ms` = a whole number from 5 to 100; `click` = true or false.
-- `keys`: `userKeys` and `unitPadCells`, each exactly the `value` of the part of that name above. Applying the preset puts those slots and cells on the keys.
+- `keys`: `userKeys` and `unitPadCells`, each exactly the `value` of the part of that name above, and `alphaLayer` = true or false (the Third layer (Alpha) switch of Your keys; a preset without it leaves the switch alone). Applying the preset puts those slots and cells on the keys.
 
 ### What refuses a file
-- Not JSON, not UTF-8, over 4 MB, no `"n62-backup"`, or a format number above 1.
+- Not JSON, not UTF-8, over 9 MB, no `"n62-backup"`, or a format number above 1.
 - A part name the app does not know, a part without `"@n62"` or `"value"`, or a stamp that is not a whole number from 0 to {version}.
 - A key id other than `u1` … `u6`, a layer other than `primary`, `shift` and `alpha`, a leg other than `tap`, `up` and `down`.
 - A slot with an empty label or an action the keypad does not know; a leg without a non-empty `unit`; an empty `prefix` or `label`.
@@ -172,4 +172,4 @@ The backup is one JSON file. It holds the app's own stored records, so you write
 
 ## Part 3: the work report (☰ › Export › Work report; a preview, its form can change)
 
-N62 writes this file; it never reads it. About this file: Markdown that a person reads and a program can parse. The first line names the N62 version; the list under the title gives the settings that change a value. Angle mode at export: the mode when the file was written; a row keeps the value it was computed with when the mode changes. Each step is one history row, under a heading `## Step n`, as a list of `Name: text` lines. Input: the entry as typed. Angle: the angle mode the step was computed in, when it differs from the mode at export, or `not recorded`; a step without it was computed in the mode at export. Mark: `= exact` (the value shown is exact), `≈` (rounded; every digit shown is confirmed) or `⚠` (not every digit shown is confirmed, or not checked), each followed by its reason. Word: the word size and sign a value shown in a base (`0x`, `0b`, `0o`) is drawn in; only when a step is. Value: the result as shown, in the decimal mark the header names and without digit groups, with its unit; a result of the unit view holds `± σ` before the unit. A negative number in a signed word is shown in two's complement, followed by its decimal: `0xFF` (decimal `-1`). Uncertainty: `± σ` of every value that has one (a constant's too), the standard uncertainty (σ, one standard deviation). Uses: the stored values the input read. Note: a line the history showed under the row. Error: the message of an entry that failed. A step without a Mark line has no number to mark.
+n62 writes this file; it never reads it. About this file: Markdown that a person reads and a program can parse. The first line names the n62 version; the list under the title gives the settings that change a value. Angle mode at export: the mode when the file was written; a row keeps the value it was computed with when the mode changes. Each step is one history row, under a heading `## Step n`, as a list of `Name: text` lines. Input: the entry as typed. Angle: the angle mode the step was computed in, when it differs from the mode at export, or `not recorded`; a step without it was computed in the mode at export. Mark: `= exact` (the value shown is exact), `≈` (rounded; every digit shown is confirmed) or `⚠` (not every digit shown is confirmed, or not checked), each followed by its reason. Word: the word size and sign a value shown in a base (`0x`, `0b`, `0o`) is drawn in, in the list under the title; only when a step is, or a step is a word operation (shl, shr, rotl, rotr, bnot). A step of a word operation run in another word than the one under the title has its own Word line. Value: the result as shown, in the decimal mark the header names and without digit groups, with its unit; a result of the unit view holds `± σ` before the unit. A negative number in a signed word is shown in two's complement, followed by its decimal: `0xFF` (decimal `-1`). Uncertainty: `± σ` of every value that has one (a constant's too), the standard uncertainty (σ, one standard deviation). Uses: the stored values the input read. Note: a line the history showed under the row. Error: the message of an entry that failed. A step without a Mark line has no number to mark.

@@ -40,7 +40,12 @@ describe("a constant on an app's line (R747)", () => {
   it("an app's line refuses a chip it cannot value: no table entry, a result, Ans", () => {
     expect(appText("\\const{h}{h}", hook("expr"), table)).toBeUndefined();
     expect(appText("x+\\res{1}{3}", hook("expr"), table)).toBeUndefined();
-    expect(appText("\\ans", hook("num"), table)).toBeUndefined();
+    expect(appText("x+\\ans", hook("expr"), table)).toBeUndefined();
+    expect(appText("\\res{1}{3}+\\ans", hook("num"), table)).toBeUndefined();
+  });
+  it("R367: a number line (Num) takes Ans, which it values through Home's path", () => {
+    expect(appText("\\ans", hook("num"), table)).toBe("\\ans");
+    expect(appAction({ kind: "insert", latex: "\\ans" }, hook("num"))).toEqual({ kind: "insert", latex: "\\ans" });
   });
   it("Home and CAS keep the chip as it is", () => {
     expect(appText("\\const{c}{c}", hook("home"), table)).toBe("\\const{c}{c}");

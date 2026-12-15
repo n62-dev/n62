@@ -42,10 +42,18 @@ export function solveCase(host: EngineHost, _g: GiacApi, c: Case): Got {
     const r: SolveResult = solve1(host.giac, str(c.eq), str(c.var), str(c.guess), defaultSolveSettings);
     return { shown: r.display, warn: r.warn };
   }
-  const r =
-    c.kind === "poly"
-      ? host.solve({ kind: "poly", equation: str(c.eq), unknown: str(c.var) }, s)
-      : host.solve({ kind: "equations", equations: list(c.eq), unknowns: list(c.var), guesses: list(c.guess) }, s);
+  // R367: the knowns as the app sends them; `before`: Home's stores first (purged after, so the next case starts clean)
+  const knowns = Object.entries(c.knowns ?? {}).map(([name, value]) => ({ name, value }));
+  const stored = (c.before ?? []).map((b) => (host.home(b, s), /^(\w+):=/.exec(b)?.[1])).filter((n): n is string => n !== undefined);
+  let r: ReturnType<EngineHost["solve"]>;
+  try {
+    r =
+      c.kind === "poly"
+        ? host.solve({ kind: "poly", equation: str(c.eq), unknown: str(c.var), knowns }, s)
+        : host.solve({ kind: "equations", equations: list(c.eq), unknowns: list(c.var), guesses: list(c.guess), knowns }, s);
+  } finally {
+    if (stored.length) host.home(`purge(${stored.join(",")})`, s);
+  }
   if (r.ok) {
     const o = shownOf(r.roots.map((x) => x.result), s.digits);
     // One equation (kind one): a single root, shown as a string like the solve1 cases.

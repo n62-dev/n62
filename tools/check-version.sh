@@ -3,7 +3,8 @@
 # One version (A48): exit 0 only when app/package.json's version, build.gradle's literal versionName and versionCode, and the
 # F-Droid recipe's newest build entry (highest versionCode) and CurrentVersion / CurrentVersionCode agree; with a tag argument
 # (vX.Y.Z, or a test tag vX.Y.Z-<suffix> with the suffix [0-9A-Za-z.]+, owner 2026-11-03) they also equal the tag's X.Y.Z. F-Droid's
-# update check reads the Gradle file as text, so a computed value is refused.
+# update check reads the Gradle file as text, so a computed value is refused. The recipe's UpdateCheckMode must be the
+# release-tag pattern (A253).
 #   tools/check-version.sh [vX.Y.Z[-suffix]]   # CHECK_VERSION_ROOT=<dir> reads another tree (tools/check-version.test.sh)
 # Exit: 0 agree, 1 mismatch or unreadable, 2 usage.
 set -uo pipefail
@@ -44,6 +45,11 @@ read -r r_name r_code r_commit < <(awk '
   END { print bn, best, bm }' "$RECIPE")
 r_cur="$(sed -n 's/^CurrentVersion: *\([^ #]*\).*/\1/p' "$RECIPE" | head -n1)"
 r_curcode="$(sed -n 's/^CurrentVersionCode: *\([0-9]*\).*/\1/p' "$RECIPE" | head -n1)"
+
+# F-Droid's update check looks at the 5 newest matching tags only: without the pattern the repo's other tags can hide a release
+want_mode='Tags ^v[0-9]+\.[0-9]+\.[0-9]+$'
+r_mode="$(sed -n 's/^UpdateCheckMode: *//p' "$RECIPE" | head -n1)"
+[[ "$r_mode" == "$want_mode" ]] || bad "recipe UpdateCheckMode is '$r_mode', want '$want_mode'"
 
 [[ -n "$v_pkg" ]] || bad "no version in app/package.json"
 [[ -n "$r_name" && -n "$r_code" ]] || bad "no build entry in the recipe"

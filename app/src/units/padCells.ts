@@ -6,7 +6,7 @@
 import type { UserCells } from "./pad.ts";
 
 /** Find's ids are ASCII (`oC`, `u`, `ohm`, `deg`): the symbols they are drawn as. */
-export const SYMBOL: Readonly<Record<string, string>> = { oC: "°C", oF: "°F", deg: "°", u: "µ", ohm: "Ω" };
+const SYMBOL: Readonly<Record<string, string>> = { oC: "°C", oF: "°F", deg: "°", u: "µ", ohm: "Ω" };
 export const symbol = (id: string, label?: string): string => label ?? SYMBOL[id] ?? id;
 
 /** One leg of a cell: a Find unit id, its prefix id when it is a pair (`M` and `Pa`), and the text to draw where it is

@@ -23,7 +23,13 @@ for (const scale of [1.5, 2.0])
       await open(page);
       if (view === "cas") await tap(page, ["@cas"]);
       await setFontScale(page, scale);
-      const faceSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fs-key")));
+      const faceSize = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement("span")); // R1034: the token's text is not a px number
+        probe.style.fontSize = "var(--fs-key)";
+        const px = parseFloat(getComputedStyle(probe).fontSize);
+        probe.remove();
+        return px;
+      });
       expect(faceSize).toBeGreaterThan(20 * scale - 0.5); // the scale is on
       for (const [layer, keys] of LAYERS) {
         await page.evaluate(() => window.n62.session.clearModifiers());
@@ -136,17 +142,21 @@ test("at font scale 2.0 the angle word is fitted inside its box, and STD 12 ▾ 
   await page.evaluate(() => (window.n62.session.settings.angle = "deg"));
   await zoomText(page, 2.0);
   await expect(page.getByTestId("chip-angle")).toHaveText("DEG");
-  const m = await page.evaluate(() => {
-    const over = (el: HTMLElement): number => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      return range.getBoundingClientRect().width - el.clientWidth;
-    };
-    const word = document.querySelector<HTMLElement>('[data-testid="chip-angle"]')!;
-    const fmt = document.querySelector<HTMLElement>('[data-testid="chip-format"]')!;
-    const bar = document.querySelector<HTMLElement>('[data-testid="bar"]')!;
-    return { word: over(word), fitted: word.style.fontSize !== "", fmt: over(fmt), bar: bar.scrollWidth - bar.clientWidth };
-  });
+  // the bar's fit runs after a layout: poll the measurement until the word is fitted (R956), then assert the numbers
+  const measureBar = () =>
+    page.evaluate(() => {
+      const over = (el: HTMLElement): number => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().width - el.clientWidth;
+      };
+      const word = document.querySelector<HTMLElement>('[data-testid="chip-angle"]')!;
+      const fmt = document.querySelector<HTMLElement>('[data-testid="chip-format"]')!;
+      const bar = document.querySelector<HTMLElement>('[data-testid="bar"]')!;
+      return { word: over(word), fitted: word.style.fontSize !== "", fmt: over(fmt), bar: bar.scrollWidth - bar.clientWidth };
+    });
+  await expect.poll(async () => (await measureBar()).fitted, { message: "the word is one of the bar's fitted texts" }).toBe(true);
+  const m = await measureBar();
   expect(m.fitted, "the word is one of the bar's fitted texts").toBe(true);
   expect(m.word).toBeLessThanOrEqual(0.5);
   expect(m.fmt).toBeLessThanOrEqual(0.5);

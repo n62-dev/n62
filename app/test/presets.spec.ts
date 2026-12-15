@@ -4,7 +4,7 @@
 // imports that module from the dev server (the app's own instance) and gives it window.n62's session and keys, so
 // the start chunk carries no hook for it.
 import { expect, test } from "@playwright/test";
-import { entryValue, open, tap } from "./helpers.ts";
+import { entryValue, open, patientStart, relaunch, tap, tapCounts, waitKeptLine, waitStored } from "./helpers.ts";
 
 /** The Mode sheet's module on the dev server: its presetsFor gives the page's model (one per page). */
 const MODE_SHEET = "/src/views/modeSheet.ts";
@@ -33,10 +33,15 @@ test("the settings and free keys of the last preset applied survive a reload", a
     await presets.apply(chem);
   }, MODE_SHEET);
   await expect(page.locator('[data-key="u2"] .main')).toHaveText("mol");
-  await page.waitForTimeout(1300); // the store writes are asynchronous, the counters wait 1 s
+  // the store writes are asynchronous, the counters wait 1 s
+  await waitStored<{ presets: number }>(page, "taps", (t) => t.presets, 3);
+  await waitStored<{ presets: { id: number; name: string }[]; active: number }>(page, "presets", (r) => r.presets.find((p) => p.id === r.active)?.name, "Chemistry");
+  await waitStored<{ format: string; digits: number }>(page, "settings", (s) => [s.format, s.digits], ["sci", 6]);
+  await waitStored<{ u1?: unknown; u2?: { primary?: { label: string } } }>(page, "userKeys", (k) => [k.u1 ?? null, k.u2?.primary?.label], [null, "mol"]);
   await page.reload();
   await page.waitForFunction(() => window.n62 !== undefined);
   await page.evaluate(() => window.n62.entry.ready);
+  const switched = (await tapCounts(page)).presets; // the counter's chunk is in (R990)
   const after = await page.evaluate(async (path) => {
     const presets = await ((await import(/* @vite-ignore */ path)) as ModeSheet).presetsFor(window.n62.session, window.n62.userKeys);
     const s = window.n62.session.settings;
@@ -47,7 +52,6 @@ test("the settings and free keys of the last preset applied survive a reload", a
       names: presets.list.map((p) => p.name),
       active: presets.list.find((p) => p.id === presets.active)?.name,
       modified: presets.modified,
-      switched: window.n62.session.taps.counts.presets,
     };
   }, MODE_SHEET);
   expect(after).toEqual({
@@ -57,32 +61,29 @@ test("the settings and free keys of the last preset applied survive a reload", a
     names: ["Lab", "Chemistry"],
     active: "Chemistry",
     modified: false,
-    switched: 3,
   });
+  expect(switched).toBe(3);
   await expect(page.locator('[data-key="u2"] .main')).toHaveText("mol");
 });
 
 // R123 (vr-10): a name typed under "Preset name" holds the entry line for a while; the half-typed line it set aside is
 // the one kept (R34). A kill fires no pagehide, so a hide is followed by a fresh page on the same store (persist.spec.ts).
 type Page = import("@playwright/test").Page;
-async function hidden(page: Page, yes: boolean): Promise<void> {
+/** `kept`: on a hide, the line the store must then hold (without it: a short time for a wrong write to land). A return
+ *  writes nothing and is not waited for. */
+async function hidden(page: Page, yes: boolean, kept?: string): Promise<void> {
   await page.evaluate((yes) => {
     Object.defineProperty(document, "hidden", { value: yes, configurable: true });
     Object.defineProperty(document, "visibilityState", { value: yes ? "hidden" : "visible", configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
   }, yes);
-  await page.waitForTimeout(300); // the store write is asynchronous
-}
-/** A fresh start on the same store, as after a kill: the old page lets go of the writer lock without a flush (R95). */
-async function relaunch(page: Page): Promise<Page> {
-  await page.evaluate(() => window.n62.yieldWriter());
-  const next = await page.context().newPage();
-  await open(next);
-  return next;
+  if (!yes) return;
+  if (kept !== undefined) await waitKeptLine(page, kept); // the store write is asynchronous (and slow on a loaded host)
+  else await page.waitForTimeout(300);
 }
 /** Mode › Presets › Save (row 1 while there are none), then a name typed on a hardware keyboard. */
 async function startNaming(page: Page, name: string): Promise<void> {
-  await tap(page, ["@mode", "d5", "d1"]);
+  await tap(page, ["@mode", "d1", "d1"]);
   await expect(page.getByTestId("entry-label")).toHaveText("Preset name");
   await page.keyboard.type(name);
   expect(await entryValue(page)).toBe(name);
@@ -93,20 +94,22 @@ test("a hide while a preset is being named keeps the half-typed line, not the na
   await tap(page, ["d2", "add", "d3"]);
   expect(await entryValue(page)).toBe("2+3");
   await startNaming(page, "lab");
-  await hidden(page, true);
-  const next = await relaunch(page);
-  expect(await entryValue(next)).toBe("2+3");
+  await hidden(page, true, "2+3");
+  const next = await relaunch(page, "engine=fake");
+  await expect.poll(() => entryValue(next)).toBe("2+3");
+  await patientStart(page);
   await page.reload(); // a reload's pagehide flush keeps the same line
+  await page.waitForFunction(() => window.n62 !== undefined);
   await page.evaluate(() => window.n62.entry.ready);
-  expect(await entryValue(page)).toBe("2+3");
+  await expect.poll(() => entryValue(page)).toBe("2+3");
 });
 
 test("C while naming clears the name only: the line comes back after the prompt and its kept copy stays (R123)", async ({ page }) => {
   await open(page);
   await tap(page, ["d2", "add", "d3"]);
-  await hidden(page, true); // the line is kept
+  await hidden(page, true, "2+3"); // the line is kept
   await hidden(page, false);
-  await tap(page, ["@mode", "d5", "d1"]);
+  await tap(page, ["@mode", "d1", "d1"]);
   await expect(page.getByTestId("entry-label")).toHaveText("Preset name");
   await tap(page, ["vars", "math"]); // a return drops the focus: the name by keys (a, b: Alpha is locked in lower case, R776)
   expect(await entryValue(page)).toBe("ab");
@@ -116,6 +119,29 @@ test("C while naming clears the name only: the line comes back after the prompt 
   await tap(page, ["esc"]);
   await expect(page.getByTestId("entry-label")).toHaveCount(0);
   expect(await entryValue(page)).toBe("2+3");
-  const next = await relaunch(page); // a kill with no hide since: the kept line is still the one stored
-  expect(await entryValue(next)).toBe("2+3");
+  const next = await relaunch(page, "engine=fake"); // a kill with no hide since: the kept line is still the one stored
+  await expect.poll(() => entryValue(next)).toBe("2+3");
+});
+
+// R990f1: tapCounts reads the stored counts however late the store answers, not the new counter's zeros.
+test("tapCounts waits for the stored counts of a slow store", async ({ page }) => {
+  await open(page);
+  await page.evaluate(async () => {
+    const c = await window.n62.session.taps.load();
+    await c?.ready;
+    c?.tap("presets");
+    await c?.flush();
+  });
+  await page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      const r = get.call(this, key);
+      if (key === "taps" && this.transaction.mode === "readonly")
+        Object.defineProperty(r, "onsuccess", { set: (fn: (e: Event) => void) => r.addEventListener("success", (e) => setTimeout(() => fn.call(r, e), 3000)) });
+      return r;
+    };
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.n62 !== undefined);
+  expect((await tapCounts(page)).presets).toBe(1);
 });

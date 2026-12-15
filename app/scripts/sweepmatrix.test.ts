@@ -33,7 +33,8 @@ describe("the matrix generator (G797)", () => {
     expect(sha(runsOf(20261021, 1000))).toBe("df26d42fcff7a461f9eb349d30e2a2c8f5b9f7247e3ae2fad67a9c5d5499ddca");
     const withM = runsOf(20261021, 1000, false, { matrices: 100 });
     expect(sha(withM.slice(0, 1187))).toBe("df26d42fcff7a461f9eb349d30e2a2c8f5b9f7247e3ae2fad67a9c5d5499ddca");
-    expect(withM.slice(1187, 1187 + MATRIX_PINNED.length).map((r) => r.latex)).toEqual(MATRIX_PINNED.map((c) => c.latex));
+    // the pinned inputs, the two sins in RAD and DEG (G802 put two after the first, G804 the second)
+    expect([...new Set(withM.slice(1187, 1187 + MATRIX_PINNED.length + 2).map((r) => r.latex))]).toEqual(MATRIX_PINNED.map((c) => c.latex));
     expect(runsOf(20261021, 100, true, { matrices: 0 })).toEqual(runsOf(20261021, 100, true));
   });
 
@@ -83,6 +84,9 @@ describe("the matrix generator (G797)", () => {
     expect(cs.filter((c) => c.angle).every((c) => /\\(sin|cos)\\left/.test(c.latex))).toBe(true);
     expect(cs.find((c) => /^\\sin\\left\(\\begin/.test(c.latex)) ?? cs.find((c) => c.angle)).toBeDefined();
     expect(latexToGiac(MATRIX_PINNED[0]!.latex)).toBe("approx([[1,2],[3,4]]/10^13)*[[1],[1]]");
+    expect(latexToGiac(MATRIX_PINNED.at(-1)!.latex)).toBe("sin(pasdeg*(10^14*[[pi,2],[5,0.1]]+approx([[2,1.05],[4,2.1]])))"); // G804
+    const g806 = MATRIX_PINNED.filter((c) => c.mp.includes("EXPM(APPROX(MAT([[mpf('9.81')")).map((c) => latexToGiac(c.latex));
+    expect(g806).toEqual(["det(exp(approx([[9.81,2,factorial(10)],[pi,7,pi],[0.3,pi,2.5]])))", "rank(exp(approx([[9.81,2,factorial(10)],[pi,7,pi],[0.3,pi,2.5]])))"]); // G806
   });
 
   it("keeps each matrix node's matrix-valued children for the shrink", () => {
@@ -218,6 +222,84 @@ describe("the oracle's matrices (G797; mpmath matrix, inverse, det, lu_solve, ex
     expect(out.filter((o) => o.kind === "value").length).toBeGreaterThan(15);
     expect(out.filter((o) => o.kind === "novalue").length).toBeGreaterThan(0);
   }, 120_000);
+
+  it("an expm is never singular (G805): rank n, det e^trace, an inverse and a solution, on the nightly's rows (source: derived, det e^A = e^tr A)", () => {
+    // the five rank rows, the two det rows, the inv and linsolve rows of A273's first nightly (phase-1 90b03389), as gen.ts writes them
+    const rank = [
+      "MAT([[mpf('2.5'),FACT(10)],[mpf('5'),FACT(10)]])",
+      "APPROX(MAT([[mpf('0.001'),E,mpf('1.5e22')],[E,mpf('2'),mpf('2')],[mpf('1'),mpf('12'),mpf('5')]]))",
+      "SMUL(POW(mpf('10'),mpf('3')),MAT([[mpf('7'),mpf('9.81'),PI],[mpf('10'),mpf('7'),E],[mpf('10'),mpf('3.7'),mpf('1.05')]]))",
+      "SMUL(POW(mpf('10'),mpf('8')),MAT([[mpf('6.02e8'),FACT(3)],[mpf('2'),mpf('7')]]))",
+      "APPROX(SMUL(POW(mpf('10'),mpf('14')),MAT([[mpf('12'),mpf('10'),mpf('0')],[mpf('2e-15'),mpf('0.3'),FACT(7)],[mpf('10'),mpf('0.001'),PI]])))",
+    ];
+    const D1 = "MAT([[E,FACT(7)],[mpf('1'),mpf('6.02e8')]])";
+    const D2 = "MAT([[mpf('7'),mpf('2.5'),mpf('3')],[mpf('2.5'),mpf('0'),FACT(3)],[mpf('10'),mpf('3.7'),FACT(7)]])";
+    const o = oracle([
+      ...rank.map((m) => `RANK(EXPM(${m}))`),
+      `DET(EXPM(${D1}))`,
+      "exp((E)+(mpf('6.02e8')))", // its trace
+      `DET(EXPM(${D2}))`,
+      "exp(mpf('5047'))", // 7 + 0 + 7!
+      "INV(EXPM(MAT([[FACT(3),mpf('1')],[PI,FACT(10)]])))",
+      "LINSOLVE(EXPM(MAT([[mpf('2e-8'),mpf('0.001')],[E,mpf('6.02e3')]])),MAT([[mpf('3.7')],[mpf('1.05')]]))",
+      // a diagonal: the inverse of e^D is e^-D, entry by entry against the scalar exp
+      "INV(EXPM(MAT([[mpf('1'),mpf('0')],[mpf('0'),mpf('-2.5')]])))",
+      "exp(mpf('-1'))",
+      "exp(mpf('2.5'))",
+      `MMUL(INV(EXPM(${M})),EXPM(${M}))`, // the identity
+    ]);
+    const re = (x: Oracle | undefined): string => (x?.kind === "value" ? x.re : `(${x?.kind})`);
+    expect(o.slice(0, 5).map(re)).toEqual(["2.0", "3.0", "3.0", "2.0", "3.0"]);
+    expect(re(o[5])).toMatch(/^1\.93326949645131386268356913\d*e\+261445279$/); // the nightly showed 1.9332694964513138626835691389E261445279
+    expect(re(o[5])).toBe(re(o[6]));
+    expect(re(o[7])).toMatch(/^7\.6603773891036977340346550\d*e\+2191$/); // shown 7.660377389103697734034655062E2191
+    expect(re(o[7])).toBe(re(o[8]));
+    expect(o[9]).toMatchObject({ kind: "matrix", rows: 2, cols: 2 });
+    expect(o[10]).toMatchObject({ kind: "matrix", rows: 2, cols: null });
+    expect(cells(o[11]!, 50)).toEqual([re(o[12]).slice(0, 50), "0.0", "0.0", re(o[13]).slice(0, 50)]);
+    expect(cells(o[14]!, 100).map(Number)).toEqual([1, 0, 0, 1]);
+  }, 120_000);
+
+  it("sin M and cos M take rank, det, inv and linsolve from M's eigenvalues (G813; source: derived, det f(A) = ∏ f(λᵢ))", () => {
+    // nightly 259: rank(sin(10^15·B)) is 3 (B's eigenvalues 4.7E18 and −2.4E18 ± 2.4E18·i, none of whose sines is 0); the SVD's cut read
+    // sin's round-off in the third singular value (1E…198 at 60 digits, 1E…157 at 100) as an exact 0 and gave 2
+    const B = "SMUL(POW(mpf('10'),mpf('15')),MAT([[mpf('12'),mpf('2'),FACT(10)],[mpf('1.5e3'),mpf('7'),mpf('10')],[mpf('3'),mpf('10'),mpf('9.81')]]))";
+    const D = "MAT([[mpf('1'),mpf('0')],[mpf('0'),mpf('2')]])";
+    const o = oracle([
+      `RANK(SINM(${B}))`,
+      `RANK(COSM(${B}))`,
+      `RANK(APPROX(${S}))`, // G622: still 2, no sin or cos in it
+      `RANK(SINM(${S}))`, // S's eigenvalues are 0 and (15 ± √297)/2, distinct: sin S has rank 2, det 0, no inverse
+      `DET(SINM(${S}))`,
+      `INV(SINM(${S}))`,
+      `RANK(COSM(${S}))`, // cos 0 = 1: rank 3
+      `DET(SINM(${D}))`, // sin 1 · sin 2
+      "(SIN(mpf('1')))*(SIN(mpf('2')))",
+      `INV(SINM(${B}))`,
+      `LINSOLVE(SINM(${B}),MAT([[mpf('1')],[mpf('2')],[mpf('3')]]))`,
+      `MMUL(INV(SINM(${D})),SINM(${D}))`, // the identity
+    ]);
+    const re = (x: Oracle | undefined): string => (x?.kind === "value" ? x.re : `(${x?.kind})`);
+    expect([0, 1, 2, 3, 6].map((i) => re(o[i]))).toEqual(["3.0", "3.0", "2.0", "2.0", "3.0"]);
+    expect(o[4]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
+    expect(o[5]).toEqual({ kind: "novalue" });
+    expect(re(o[7]).slice(0, 50)).toBe(re(o[8]).slice(0, 50));
+    // sin(10^15·B) is invertible, but its singular values run from 10^(1E18) down to 3E-3 (= |det|/(σ₁σ₂)): no rung holds its
+    // inverse, so these are skips, never a novalue (there is one)
+    for (const x of [o[9], o[10]]) expect(x).toEqual({ kind: "skip", reason: "invertible (no f(λ) is 0), but singular to the rungs' digits" });
+    expect(cells(o[11]!, 100).map(Number)).toEqual([1, 0, 0, 1]);
+  }, 120_000);
+
+  it("the f(λ) cut scales with the largest eigenvalue, not each λ's own size (G813 fix round 1; source: derived, sin 0 = 0)", () => {
+    // eig's error on every eigenvalue is about ‖a‖·10^-dps; a cut of max(1, |λ|)·10^(15-dps) took that error on an exact 0 for a value.
+    // G622's S (10^15·S: 8.7E-46 at 60 digits, just under 1E-45) and gen.ts's singular 3×3 (row 3 = row 1 + row 2) scaled by 10^15, whose
+    // 0 eig put at 1E-41 at 60 digits: sin of it read as no 0, rank 3 at every rung and a tiny det. Both have rank 2 and det 0
+    const S15 = `SMUL(POW(mpf('10'),mpf('15')),${S})`;
+    const G = "SMUL(POW(mpf('10'),mpf('15')),MAT([[mpf('12'),mpf('2'),FACT(10)],[mpf('1.5e3'),mpf('7'),mpf('10')],[(mpf('12'))+(mpf('1.5e3')),(mpf('2'))+(mpf('7')),(FACT(10))+(mpf('10'))]]))";
+    const o = oracle([`RANK(SINM(${S15}))`, `DET(SINM(${S15}))`, `RANK(SINM(${G}))`, `DET(SINM(${G}))`]);
+    for (const r of [o[0]!, o[2]!]) expect(r.kind === "skip" || (r.kind === "value" && r.re === "2.0"), JSON.stringify(r)).toBe(true);
+    for (const d of [o[1]!, o[3]!]) expect(d.kind === "skip" || (d.kind === "value" && d.re === "0.0" && d.im === "0.0"), JSON.stringify(d)).toBe(true);
+  }, 60_000);
 });
 
 const num = (re: string, im?: string): ComplexValue => ({ re: decimalFromString(re) ?? ZERO_VALUE, im: im === undefined ? ZERO_VALUE : (decimalFromString(im) ?? ZERO_VALUE) });
@@ -262,28 +344,36 @@ describe("the judge, entry by entry (G797; made-up oracles for its rules)", () =
   });
 });
 
-// Red on phase-1 394e7413: the sweep built no matrix, so none of these ran. Through the real engine they are G790's product (right since
-// G790 merged: it must pass), G622's inverse and rank, and G792's sin (right since patch 0066, G792f1: it must pass in RAD and DEG); each
-// failure is a known row naming its package.
+// Red on phase-1 394e7413: the sweep built no matrix, so none of these ran. Through the real engine they are G790's product and G622's
+// inverse and rank (right since G790 and G622 merged: they must pass), and G792's sin (right since patch 0066, G792f1: it must pass in
+// RAD and DEG); a failure would be a known row naming its package. G802: the last two (e^ of the scaled 3×3 and the scaled 2×2
+// alone) are right since patch 0069; on phase-1 a1843b9b the 2×2 killed the engine (a crash row) and the 3×3 passed (Home reads 0.1 exactly).
+// G804: the sin of 10^14·π beside a float is right since patch 0070 (on phase-1 ec6ab5b1 it showed ≈ 0.503227563163 for -0.0273161725944).
+// G806: det and rank of e^M are ⚠ without a count since patch 0071 (on phase-1 d8b33c05 = 0 and = 1, against e^19.31 and 3).
 describe.skipIf(!giacAvailable())("the pinned hunt inputs through Home (G797, real Giac)", () => {
-  it("lists G622's inverse and rank as failures, each a known row with its package; G790's product and G792's sin pass", async () => {
+  it("passes G790's product, G622's inverse and rank, G792's sin, G802's matrices, G804's sin and G806's det and rank; no failure is left", async () => {
     const runs: Run[] = runsOf(20261021, 0, false, { matrices: 1 }).filter((r) => MATRIX_PINNED.some((c) => c.latex === r.latex));
-    expect(runs.length).toBe(MATRIX_PINNED.length + 1); // the sin also in DEG
+    expect(runs.length).toBe(MATRIX_PINNED.length + 2); // the two sins also in DEG
     const oracles = oracleFor(runs, pythonFor(repo, mainCheckout), oraclePy);
     const { judged } = await sweep(runs, oracles, 6000);
     const failures = sweepFailures(judged);
     const byLatex = (l: string): string[] => failures.filter((f) => f.id.endsWith(` ${l}`)).map((f) => f.check);
-    expect(byLatex(MATRIX_PINNED[0]!.latex)).toEqual([]);
-    expect(judged.find((j) => j.latex === MATRIX_PINNED[0]!.latex)!.verdict.kind).toBe("ok");
-    expect(byLatex(MATRIX_PINNED[1]!.latex).length).toBe(1);
-    expect(byLatex(MATRIX_PINNED[2]!.latex)).toEqual(["part"]); // rank 0 with = where it is 2
+    for (const c of MATRIX_PINNED.slice(0, 3)) {
+      expect(byLatex(c.latex)).toEqual([]);
+      expect(judged.find((j) => j.latex === c.latex)!.verdict.kind).toBe("ok");
+    }
     expect(byLatex(MATRIX_PINNED[3]!.latex)).toEqual([]); // RAD and DEG: real, right digits (patch 0066)
     expect(judged.filter((j) => j.latex === MATRIX_PINNED[3]!.latex).map((j) => j.verdict.kind)).toEqual(["ok", "ok"]);
+    for (const c of MATRIX_PINNED.slice(4)) {
+      expect(byLatex(c.latex)).toEqual([]);
+      expect(judged.find((j) => j.latex === c.latex)!.verdict.kind).toBe("ok");
+    }
+    expect(failures).toEqual([]);
     const known = loadKnown(repo, false).gate;
     for (const f of failures) {
       const k = known.find((r) => r.id === f.id && r.check === f.check);
       expect(k, f.id).toBeDefined();
-      expect(k!.package).toBe("G622");
+      expect(["G622", "G792"]).toContain(k!.package);
     }
   }, 120_000);
 });

@@ -1,0 +1,32 @@
+"sum(1/k^2,k,0,inf)" => {"ok":false,"path":"exact","display":"The series does not converge","approximate":false,"error":"seriesDiverges"}
+"sum(1/k^2,k,-inf,inf)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 0 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum(1/(k^2-1),k,0,inf)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 1 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum(1/(k^2-1),k,2,inf)" => {"ok":true,"path":"exact","display":"0.75","approximate":false,"exact":"3/4"}
+   value re 0.75e0  103.5 ms
+"sum(1/(k*(k-3)),k,1,inf)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum((-1)^k/k,k,-inf,inf)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 0 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum(1/(k-1/2)^2,k,-inf,inf)" => {"ok":true,"path":"exact","display":"9.86960440109","approximate":false,"exact":"pi^2"}
+   value re 0.986960440108935861883449099987615113531369e1 (more digits)  68.3 ms
+"sum(1/(k-3),k,1,5)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum(1/(k^2-4),k,1,10)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 2 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum(1/(k-3)^2,k,1,inf)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"product(1/(k-2),k,1,4)" => {"ok":true,"path":"exact","display":"infinity","approximate":false,"exact":"infinity"}
+"sum(1/k,k,-3,3)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 0 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum(k/(k^2-9),k,0,inf)" => {"ok":false,"path":"float-error","display":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","approximate":true,"error":"engine"}
+"sum(1/((k-2)*(k+1)),k,3,inf)" => {"ok":true,"path":"exact","display":"0.611111111111","approximate":false,"exact":"11/18"}
+   value re 0.6111111111111111111111111111111111111111e0 (more digits)  66.6 ms
+"sum(1/k^2,k,0,inf)" => {"ok":false,"text":"The series does not converge","latex":"","error":"seriesDiverges"} 65.6 ms
+"sum(1/k^2,k,-inf,inf)" => {"ok":false,"text":"GIAC_ERROR: Pole at 0 Error: Bad Argument Value","latex":"","error":"engine"} 8.6 ms
+"sum(1/(k^2-1),k,0,inf)" => {"ok":false,"text":"GIAC_ERROR: Pole at 1 Error: Bad Argument Value","latex":"","error":"engine"} 14.0 ms
+"sum(1/(k^2-1),k,2,inf)" => {"ok":true,"text":"3/4","latex":"\\frac{3}{4}"} 128.4 ms
+"sum(1/(k*(k-3)),k,1,inf)" => {"ok":false,"text":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","latex":"","error":"engine"} 6.5 ms
+"sum((-1)^k/k,k,-inf,inf)" => {"ok":false,"text":"GIAC_ERROR: Pole at 0 Error: Bad Argument Value","latex":"","error":"engine"} 9.4 ms
+"sum(1/(k-1/2)^2,k,-inf,inf)" => {"ok":true,"text":"pi^2","latex":"\\pi ^{2}"} 65.4 ms
+"sum(1/(k-3),k,1,5)" => {"ok":false,"text":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","latex":"","error":"engine"} 4.6 ms
+"sum(1/(k^2-4),k,1,10)" => {"ok":false,"text":"GIAC_ERROR: Pole at 2 Error: Bad Argument Value","latex":"","error":"engine"} 6.7 ms
+"sum(1/(k-3)^2,k,1,inf)" => {"ok":false,"text":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","latex":"","error":"engine"} 5.6 ms
+"product(1/(k-2),k,1,4)" => {"ok":true,"text":"infinity","latex":"\\infty "} 1.8 ms
+"sum(1/k,k,-3,3)" => {"ok":false,"text":"GIAC_ERROR: Pole at 0 Error: Bad Argument Value","latex":"","error":"engine"} 4.2 ms
+"sum(k/(k^2-9),k,0,inf)" => {"ok":false,"text":"GIAC_ERROR: Pole at 3 Error: Bad Argument Value","latex":"","error":"engine"} 5.5 ms
+"sum(1/((k-2)*(k+1)),k,3,inf)" => {"ok":true,"text":"11/18","latex":"\\frac{11}{18}"} 79.6 ms
+# exit 0 22:37:19

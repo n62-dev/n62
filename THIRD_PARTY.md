@@ -16,7 +16,7 @@ Everything here is built from source by scripts in this repository. Spike-only t
 
 | Component | Version | Licence | Source | Notes | Copyright |
 |---|---|---|---|---|---|
-| MPFI | 1.5.4 (the 2022-04-01 snapshot `mpfi-1.5.4.tar.xz`, SHA-256 `819e98bc…5306a`; its SHA-512 is the one Gentoo's Manifest gives) | LGPL-3.0-or-later | https://perso.ens-lyon.fr/nathalie.revol/softwares/mpfi-1.5.4.tar.xz | S20 spike variant `_out/mpfi` only (`WITH_MPFI=1`), not shipped: interval arithmetic behind Giac's `real_interval` ([r22](docs/research/r22-mpfi.md)). Its files are LGPL-2.1-or-later, `clears.c`, `inits.c` and `inits2.c` LGPL-3.0-or-later: the library as linked is LGPL-3.0-or-later | Copyright © 1999–2022 N. Revol, F. Rouillier, S. Chevillard, Ch. Lauter, H. D. Nguyen, Ph. Théveny (Inria, ENS Lyon, Univ. Lille); © 2018 Free Software Foundation, Inc. (the three LGPL-3.0 files) |
+| MPFI | 1.5.4 (the 2022-04-01 snapshot `mpfi-1.5.4.tar.xz`, SHA-256 `819e98bc…5306a`; its SHA-512 is the one Gentoo's Manifest gives) | LGPL-3.0-or-later | https://perso.ens-lyon.fr/nathalie.revol/softwares/mpfi-1.5.4.tar.xz | S20 spike variant `_out/mpfi` only (`WITH_MPFI=1`), not shipped: interval arithmetic behind Giac's `real_interval` ([r22](docs/archive/r22-mpfi.md)). Its files are LGPL-2.1-or-later, `clears.c`, `inits.c` and `inits2.c` LGPL-3.0-or-later: the library as linked is LGPL-3.0-or-later | Copyright © 1999–2022 N. Revol, F. Rouillier, S. Chevillard, Ch. Lauter, H. D. Nguyen, Ph. Théveny (Inria, ENS Lyon, Univ. Lille); © 2018 Free Software Foundation, Inc. (the three LGPL-3.0 files) |
 
 ## Units and constants data (data only: not part of `./build.sh` since A21; engine/qalc/build-wasm.sh is a developer tool; not shipped in the app, P15)
 
@@ -103,6 +103,6 @@ Colour values only (no code); lightness adjusted where our contrast rules need i
 
 | Palette | Author | Licence | Source | Copyright |
 |---|---|---|---|---|
-| Solarized | Ethan Schoonover (palette); the grounds #2d4056 and #ffffd6 are the N62 owner's | MIT | https://github.com/altercation/solarized | Copyright © 2011 Ethan Schoonover |
+| Solarized | Ethan Schoonover (palette); the grounds #2d4056 and #ffffd6 are the n62 owner's | MIT | https://github.com/altercation/solarized | Copyright © 2011 Ethan Schoonover |
 
-N62's own colours (the logo's teal #529997 at other lightnesses, with an orange Shift; R153) and Black & White (black and white with the logo's teal on Alpha and an orange Shift; Enter white or black, R872) are ours, GPL-3.0-or-later; Solarized's two grounds (#2d4056 dark, #ffffd6 light) are the owner's choice and the other Solarized colours are matched to them (R140, R150); Solarized Dark's Enter label #002b36 (base03) and Solarized Light's Enter #cb4b16 (orange) are Solarized's own (R872).
+n62's own colours (the logo's teal #529997 at other lightnesses, with an orange Shift; R153) and Black & White (black and white with the logo's teal on Alpha and an orange Shift; Enter white or black, R872) are ours, GPL-3.0-or-later; Solarized's two grounds (#2d4056 dark, #ffffd6 light) are the owner's choice and the other Solarized colours are matched to them (R140, R150); Solarized Dark's Enter label #002b36 (base03) and Solarized Light's Enter #cb4b16 (orange) are Solarized's own (R872).

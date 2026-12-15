@@ -6,18 +6,18 @@
 // form to change it (Delete asks once: a first tap arms it, a second removes). `furlong` is Find's, so the example's name
 // is myfurlong (G233 refuses the other). The real engine, for the unit view the new unit is found in (ownunits.spec.ts evaluates with it).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, sheet, tap } from "./helpers.ts";
+import { open, sheet, tap, unitsKey } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const rowIds = (page: Page) => sheet(page).getByRole("menuitem").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")));
 const label = (page: Page) => page.getByTestId("entry-label");
 const notice = (page: Page) => page.getByTestId("notice");
 
 /** Settings › Your keys › Your units. */
 async function yourUnits(page: Page): Promise<void> {
-  await tap(page, ["@mode", "d6", "d4"]);
-  await expect(title(page)).toHaveText("Mode › Settings › Your keys");
+  await tap(page, ["help", "d5"]);
+  await expect(title(page)).toHaveText("Settings › Your keys");
   await row(page, "units").tap();
   await expect(title(page)).toHaveText("Settings › Your keys › Your units");
 }
@@ -70,8 +70,7 @@ test("Your units: New makes myfurlong (201.168 m), a name Find has is refused wi
   await tap(page, ["esc", "esc", "esc", "esc"]);
   await expect(sheet(page)).toHaveCount(0);
   await tap(page, ["d5"]);
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await tap(page, ["math"]);
   await expect(page.getByTestId("find")).toBeVisible();
   await page.keyboard.type("myfurlong");
@@ -79,7 +78,7 @@ test("Your units: New makes myfurlong (201.168 m), a name Find has is refused wi
   await tap(page, ["esc", "esc"]);
 
   // an edit: the factor changes (and a factor that is no number is refused in words)
-  await tap(page, ["@mode", "d6", "d4"]);
+  await tap(page, ["help", "d5"]);
   await row(page, "units").tap();
   await row(page, "u:myfurlong").tap();
   await expect(title(page)).toHaveText("myfurlong");
@@ -105,4 +104,24 @@ test("Your units: New makes myfurlong (201.168 m), a name Find has is refused wi
   await yourUnits(page);
   expect(await rowIds(page)).toEqual(["new"]);
   await expect(label(page)).toHaveCount(0); // no name is still being typed
+});
+
+test("Your units: New and a stored unit's row each end in one › mark, and a tap still opens the form", async ({ page }) => {
+  test.setTimeout(120_000);
+  await yourUnits(page);
+  const more = (id: string) => row(page, id).locator(".more");
+  await expect(more("new")).toHaveCount(1);
+  await row(page, "new").tap();
+  await expect(title(page)).toHaveText("New unit");
+  await fill(page, "name", "Unit name", "mypace", "New unit");
+  await fill(page, "factor", "Factor", "0.75", "New unit");
+  await fill(page, "of", "Made of", "m", "New unit");
+  await row(page, "save").tap();
+  await expect(notice(page)).toHaveText("Saved mypace");
+  await yourUnits(page);
+  await expect(more("new")).toHaveCount(1);
+  await expect(more("u:mypace")).toHaveCount(1);
+  await expect(more("u:mypace")).toHaveAttribute("aria-hidden", "true");
+  await row(page, "u:mypace").tap();
+  await expect(title(page)).toHaveText("mypace");
 });

@@ -6,7 +6,10 @@ import type { Calc, UserName } from "../calc/port.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import { t } from "../i18n/index.ts";
 import type { ActionBody } from "../keyboard/keyboard.ts";
+import type { RouteCtx } from "../keyboard/route.ts";
 import type { Kv } from "../state/storage.ts";
+import type { Session } from "../state/session.svelte.ts";
+import { putBoxes, type Boxes } from "../units/kept.ts";
 import type { CreditBlock, Picked, Sheet, UncHead } from "../views/sheet.svelte.ts";
 import { loadSheetModel, sheetChunk } from "../views/sheetView.svelte.ts";
 import type * as ShellOpenCode from "./shellOpen.ts";
@@ -65,8 +68,16 @@ export class AppShell {
   }
   set sheet(s: Sheet | null) {
     this.sheetPending = null;
+    const was = this.#sheet;
     this.#sheet = s;
+    if (was) this.onSheet?.(false, !!s || this.#used); // (a sheet put over another is one that was used)
+    if (s) this.onSheet?.(true, false);
+    this.#used = false;
   }
+  /** A241 (the mis-tap counters): told when a sheet opens (`true`) or closes (`false`, and whether something was picked in it, a row or a level).
+   *  Counts only, in App.svelte; it changes nothing the sheet does. */
+  onSheet: ((open: boolean, picked: boolean) => void) | undefined;
+  #used = false;
   #sheet = $state.raw<Sheet | null>(null);
   /** R151: a sheet asked for before its model (sheet.svelte.ts, a lazy chunk) is in: settles when it is open (or
    *  dropped). Keys pressed meanwhile wait for it (route.ts), as for a sheet whose view is not in yet (F42). */
@@ -76,6 +87,9 @@ export class AppShell {
   /** R270: Home's unentered line while an app is open (the shared Home/CAS line): put back on the line by `close`, stored by
    *  main.ts as the kept line (R34). Null: nothing set aside. */
   aside: { readonly latex: string; readonly chips: ChipTable } | null = null;
+  /** F561 (R1035): the unit boxes record (units/kept.ts) set aside with the line, while an app is open: an app's own line never
+   *  reads or drops it, and `close` puts it back. Null: none taken (no app view has taken the line yet). */
+  asideBoxes: { readonly boxes: Boxes | undefined } | null = null;
   /** R302: the line an edit on the entry line set aside (a matrix cell's, views/matrixGrid.svelte.ts), while it runs: in
    *  Home and CAS the one a hide keeps and a clear leaves (R34), as the name prompt's `aside` (R123). Null: no such edit. */
   editAside: { readonly latex: string; readonly chips: ChipTable } | null = null;
@@ -83,20 +97,22 @@ export class AppShell {
   prompt = $state.raw<EntryPrompt | null>(null);
 
   /** Copy, paste and share (set by App.svelte); apps reach it through AppHost.copy. */
-  clip: { copyRaw(text: string | undefined, notice?: string): Promise<boolean>; say(message: string): void; pasteHeld(): void } | undefined;
+  clip: { copyRaw(text: string | undefined, notice?: string): Promise<boolean>; say(message: string): void; pasteHeld(): void; menuTitle?(): string; emptyNote?(): string | undefined } | undefined;
   /** The Menu of Home and CAS (set by App.svelte); the apps bring their own. */
   homeMenu: (() => MenuItem[]) | undefined;
-  /** Settings as a level of the sheet (set by App.svelte once the Mode code is in; R49): the ⚙ in every Menu's title
-   *  row (R145) opens it as the next level. Undefined until then: the ⚙ then opens Mode › Settings (openSettings). */
+  /** Settings as a level of the sheet (set by App.svelte once the Mode code is in; R49): the Settings › button in every Menu's title
+   *  row (R145) opens it as the next level. Undefined until then: the button then opens the Settings root (openSettings; R927). */
   settingsMenu: (() => SubMenu | undefined) | undefined;
-  /** Opens Mode › Settings (set by App.svelte): a user key that holds Settings, or the ⚙ before the Mode code is in. */
+  /** Opens the Settings root, Mode its row 1 (set by App.svelte; R927): a user key that holds Settings, or the Settings › button before the Mode code is in. */
   openSettings: (() => void) | undefined;
   /** R785: an app's ☰ › Mode: the Mode sheet on Format, as the bar's chip opens it in Home and CAS (set by App.svelte). */
   openMode: (() => void) | undefined;
   /** R887: runs `then` once the Mode code (and the sheet's view) is in, loading it first when it is not (set by App.svelte). */
   withModeCode: ((then: () => void) => void) | undefined;
-  /** R361: counts an app's event that is no press (set by main.ts: the press counts' event). */
-  declare onEvent: ((name: string) => void) | undefined;
+  /** The session (set by main.ts), which an app's host reaches through its own methods only (apps/shellOpen.ts host): R361 an
+   *  event that is no press (the press counts' event), R367f1 Home's last result as the Ans chip for an app's Num line, R368 an
+   *  app's row put in Home's history. */
+  declare session: Session | undefined;
   /** Which of Home and CAS is under the keys (set by App.svelte); names the Menu there (R83). */
   homeView: (() => "home" | "cas") | undefined;
 
@@ -181,6 +197,8 @@ export class AppShell {
     if (back) this.entry.set(back.latex, back.chips); // R270: Home's line comes back (what the app had on the line is not carried)
     // What the app put on the line (a value, a root, an equation) stays with the app; only the user's typing follows (R34, R76).
     else if (!this.entryEdited) this.entry.clear();
+    if (this.asideBoxes) putBoxes(this.asideBoxes.boxes); // F561: after the line (a set drops the record): Units' boxes come back with it
+    this.asideBoxes = null;
     this.homeLine = true;
     this.entryBase = "";
     this.save();
@@ -209,8 +227,8 @@ export class AppShell {
     const a = this.instance;
     return !this.entryEdited && (a?.undo?.(this.view) ?? false);
   }
-  /** R145: where a ☰ sheet's ⚙ goes (and the ⚙ key over any sheet, R887): Settings as a level of the sheet (R49), else, before the
-   *  Mode code is in, Mode › Settings. */
+  /** R145: where a ☰ sheet's Settings › button goes (and the ⚙ key over any sheet, R887): Settings as a level of the sheet (R49), else, before the
+   *  Mode code is in, the Settings root (openSettings, R927). */
   readonly toSettings = (): SubMenu | (() => void) => this.settingsMenu?.() ?? (() => this.openSettings?.());
 
   // ---- sheets (docs/05 3.1)
@@ -229,7 +247,9 @@ export class AppShell {
     return this.sheet !== null && PALETTE_IDS.includes(this.sheet.id);
   }
   /** Home and CAS, the first two rows of the Apps sheet (S2 point 4, R15b): set by the app shell (App.svelte). */
-  goTo: ((view: "home" | "cas") => void) | undefined;
+  goTo: ((view: "home" | "cas" | "units") => void) | undefined;
+  /** R991: the key routing's context (App.svelte): the e2e harness reads whether keys wait for a load (test/helpers.ts noneHeld). */
+  declare route: RouteCtx | undefined;
   /** The bar's second place (R782): read from the settings and written to them by App.svelte. */
   barSlot: (() => BarSlot) | undefined;
   setBarSlot: ((slot: BarSlot) => void) | undefined;
@@ -254,8 +274,8 @@ export class AppShell {
     return true;
   }
   /** Open a list of items over the view (a long press on a history row): same sheet and keys as the Menu key.
-   *  `settings`: the ⚙ in its title row opens Settings (R145). */
-  showMenu(title: string, items: readonly MenuItem[], opts?: { remember?: boolean; filterable?: boolean; at?: string; settings?: boolean; credits?: readonly CreditBlock[]; unc?: UncHead; loading?: () => Promise<void> | null }): void {
+   *  `settings`: the Settings › button in its title row opens Settings (R145). */
+  showMenu(title: string, items: readonly MenuItem[], opts?: { remember?: boolean; filterable?: boolean; at?: string; settings?: boolean; credits?: readonly CreditBlock[]; unc?: UncHead; loading?: () => Promise<void> | null; text?: string; helpCloses?: boolean }): void {
     this.openSheet((m) => new m.Sheet(`list:${title}`, title, () => items, { ...opts, settings: opts?.settings ? this.toSettings : undefined }));
   }
   /** Find (R4a): its categories, searched by the letters typed (Sheet id "find"; route.ts gives it docs/04 3.7's keys). */
@@ -289,6 +309,7 @@ export class AppShell {
   }
   /** Carry out a pick of the open sheet: a chosen item closes the sheet, then runs. */
   picked(p: Picked): void {
+    this.#used = true;
     if (p.kind !== "run") return;
     this.sheet = null;
     p.item.run?.();

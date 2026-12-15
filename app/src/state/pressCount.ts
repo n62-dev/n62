@@ -32,13 +32,14 @@ export function touchKey(g: FinishedTouch, layer: { shift: boolean; alpha: boole
  *  function's name typed before `(`, counted apart from the ( ) key's `paren:hw`. A key the
  *  desktop table adds (R131: an Alt chord, Home, F1, `{`) counts apart from these four as `hw:<desktop name>` (hw:Alt+S,
  *  hw:Home), so the removal test reads the table's own presses; a hardware key R31, R45 or R119 had before the table and
- *  that runs a keypad key, Enter and Esc included, is "<key id>:hw". (desktopKeys.test.ts: no desktop name is a kind.) */
+ *  that runs a keypad key, Enter and Esc included, is "<key id>:hw". (desktopKeys.test.ts: no desktop name is a kind.)
+ *  R1014: a keys-mode press, Tab and F5 to F12 count as `hw:<KeyboardEvent.code>` (hw:KeyA). */
 export const HW_KINDS = ["letter", "symbol", "dead", "other"] as const;
 export type HwKind = (typeof HW_KINDS)[number];
 export const hwKind = (kind: HwKind): string => `hw:${kind}`;
 
 /** What a finger can tap on the screen outside the keypad. */
-const TAPPABLE = "button, [role=menuitem], [role=button]";
+const TAPPABLE = "button, [role^=menuitem], [role=button]";
 const KEYPAD = "[data-key], [data-trackpad]";
 
 /** Whether a click is a screen tap that counts: on a button or a row, and not on a keypad key (its gesture counts it). */

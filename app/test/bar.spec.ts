@@ -3,7 +3,7 @@
 // on the keys; the short key rows a notch taller (43 / 33 px under 1000 px tall). The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { BAR_ITEMS } from "../src/views/barItems.ts";
-import { hwOn, open, sheet, tap, touch } from "./helpers.ts";
+import { expectChip, hwOn, open, sheet, tap, touch } from "./helpers.ts";
 
 const box = (page: Page, sel: string) =>
   page.evaluate((s) => {
@@ -74,13 +74,13 @@ test("the place opens Apps; in Function it shows the app's glyph and, after the 
   expect(place.right <= home.left + 0.5 && home.right <= symb.left + 0.5).toBe(true); // glyph ▾, the tabs, the hairline, then the views (the bay)
 });
 
-test("STD 12 ▾ is one target and opens Mode on Format (R722, R785, R856)", async ({ page }) => {
+test("STD 12 ▾ is two targets, the word opens Mode on Format (R722, R785, R856, R977)", async ({ page }) => {
   await open(page);
   await expect(page.getByTestId("chip-format").locator("button")).toHaveCount(0);
-  await expect(page.getByTestId("chip-format")).toHaveText("STD 12 ▾"); // its ▾ inside the one target
+  await expectChip(page, "STD 12 ▾"); // R977: the word, then the number with its ▾
   await page.getByTestId("chip-format").tap();
-  await expect(sheet(page).locator('[role="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
-  await tap(page, ["esc"]);
+  await expect(sheet(page).locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
+  await tap(page, ["esc", "esc"]); // (R927: up to Settings, then closed)
   await expect(sheet(page)).toBeHidden();
 });
 
@@ -109,7 +109,7 @@ for (const [width, height, key, nav] of [[412, 839, 43, 33], [360, 740, 43, 33],
     expect((await box(page, '[data-key="esc"]'))?.height).toBe(nav);
   });
 
-test("the states: the ring on the current tile, the busy line read, the lock underline, a or α in CAS, the update pill at the stage's top (R722)", async ({ page }) => {
+test("the states: the ring on the current tile, the busy line read, the lock's fill, a or α in CAS, the update pill at the stage's top (R722)", async ({ page }) => {
   await open(page, "engine=fake&delay=800");
   const tile = (id: string) => page.getByTestId(id).locator(".tile");
   await tap(page, ["d2", "add", "d3", "enter"]);
@@ -123,7 +123,9 @@ test("the states: the ring on the current tile, the busy line read, the lock und
   await hwOn(page); // R783: the badge with a hardware keyboard in use
   await expect(page.getByTestId("mod-alpha")).toHaveText("a");
   await expect(page.getByTestId("mod-alpha")).toHaveAttribute("data-lock", "true");
-  expect(await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="mod-alpha"]')!).boxShadow)).not.toBe("none");
+  // R729: a lock is a fill (no ring), armed a ring
+  const look = () => page.evaluate(() => { const c = getComputedStyle(document.querySelector('[data-testid="mod-alpha"]')!); return [c.boxShadow, c.backgroundColor]; });
+  expect(await look()).toEqual(["none", expect.not.stringMatching(/rgba\(0, 0, 0, 0\)/)]);
   await tap(page, ["alpha"]);
   await page.evaluate(async () => {
     const url = "/src/state/updateOffer.svelte.ts";
@@ -158,7 +160,7 @@ const look = (page: Page, brightness: "dark" | "light"): Promise<void> =>
   page.evaluate(async (l) => {
     const url = "/src/theme/lookApply.ts";
     const m = (await import(/* @vite-ignore */ url)) as typeof import("../src/theme/lookApply.ts");
-    await m.applyLook({ ...l, shadow: true, pops: true });
+    await m.applyLook({ ...l, shadow: true, pops: true, findFull: false, hand: "right" });
   }, { family: "n62", brightness, contrast: false, plain: false } satisfies Look);
 const PLACES = ["home", "cas", "function:symb", "function:plot", "function:num"] as const;
 async function goTo(page: Page, place: (typeof PLACES)[number]): Promise<void> {
@@ -190,7 +192,12 @@ const overflow = (page: Page): Promise<string[]> =>
     const bar = document.querySelector<HTMLElement>('[data-testid="folded-bar"]') ?? document.querySelector<HTMLElement>('[data-testid="bar"]')!;
     for (const b of bar.querySelectorAll<HTMLElement>("button")) {
       if (!b.checkVisibility({ visibilityProperty: true })) continue;
-      if (b.scrollWidth > b.clientWidth) out.push(`${b.dataset["testid"] ?? b.textContent}: ${b.scrollWidth} > ${b.clientWidth}`);
+      // what is drawn in the button, not its touch box (R708: a transparent ::after past the button counts in scrollWidth)
+      const range = document.createRange();
+      range.selectNodeContents(b);
+      const c = range.getBoundingClientRect();
+      const r = b.getBoundingClientRect();
+      if (c.width > 0 && (c.left < r.left - 0.5 || c.right > r.right + 0.5)) out.push(`${b.dataset["testid"] ?? b.textContent}: ${c.width.toFixed(1)} > ${r.width.toFixed(1)}`);
     }
     if (bar.scrollWidth > bar.clientWidth) out.push(`bar: ${bar.scrollWidth} > ${bar.clientWidth}`);
     const right = bar.getBoundingClientRect().right;
@@ -271,7 +278,7 @@ test("Home's glyph is a house drawn in currentColor, on the bar's tab and in the
   expect(tab!.stroke).toBe(tab!.color); // currentColor
   await expect(page.getByTestId("place").locator(".tile.grid i")).toHaveCount(4); // ⊞▾: the four boxes
   await page.getByTestId("place").tap();
-  const row = await house('[data-testid="apps"] [role="menuitem"][data-id="home"] [data-testid="row-glyph"]');
+  const row = await house('[data-testid="apps"] [role^="menuitem"][data-id="home"] [data-testid="row-glyph"]');
   expect(row, "the Apps row's house").not.toBeNull();
   expect(row!.img).toBe(0);
   expect(row!.d).toBe(tab!.d); // one house
@@ -295,20 +302,23 @@ const under = (page: Page, sel: string): Promise<string> =>
 test("the modes are one outlined group: STD 12 ▾, a divider, the word RAD or DEG; neither half ever filled; in an app the word alone, nothing between it and ☰ (R856)", async ({ page }) => {
   await open(page);
   const fmt = page.getByTestId("chip-format");
+  const digits = page.getByTestId("chip-digits"); // R977: the number, the chip's second target
   const word = page.getByTestId("chip-angle");
   const group = page.getByTestId("bar-modes");
   for (const p of ["home", "cas"] as const) {
     await goTo(page, p);
     await expect(group.getByTestId("chip-format")).toHaveCount(1);
     await expect(group.getByTestId("chip-angle")).toHaveCount(1);
-    expect((await fmt.innerText()).replace(/\s+/g, " ").trim()).toBe("STD 12 ▾");
+    expect((await group.locator(".fmt").innerText()).replace(/\s+/g, " ").trim()).toBe("STD 12 ▾");
     await expect(word).toHaveText("RAD");
     await expect(word.locator("svg")).toHaveCount(0); // a word, not an icon
     const f = (await fmt.boundingBox())!;
+    const d = (await digits.boundingBox())!;
     const w = (await word.boundingBox())!;
-    expect(f.x + f.width).toBeLessThanOrEqual(w.x + 0.5); // the word last
+    expect(f.x + f.width).toBeLessThanOrEqual(d.x + 0.5); // the format's word, its number
+    expect(d.x + d.width).toBeLessThanOrEqual(w.x + 0.5); // the word last
     // the divider (drawn inside the outline's height, so the targets keep the bar's 28 px) and the outline
-    expect(await fmt.evaluate((e) => { const a = getComputedStyle(e, "::after"); return a.content !== "none" ? a.width : "none"; })).toBe("1px");
+    expect(await digits.evaluate((e) => { const a = getComputedStyle(e, "::after"); return a.content !== "none" ? a.width : "none"; })).toBe("1px");
     expect(await group.evaluate((e) => getComputedStyle(e, "::before").boxShadow)).toMatch(/inset/);
   }
   const barBg = await bg(page, BAR);
@@ -316,11 +326,12 @@ test("the modes are one outlined group: STD 12 ▾, a divider, the word RAD or D
     if ((await angle(page)) !== a) await word.tap();
     await expect(word).toHaveText(a.toUpperCase());
     await expect(page.locator('[data-testid="bar"] [data-down]')).toHaveCount(0); // the press's own fill is over
-    for (const sel of ['[data-testid="chip-angle"]', '[data-testid="chip-format"]']) expect(await under(page, sel), `${sel} in ${a}`).toBe(barBg);
+    for (const sel of ['[data-testid="chip-angle"]', '[data-testid="chip-format"]', '[data-testid="chip-digits"]']) expect(await under(page, sel), `${sel} in ${a}`).toBe(barBg);
   }
   await word.tap(); // back to RAD
   await goTo(page, "function:symb");
   await expect(fmt).toHaveCount(0);
+  await expect(digits).toHaveCount(0);
   await expect(group.getByTestId("chip-angle")).toHaveText("RAD");
   const gap = await page.evaluate(() => {
     const a = document.querySelector('[data-testid="chip-angle"]')!.getBoundingClientRect();
@@ -331,7 +342,9 @@ test("the modes are one outlined group: STD 12 ▾, a divider, the word RAD or D
     });
     const cs = getComputedStyle(document.querySelector('[data-testid="chip-angle"]')!);
     const ms = getComputedStyle(document.querySelector('[data-testid="menu-button"]')!);
-    const after = getComputedStyle(document.querySelector('[data-testid="chip-angle"]')!, "::after").content;
+    // R708: the word's ::after is its touch box, drawn with nothing: no divider, no fill, no border
+    const aa = getComputedStyle(document.querySelector('[data-testid="chip-angle"]')!, "::after");
+    const after = aa.content === "none" || (aa.backgroundColor === "rgba(0, 0, 0, 0)" && aa.borderLeftWidth === "0px" && aa.boxShadow === "none") ? "none" : aa.content;
     return { between: between.length, borders: [cs.borderLeftWidth, cs.borderRightWidth, ms.borderLeftWidth], after };
   });
   expect(gap).toEqual({ between: 0, borders: ["0px", "0px", "0px"], after: "none" });
@@ -348,7 +361,7 @@ test("taps: the word switches RAD ↔ DEG in one tap and counts bar.angle; STD 1
   expect(await angle(page)).toBe("deg");
   await expect.poll(() => page.evaluate(() => window.n62.session.useCounters["bar-uses"]?.get("bar.angle") ?? 0)).toBe(1);
   await page.getByTestId("chip-format").tap();
-  await expect(sheet(page).locator('[role="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
+  await expect(sheet(page).locator('[role^="menuitem"][data-active="true"]')).toHaveAttribute("data-id", "format");
 });
 
 /** WCAG contrast of two rgb() colours. */
@@ -378,7 +391,7 @@ const texts = (page: Page): Promise<{ sel: string; text: string }[]> =>
   });
 
 for (const brightness of ["dark", "light"] as const)
-  test(`contrast in N62 ${brightness === "dark" ? "Dark" : "Light"}: the current place's and the current view's fill ≥ 3:1 on the bar, every text ≥ 4.5:1 (R856)`, async ({ page }) => {
+  test(`contrast in n62 ${brightness === "dark" ? "Dark" : "Light"}: the current place's and the current view's fill ≥ 3:1 on the bar, every text ≥ 4.5:1 (R856)`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     await open(page);
     await look(page, brightness);

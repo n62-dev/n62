@@ -5,7 +5,7 @@
 import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callsIn, errorRefusal, floatBounds, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf } from "./converge.ts";
+import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, unplacedSingularities } from "./converge.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -69,6 +69,50 @@ describe("converge helpers", () => {
     expect(errorRefusal("mylimit(round(x),x,3/2)", distinct)).toBeNull();
     expect(errorRefusal("limit(round(x),x,3/2,1)", "2")).toBeNull();
   });
+  it("G809: Giac's Not invertible of a matrix is notInvertible, decided again at P + 20; its modular one keeps Giac's text", () => {
+    const err = "GIAC_ERROR: Not invertible Error: Bad Argument Value";
+    expect(errorRefusal("rank(inv(10^-13*[[3,0],[(981/100),0]]))", err)).toBe("notInvertible");
+    expect(errorRefusal("[[1,2],[2,4]]^-1", err)).toBe("notInvertible");
+    // Giac's modular inverse says the same words: not a matrix
+    expect(errorRefusal("inv(2%4)", err)).toBeNull();
+    expect(errorRefusal("inv(2 mod 4)", err)).toBeNull();
+    expect(errorRefusal("inv([[1,2],[3,4]])", "[[-2,1],[3/2,-1/2]]")).toBeNull();
+    expect(errorRefusal("inv(x)", "GIAC_ERROR: Not invertible for composition Error: Bad Argument Value")).toBeNull();
+    // the second run is at P + 20 = 60 for 12 digits, and the Digits go back to 12
+    const calls: string[] = [];
+    const at60 = (answer: string) => fakeGiac((t) => (calls.push(t), t.startsWith("Digits:=") ? t.slice(8) : answer));
+    expect(invertRefusal(at60(err), "inv(approx([[1,2],[2,4]]))", 12, false)).toBe("notInvertible");
+    expect(calls).toEqual(["Digits:=60", "(inv(approx([[1,2],[2,4]])))", "Digits:=12"]);
+    expect(invertRefusal(at60("[[1E39,-1E39],[-1E39,1E39]]"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
+    expect(invertRefusal(at60("GIAC_ERROR: interrupted"), "inv(approx([[1,1],[1,1+10^-39]]))", 12, false)).toBe("undecided");
+    // fix round 2: an exact matrix's Not invertible is a proof: refused with no second run, an input that runs once too;
+    // a float one that runs once (in it, or in the print of a name it reads, through a function it calls) is undecided
+    const prints: Record<string, string> = { M8: "[[1.0,2.0],[2.0,4.0]]", "θ": "[[1.0,2.0],[3.0,4.0]]", E8: "[[1,2],[2,4]]", f8: " (x)->g8(x)", g8: " (x)->approx(x)" };
+    const lnames: Record<string, string[]> = { "inv(M8)": ["M8"], "inv(E8)": ["E8"], "inv(f8(E8))": ["E8", "f8"], "sto(inv(E8),M8)": ["E8", "M8"], "M8:=inv(E8)": ["E8", "M8"], "[θ,b8]:=inv([[1,2],[2,4]])": ["b8", "θ"], "[θ,b8]:=inv(θ)": ["b8", "θ"], "[a8,b8]:=inv([[1,2],[2,4]])": ["a8", "b8"], "[a8,b8]:=inv(E8)": ["E8", "a8", "b8"], "[a8,b8]:=inv(M8)": ["M8", "a8", "b8"], "[a8,b8]:=inv(f8(E8))": ["E8", "a8", "b8", "f8"], "[a8,b8]:=inv(approx([[1,2],[2,4]]))": ["a8", "b8"], "[a8,b8]:=inv(evalf([[1,2],[2,4]]))": ["a8", "b8"], "(x)->g8(x)": ["g8", "x"], "(x)->approx(x)": ["x"] };
+    const stored = fakeGiac(
+      (t) => {
+        if (t.startsWith("Digits:=") || t.startsWith("(")) throw new Error(`no second run expected: ${t}`);
+        return prints[t] ?? t;
+      },
+      { value: (t) => ({ kind: "list", text: "", elements: lnames[t.slice("lname(quote(".length, -2)] ?? [] }) },
+    );
+    const ab = ["a8", "b8"]; // the tree's targets of [a8,b8]:=… (InputForm.targets)
+    expect(invertRefusal(stored, "[a8,b8]:=inv([[1,2],[2,4]])", 12, true, ab)).toBe("notInvertible");
+    expect(invertRefusal(stored, "inv([[1,2],[2,4]])", 12, false)).toBe("notInvertible");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(E8)", 12, true, ab)).toBe("notInvertible");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(M8)", 12, true, ab)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(f8(E8))", 12, true, ab)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(approx([[1,2],[2,4]]))", 12, true, ab)).toBe("undecided");
+    // the names an assignment stores into are not read (M8 holds a float matrix); a sto's target is (conservative)
+    expect(invertRefusal(stored, "M8:=inv(E8)", 12, true, ["M8"])).toBe("notInvertible");
+    expect(invertRefusal(stored, "M8:=inv(E8)", 12, true)).toBe("undecided");
+    // G809f1: the targets come from the tree (its top names it does not read), not from a regex of the text: a target
+    // named θ that holds a float matrix is not read; one the value reads is (the tree's reads keep it)
+    expect(invertRefusal(stored, "[θ,b8]:=inv([[1,2],[2,4]])", 12, true, ["θ", "b8"])).toBe("notInvertible");
+    expect(invertRefusal(stored, "[θ,b8]:=inv(θ)", 12, true, ["b8"])).toBe("undecided");
+    expect(invertRefusal(stored, "sto(inv(E8),M8)", 12, true)).toBe("undecided");
+    expect(invertRefusal(stored, "[a8,b8]:=inv(evalf([[1,2],[2,4]]))", 12, true, ab)).toBe("undecided");
+  });
   it("G90: Giac's exact answer with an integrate(…) left in it is its numeric integration; no Giac call for it", () => {
     const none = fakeGiac((): string => { throw new Error("no call expected"); });
     expect(integratedNumerically(none, "int(x^x,x,0,1)", "integrate(exp(ln(x)*x+ln(x))/x,x,0,1)")).toBe(true);
@@ -78,6 +122,14 @@ describe("converge helpers", () => {
     const giac = fakeGiac((t: string): string => (t === "int(x^x,x,0,1)" ? "integrate(exp(ln(x)*x+ln(x))/x,x,0,1)" : "1/3"));
     expect(integratedNumerically(giac, "evalf(int(x^x,x,0,1))", "0.783430510712")).toBe(true);
     expect(integratedNumerically(giac, "evalf(int(x^2,x,0,1))", "0.333333333333")).toBe(false);
+  });
+  it("G621: Giac's error for singular points it cannot place is read for a definite integral only", () => {
+    const err = "GIAC_ERROR: Unable to handle singularities of -1/2*ln(tan(1/x)^2+1) at [-2/(-2*n_1*pi-pi)] Error: Bad Argument Value";
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", err)).toBe(true);
+    expect(unplacedSingularities("approx(int(tan(1/x)/x^2,x,1,2))", err)).toBe(true);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x)", err)).toBe(false);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", "GIAC_ERROR: Bad Argument Value")).toBe(false);
+    expect(unplacedSingularities("int(tan(1/x)/x^2,x,1,2)", "0.485042229942")).toBe(false);
   });
   it("a check that cannot finish keeps the result, unchecked (Giac's timeout on the second integral)", () => {
     const answers: [RegExp, string][] = [
@@ -225,6 +277,21 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
       expect(host.home(rewriteAngles(input, "typed"), defaultHomeSettings).result).toMatchObject({ ok: false, error: "integralDiverges" });
     }
   });
+  it("G621 fix round 2: a real pole Giac's limit misses (a wrong 0) is refused, the integral alone or inside another call", () => {
+    // tan(1/x)/x^2 has a pole at 2/pi = 0.6366 inside [1/2, 1]; Giac answers the integral with the singularities error, and
+    // its limit of (x-2/pi)*f is 0 (the true value is 1), so only the numeric reading of (x-q)*f proves it
+    for (const input of ["int(tan(1/x)/x^2,x,1/2,1)", "2*int(tan(1/x)/x^2,x,1/2,1)", "approx(int(tan(1/x)/x^2,x,1/2,1))"]) {
+      expect(home(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(cas(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+    }
+    expect(home("2*int(tan(1/x)/x^2,x,1,2)")).toMatchObject({ ok: true, display: "0.970084459885", approximate: true });
+  });
+  it("G621 fix round 2: a check of the singularities error that cannot finish keeps the number with ⚠ and says so (Home and CAS)", () => {
+    const stopped = { ...giac, eval: (t: string) => (/^singular\(/.test(t) ? "GIAC_ERROR: Stopped by user interruption." : giac.eval(t)) };
+    const h = new EngineHost(stopped, bridge);
+    expect(h.home("int(tan(1/x)/x^2,x,1,2)", defaultHomeSettings).result).toMatchObject({ ok: true, display: "0.485042229942", approximate: true, facts: { why: { existsUnchecked: true } } });
+    expect(h.cas("approx(int(tan(1/x)/x^2,x,1,2))", defaultCasSettings).result).toMatchObject({ ok: true, facts: { why: { existsUnchecked: true } } });
+  });
   it("G178: a check a step stopped keeps the result with ⚠, and its why says the check did not finish (Home and CAS)", () => {
     const stopped = { ...giac, eval: (t: string) => (/^int\(abs\(/.test(t) ? "GIAC_ERROR: Stopped by user interruption." : giac.eval(t)) };
     const h = new EngineHost(stopped, bridge);
@@ -251,16 +318,28 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
     ["limit(round(x),x,1.5)", "noLimit"],
     ["limit(sign(x),x,0.0)", "noLimit"],
     ["limit(atan(1/x),x,0)", "noLimit"],
-    // G618 (F432): Giac's closed form contradicts the terms (right: 11/18, 25/48, 4 − π/2 − 3 ln 2, derived)
-    ["sum(1/(k*(k+3)),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(k*(k+4)),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(k*(4*k+1)),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(k^2+3*k),k,1,inf)", "sumUnchecked"],
-    ["sum(1/(n*(n+3)),n,1,inf)", "sumUnchecked"],
-    ["2*sum(1/(k*(k+4)),k,1,inf)+1", "sumUnchecked"],
   ])("Home and CAS refuse %s", (input, code) => {
     expect(home(input)).toMatchObject({ ok: false, error: code });
     expect(cas(input)).toMatchObject({ ok: false, error: code });
+  });
+
+  // G618 (F432) refused these while Giac's closed form contradicted the terms (infinity, 11/24, 2 − 3 ln 2); G619's
+  // patch 0083 fixed the cause, so they are values now (derived: telescoping 11/18, 25/48; (ψ(5/4)+γ)/1 = 4 − π/2 − 3 ln 2).
+  // G618's check itself stays tested below with Giac's old answers (refusalOf).
+  it.each([
+    ["sum(1/(k*(k+3)),k,1,inf)", 11 / 18],
+    ["sum(1/(k*(k+4)),k,1,inf)", 25 / 48],
+    ["sum(1/(k*(4*k+1)),k,1,inf)", 4 - Math.PI / 2 - 3 * Math.LN2],
+    ["sum(1/(k^2+3*k),k,1,inf)", 11 / 18],
+    ["sum(1/(n*(n+3)),n,1,inf)", 11 / 18],
+    ["2*sum(1/(k*(k+4)),k,1,inf)+1", 49 / 24],
+  ])("G619: Home and CAS give %s = %d", (input, right) => {
+    const h = home(input);
+    expect(h).toMatchObject({ ok: true });
+    expect(Math.abs(Number(h.display) - right)).toBeLessThan(1e-11 * right);
+    const c = cas(input);
+    expect(c).toMatchObject({ ok: true });
+    expect(Math.abs(Number(giac.eval(`evalf(${c.text},20)`)) - right)).toBeLessThan(1e-11 * right);
   });
 
   it("G618: Giac's closed form of a series that its terms contradict is refused, an infinity for a convergent one too", () => {
@@ -362,5 +441,39 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
     expect(r).toMatchObject({ ok: true, approximate: true, facts: { warn: "unchecked", why: { differ: true } } });
     expect(r.numeric).toBeUndefined();
     expect(r.text).toMatch(/^\[.*,1\.35506364264\]$/);
+  });
+
+  // G615 (F427): the check reads the integration variable free of the user's assumption: Giac's `singular` honours
+  // assume(x>0) and lists no pole at 0, so the principal value 0 of an odd integrand stood.
+  const assumed = <T,>(assumption: string, run: () => T): T => {
+    giac.eval(assumption);
+    try {
+      return run();
+    } finally {
+      giac.eval("purge(x)");
+    }
+  };
+  it("G615: after assume(x>0) a symmetric interval of an odd integrand with Giac's 0 is still refused", () => {
+    assumed("assume(x>0)", () => {
+      for (const f of ["cos(x)/x", "1/x", "1/x^3", "1/tan(x)", "1/sin(x)^3", "sin(x)/x^4"]) {
+        expect(refusalOf(giac, `int(${f},x,-1,1)`, "0", 12), f).toBe("integralDiverges");
+      }
+    });
+  });
+  it("G615: Home and CAS refuse int(1/x,x,-1,1) after assume(x>0); the controls keep their values", () => {
+    const h = new EngineHost(giac, bridge);
+    const settings = { ...defaultHomeSettings, budgetSteps: 20 * defaultHomeSettings.budgetSteps };
+    try {
+      expect(h.home("assume(x>0)", settings).result.ok).toBe(true);
+      expect(h.home("int(1/x,x,-1,1)", settings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(h.home("int(cos(x)/x,x,-1,1)", settings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(h.cas("int(1/x,x,-1,1)", defaultCasSettings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(h.home("int(1/(1+x^2),x,-1,1)", settings).result).toMatchObject({ ok: true, display: "1.57079632679" });
+      expect(h.home("int(abs(x),x,-1,1)", settings).result).toMatchObject({ ok: true, display: "1" });
+      expect(h.home("int(exp(-x*t),t,0,inf)", settings).result).toMatchObject({ ok: true, display: "1/x" });
+      expect(h.home("int(1/x,x,-1,2)", settings).result).toMatchObject({ ok: false, error: "integralDiverges" });
+    } finally {
+      giac.eval("purge(x)");
+    }
   });
 });

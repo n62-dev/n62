@@ -5,6 +5,7 @@
 import type { SigmaChip, SigmaFacts, UnitSlot } from "../units/types.ts";
 import { chipKeysIn, type Chip, type ChipTable, type ChipUnit } from "./chips.ts";
 import { ratioPower } from "./ratioChip.ts";
+import { unitTextLatex } from "../units/symbol.ts";
 
 /** A stored text of this form (a non-string never passes). */
 const str = (x: unknown, re: RegExp): x is string => typeof x === "string" && re.test(x);
@@ -67,8 +68,9 @@ export function validSlots(x: unknown): Record<string, UnitSlot> | undefined {
 }
 
 /** R63: a unit set apart after a number (r17 section 2): smaller, muted and upright, so a chip and a unit row read it as
- *  a label, never as a factor. Text mode, so any symbol (µ, Ω, °, ², ·) is drawn as it is; its LaTeX specials escaped. */
+ *  a label, never as a factor. Text mode, so any symbol (µ, Ω, °, ², ·) is drawn as it is; its LaTeX specials escaped.
+ *  R583: a symbol is drawn as the symbol (units/symbol.ts): `s_ton` as ton, `gal_US` as gal with US lowered. */
 export function unitLatex(text: string): string {
-  const t = text.replace(/[\\^~]/g, "").replace(/[#$%&_{}]/g, (c) => `\\${c}`);
+  const t = unitTextLatex(text.replace(/[\\^~]/g, ""), (r) => r.replace(/[#$%&_{}]/g, (c) => `\\${c}`));
   return `\\htmlStyle{color:var(--muted);font-size:smaller}{\\,\\text{${t}}}`;
 }

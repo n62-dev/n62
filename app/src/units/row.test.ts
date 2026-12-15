@@ -15,13 +15,19 @@ import { quantityChip } from "./chip.ts";
 import { factorTable } from "./factors.ts";
 import { unitLatex } from "../input/chipUnit.ts";
 import { putRow, rowSlots, unitRow } from "./row.ts";
+import { chipForAns } from "../input/unitCarry.ts";
+import { filledLatex, slotFormula, unitRequest } from "../input/unitFormula.ts";
 import { readsAngleOf } from "../state/resultItem.ts";
 import { isUnitError, type Quantity, type UnitRequest } from "./types.ts";
 import { fakeKv } from "../state/fakeKv.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import { ClipActions } from "../clipboard/actions.svelte.ts";
+import { sessionLatex } from "../clipboard/text.ts";
+import { loadTidy } from "../state/tidyLoad.ts";
 import type { ClipboardPort } from "../clipboard/port.ts";
 import type { EntryController } from "../entry/controller.ts";
+import { sessionLine } from "../state/sessionLine.ts";
+import { translateRows, type PyRow } from "../clipboard/python.ts";
 
 const item = (kind: string, id: string, x: Record<string, string>): IndexItem =>
   ({ id: `${kind}:${id}`, kind, names: [id], title: id, tier: 0, insert: "", ...x }) as unknown as IndexItem;
@@ -89,6 +95,12 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     expect(t04row(q).readsAngle).toBeUndefined(); // no job given: neither
   });
 
+  it("R346 fix round 2: a row keeps its request's `letters` (a name slot on the line), the mark that its ids are R346's", () => {
+    const q = t04();
+    expect(unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits: 12, job: { angle: "rad", formula: "x*pasu1", letters: true } }).units?.letters).toBe(true);
+    expect(unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits: 12, job: { angle: "rad", formula: "2*pasu1" } }).units?.letters).toBeUndefined();
+  });
+
   it("R915: a unit row and a line row of the same Giac text get the same tag (one rule, state/resultItem.ts readsAngleOf)", async () => {
     const q = t04();
     for (const formula of ["sin(pasdeg*30)", "2*pi*25*pasu1", "cos(pasdeg*x)+1"]) {
@@ -109,9 +121,10 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     expect(s.home).toHaveLength(1);
     s.flushHistory();
     const r = await session(kv);
-    const back = r.home[0] as HistoryItem;
+    expect(r.home).toEqual([]); // R1007: read back into Units' list
+    const back = r.units[0] as HistoryItem;
     expect(r.chipFor(back)).toEqual(quantityChip(q));
-    expect(r.lastChip("home")).toEqual(quantityChip(q)); // Ans after a unit result is the same chip
+    expect(r.lastChip("units")).toEqual(quantityChip(q)); // Ans after a unit result is the same chip
     expect(r.display(back)).toEqual({ text: "0.157079632679 m", latex: `0.157079632679${unitLatex("m")}` });
     expect(r.mark(back)?.mark).toBe("≈");
     expect(rowSlots(back)).toEqual({ u2: MM, end: M });
@@ -131,16 +144,44 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     // σ = 1.2 (R61's uncDigits, uncDigitsOf: exp 1 − exp 0), as the row worked out from the chip carries it: the digits
     // of 39.488 past σ's first are not confirmed (R40 mutes them from this fact); kept across a relaunch
     expect(it.facts?.uncDigits).toBe(1);
+    // R883: σ itself too, as a constant's row has it (R40's muter, σ line and Store read it): sqrt(1548381)/1000
+    expect(Number(it.facts?.uncSigma)).toBeCloseTo(1.2443396, 6);
     const kv = fakeKv([], { cloneReads: true });
     const s2 = await session(kv);
     putRow(s2, row);
     s2.flushHistory();
-    expect((await session(kv)).home[0]?.facts?.uncDigits).toBe(1);
+    expect((await session(kv)).units[0]?.facts?.uncDigits).toBe(1); // (R1007: read back into Units' list)
     expect(s.chipFor(it)).toMatchObject({ value: "4936/125", exact: false, unc: "sqrt(1548381)/1000" });
     expect(s.display(it).text).toBe("39.488 ± 1.2 m²");
     s.setDecimalMark("comma");
     expect(s.display(it).latex).toContain("\\pm1{,}2");
     expect(s.display(it).text).toBe("39,488 ± 1,2 m²");
+  });
+
+  // R886 (h3 #6): ln(1 ± 0.5)'s σ has the view's ⚠ (G41 singular): the row draws it before σ, keeps the view's reason for
+  // its reason line (Session.reason), and the LaTeX export writes it as \triangle
+  it("R886: a σ with ⚠ keeps it and its reason in the row; a σ without one keeps neither", async () => {
+    await loadTidy(); // the reason line and the σ rule ride in the tidy chunk, as on the screen
+    const q = units({ formula: "ln(pasupm(1,0.5))", slots: [] });
+    expect(q.unc?.why).toBe("singular");
+    const row = unitRow({ line: "\\ln(1\\pm0.5)", chips: {}, q, slots: {}, input: "", digits: 12 });
+    expect(row.units?.text).toBe(" ± ⚠0.64");
+    expect(row.units?.latex).toBe("\\pm⚠0.64");
+    expect(row.units?.why).toBe("the interval reaches a singular point");
+    const s = await session(fakeKv([], { cloneReads: true }));
+    putRow(s, row);
+    const it = s.home[0] as HistoryItem;
+    expect(s.display(it).text).toMatch(/ ± ⚠0\.64$/);
+    expect(s.reason(it)).toContain("the interval reaches a singular point");
+    s.settings.marks = "colour";
+    expect(s.reason(it)).toBeNull();
+    s.settings.marks = "reason";
+    expect(sessionLatex([it], {}, s.displayContext(), "t")).toContain("\\pm\\triangle 0.64");
+    const plain = unitRow({ line: "", chips: {}, q: units({ formula: "pasupm(12.34,0.05)*pasu1*pasupm(3.2,0.1)*pasu2", slots: [M, M] }), slots: { u1: M, u2: M }, input: "", digits: 12 });
+    expect(plain.units?.text).toBe(" ± 1.2 m²");
+    expect(plain.units?.why).toBeUndefined();
+    putRow(s, plain);
+    expect(s.reason(s.home[1] as HistoryItem)).toBeNull();
   });
 
   // G273: the row keeps everything of σ but its HomeResult (the strings, the terms, the second-order part), through a JSON
@@ -157,7 +198,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     const s = await session(kv);
     putRow(s, row);
     s.flushHistory();
-    expect((await session(kv)).home[0]?.units?.unc).toEqual(unc);
+    expect((await session(kv)).units[0]?.units?.unc).toEqual(unc);
   });
 
   it("a row stored before G273 (σ's text and shown only) is still read", async () => {
@@ -168,7 +209,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     const s = await session(kv);
     putRow(s, old);
     s.flushHistory();
-    const back = (await session(kv)).home[0] as HistoryItem;
+    const back = (await session(kv)).units[0] as HistoryItem;
     expect(back.units?.unc).toEqual({ text: "1.2", shown: "39.5 ± 1.2" });
     expect((await session(kv)).display(back).text).toBe("39.488 ± 1.2 m²");
   });
@@ -206,9 +247,40 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     units["slots"] = { u2: { tokens: [{ unit: "m m" }] }, end: "m", x9: M };
     units["text"] = 5; // not a string: the text adds nothing, the drawn unit stays (R63f1)
     const r = await session(kv);
-    const back = r.home[0] as HistoryItem;
+    const back = r.units[0] as HistoryItem;
     expect(r.chipFor(back)).toBeUndefined();
     expect(rowSlots(back)).toBeUndefined();
     expect(r.display(back)).toEqual({ text: "0.157079632679", latex: `0.157079632679${unitLatex("m")}` });
+  });
+
+  // R963 (bu-3), R1010: Home 5, then Ans×2 carried to Units (the units key puts Ans there as its result chip, units/open.ts:
+  // chipForAns), m in the box after the 2, then 7 in Home: the unit row keeps the 5 it read, and Copy as Python writes it as
+  // Home's line `_1`; derived: 5 × 2 m = 10 m.
+  it("R963: a unit row that read Ans keeps its chip through the store, and Copy as Python writes Home's line", async () => {
+    const kv = fakeKv([], { cloneReads: true });
+    const s = await session(kv);
+    await s.submit("5");
+    const src = s.home[0] as HistoryItem;
+    const chip = s.chipFor(src)!;
+    const line = chipForAns("\\ans\\times2", () => "\\res{1}{5}");
+    expect(line).toBe("\\res{1}{5}\\times2");
+    const chips = { "res:1": chip };
+    const f = slotFormula(line, false, chips);
+    const slots = { u2: M }; // (u1 is the chip's box, left empty)
+    const q = units(unitRequest(f, (id) => (id === "u2" ? M : undefined), chips));
+    putRow(s, unitRow({ line, chips, q, slots, input: filledLatex(f, (id) => id === "u2"), digits: 12 }), undefined, "units");
+    await s.submit("7");
+    s.flushHistory();
+    const back = (await session(kv)).units[0] as HistoryItem;
+    expect(back.chips?.["res:1"]?.value).toBe("5");
+    const written = (r: HistoryItem): PyRow => JSON.parse(sessionLine(r, { t: new Date(0), app: "0.1.0" }) ?? "null") as PyRow;
+    const py = translateRows([s.home[0] as HistoryItem, back].map(written), { app: "0.1.0" });
+    expect(py).not.toContain("NOT TRANSLATED");
+    expect(py).toContain("_2 = _1*(2*ureg.m)  # n62: = 10 m");
+    // without the Home line in the file: the value the chip holds
+    expect(translateRows([written(back)], { app: "0.1.0" })).toContain("_1 = 5*(2*ureg.m)  # an earlier result  # n62: = 10 m");
+    // a decimal the file does not hold is a Fraction there, never a sympy number (pint takes none)
+    const half = { ...written(back), chips: { "res:1": { value: "0.5", exact: true } } };
+    expect(translateRows([half], { app: "0.1.0" })).toContain("_1 = Fraction('0.5')*(2*ureg.m)  # an earlier result");
   });
 });

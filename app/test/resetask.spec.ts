@@ -2,12 +2,12 @@
 // R857 (owner, 2026-11-22): the bulk resets in Settings ask once before they wipe. Reset all your keys, Reset the unit pad
 // cells and the three Reset the counter rows (Counters, Removal tests › Results mode, › Angle chip) arm on the first pick
 // (R281's `confirm`): the label turns to its armed text, the row to --error, the note under the list says what goes; the
-// second pick clears; any other press disarms. "Empty this slot" still clears on one tap. The fake engine.
+// second pick clears; any other press disarms. A slot's Empty button still clears on one tap (R847). The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { open, sheet, sheetKey, tap } from "./helpers.ts";
 
 const title = (page: Page) => page.getByTestId("sheet-title");
-const row = (page: Page, id: string) => sheet(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => sheet(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const label = (page: Page, id: string) => row(page, id).locator(".label");
 const value = (page: Page, id: string) => row(page, id).getByTestId("sheet-value");
 const note = (page: Page) => page.getByTestId("find-preview");
@@ -33,8 +33,8 @@ async function yourKeys(page: Page): Promise<void> {
     window.n62.userKeys.set("u1", "primary", { label: "Home", action: { special: "home" } });
     window.n62.userKeys.set("u3", "primary", { label: "CAS", action: { special: "cas" } });
   });
-  await tap(page, ["@mode", "d6", "d4"]);
-  await expect(title(page)).toHaveText("Mode › Settings › Your keys");
+  await tap(page, ["help", "d5"]);
+  await expect(title(page)).toHaveText("Settings › Your keys");
 }
 
 for (const [w, h] of [[412, 915], [360, 740]] as const)
@@ -58,28 +58,28 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       expect([await placeOf(page, "u1"), await placeOf(page, "u3")]).toEqual([null, null]);
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
       await expect(row(page, "reset")).not.toHaveAttribute("data-armed", "true");
-      await expect(title(page)).toHaveText("Mode › Settings › Your keys");
+      await expect(title(page)).toHaveText("Settings › Your keys");
     });
 
     test("armed, then another row, ‹, ◀ or a key disarms: nothing cleared, the label is back", async ({ page }) => {
       await yourKeys(page);
       // another row (it opens its level; ‹ comes back)
       await row(page, "reset").tap();
-      await row(page, "u2:primary").tap();
-      await expect(title(page)).toHaveText("Settings › Your keys › U2");
-      await sheet(page).getByRole("button", { name: "Back" }).tap();
+      await row(page, "unitcells").tap();
+      await expect(title(page)).toHaveText("Settings › Your keys › Unit pad cells");
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
       // ‹ itself: armed, out to Settings and back in
       await row(page, "reset").tap();
-      await sheet(page).getByRole("button", { name: "Back" }).tap();
-      await expect(title(page)).toHaveText("Mode › Settings");
-      await tap(page, ["d4"]);
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+      await expect(title(page)).toHaveText("Settings");
+      await tap(page, ["d5"]);
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
       // ◀ as a key
       await row(page, "reset").tap();
       await tap(page, ["left"]);
-      await expect(title(page)).toHaveText("Mode › Settings");
-      await tap(page, ["d4"]);
+      await expect(title(page)).toHaveText("Settings");
+      await tap(page, ["d5"]);
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
       // a key (▲)
       await row(page, "reset").tap();
@@ -101,19 +101,18 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       expect(await placeOf(page, "u1")).toBe("home");
       await tap(page, ["enter"]);
       expect([await placeOf(page, "u1"), await placeOf(page, "u3")]).toEqual([null, null]);
-      await expect(title(page)).toHaveText("Mode › Settings › Your keys");
+      await expect(title(page)).toHaveText("Settings › Your keys");
     });
 
     test("Empty this slot still clears on one tap (control)", async ({ page }) => {
       await yourKeys(page);
-      await row(page, "u1:primary").tap();
-      await row(page, "empty").tap();
+      await row(page, "u1:primary").locator('[data-option="empty"]').tap(); // R847: the slot's own button
       expect(await placeOf(page, "u1")).toBe(null);
       expect(await placeOf(page, "u3")).toBe("cas");
     });
 
     test("Reset the unit pad cells: one tap arms and names the cells, a second gives the defaults back", async ({ page }) => {
-      await tap(page, ["@mode", "d6", "d4"]);
+      await tap(page, ["help", "d5"]);
       await row(page, "unitcells").tap();
       await expect(title(page)).toHaveText("Settings › Your keys › Unit pad cells");
       const first = (await value(page, "u1:primary").textContent()) ?? "";
@@ -121,7 +120,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       for (const id of ["u1:primary", "u2:shift"]) {
         await row(page, id).tap();
         await row(page, "empty").tap(); // one tap: emptied (control)
-        await sheet(page).getByRole("button", { name: "Back" }).tap();
+        await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       }
       await expect(value(page, "u1:primary")).toHaveText("Empty");
       await row(page, "reset").tap();
@@ -135,8 +134,8 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
 
     test("Counters' Reset the counter asks once: the counts stay after one tap, read 0 after two", async ({ page }) => {
       await tap(page, ["shift", "shift", "alpha", "alpha"]);
-      await tap(page, ["@mode", "d6", "d6"]);
-      await expect(title(page)).toHaveText("Mode › Settings › Counters");
+      await tap(page, ["help", "d7"]);
+      await expect(title(page)).toHaveText("Settings › Counters");
       await expect(value(page, "taps")).toHaveText("2 / 2");
       await row(page, "reset").tap();
       await expect(value(page, "taps")).toHaveText("2 / 2");
@@ -155,7 +154,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
         const b = await window.n62.session.uses("bar-uses");
         b.countTap("bar.angle", Date.now());
       });
-      await tap(page, ["@mode", "d6", "d6"]);
+      await tap(page, ["help", "d7"]);
       await row(page, "uses").tap();
       await row(page, "results").tap();
       await expect(value(page, "swipe")).toHaveText("2");
@@ -165,7 +164,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       await expect(note(page)).toHaveText(/^Clears the counts since \d{4}-\d\d-\d\d\. Tap again\.$/);
       await row(page, "reset").tap();
       await expect(value(page, "swipe")).toHaveText("0");
-      await sheet(page).getByRole("button", { name: "Back" }).tap();
+      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       await row(page, "bar").tap();
       await expect(value(page, "angle")).toHaveText("1");
       await expect(label(page, "reset")).toHaveText("Reset the counter"); // the Results mode's arm did not follow

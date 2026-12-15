@@ -35,6 +35,8 @@ export interface Case {
   eq?: string | string[];
   var?: string | string[];
   guess?: string | string[];
+  /** solve.yaml (R367): the knowns the Solve app sends, each as Home keeps it (an exact text such as `2*pi*50`, or digits). */
+  knowns?: Record<string, string>;
   f?: string | string[];
   g?: string;
   x0?: string;
@@ -53,8 +55,8 @@ export interface Case {
   status?: string;
   /** precision.yaml (G58): the case answers or is refused within this many ms (desktop wall time of its Enter). */
   budgetMs?: number;
-  /** parser.yaml: input settings for this case (L6). */
-  options?: { decimalComma?: boolean; realOddRoots?: boolean; units?: boolean; userValues?: string[] };
+  /** parser.yaml: input settings for this case (L6); `names` (R356): the registry's pairs, a name token read through them. */
+  options?: { decimalComma?: boolean; realOddRoots?: boolean; units?: boolean; userValues?: string[]; userArrays?: string[]; names?: [display: string, engine: string][] };
   /** parser.yaml, units mode (R28): the exact UnitRequest.formula and the slots, in unit-case.ts syntax. */
   formula?: string;
   slots?: string[];
@@ -71,6 +73,9 @@ export interface Case {
   /** precision.yaml (G303): the case stores a name later cases read free (a one-letter name), so it runs on its own engine;
    *  home.yaml and precision.yaml (G790): the case must not read a context an earlier case left (F478: epsilon at 1e-180). */
   own?: boolean;
+  /** home.yaml, precision.yaml (G865): the number of the Giac patch the case rests on ("0068"), the first in name order with which it
+   *  passes; the regression export (tools/giac-regress) files the case as patched, not as holding on stock Giac. */
+  patch?: string;
   /** home.yaml (G34): a sequence of lines, each in its own angle mode; the last one is checked against expect and mark. */
   steps?: Step[];
   /** home.yaml, units.yaml (G302): the same result as an RPN sequence: a number (LaTeX in Home, the `input` syntax in the unit view),
@@ -81,6 +86,9 @@ export interface Case {
   consts?: ConstTable;
   /** precision.yaml, kind cas: the stored names the CAS result must list as used (G20); [] means none. */
   uses?: string[];
+  /** precision.yaml, kind cas (G624): substrings the drawn LaTeX (`CasResult.latex`) must hold, and `latexNo` ones it must not. */
+  latexHas?: string[];
+  latexNo?: string[];
   /** units.yaml: the end slot; the exact text, the dimension key (a result 0 keeps its terms' one, G35), the SI value's exact text with
    *  an end slot (si_oracle checks it in oracle.py) and a refusal's message. */
   to?: string;
@@ -110,10 +118,23 @@ export interface Case {
   /** units.yaml, G41: the why-line of a σ shown with ⚠ (the text the user reads); a σ with one and a case without it
    *  fails, and the other way round. */
   unc_why?: string;
+  /** units.yaml, G556: each input's term t of σ² (G271) at 2 significant digits in input order, then the second-order
+   *  part's ("0" for an exact 0): σ 0 has every one 0, never evalf's noise. */
+  unc_terms?: string[];
   /** units.yaml, G40: the note the result carries (the text the user reads); a result with a note and a case without
    *  one fails, and the other way round. */
   notice?: string;
+  /** units.yaml, G387: a formula result is asked for (UnitRequest.letters, .slotted, .lone as R346's parser sets them);
+   *  `expression` is Giac's text of the result (FormulaResult.expression), `expression_oracle` a sympy expression
+   *  oracle.py proves equal to it (their difference simplifies to 0). */
+  letters?: boolean;
+  slotted?: string[];
+  lone?: number;
+  expression?: string;
+  expression_oracle?: string;
   message?: string;
+  /** units.yaml (G388): an equation's verdict, the text the user reads (units match, then the values). */
+  verdict?: string;
   /** bench.yaml (G46): the CAS text in DEG, where it differs from the RAD one. */
   deg?: string;
   /** parser.yaml: the input must be rejected by the parser (docs/04 2.3 #1). */
@@ -277,6 +298,8 @@ export async function runPrecisionCase(c: Case, shared: EngineHost, fresh: () =>
       const got = (r.uses ?? []).map((u) => u.name).join(",");
       if (got !== c.uses.join(",")) problems.push(`uses [${got}], expect [${c.uses.join(",")}]`);
     }
+    for (const t of c.latexHas ?? []) if (!r.latex.includes(t)) problems.push(`latex lacks ${t}`);
+    for (const t of c.latexNo ?? []) if (r.latex.includes(t)) problems.push(`latex holds ${t}`);
     shown = r.ok ? r.text : `error: ${r.error ?? "engine"}`;
     mark = casMark(r, digits);
   } else {

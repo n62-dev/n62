@@ -78,3 +78,32 @@ describe("the uses line", () => {
     expect(uses).toMatch(/^β = 2, e = 3, rate = 4 · /);
   });
 });
+
+// R368 fix round 2: an app's row carries data-count="solve-row" (screen:solve-row, its removal test counts the taps that insert);
+// its ✕ deletes and counts as a button, so it carries its own data-count (pressCount.ts screenKind takes the nearest one)
+describe("an app's row", () => {
+  it("its ✕ is counted as a button, never as the row", () => {
+    const item = {
+      ...items(1)[0]!,
+      app: { kind: "solve", equations: ["V=I\\cdot R"], knowns: [], answers: [{ name: "V", value: "9400", mark: "≈", chip: { value: "9400", exact: false } }] },
+    } as HistoryItem;
+    const { body } = render(History, {
+      props: {
+        items: [item],
+        engineState: "ready",
+        display: (i: HistoryItem) => ({ text: i.text, latex: i.resultLatex }),
+        mark: () => null,
+        onrecall: () => {},
+        oninsert: () => {},
+        onpick: () => {},
+        oncancel: () => {},
+        onswipe: () => Promise.resolve(true),
+      },
+    });
+    const row = /<article[^>]*>/.exec(body)?.[0] ?? "";
+    expect(row).toContain('data-count="solve-row"');
+    const x = /<button[^>]*class="rowx[^"]*"[^>]*>/.exec(body)?.[0] ?? "";
+    expect(x).not.toBe(""); // (the ✕ is drawn: onswipe is given)
+    expect(x).toContain('data-count="button"');
+  });
+});

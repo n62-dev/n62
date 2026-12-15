@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R15c4 (decisions.md "R15c" point 7): the first-start tips. A one-time overlay over the app, in its own lazy chunk: it
-// dims the screen, rings the place name and ☰, and says what each opens. Any tap or key closes it and does nothing else;
+// dims the screen, rings the place name and ☰, and says what each opens (R706: those two cards at the first start, all seven
+// from Settings; the other five come at their moment, tipsinplace.spec.ts). Any tap or key closes it and does nothing else;
 // Android back closes it. It is shown once (the flag is in the kv store), and Settings › Help and about shows it again.
 // `open` adds tips=off to every other test; `tips=on` keeps the default.
 import { expect, test, type Page } from "@playwright/test";
@@ -36,12 +37,8 @@ test("a fresh profile shows the tips; a reload does not", async ({ page }) => {
   await open(page, ON);
   await expect(tips(page)).toBeVisible();
   await expect(tips(page)).toContainText("Tap ⊞▾ for your apps. Home stays; a second tap on CAS puts another app in its place");
-  await expect(tips(page)).toContainText("Tap ☰ for Delete, Share and Export; ⚙ for Settings");
-  await expect(tips(page)).toContainText("On a history row, tap the input or the result to pick it, hold to copy and swipe left to delete");
-  await expect(tips(page)).toContainText("Tap ⌄ on the bar or swipe down on the line to fold the keypad");
-  await expect(tips(page)).toContainText("On the line, drag to scroll and hold to select a term. Select and Deselect grow and shrink it");
-  await expect(tips(page)).toContainText("= exact. ≈ rounded, every digit shown is right. ⚠ could not be checked.");
-  await expect(tips(page)).toContainText("Units: type the numbers, then Shift + Units (Tmpl). A unit after each number; → Check checks the result against a unit");
+  await expect(tips(page)).toContainText("Tap ☰ for Delete, Share, Export and Settings ›");
+  await expect(tips(page).locator(".tip")).toHaveCount(2); // R706: the other five come at their moment (tipsinplace.spec.ts)
   await expect(tips(page).locator(".tip .n")).toHaveCount(2); // R171: only the two ringed cards carry a number
   await expect(page.getByTestId("tips-got-it")).toHaveText("Got it");
   await page.getByTestId("tips-got-it").tap();
@@ -104,7 +101,7 @@ for (const [w, h] of [[360, 740], [412, 915]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await open(page, "engine=fake&tips=off");
     await setFontScale(page, 2);
-    await tap(page, ["@mode", "d6", "d7"]);
+    await tap(page, ["help", "d8"]);
     await page.getByTestId("menu").locator('[data-id="tips"]').tap();
     await expect(tips(page)).toBeVisible();
     const boxes = [...(await page.locator(".tips .tip").all()), page.getByTestId("tips-got-it")];
@@ -128,13 +125,13 @@ test("a key press only closes the tips; so does a tap on the keypad, and Android
   expect(await page.evaluate(() => window.n62.session.taps.counts.presses)).toBe(0);
   await page.evaluate(() => window.n62.entry.ready);
   // the Settings row shows them again (below); a tap on a key under the overlay closes it and presses nothing
-  await tap(page, ["@mode", "d6", "d7"]);
+  await tap(page, ["help", "d8"]);
   await page.getByTestId("menu").locator('[data-id="tips"]').tap();
   await expect(tips(page)).toBeVisible();
   await page.mouse.click(206, 700); // the keypad is under the overlay
   await expect(tips(page)).toHaveCount(0);
   expect(await entryValue(page)).toBe("");
-  await tap(page, ["@mode", "d6", "d7"]);
+  await tap(page, ["help", "d8"]);
   await page.getByTestId("menu").locator('[data-id="tips"]').tap();
   await expect(tips(page)).toBeVisible();
   await page.evaluate(() => history.back());
@@ -147,13 +144,22 @@ test("Settings › Help and about: its first row shows the tips again, after the
   await open(page); // tips=off: nothing shown
   await page.waitForTimeout(500);
   await expect(tips(page)).toHaveCount(0);
-  await tap(page, ["@mode", "d6", "d7"]);
+  await tap(page, ["help", "d8"]);
   const rows = page.getByTestId("menu").getByRole("menuitem");
   await expect(rows.first()).toHaveAttribute("data-id", "tips");
-  await expect(rows.first()).toContainText("Show the first-start tips");
+  await expect(rows.first()).toContainText("Show tips and hints again"); // (R882: the hints too, hints.spec.ts)
   await rows.first().tap();
   await expect(page.getByTestId("menu")).toHaveCount(0);
   await expect(tips(page)).toBeVisible();
+  // all seven cards, as before R706 (the two of the first start and the five that come at their moment)
+  await expect(tips(page).locator(".tip")).toHaveCount(7);
+  await expect(tips(page)).toContainText("Tap ⊞▾ for your apps. Home stays; a second tap on CAS puts another app in its place");
+  await expect(tips(page)).toContainText("Tap ☰ for Delete, Share, Export and Settings ›");
+  await expect(tips(page)).toContainText("On a history row, tap the input or the result to pick it, hold to copy and swipe left to delete");
+  await expect(tips(page)).toContainText("Tap ⌄ on the bar or swipe down on the line to fold the keypad");
+  await expect(tips(page)).toContainText("On the line, drag to scroll and hold to select a term. Select and Deselect grow and shrink it");
+  await expect(tips(page)).toContainText("= exact. ≈ rounded, every digit shown is right. ⚠ could not be checked.");
+  await expect(tips(page)).toContainText("Units: Enter boxes each number, walks them, calculates on the last. → Check against a unit");
   await page.keyboard.press("Escape");
   await expect(tips(page)).toHaveCount(0);
   expect(await entryValue(page)).toBe("");

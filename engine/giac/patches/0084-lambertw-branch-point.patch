@@ -1,0 +1,92 @@
+# Upstream: giac 2.1.0 moyal.cc LambertW(const gen &,int), the MPFR routine (G821; N62 night review 2026-12-04, be-1): near the branch point -1/e it starts Halley's iteration from the double LambertW, which returns -1 when 2*(1+e*z) is below 1e-13, and the step w-(w*exp(w)-z)/(exp(w)*(w+1)-(w+2)*(w*exp(w)-z)/(2*w+2)) divides by w+1 = 0 there and returns w: evalf(LambertW(-exp(-1)+10^-20),40) = -1.000…0 (mpmath -0.99999999976683560185840945851812), the same at every Digits and on branch -1 (right -1.0000000002331643981778342991947); between about 1e-13 and 1e-11 the iteration from the double's 7-digit guess never met its stop test (evalf(LambertW(-exp(-1)+10^-11),40) did not return). w*exp(w)-z and 1+e*z cancel about -log2(1+e*z) bits there. Now, for a real MPFR z with |1+e*z| < 1/16 on branch 0 or -1, 1+e*z is computed with one rounding (mpfr_fma) with e at a precision raised by the bits the sum cancels, p = sqrt(2*(1+e*z)) (p < 0 on branch -1; below -1/e p = i*sqrt(-2*(1+e*z)), conjugated on branch -1) starts the series -1+p-p^2/3+11/72*p^3-43/540*p^4+769/17280*p^5, and Halley's iteration runs at that raised precision (at most 200 steps) before the result is rounded to z's precision. Other z, other branches and the double routine are unchanged.
+# Changed by Pascaline contributors, 2026-12-05
+--- a/src/moyal.cc
++++ b/src/moyal.cc
+@@ -4546,6 +4546,77 @@
+   }
+ 
+ #ifdef HAVE_LIBMPFR
++  // N62 patch 0084 (G821): W0 and W-1 of a real MPFR z near the branch point -1/e, where w*exp(w)-z and 1+e*z cancel.
++  // Giac's guess is the double LambertW, which returns -1 when 2*(1+e*z) is below 1e-13; Halley's step below divides
++  // by w+1 = 0 and gives w back, so LambertW(-exp(-1)+10^-20) was -1 at every precision (and from 1e-11 to 1e-13 the
++  // loop never stopped). Here 1+e*z is computed with one rounding (mpfr_fma, e at a precision raised by the bits the
++  // sum cancels), its root p = sqrt(2*(1+e*z)) (p < 0 on branch -1; i*sqrt(-2*(1+e*z)) below -1/e, the conjugate
++  // on branch -1) starts the series -1+p-p^2/3+11/72*p^3-..., and Halley's iteration runs at that raised precision.
++  static gen lambertw_real(long v,int prec){
++    return accurate_evalf(gen(int(v)),prec);
++  }
++  // the binary exponent of |g| (of its larger part), LONG_MIN for 0
++  static long lambertw_exp(const gen & g){
++    if (g.type==_REAL)
++      return mpfr_zero_p(g._REALptr->inf)?LONG_MIN:long(mpfr_get_exp(g._REALptr->inf));
++    if (g.type==_CPLX)
++      return giacmax(lambertw_exp(*g._CPLXptr),lambertw_exp(*(g._CPLXptr+1)));
++    return LONG_MAX;
++  }
++  static bool lambertw_branch_point(const gen & z,int n,int nbits,gen & res){
++    if (z.type!=_REAL || (n!=0 && n!=-1))
++      return false;
++    double zd=mpfr_get_d(z._REALptr->inf,MPFR_RNDN);
++    if (!(std::abs(M_E*zd+1)<0.0625)) // |p| < 0.36, the series' region (the double branch takes 2*|1+e*z| < 0.1)
++      return false;
++    int cap=4*nbits+256,prec=nbits+64;
++    mpfr_t one,e,d;
++    mpfr_init2(one,2); mpfr_set_ui(one,1,MPFR_RNDN);
++    mpfr_init2(e,prec); mpfr_init2(d,prec);
++    for (;;){
++      mpfr_set_prec(e,prec); mpfr_set_prec(d,prec);
++      mpfr_exp(e,one,MPFR_RNDN);
++      mpfr_fma(d,e,z._REALptr->inf,one,MPFR_RNDN); // e*z+1, one rounding: its error is e's, below 2^-prec
++      long lost=mpfr_zero_p(d)?prec:-long(mpfr_get_exp(d)); // |1+e*z| < 2^-lost
++      if (prec>=nbits+lost+64 || prec>=cap)
++	break;
++      prec=int(giacmin(long(nbits)+lost+64,long(cap)));
++    }
++    bool zero=mpfr_zero_p(d);
++    int sgn=mpfr_sgn(d);
++    mpfr_abs(d,d,MPFR_RNDN);
++    mpfr_mul_2ui(d,d,1,MPFR_RNDN);
++    mpfr_sqrt(d,d,MPFR_RNDN);
++    gen s=real_object(d); // sqrt(2*|1+e*z|)
++    mpfr_clear(one); mpfr_clear(e); mpfr_clear(d);
++    if (zero){ // 1+e*z below 2^-cap: W = -1 to far more than nbits bits
++      res=lambertw_real(-1,nbits);
++      return true;
++    }
++    if (n==-1)
++      s=-s;
++    gen p=sgn>0?s:gen(lambertw_real(0,prec),s);
++    gen one_=lambertw_real(1,prec),two=lambertw_real(2,prec);
++    // W(p) = -1+p-p^2/3+11/72*p^3-43/540*p^4+769/17280*p^5+O(p^6)
++    gen w=p*(lambertw_real(769,prec)/lambertw_real(17280,prec));
++    w=p*(w-lambertw_real(43,prec)/lambertw_real(540,prec));
++    w=p*(w+lambertw_real(11,prec)/lambertw_real(72,prec));
++    w=p*(w-one_/lambertw_real(3,prec));
++    w=p*(w+one_)-one_;
++    gen Z=accurate_evalf(z,prec);
++    for (int count=0;count<200;++count){
++      // wnext=w-(w*exp(w)-z)/(exp(w)*(w+1)-(w+2)*(w*exp(w)-z)/(2*w+2)), as below
++      gen expw(exp(w,context0)),wexpwz(w*expw-Z),w1(w+one_);
++      gen wnext(w-wexpwz/(w1*expw-(w+two)*wexpwz/w1/two));
++      long step=lambertw_exp(wnext-w);
++      w=wnext;
++      if (step<-long(nbits)-16)
++	break;
++    }
++    res=accurate_evalf(w,nbits);
++    return true;
++  }
++
+   gen LambertW(const gen & Z,int n){
+     gen z(Z);
+     if (z==0) return z;
+@@ -4554,6 +4625,9 @@
+       nbits=mpfr_get_prec(z._REALptr->inf);
+     if (z.type==_CPLX && z._CPLXptr->type==_REAL)
+       nbits=mpfr_get_prec(z._CPLXptr->_REALptr->inf);
++    gen near; // N62 patch 0084 (G821)
++    if (nbits>45 && lambertw_branch_point(z,n,nbits,near))
++      return near;
+     // initial guess
+     gen w=evalf_double(z,1,context0);
+     if (w.type==_DOUBLE_){

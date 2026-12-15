@@ -7,6 +7,8 @@ pasn:=0:; pasfail:=0:;
 pc(id,v,e,tol):={ local d,g,ok; epsilon:=1e-12; pasn:=pasn+1; ok:=0; try { g:=eval(v); d:=abs(evalf(g-e)); if (d<=tol && string(d)!="undef") { if (d>tol) { ok:=0; } else { ok:=1; } } } catch (err) { ok:=0; } if (ok==0) { pasfail:=pasfail+1; print("FAIL "+id); return 0; } return 1; }:;
 // g184-sum-harmonic-1e6 (home.yaml, oracle): register row no-mpfr-path (G4, G50): Giac's Psi has no MPFR path, so Psi(1000001)+euler_gamma (its closed form of the sum) stays unevaluated at Digits 40; Home shows its double with ⚠ (G184)
 Digits:=40:; pc("g184-sum-harmonic-1e6",'(sum(1/x,x,1,1000000))',(143927267229/10^10),5/10^11);
+// g622-rank-approx-near-singular-1e-39 (home.yaml, derived): register row sign-at-digits (G38, G622): patch 0068 takes an MPFR sum within 2^(12-prec) of its larger term for 0, so the rank of a matrix whose determinant is 10^-39 is 1 at Digits 40; Home decides rank again at P + 20 and P + 40 (2)
+Digits:=40:; pc("g622-rank-approx-near-singular-1e-39",'(rank(approx([[1,1],[1,1+10^-39]])))',2,5/10^12);
 // g38-floor-sin1e60 (home.yaml, oracle): register row sign-at-digits (G38, G57): sin of 10^k at Digits 40 has too few digits of the argument reduction, so floor, trunc, sign and arg of it are wrong
 Digits:=40:; pc("g38-floor-sin1e60",'(floor(sin(10^60)*10^12))',830389765219,5/10^1);
 // g38-floor-sin1e100 (home.yaml, oracle): register row sign-at-digits (G38, G57): sin of 10^k at Digits 40 has too few digits of the argument reduction, so floor, trunc, sign and arg of it are wrong
@@ -219,4 +221,53 @@ Digits:=40:; pc("g221-evalf-normal-neg20-30",'(evalf(normal_cdf(0,1,-20)))',(275
 Digits:=40:; pc("g221-evalf-normald-mu-sigma-12",'(evalf(normald_cdf(3,2,-37)))',(275362411861/10^100),5/10^101);
 // g221-evalf-normald-mu-sigma-30 (precision.yaml, oracle): register row cdf-double (G221): evalf of normald_cdf, normal_cdf and UTPN cancels as the erf form does: 0 in the far tail at Digits 40
 Digits:=40:; pc("g221-evalf-normald-mu-sigma-30",'(evalf(normald_cdf(3,2,-37)))',(275362411860623369507562278086/10^118),5/10^119);
+// g835-gammad_icdf-2-3-1e-13-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-13-12",'(gammad_icdf(2,3,10^-13))',(149071220722/10^18),5/10^19);
+// g835-gammad_icdf-2-3-1e-13-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-13-30",'(gammad_icdf(2,3,10^-13))',(14907122072221275693718302837/10^35),5/10^37);
+// g835-gammad_icdf-2-3-1e-20-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-20-12",'(gammad_icdf(2,3,10^-20))',(471404520813/10^22),5/10^23);
+// g835-gammad_icdf-2-3-1e-20-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1e-20-30",'(gammad_icdf(2,3,10^-20))',(471404520813253905157558866328/10^40),5/10^41);
+// g835-gammad_icdf-2-3-1-1e-14-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-14-12",'(gammad_icdf(2,3,1-10^-14))',(119476176507/10^10),5/10^11);
+// g835-gammad_icdf-2-3-1-1e-14-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-14-30",'(gammad_icdf(2,3,1-10^-14))',(119476176506663595231936399057/10^28),5/10^29);
+// g835-gammad_icdf-2-3-1-1e-15-12 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-15-12",'(gammad_icdf(2,3,1-10^-15))',(127358827435/10^10),5/10^11);
+// g835-gammad_icdf-2-3-1-1e-15-30 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-2-3-1-1e-15-30",'(gammad_icdf(2,3,1-10^-15))',(127358827435331609264030426837/10^28),5/10^29);
+// g835-gammad_icdf-0.01-3-0.5 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-0.01-3-0.5",'(gammad_icdf(1/100,3,(5/10^1)))',(148851167297/10^42),5/10^43);
+// g835-gammad_icdf-times-1e7 (precision.yaml, oracle): register row icdf-cut (G835): gammad_icdf and betad_icdf cut at 1E-13 to 0, 1 or +infinity, are a double at any Digits, and gamma's small start is not divided by the rate
+Digits:=40:; pc("g835-gammad_icdf-times-1e7",'(10^7*gammad_icdf(2,3,10^-13))',(149071220722/10^11),5/10^12);
+// g847-icdf-gammad-1e-13-12 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) is Giac's gammad_icdf, cut at 1E-13 to 0
+Digits:=40:; pc("g847-icdf-gammad-1e-13-12",'(icdf(gammad(2,3),10^-13))',(149071220722/10^18),5/10^19);
+// g847-icdf-gammad-1e-13-30 (precision.yaml, oracle): register row icdf-cut (G835, G847): icdf(gammad(a,b),p) is Giac's gammad_icdf, cut at 1E-13 to 0
+Digits:=40:; pc("g847-icdf-gammad-1e-13-30",'(icdf(gammad(2,3),10^-13))',(14907122072221275693718302837/10^35),5/10^37);
+// g847-icdf-normald-1e-20-12 (precision.yaml, oracle): register row icdf-double (G44, G847): icdf(normald(0,1),p) is Giac's normald_icdf, a double at any Digits (a different number on each call below 1E-16)
+Digits:=40:; pc("g847-icdf-normald-1e-20-12",'(icdf(normald(0,1),10^-20))',-(92623400898/10^10),5/10^12);
+// g847-icdf-normald-1e-20-30 (precision.yaml, oracle): register row icdf-double (G44, G847): icdf(normald(0,1),p) is Giac's normald_icdf, a double at any Digits (a different number on each call below 1E-16)
+Digits:=40:; pc("g847-icdf-normald-1e-20-30",'(icdf(normald(0,1),10^-20))',-(926234008979840757371735697788/10^29),5/10^30);
+// g848-keep-chisquare-cdf-4-1e-12-12 (precision.yaml, oracle): register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused
+Digits:=40:; pc("g848-keep-chisquare-cdf-4-1e-12-12",'(chisquare_cdf(4,10^-12))',(125/10^27),5/10^37);
+// g848-keep-chisquare-cdf-4-1e-12-30 (precision.yaml, oracle): register row cdf-double (G221): the forward student_cdf and chisquare_cdf are a double at any Digits, a far tail wrong from the 6th digit; a degree of freedom that is no integer is refused
+Digits:=40:; pc("g848-keep-chisquare-cdf-4-1e-12-30",'(chisquare_cdf(4,10^-12))',(124999999999958333333333341146/10^54),5/10^55);
+// g870-solve-x5-1e40x+1-middle-12 (precision.yaml, oracle): realroot isolates to an absolute width, 10^-(Digits+3): a root of 10^-40 has 3 right digits at Digits 40 (the app shows it with ⚠0)
+Digits:=40:; pc("g870-solve-x5-1e40x+1-middle-12",'(solve(x^5-10^40*x+1=0,x)[1])',(1/10^40),5/10^52);
+// g870-solve-x5-1e40x+1-middle-20 (precision.yaml, oracle): realroot isolates to an absolute width, 10^-(Digits+3): a root of 10^-40 has 3 right digits at Digits 40 (the app shows it with ⚠0)
+Digits:=40:; pc("g870-solve-x5-1e40x+1-middle-20",'(solve(x^5-10^40*x+1=0,x)[1])',(1/10^40),5/10^60);
+// g870-keep-csolve-quintic-root3-40 (precision.yaml, oracle): proot gives the complex pair to about 37 digits at Digits 50, on stock too; the app shows 12 confirmed digits
+Digits:=50:; pc("g870-keep-csolve-quintic-root3-40",'(csolve(x^5-5*x+4-10^-30=0,x)[3])',-(1746854042803058905595995162868668503294/10^40)+(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
+// g870-keep-csolve-quintic-root4-40 (precision.yaml, oracle): proot gives the complex pair to about 37 digits at Digits 50, on stock too; the app shows 12 confirmed digits
+Digits:=50:; pc("g870-keep-csolve-quintic-root4-40",'(csolve(x^5-5*x+4-10^-30=0,x)[4])',-(1746854042803058905595995162868668503294/10^40)-(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
+// g865-asinh-1e-100-double (oracle: mpmath): Giac's double asinh gives 0.0, right 1e-100
+Digits:=12:;
+pc("g865-asinh-1e-100-double",'evalf(asinh(1e-100))',1/10^100,1/10^110);
+// g865-atanh-1e-100-double (oracle: mpmath): Giac's double atanh gives 0.0, right 1e-100
+Digits:=12:;
+pc("g865-atanh-1e-100-double",'evalf(atanh(1e-100))',1/10^100,1/10^110);
+// g871-evalf-normal-cbrt-i-sqrt2-double (oracle: mpmath 2^(1/6)*(cos(pi/6)+i*sin(pi/6))): the raw rootof of normal((i*sqrt(2))^(1/3)) loses digits in doubles (F560)
+Digits:=12:;
+pc("g871-evalf-normal-cbrt-i-sqrt2-double",'evalf(normal((i*sqrt(2))^(1/3)))',9720806486198328/10^16+(5612310241546865/10^16)*i,2/10^12);
 print("n62-known: "+pasfail+" of "+pasn+" failed (all must fail)");

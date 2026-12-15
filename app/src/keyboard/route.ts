@@ -5,6 +5,7 @@
 // its action on the entry line, the app or the app shell. Plain functions over a context object (RouteCtx) that
 // App.svelte gives them; this module draws nothing and holds no state of its own.
 import type { AppShell } from "../apps/shell.svelte.ts";
+import { isHomePlace } from "../apps/registry.ts";
 import type { NavDir } from "../apps/types.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { startsWithAns } from "../entry/ans.ts";
@@ -13,13 +14,16 @@ import { ANS_CHIP } from "../entry/macros.ts";
 import { canPick, pickAfter, pickAtOrBefore, targetRow, type PickPart } from "../state/pickRows.ts";
 import type { HistoryItem, Session, View } from "../state/session.svelte.ts";
 import { sheetChunk, loadSheetView } from "../views/sheetView.svelte.ts";
-import { actionFor, keyboard, OPENS_SHEET, type ActionBody, type Key, type Layer, type Special } from "./keyboard.ts";
+import { actionFor, keyboard, OPENS_SHEET, STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "./keyboard.ts";
 import type { SheetKey } from "../views/sheetKeys.ts";
 
 /** Shift and Alpha as one key would see them: the session's state, or the layer a gesture chose. */
 export type Mods = { shift: boolean; alpha: boolean };
-/** A key (or a hardware letter, R45) waiting for an app's or a sheet's code. */
-export type Waiting = { key: Key; mods: Mods; layer?: Layer; line?: boolean } | { letter: string };
+/** A key (or a hardware letter, R45; Android back on a sheet, R991: its `back`) waiting for an app's or a sheet's code. R991:
+ *  an Enter replayed while the row a queued Enter before it started runs would be refused (docs/05 3.5): it waits once more,
+ *  for that row (`row`; at most HOLD_MS, so an Esc behind it still stops a long job), with the keys after it, and is not lost (R8).
+ *  (Shift + Enter, an app's or a sheet's Enter waits too.) */
+export type Waiting = { key: Key; mods: Mods; layer?: Layer; line?: boolean; row?: boolean } | { letter: string } | { back: () => void };
 
 /** What the routing reads and calls: the models, the App-owned state (as accessors) and the App-owned actions. */
 export interface RouteCtx {
@@ -42,8 +46,10 @@ export interface RouteCtx {
   recallRow(item: HistoryItem): void;
   goTo(view: View): void;
   clearKey(): void;
-  /** Settings (Mode › Settings); `slot` (R705): its Your keys level, on that free key's slot row. */
-  openSettings(slot?: { id: string; layer: Layer }): void;
+  /** The Settings root (R927: Mode is its row 1); `at` a path of row ids (R871): those levels, one in the other. */
+  openSettings(at?: readonly string[]): void;
+  /** R848: a free key's own sheet (its slots as rows, the pressed `layer`'s lit), for a press on an empty slot. */
+  openKey(slot: { id: string; layer: Layer }): void;
   openMode(at?: string): void;
   openShiftPalette(id: "tmpl" | "rel" | "sym" | "chars"): void;
   /** Math (R4a): open Find (inside Find, Math types b; docs/04 3.7). */
@@ -52,8 +58,8 @@ export interface RouteCtx {
   openNames(memory: boolean): void;
   /** Help (R197; row 0, col 4 since R723): the help sheet of the function at the cursor, else Find. */
   openHelp(): void;
-  /** Shift + 4 (R187): the matrix sheet (Find's items for its rows, picked by Find's route). */
-  openMatrix(): void;
+  /** Shift + 4 (R187): the matrix sheet (Find's items for its rows, picked by Find's route); `lists`, Shift + 7's list sheet (R330: then the stored lists). */
+  openMatrix(lists?: boolean): void;
   /** Store ▶ (R281): the store sheet; `row`, the result Store ▶ put on the line (Ans on an empty line). */
   openStore(row?: HistoryItem): void;
   /** Run with the clipboard code, now or once it has loaded (a returned promise holds the keys queued for the load). */
@@ -65,8 +71,6 @@ export interface RouteCtx {
   unfold(): boolean;
 }
 
-/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml). */
-const STORE_ARROW = "\\blacktriangleright";
 /** Select, Deselect (R279: they act on the entry line only) or Copy (R727: it leaves the selection and its Select chain as they are). */
 export const isSelect = (a?: ActionBody): a is { kind: "special"; name: "selectGrow" | "selectShrink" | "copy" } => a?.kind === "special" && /^(select|copy)/.test(a.name);
 export const modsFor = (c: RouteCtx, layer: Layer | undefined): Mods =>
@@ -80,13 +84,18 @@ const NAV: Record<string, NavDir> = {
   moveToNextChar: "right",
 };
 
+/** R1014: an Escape key that brings its own last step (keyboard/keysMode.ts: a physical Escape in type mode). True: the
+ *  press ends there, and nothing is cleared. */
+export type EscLast = (shell: AppShell) => boolean;
+
 /** Esc (R15c point 3), once an open sheet or pick has had it: a running job stops, else the folded keypad comes back
  *  (R53), else the line clears; in an app view it goes back to what the app put there (R261: a slot's stored text).
- *  Also a working row's own Cancel button. */
-export async function escape(c: RouteCtx): Promise<void> {
+ *  Also a working row's own Cancel button. `last`: see EscLast. */
+export async function escape(c: RouteCtx, last?: EscLast): Promise<void> {
   if (await c.shell.cancel()) return;
   if (await c.session.cancel()) return;
   if (c.unfold()) return;
+  if (last?.(c.shell)) return;
   if (c.shell.app !== null && c.shell.restoreEntry()) return;
   c.entry.clear();
 }
@@ -96,19 +105,20 @@ export async function escape(c: RouteCtx): Promise<void> {
 function slotKey(c: RouteCtx): void {
   const { shell, session } = c;
   const slot = session.settings.barSlot;
-  if (shell.slotOpen || (slot === "cas" ? shell.app === null && session.view === "cas" : shell.app === slot)) return shell.toggleApps(true);
+  const place = isHomePlace(slot); // (R1008: Units is a place as CAS is, no app)
+  if (shell.slotOpen || (place ? shell.app === null && session.view === slot : shell.app === slot)) return shell.toggleApps(true);
   shell.closeSheet();
-  if (slot === "cas") c.goTo("cas");
+  if (isHomePlace(slot)) c.goTo(slot);
   else void shell.open(slot);
 }
 
-export function special(c: RouteCtx, name: Special): void {
+export function special(c: RouteCtx, name: Special, last?: EscLast): void {
   switch (name) {
     case "enter":
       c.enter();
       break;
     case "esc":
-      void escape(c);
+      void escape(c, last);
       break;
     case "clear":
       c.clearKey();
@@ -147,8 +157,11 @@ export function special(c: RouteCtx, name: Special): void {
       break;
     case "fmt":
       // Format key: Home and CAS show the last result in the next mode; the apps have no such result, and a press with no row
-      // to take is dead (deadPress, asked by run)
-      if (c.shell.app === null) void c.session.formKey("cycleFormat", c.picked, c.dead);
+      // to take is dead (deadPress, asked by run). R871: a text back (Say the format on, cycleForms.ts) shows as Copied does
+      if (c.shell.app === null) void c.session.formKey("cycleFormat", c.picked, c.dead).then((say) => typeof say == "string" && c.withClip((x) => x.say(say, 1500)));
+      break;
+    case "fmtSettings":
+      c.openSettings(["numbers", "fmtCycle"]); // R871 (in an app a dead press: deadPress)
       break;
     case "tmpl":
       c.openShiftPalette("tmpl");
@@ -175,13 +188,18 @@ export function special(c: RouteCtx, name: Special): void {
       c.openHelp();
       break;
     case "matrix":
-      c.openMatrix();
+    case "lists":
+      c.openMatrix(name === "lists");
       break;
     case "uncertainty":
       uncertainty(c); // R327: no pick, the last row (as Fmt)
       break;
     case "copy":
       copyKey(c); // R723: Shift + Select with no pick, the last finished row
+      break;
+    case "approxLine":
+      if (c.session.view === "units" && c.shell.app === null) layBoxes(c, true) || (c.entry.empty ? c.dead() : c.enter()); // R1009: Eval in Units, no ≈
+      else lazy(c, import("../entry/field.ts").then((m) => m.approxLine(c.entry, c.session.hasResult()) && c.enter())); // R576
       break;
     case "selectGrow":
     case "selectShrink":
@@ -207,7 +225,16 @@ export function special(c: RouteCtx, name: Special): void {
 
 /** The units key (R24c): the unit view (a lazy chunk) on the line or `row`; keys pressed while it loads wait (R8). It
  *  reads the line, so before the field is up press holds it as it holds Enter (R255f1). */
-const units = (c: RouteCtx, row?: HistoryItem): void => lazy(c, import("../units/open.ts").then((m) => m.openUnits(c, row)));
+const units = (c: RouteCtx, row?: HistoryItem, now?: boolean): void => lazy(c, import("../units/open.ts").then((m) => m.openUnits(c, row, undefined, now)));
+
+/** R1009: in Units, Enter on the formula lays out its boxes (the view opens on the line, the caret in the first empty one) and
+ *  `now` (Shift + Enter) calculates at once. A line that stores (▶, :=) is sent as ever, an empty one has no boxes. True: taken. */
+export function layBoxes(c: RouteCtx, now?: boolean): boolean {
+  const line = c.entry.value.trim();
+  if (c.session.view !== "units" || c.shell.app !== null || !line || /\\blacktriangleright|▶|:=|\\coloneq/.test(line)) return false;
+  units(c, undefined, now);
+  return true;
+}
 
 /** A key's job in a chunk of its own: the keys pressed meanwhile wait for it (R8); a chunk that does not load is a dead press. */
 export function lazy(c: RouteCtx, job: Promise<unknown>): void {
@@ -231,7 +258,7 @@ const uncertainty = (c: RouteCtx, row?: HistoryItem): void => (sheetChunk.palett
 /** P4: Up on an empty entry line picks the last history row (Home/CAS); Up/Down walk the rows, Enter puts the picked
  *  result on the entry line (L5; an entry without a result puts its input back on an empty line, else the line stays, R273), ◀ on an
  *  empty line puts the entry back too, with chips (R720), Esc drops the pick, Menu acts
- *  on the picked row, Store ▶ stores it (R280). Shift + Select (Copy) keeps the pick when the line has a selection; any other key drops the pick and does its normal job. True: the key was used up here. */
+ *  on the picked row, Store ▶ stores it (R280). Shift + Select (Copy) keeps the pick when the line has a selection (run keeps it for Fmt, Settings and Mode, R901); any other key drops the pick and does its normal job. True: the key was used up here. */
 export function historyKey(c: RouteCtx, action: ActionBody): boolean {
   const items = c.session.items;
   const n = items.length;
@@ -286,7 +313,7 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
     return true;
   }
   if (action.name === "menu" && item) {
-    c.withClip((x) => x.openMenu(item)); // ☰ acts on the picked row (R13)
+    c.withClip((x) => x.openMenu(item, lit)); // ☰ acts on the picked row (R13)
     return true;
   }
   if (action.name === "enter" && item) {
@@ -299,15 +326,15 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
   return false;
 }
 
-const NEEDS_LINE = /^(select|paste|find|help|matrix|vars|tmpl|relations|symbols|chars)/;
+const NEEDS_LINE = /^(select|paste|approx|find|help|matrix|lists|vars|tmpl|relations|symbols|chars)/;
 const isStore = (a: ActionBody): boolean => a.kind === "insert" && a.latex === STORE_ARROW;
 
 /** R777 (docs/05 3.7): the one rule of a press that does nothing by the state it lands in, asked without acting. `run` and
  *  `sheetPress` call c.dead() where it says true, and Keypad asks it at finger-down (quietDown), so such a press gets no look, no
  *  pop and no click, only the double pulse. Home and CAS: Fmt, and a b/c on an empty line, with no row to take or no step that
  *  changes it (Session.formRow, G785), Store ▶ with no value on the line and no result to store (R702, a picked row that is not
- *  done too, R280), ◀ on a picked row still running with an empty line (R720). An app: Fmt, and Ans (± too, R71: the unit view's
- *  line reads it); Plot (no entry line, R279) also the keys that need the line (Select, Deselect, Paste, Find, Help, the matrix,
+ *  done too, R280), ◀ on a picked row still running with an empty line (R720). An app: Fmt and Shift + Fmt (R871), and Ans (± too, R71: the unit view's
+ *  line reads it); Plot (no entry line, R279) also the keys that need the line (Select, Deselect, Paste, Find, Help, the matrix and list sheets,
  *  Vars, the palettes) and every command (⌫, Del, Undo, Redo, ⇤ ⇥), not the four arrows, which the shell may take (nav). A sheet:
  *  ⌫ with nothing typed in a list that is not Find's (R770). The unit pad's own dead presses are not asked (its cells take keys
  *  before run: three pulses, R112's form, docs/05 3.7). */
@@ -318,9 +345,10 @@ export function deadPress(c: RouteCtx, key: Key, mods: Mods = modsFor(c, undefin
   if (!action) return false;
   const app = shell.app !== null;
   const noLine = app && !shell.showsEntry; // Plot
-  if (action.kind === "special") return action.name === "fmt" ? app || !session.formRow("cycleFormat", c.picked) : noLine && NEEDS_LINE.test(action.name); // (the rest open a sheet or edit the line, and Plot has none)
+  if (action.kind === "special" && action.name === "approxLine" && !app && session.view === "units") return entry.empty; // R1009: Eval needs a formula
+  if (action.kind === "special") return /^fmt/.test(action.name) ? app || (action.name === "fmt" && !session.formRow("cycleFormat", c.picked)) : noLine && NEEDS_LINE.test(action.name); // (the rest open a sheet or edit the line, and Plot has none)
   if (noLine) return action.kind !== "cmd" || NAV[action.name] === undefined;
-  if (app) return action.kind === "insert" && (action.latex === ANS_CHIP || action.units === true);
+  if (app) return action.kind === "insert" && ((action.latex === ANS_CHIP && shell.view !== "num") || action.units === true); // R367: Num's line takes Ans
   if (entry.empty && key.id === "frac" && layerOf(mods) === "primary") return !session.formRow("cycleForm", c.picked); // a b/c on an empty line (G785)
   const items = session.items;
   const at = c.picked;
@@ -391,9 +419,10 @@ export function enterLine(c: RouteCtx): void {
  *  the field, read the empty line of a field still to come and was dropped). */
 const forLine = (c: RouteCtx, w: Waiting): boolean =>
   c.entry.fieldPending && "key" in w && (!!w.line || readsLine(actionFor(w.key, w.mods.shift, w.mods.alpha)));
-const readsLine = (a?: ActionBody): boolean => a?.kind === "special" && (a.name === "enter" || a.name === "units");
+const readsLine = (a?: ActionBody): boolean => a?.kind === "special" && (a.name === "enter" || a.name === "units" || a.name === "approxLine");
 function wait(c: RouteCtx, w: Waiting): void {
   c.waiting.push(w);
+  if (forLine(c, w)) c.entry.keyWaits = true; // R339: the field waits for the kept line's read for it too (fieldUp.ts keptLate)
   if (c.waiting.length === 1) void Promise.all([c.shell.opening, c.shell.sheetPending, c.sheetLoad, forLine(c, w) && c.entry.fieldUp]).then(() => replay(c));
 }
 function replay(c: RouteCtx): void {
@@ -402,10 +431,12 @@ function replay(c: RouteCtx): void {
   for (const w of keys)
     if (c.waiting.length > 0 || c.shell.loading !== null || c.sheetLoad !== null || c.shell.sheetPending !== null || forLine(c, w)) wait(c, w); // another app or sheet started loading meanwhile (or the field is still to come), and all after it
     else if ("letter" in w) typeLetter(c, w.letter);
+    else if ("back" in w) w.back(); // (R991: no sheet open then, as after a load that failed: it closes nothing, the page stays)
+    else if (c.session.job && !w.row && w.key.id === "enter") void holdKeys(c, c.session.job), (w.row = true), wait(c, w); // R991: see Waiting
     else if (!(c.shell.sheet && sheetPress(c, w.key, w.layer, w.mods)) && !sheetChunk.pad?.route(c, w.key, w.mods)) run(c, w.key, w.mods); // a sheet or the unit pad opened meanwhile takes its keys
 }
 
-const SHEET_KEYS: readonly string[] = OPENS_SHEET.slice(2); // all but settings and mode (OPENS_SHEET lists those two first)
+const SHEET_KEYS: readonly string[] = OPENS_SHEET.slice(3); // all but settings, mode and fmtSettings (OPENS_SHEET lists those three first)
 /** Does this key open a sheet? (Mode and Settings load the view with their lists.) */
 function opensSheet(key: Key, mods: Mods): boolean {
   const a = actionFor(key, mods.shift, mods.alpha);
@@ -433,6 +464,12 @@ function rowsLoading(c: RouteCtx, key?: Key): boolean {
   void holdKeys(c, load);
   return true;
 }
+
+/** Android back on a sheet (App.svelte's layer, held while a sheet is open or a load is; `close`: one level back, or the sheet
+ *  closes). R991: it takes the keys' path: it waits with the keys queued for a load (R8), a sheet's view among them, in order,
+ *  and acts on the sheet open then (none: it only drops a pending open); so back on a sheet still to come (Tmpl, APP▾ or ☰
+ *  tapped before the view is in) closes it once it opens, and the page stays. With nothing pending, a microtask later. */
+export const back = (c: RouteCtx, close: () => void): void => wait(c, { back: close });
 
 /** A key fires. `layer` overrides the Shift/Alpha state for this key only: a trackpad step ("primary"), a flick up
  *  ("shift") or down ("alpha"). */
@@ -484,18 +521,24 @@ function modifier(c: RouteCtx, name: "shift" | "alpha", layer: Layer | undefined
   else if (layer === "shift") s.flickShiftLock();
 }
 
+/** R358: under Alpha lock a key that reaches the line carries the lock's word run: the field makes the run's letters one name and
+ *  lets ⌫ take its last one (entry/alphaWord.ts), any other key there ends it; so does every other key here (a hardware letter, a
+ *  key a sheet takes: the field ends it, as they carry no run). A name prompt (R89: the device's, a preset's) types text: no word. */
+const wordKey = (s: Session, a: ActionBody, on: boolean): ActionBody => (on && s.alphaLock && a.kind != "special" ? ({ ...a, word: s.wordRun } as ActionBody) : (s.wordRun++, a));
+
 /** The key's action in the layer it was pressed in. */
 export function run(c: RouteCtx, key: Key, mods: Mods): void {
   const { session, shell, entry } = c;
-  const action = actionFor(key, mods.shift, mods.alpha, session.settings.entry === "line", c.casKeys);
+  const a = actionFor(key, mods.shift, mods.alpha, session.settings.entry === "line", c.casKeys);
+  const action = a && wordKey(session, a, !shell.prompt); // R358: a letter or ⌫ under the lock goes on with its word, any other key ends it (a name prompt's text: no word)
   // R300: a matrix grid's cell is edited on this line (matrixGrid.svelte.ts): the line's own jobs on an empty line (Ans
   // first, a b/c's form cycle, Undo of what Clear took, ▲'s pick of a history row) do not reach behind the grid
   const cell = shell.sheet?.level.grid?.editing != null;
   // R279: any other key ends the chain of Select presses
   if (!isSelect(action)) entry.endSelect();
-  // R705 (docs/05 3.4): a free key's empty slot (its tap, or a Shift slot it lacks; Alpha falls back to the tap, docs/04 5.1) opens
-  // Settings › Your keys on that slot's row, no dead press; a name prompt keeps its own reading
-  if (key.user && (!action || (action.kind === "special" && action.name === "none")) && !shell.prompt) return c.openSettings({ id: key.id, layer: layerOf(mods) });
+  // R848 (docs/05 3.4; R705 before it): a free key's empty slot (its tap, or a Shift slot it lacks; Alpha falls back to the tap, docs/04 5.1)
+  // opens that key's own sheet on the slot's row, no dead press; a name prompt keeps its own reading
+  if (key.user && (!action || (action.kind === "special" && action.name === "none")) && !shell.prompt) return c.openKey({ id: key.id, layer: layerOf(mods) });
   if (!action) return c.dead();
   if (shell.prompt?.key(action)) return; // a name on the line (R89)
   // R775: Fmt and a b/c on an empty line act on the picked row and keep the pick (Session.formKey), so the next press goes on round on the same row
@@ -505,8 +548,9 @@ export function run(c: RouteCtx, key: Key, mods: Mods): void {
     if (action.kind !== "special" && !abc) c.picked = null;
     return c.dead();
   }
-  if (shell.app === null && !cell && !abc && !(action.kind === "special" && action.name === "fmt") && historyKey(c, action)) return;
-  if (action.kind === "special") return special(c, action.name);
+  // R901: Fmt, and a look at Settings or Mode (⚙, the format chip, a user key, Shift + Fmt R871), keep the pick: Fmt and Copy act on it after Esc
+  if (shell.app === null && !cell && !abc && !(action.kind === "special" && /^(fmt|settings|mode)/.test(action.name)) && historyKey(c, action)) return;
+  if (action.kind === "special") return special(c, action.name, (action as { last?: EscLast }).last);
   if (shell.app !== null) {
     const dir = action.kind === "cmd" ? NAV[action.name] : undefined;
     if (dir && shell.nav(dir)) return;

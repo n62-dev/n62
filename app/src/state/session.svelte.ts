@@ -1,21 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The calculator session: current view, modifier keys, settings and the history of both views.
 // Plain logic on Svelte 5 runes; the engine comes in through the Calc port.
-import type { AngleUnit, Calc, CalcSettings, ConstTable, NumberFormat, UserName } from "../calc/port.ts";
+import { CalcFailure, type AngleUnit, type Calc, type ConstTable, type NamePair, type NumberFormat, type StoredRead, type UncTerm, type UserName } from "../calc/port.ts";
 import { ANS_KEY, pruneChips, validChips, type Chip, type ChipTable } from "../input/chips.ts";
-import { parseFailText } from "../input/errors.ts";
+import { SerializeError } from "../input/errors.ts";
 import { loadEntry } from "../input/parser.ts";
 import { t } from "../i18n/index.ts";
-import { EngineLoadError, EngineMemoryError, type StoredRead, type UncTerm } from "../engine/types.ts";
-import { type ComplexValue, type MarkInfo } from "../engine/format.ts";
-import type { GroupSep } from "../render/home.ts";
+import type { ComplexValue, MarkInfo } from "../engine/format.ts";
 import {
-  DEFAULT_FMT_CYCLE,
-  isFmtMode,
   isFormStep,
-  markFor,
-  normalizeCycle,
-  renderNumeric,
   commaResult,
   type FmtMode,
   type DisplayContext,
@@ -25,12 +18,16 @@ import {
   type Rational,
   type ResultFacts,
   modeOf,
-} from "./displayMode.ts";
-import { defaultLook, validLook, type Look } from "../theme/look.ts";
+} from "./fmtModes.ts";
+import { loadDraw, onDraw, type DrawCode } from "./drawFront.ts";
+import type { Look } from "../theme/look.ts";
 import { idbKv, type Kv } from "./storage.ts";
 import { Taps } from "./tapsFront.svelte.ts";
 import type { UseCounter, UseKey } from "./uses.svelte.ts";
+import { loadUses } from "./usesLoad.ts";
 import { commaInput } from "../entry/commaInput.ts";
+import { thawAns } from "../entry/macros.ts";
+import { fixedShown, type AnsFixed } from "../entry/ansForm.ts";
 import { chipOf, HISTORY_LIMIT, rowUid, withUnit } from "./results.ts";
 import { itemsOr, prefetchItems } from "./itemLoad.ts";
 import { targetRow } from "./pickRows.ts";
@@ -39,69 +36,33 @@ import { storedReader } from "./storedLoad.ts";
 export { loadTidy } from "./tidyLoad.ts";
 import type { Copies, RemovedKind, RemovedRows } from "./removedRows.ts";
 import type { UnitRow } from "../units/types.ts";
+import type { AppRow } from "../apps/appRow.ts";
+import { dropLeft } from "../units/kept.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
 import type { WordSetting } from "./wordSetting.ts";
-import { isBarSlot, type BarSlot } from "../apps/registry.ts";
+import { clampDigits, defaultSettings, firstLook, hapticsOf, migrateSettings, SETTINGS_SCHEMA, type DecimalMark, type EntryMode, type HapticsSettings, type Settings } from "./settingsModel.ts";
+export { clamp, defaultSettings, HAPTIC_MS_RANGE, MAX_DIGITS, migrateSettings, SETTING_CHOICES, SETTINGS_SCHEMA } from "./settingsModel.ts";
+export type { DecimalMark, EntryMode, HapticsSettings, MarkStyle, Settings, UncertaintyView } from "./settingsModel.ts";
 
-export type View = "home" | "cas";
+export type View = "home" | "cas" | "units"; // R1007: Units' own list (state/unitsMove.ts); R1008: Units is a place as CAS is
+const PLACES: readonly View[] = ["home", "cas", "units"];
+/** R1007: the line a place's Enter runs as: Units' as Home's until its own (R1008, R1009). */
+export const lineView = (v: View): "home" | "cas" => (v === "cas" ? "cas" : "home");
 type FormKey = "cycleFormat" | "cycleForm";
-export type EntryMode = "textbook" | "line" | "rpn"; // R253: rpn is kept, no key reads it yet (R343)
-
-/** Key vibration (off by default). Strength 0..100 %, duration in ms; the web build can only set the duration. */
-export interface HapticsSettings {
-  on: boolean;
-  strength: number;
-  ms: number;
-  /** The optional key click at each press (A66), apart from the vibration: it sounds with the vibration off too. */
-  click: boolean;
-}
-export const HAPTIC_MS_RANGE = { min: 5, max: 100 } as const;
-
-/** The decimal mark (R57, docs/05 3.4): the point, or the comma (typed `{,}`, drawn `,`; `;` separates arguments). */
-export type DecimalMark = "point" | "comma";
-/** R40, Settings › Numbers › Uncertainty: the digits past a constant's σ are muted, and a tap on the row shows σ (`sigma`,
- *  the default) or nothing (`muted`). A third value, the concise form `3.986004(89)ᴇ14`, is a later package's. */
-export type UncertaintyView = "sigma" | "muted";
-/** R124, Settings › Numbers › Marks: marks in --muted, a ⚠ in colour, or that with its reason line (the default). */
-export type MarkStyle = "muted" | "colour" | "reason";
-export interface Settings extends CalcSettings {
-  entry: EntryMode;
-  decimalMark: DecimalMark;
-  /** Notations the Format key (fmt) cycles through, in canonical order. */
-  fmtCycle: FmtMode[];
-  /** Decimals of the Fixed mode. */
-  fixDecimals: number;
-  uncertainty: UncertaintyView;
-  marks: MarkStyle;
-  groupSep: GroupSep; // R125, Settings › Numbers › Digit groups: the drawn groups' separator (Copy has none)
-  haptics: HapticsSettings;
-  /** Settings › Appearance (R50e): family, brightness, High contrast, Plain keys. */
-  look: Look;
-  /** R782: the bar's second place beside Home: CAS, or an app (a second tap on it chooses; views/StatusLine.svelte). */
-  barSlot: BarSlot;
-}
-/** The stored settings' version (docs/04 6.2): 1 = no field (digits ≤ 15, formats std/sci/eng), 2 = digits ≤ 30, pfx,
- *  3 = `look` (R50e), 4 = the decimal mark (R57), 5 = the bar's second place `barSlot` (R782). Raising it raises DATA_VERSION too (storage.ts SETTINGS_SINCE, R94). */
-export const SETTINGS_SCHEMA = 5;
-/** Most significant digits the setting allows (docs/04 2.5). */
-export const MAX_DIGITS = 30;
-export const defaultSettings: Settings = {
-  digits: 12,
-  angle: "rad",
-  format: "std",
-  entry: "textbook",
-  decimalMark: "point",
-  fmtCycle: [...DEFAULT_FMT_CYCLE],
-  fixDecimals: 4,
-  uncertainty: "sigma",
-  marks: "reason",
-  groupSep: "thin", // R125
-  haptics: { on: false, strength: 50, ms: 15, click: false },
-  look: defaultLook(),
-  barSlot: "cas",
-};
 
 /** "note" is a line the app says itself (G19's safe start): text only, no entry and no result, and never stored. */
 export type ItemStatus = "pending" | "done" | "error" | "cancelled" | "note";
+/** G642: what Ans was when a row read it, frozen with the row (owner, 2026-11-20, H3): the chip Ans resolved to at Enter,
+ *  the source row's result LaTeX as the screen drew it then (`shown`, in its format and digits; R963: in the fixed form) and that row's uid
+ *  (`from`, G211). Never in the chip table: a recall resolves Ans again. A row stored before G642 has only `value` and
+ *  `exact` (drawn with the word Ans); a row with `shown` draws and copies it in place of Ans (R836, `\ansv`, freezeAns); the store drops a `shown` over FULL_LIMIT (storedItem.ts). */
+export interface AnsSnapshot extends Chip {
+  shown?: string;
+  from?: string;
+  /** R963: `shown` is in the fixed form (point, no groups; entry/ansForm.ts), with groups drawn when "grouped"; absent before R963. */
+  fixed?: AnsFixed;
+}
+
 export interface HistoryItem {
   id: number;
   view: View;
@@ -125,7 +86,8 @@ export interface HistoryItem {
   fmt?: FmtMode;
   /** The form the a b/c key chose for this result only (R10); drawn instead of `fmt` until the Format key is pressed. */
   form?: FormStep;
-  /** The values of the chips in `latex` (docs/04 3.6), so a recalled entry needs no engine or index. Ans is not kept. */
+  /** The values of the chips in `latex` (docs/04 3.6), so a recalled entry needs no engine or index. Ans is not kept here
+   *  (a recall resolves it again, R836: it puts `\ans` back); `ans` keeps what it was, and the history draws it. */
   chips?: ChipTable;
   /** The value a \res chip of this result carries (docs/04 2.8): the exact text, or its confirmed decimal (R65). */
   full?: string;
@@ -141,13 +103,16 @@ export interface HistoryItem {
   defsUsed?: UsedValue[];
   /** G274, Home: each uncertain input's share of σ² (HomeResult.uncTerms); never drawn yet, read back unchecked. */
   uncTerms?: UncTerm[];
-  /** G213f1, Copy as Python only (never drawn): Ans's value at Enter when read; each stored name read with its value ([] none). */
-  ans?: Pick<Chip, "value" | "exact">;
+  /** G213f1, G642: Ans as it was at Enter, when the input read it (AnsSnapshot); each stored name read with its value ([] none). */
+  ans?: AnsSnapshot;
   reads?: StoredRead[];
   /** G67: the input changed one of the engine's settings, which was put back (a line under the result says so). */
   settingReset?: true;
   /** R63: a unit-view result (units/row.ts): its request, Quantity summary and chip. Read back unchecked (see UnitRow). */
   units?: UnitRow;
+  /** R368: an app's row (apps/appRow.ts: a Solve answer, a Function readout): a muted note, never picked, never Ans; checked
+   *  when read back (a row whose `app` fails the check is dropped). */
+  app?: AppRow;
   /** R63: a unit result's chip (Ans too) went into the input; Home has no units: a line under the result says so (G782: not for a ratio unit's, entered as its pure number). */
   unitDropped?: true;
   /** G211: the row's identity across runs (never `id`, results.ts rowUid); its job's Giac text, angle, digits, word (R194); `at`: finished. */
@@ -158,6 +123,9 @@ export interface HistoryItem {
   typedIn?: AngleUnit;
   /** R265: the row's input reads the angle (its Giac text holds the degree factor, set where the row's job is kept, resultItem.ts): the tag and the recall note are for these rows only. */
   readsAngle?: true;
+  /** R552: the row's Giac text calls a word op (engine/wordOps.ts): its value rests on `word`, and the history tags it when the
+   *  word in force is another one (state/wordTag.ts). Set at the row's creation, as readsAngle. */
+  readsWord?: true;
   digits?: number;
   word?: WordSetting;
   at?: number;
@@ -177,6 +145,8 @@ let removedCode: typeof import("./removedRows.ts") | undefined;
  *  job beside it; a failed load is tried again by the next job). Until then a row draws every digit plain. */
 let sigmaCode = $state.raw<typeof import("../render/tidy.ts")>();
 onTidy((m) => (sigmaCode = m));
+let drawCode = $state.raw<DrawCode>(); // R965: how a number and its mark are drawn, a lazy chunk (drawFront.ts)
+onDraw((c) => (drawCode = c));
 /** R135: the Format and a b/c keys' code (cycleForms.ts), out of the start chunk the same way. */
 let formsCode = $state.raw<typeof import("./cycleForms.ts")>(); // R192: a base form is drawn by it, once in
 export const loadForms = (): Promise<typeof import("./cycleForms.ts") | undefined> =>
@@ -184,54 +154,6 @@ export const loadForms = (): Promise<typeof import("./cycleForms.ts") | undefine
 export const loadRemoved = (): Promise<typeof import("./removedRows.ts") | undefined> =>
   import("./removedRows.ts").then((m) => (removedCode = m), () => undefined);
 
-export const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(n)));
-const clampDigits = (n: number): number => Math.min(MAX_DIGITS, Math.max(1, Math.round(n)));
-
-/** The haptics settings from a stored or merged record: a missing number is the default's, the rest is clamped. */
-function hapticsOf(h: Partial<HapticsSettings>): HapticsSettings {
-  const d = defaultSettings.haptics;
-  return {
-    on: h.on === true,
-    strength: clamp(typeof h.strength === "number" ? h.strength : d.strength, 0, 100),
-    ms: clamp(typeof h.ms === "number" ? h.ms : d.ms, HAPTIC_MS_RANGE.min, HAPTIC_MS_RANGE.max),
-    click: h.click === true,
-  };
-}
-
-/**
- * The settings from what was stored (docs/04 6.2): field by field, so a wrong or missing field keeps its default.
- * `schema` absent is version 1 (digits ≤ 15, formats std/sci/eng); version 2 allows digits ≤ 30 and `pfx`; version 3
- * adds `look`, version 4 `decimalMark`. Every older value stays valid and a missing mark is the point, so the
- * migration only has to write the data back with the new schema. A newer schema (a downgrade) is `newer`, never
- * `migrated`: what this version knows is read, and the record is not written over (R94).
- * `firstLook` is the look of a start with nothing stored (Android: Dark; High contrast when the system asks for it).
- */
-export function migrateSettings(saved: unknown, firstLook: Look = defaultSettings.look): { settings: Settings; migrated: boolean; newer: boolean } {
-  const s = structuredClone(defaultSettings);
-  s.look = { ...firstLook };
-  const x = (saved && typeof saved === "object" ? saved : {}) as Partial<Record<keyof Settings | "schema", unknown>>;
-  if (x["angle"] === "rad" || x["angle"] === "deg") s.angle = x["angle"];
-  if (x["format"] === "std" || x["format"] === "sci" || x["format"] === "eng" || x["format"] === "pfx") s.format = x["format"];
-  if (x["entry"] === "textbook" || x["entry"] === "line" || x["entry"] === "rpn") s.entry = x["entry"];
-  if (x["decimalMark"] === "point" || x["decimalMark"] === "comma") s.decimalMark = x["decimalMark"];
-  if (x["uncertainty"] === "muted") s.uncertainty = "muted"; // R40: anything else is the default, sigma
-  if (x["marks"] === "muted" || x["marks"] === "colour") s.marks = x["marks"]; // R124: anything else is the default
-  if (x["groupSep"] === "apos" || x["groupSep"] === "comma") s.groupSep = x["groupSep"]; // R125: anything else, the thin space
-  if (typeof x["digits"] === "number" && Number.isFinite(x["digits"])) s.digits = clampDigits(x["digits"]);
-  if (Array.isArray(x["fmtCycle"])) s.fmtCycle = normalizeCycle(x["fmtCycle"].filter(isFmtMode));
-  if (typeof x["fixDecimals"] === "number" && Number.isFinite(x["fixDecimals"])) s.fixDecimals = clamp(x["fixDecimals"], 0, 12);
-  s.haptics = hapticsOf((x["haptics"] ?? {}) as Partial<HapticsSettings>); // (no record, or one from before A66: the defaults, click off)
-  s.look = validLook(x["look"], firstLook);
-  if (isBarSlot(x["barSlot"])) s.barSlot = x["barSlot"]; // R782: an id this build does not know (an older or newer build) is CAS
-  const newer = typeof x["schema"] === "number" && x["schema"] > SETTINGS_SCHEMA;
-  return { settings: s, migrated: !newer && x["schema"] !== SETTINGS_SCHEMA, newer };
-}
-
-/** The look of a first start: Dark in the Android app, System in the PWA; High contrast when the phone asks for more (R50e). */
-function firstLook(): Look {
-  const w = globalThis as { Capacitor?: { isNativePlatform?: () => boolean }; matchMedia?: (q: string) => { matches: boolean } };
-  return defaultLook(w.Capacitor?.isNativePlatform?.() === true, w.matchMedia?.("(prefers-contrast: more)").matches === true);
-}
 
 export class Session {
   view = $state<View>("home");
@@ -242,17 +164,21 @@ export class Session {
   capsLock = $state(false);
   /** Shift lock (a second tap on Shift, R726, or a flick up on it, R9): shift stays on after each key until Shift is tapped or flicked again. */
   shiftLock = $state(false);
+  /** R358: the Alpha lock's word run (entry/alphaWord.ts): the letters typed under the lock with one number make one name. A lock's
+   *  start and end, and every key off the line (route.ts wordKey), move it on; a Shift tap under the lock does not. */
+  wordRun = 0;
   /** The press counts (R9, R70, R127), shown in Settings; R320: a front that queues them until the counter's chunk is in. */
   readonly taps: Taps;
   /** The use counters by key (uses.svelte.ts, its own chunk), once uses() loaded them: `uses` results mode's (R53), `bar-uses` the bar's (R722). */
   useCounters = $state.raw<Partial<Record<UseKey, UseCounter>>>({});
-  private usesLoad: Partial<Record<UseKey, Promise<UseCounter>>> = {};
   settings = $state<Settings>(structuredClone(defaultSettings));
   home = $state<HistoryItem[]>([]);
   cas = $state<HistoryItem[]>([]);
+  /** R1007: Units' history: its results (units/row.ts unitRow, a formula row included), stored beside Home's and CAS's. */
+  units = $state<HistoryItem[]>([]);
   /** Set when the engine is starting or failed to start. */
   engineState = $state<"starting" | "ready" | "failed">("starting");
-  /** R284: why the engine failed to start, from G318's error class (never its text); unset until it has. */
+  /** R284: why the engine failed to start, from the port's CalcFailure kind (G318, G315; never its text); unset until it has. */
   engineFailure = $state<"load" | "memory" | "crash">();
   /** The user's variables and functions, the stored ones included (Vars, Find's live items; docs/04 3.4, 6.2). */
   userNames = $state<UserName[]>([]);
@@ -263,10 +189,16 @@ export class Session {
   /** Settles once the stored names were first read (or the engine failed): a parse waits for it, so a function from
    *  before a relaunch is a call from the first Enter on (R56). */
   private readonly namesRead: Promise<void>;
+  /** R899: the entry step once loaded (as the engine is ready, or at the first Enter) and the names once read: an Enter then parses at once, so its caller knows a refusal before it returns. */
+  private entryMod: Awaited<ReturnType<typeof loadEntry>> | null = null;
+  private namesDone = false;
 
-  private readonly kv: Kv;
+  /** The store (G394: the name registry's start, state/namesStart.ts, reads and writes `names` through it). */
+  readonly kv: Kv;
   /** Put a look on the page (main.ts: theme/lookApply.ts); called when it changes and once the settings are read. */
   onLook: ((look: Look) => void) | undefined;
+  /** A place switch, called before it (main.ts: the entry line's undo starts afresh, R898; R1008: across Units the lines swap). */
+  onView: ((from: View, to: View) => void) | undefined;
   /** 0 = write the history at once (tests); the app sets a delay so Enter does not wait for the store. */
   saveDelayMs = 0;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -280,8 +212,8 @@ export class Session {
   private settingsNewer = false;
 
   uses(key: UseKey = "uses"): Promise<UseCounter> {
-    const add = (c: UseCounter): UseCounter => ((this.useCounters = { ...this.useCounters, [key]: c }), c);
-    return (this.usesLoad[key] ??= import("./uses.svelte.ts").then((m) => add(new m.UseCounter(this.kv, undefined, key))));
+    // one counter per key, however many calls; a failed chunk load is tried again (usesLoad.ts)
+    return loadUses().then((m) => this.useCounters[key] || (this.useCounters = { ...this.useCounters, [key]: new m.UseCounter(this.kv, undefined, key) })[key]!);
   }
 
   constructor(calc: Calc, kv: Kv = idbKv) {
@@ -292,11 +224,15 @@ export class Session {
       (info) => {
         if (info?.safeStart) this.note(t("engine.safeStart"));
         this.engineState = "ready";
-        return this.refreshNames();
+        loadEntry().then((m) => (this.entryMod = m), () => {}); // R899: loaded ahead, so an Enter parses at once (a refused line stays without a flash)
+        import("./namesStart.ts").then((m) => m.startNames(this), () => {}); // G394: the name registry, read or seeded, then checked (not the job chunk: R930)
+        return this.refreshNames().then(() => void (this.namesDone = true));
       },
       (e: unknown) => {
-        this.engineFailure = e instanceof EngineLoadError ? "load" : e instanceof EngineMemoryError ? "memory" : "crash";
+        // G315: the port's kind, never engine/types.ts
+        this.engineFailure = e instanceof CalcFailure && (e.kind === "load" || e.kind === "memory") ? e.kind : "crash";
         this.engineState = "failed";
+        import("./namesStart.ts").then((m) => m.startNames(this), () => {}); // R993: a row's allocation fails rather than waits
       },
     );
   }
@@ -305,7 +241,7 @@ export class Session {
    *  restoring). Notes are not stored: the saved history keeps finished entries only. */
   note(text: string, views: readonly View[] = ["home", "cas"]): void {
     for (const view of views) {
-      (view === "home" ? this.home : this.cas).push({
+      this[view].push({
         id: this.nextId++,
         view,
         latex: "",
@@ -333,11 +269,13 @@ export class Session {
   }
 
   get items(): HistoryItem[] {
-    return this.view === "home" ? this.home : this.cas;
+    return this[this.view];
   }
   get busy(): boolean { return this.pending !== undefined; } // (R860: one test for a running row, the pending getter's)
+  /** R991: the job of the row submit started, while it runs (route.ts: an Enter queued behind it waits for it). */
+  declare job: Promise<void> | undefined;
   get pending(): HistoryItem | undefined {
-    return [...this.home, ...this.cas].find((i) => i.status === "pending");
+    return [...this.home, ...this.cas, ...this.units].find((i) => i.status === "pending");
   }
 
   // ---- modifiers: one tap arms Shift or Alpha for one key, a second tap locks it, a third ends it (R726). Alpha twice locks
@@ -358,7 +296,7 @@ export class Session {
   }
   /** Flick down (capitals) or up (lower case) on Alpha. */
   flickAlphaLock(lower: boolean): void {
-    const on = !(this.alphaLock && this.capsLock === lower);
+    const on = !(this.alphaLock && this.capsLock === lower); // (a lock flick moves the word on: releaseModifiers)
     this.releaseModifiers();
     this.capsLock = this.shift = on && lower;
     this.alphaLock = this.alpha = on;
@@ -366,10 +304,12 @@ export class Session {
   /** Every lock and every armed layer off (a lock flick's first step; R700: Android back; R726: a tap on the bar's ⇧/α sign). */
   releaseModifiers(): void {
     this.shiftLock = this.alphaLock = this.capsLock = this.alpha = this.shift = false;
+    this.wordRun++; // R358: the Alpha-lock word ends
   }
   toggleAlpha(): void {
     if (this.alphaLock) this.releaseModifiers(); // (no shift lock is on beside an Alpha lock: one lock at a time)
     else if (this.alpha) {
+      this.wordRun++; // R358: a new lock, a new word
       this.alphaLock = true;
       this.capsLock = this.shift;
       this.shiftLock = false; // one lock at a time (a shift lock made this a lower-case lock)
@@ -381,10 +321,10 @@ export class Session {
   }
 
   toggleView(): void {
-    this.view = this.view === "home" ? "cas" : "home";
-    this.saveView();
+    this.setView(this.view === "home" ? "cas" : "home");
   }
   setView(v: View): void {
+    if (v !== this.view) this.onView?.(this.view, v); // R898: the shared line's undo stops at the switch; R1008: Units' line is its own (main.ts)
     this.view = v;
     this.saveView();
   }
@@ -414,9 +354,11 @@ export class Session {
   get decimalComma(): boolean {
     return this.settings.decimalMark === "comma";
   }
-  /** A row's input as drawn and recalled: `;` for its argument commas in comma mode (R100, display only). */
+  /** A row's input as recalled (and, with freezeAns, drawn): `;` for its argument commas in comma mode (R100, display only); Ans always live `\ans` (R836). */
   input(item: HistoryItem): string {
-    return this.decimalComma ? commaInput(item.latex) : item.latex;
+    if (item.app && drawCode?.rowRequest) return drawCode.rowRequest(item.app, this.decimalComma); // R368f1: an app's row, from its parts
+    const latex = thawAns(item.latex); // R836: never an `\ansv` on the line (a recall resolves Ans again)
+    return this.decimalComma ? commaInput(latex) : latex;
   }
   // setFmtMode and setFixDecimals, which only the Mode sheet calls, are in modeSets.ts (G792: the start chunk's pin)
   setHaptics(h: Partial<HapticsSettings>): void {
@@ -430,24 +372,26 @@ export class Session {
    * line, or a job is running); otherwise the history item exists at once and the promise settles when
    * the job has finished, failed or been cancelled.
    */
-  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit): Promise<void> | undefined {
+  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit, refused?: () => void): Promise<void> | undefined {
     if (latex.trim() === "" || this.busy || this.engineState === "failed") return undefined; // (R284: nothing would answer)
     const view = this.view;
     if (this.undoCopy) {
       this.setCopy(view, null); // R98: a new input drops this view's Undo of Clear and Delete (R119: the other view's stays),
       this.saveHistory(); // in the store too at once (a relaunch before a long job ends must not bring it back)
     }
-    const list = view === "home" ? this.home : this.cas;
+    const list = this[view];
     // Ans is the view's last result now, at Enter (as on the reference), not when the key was pressed.
-    const ans = this.lastChip(view);
+    const src = targetRow(list);
+    const ans = src && this.chipFor(src);
     const usesAns = /\\ans(?![a-zA-Z])/.test(latex);
     const kept = pruneChips(chips, latex);
     const table: ChipTable = ans ? { ...kept, [ANS_KEY]: ans } : kept;
     const id = this.nextId++;
+    dropLeft(); // R760: the line's kept slots go with Enter (R1008: R902's Home note went: Home's line is never the unit view's)
     list.push({
       id,
       uid: rowUid(id), // G211
-      view,
+      view: lineView(view),
       latex,
       status: "pending",
       resultLatex: "",
@@ -455,7 +399,8 @@ export class Session {
       approximate: false,
       ...(Object.keys(kept).length ? { chips: kept } : {}),
       ...(typedIn ? { typedIn } : {}), // R265 (the caller passes it only when it differs from the mode on show)
-      ...(usesAns && ans ? { ans } : {}), // G213f1: not in `chips` (a recall resolves Ans again); the line and the store keep value and exact
+      // G213f1, G642: not in `chips` (a recall resolves Ans again); R963: ansOf's snapshot, `shown` in the fixed form
+      ...(usesAns && ans && src ? { ans: this.ansOf(src, ans) } : {}),
       startedAt: performance.now(),
     });
     // Read and write through the proxy in the list from here on.
@@ -464,16 +409,17 @@ export class Session {
     if (!ans && this.hasResult(view) && usesAns) {
       // A finished result with no chip value (a symbolic text over 2 kB, R44): say why, not "no result yet"
       live.status = "error";
-      live.text = t("error.ansTooLong");
+      live.text = t(src && isFormulaRow(src) ? "error.ansFormula" : "error.ansTooLong"); // R347: a unit view's formula row has no value
       live.at = Date.now();
       this.saveHistory();
       return Promise.resolve();
     }
-    return this.finish(live, view, latex, table, giacOverride).finally(() => {
+    return (this.job = this.finish(live, lineView(view), latex, table, giacOverride, refused).finally(() => {
+      this.job = undefined;
       live.at = Date.now(); // G211: when it finished
       this.saveHistory();
       if (live.status === "done") void this.refreshNames();
-    });
+    }));
   }
 
   /** The chip a finished result gives when it is tapped or picked (docs/04 2.8); undefined: insert it as drawn. R63: a
@@ -481,37 +427,47 @@ export class Session {
   chipFor(item: HistoryItem): Chip | undefined {
     return item.units ? validChips({ "res:0": item.units.chip })?.["res:0"] : chipOf(item);
   }
-  /** A fresh row id (units/row.ts adds a unit row to Home's list). */
+  /** G642, R963: the Ans snapshot a row that reads `\ans` keeps (Session.submit, the unit view's row): `src`'s chip, its uid and
+   *  its result as the screen draws it in the fixed form (point, no groups; entry/ansForm.ts), stamped. */
+  ansOf(src: HistoryItem, ans: Chip): AnsSnapshot {
+    const { decimalComma: _, ...point } = this.displayContext();
+    return { ...ans, ...fixedShown(this.display(src, true, { ...point, groupSep: "thin" }).latex), from: src.uid };
+  }
+  /** A fresh row id (state/resultItem.ts putRow adds a unit or app row to a list). */
   newId(): number {
     return this.nextId++;
   }
   /** Whether the view has a finished result (Ans-first inserts \\ans then, R44). */
   hasResult(view: View = this.view): boolean {
-    const list = view === "home" ? this.home : this.cas;
-    return !!targetRow(list);
+    return !!targetRow(this[view]);
   }
   /** The last finished result of a view, as Ans. */
   lastChip(view: View = this.view): Chip | undefined {
-    const list = view === "home" ? this.home : this.cas;
-    const item = targetRow(list);
+    const item = targetRow(this[view]);
     return item && this.chipFor(item);
   }
 
-  private async finish(live: HistoryItem, view: View, latex: string, chips: ChipTable, giacOverride?: string): Promise<void> {
+  private async finish(live: HistoryItem, view: "home" | "cas", latex: string, chips: ChipTable, giacOverride?: string, refused?: () => void): Promise<void> {
     let giac: string;
     let defines: string | undefined;
     let named: ChipTable | undefined;
     let consts: ConstTable | undefined;
+    let pairs: NamePair[] | undefined;
     const items = prefetchItems(); // R155f2: loaded beside the parser, and awaited before the engine is sent anything
+    const draw = loadDraw(); // R965: the row's drawing, beside it
     try {
       if (giacOverride !== undefined) giac = giacOverride;
       else {
-        const [entry] = await Promise.all([loadEntry().catch(() => null), this.namesRead]); // (a failed load: the next Enter imports again, R263)
+        // (R899: with both in already, no await: the parse and `refused` happen before submit returns)
+        const entry = this.namesDone && this.entryMod ? this.entryMod : (await Promise.all([loadEntry().catch(() => null), this.namesRead]))[0]; // (a failed load: the next Enter imports again, R263)
+        if (entry) this.entryMod = entry;
         if (live.status !== "pending") return; // Cancel came while the parser chunk or the names were loading
         if (!entry) return void ((live.status = "error"), (live.text = t("error.engine"))); // R263, G183: our own line, as for the item chunk
         // R56, R258: the user's names (Home and CAS share them) make their functions calls and spell out their values.
         // R65: Home sends a chip that is not exact by name. A power keeps Giac's principal root here, as in CAS (R66)
-        const p = entry.giacOfEntry(latex, view, { chips, names: this.userNames });
+        const p = await entry.namedEntry(latex, view, { chips, names: this.userNames }, this.calc); // R356: new name tokens allocated first (a refusal still throws at once)
+        if (live.status !== "pending") return;
+        pairs = p.pairs;
         giac = p.giac;
         defines = p.defines;
         if (p.inexact) live.inexactInput = true;
@@ -520,13 +476,17 @@ export class Session {
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
       }
     } catch (e) {
+      if (live.status !== "pending") return; // R993: a Cancel while the names were allocated stands
       live.status = "error";
-      live.text = parseFailText(e);
+      live.text = e instanceof SerializeError ? e.message : t("error.engine"); // G183: our own line, never a JS error's text (R993)
+      refused?.(); // R899: the parser refused the line: its error row is made, and the caller keeps the line (before submit returns when the entry step is in, else after)
       return;
     }
     let m: Awaited<typeof items>;
     try {
-      m = await itemsOr(items); // a chunk that will not load (a tab open across a redeploy) stops the job here, before Giac defines or stores anything
+      const [mod, drawn] = await Promise.all([itemsOr(items), draw]); // a chunk that will not load (a tab open across a redeploy) stops the job here, before Giac defines or stores anything
+      if (!drawn) throw new Error("draw"); // R965 fix 1: no row drawn without its mark
+      m = mod;
     } catch {
       if (live.status === "pending") {
         live.status = "error";
@@ -535,7 +495,7 @@ export class Session {
       return;
     }
     if (live.status !== "pending") return;
-    await m.runJob(this, live, view, giac, defines, named, consts); // R930: the engine call and the result, in the item chunk (state/jobRun.ts)
+    await m.runJob(this, live, view, giac, defines, named, consts, pairs); // R930: the engine call and the result, in the item chunk (state/jobRun.ts)
   }
 
   /** Stop the running job. History and variables survive; the engine restarts underneath. */
@@ -548,17 +508,24 @@ export class Session {
     return true;
   }
 
+  /** R552: the tag of a row whose word op ran in another word than the one in force ("8s"; wordTag.ts); null: none, or the forms' code is not in yet. */
+  wordTag(item: HistoryItem): string | null {
+    return formsCode?.wordTagOf(item) ?? null;
+  }
+
   /** What the history shows for a finished item: Home numbers follow the current digits and format, or the mode
-   *  the Format key chose for that item; a CAS result changes only when the Format key has chosen a mode. */
-  display(item: HistoryItem, grouped = false): Drawn {
+   *  the Format key chose for that item; a CAS result changes only when the Format key has chosen a mode. `grouped`: the
+   *  screen's row, and Copy as shown's text (R884: under "Rounded to σ" a value with σ drawn rounded to it). */
+  display(item: HistoryItem, grouped = false, ctx = this.displayContext()): Drawn {
     const shown = item.view === "home" || item.fmt !== undefined || item.form !== undefined || item.facts !== undefined;
     if (item.status === "done" && shown) {
-      const r = (formsCode?.drawnIn ?? renderNumeric)(item, modeOf(item, this.settings), this.displayContext(), grouped); // R192: a base form, lazy
+      const r = (formsCode?.drawnIn ?? drawCode?.renderNumeric)?.(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy
       // R63: a unit row draws ± σ and its unit, set apart, after the number; its text has them too (Copy as shown)
-      if (r) return item.units ? withUnit(r, item.units, this.decimalComma ? commaResult : undefined) : r;
+      // R885: with the σ rule's code in, its σ drawn in the value's form takes the stored one's place (sigmaForm.ts withSigma)
+      if (r) return item.units ? (sigmaCode?.withSigma ?? withUnit)(r, item.units, ctx.decimalComma ? commaResult : undefined) : r;
     }
     // (R57) what the engine wrote, with the decimal comma, is drawn as the numbers above
-    if (item.status === "done" && this.decimalComma) return { text: commaResult(item.text, false), latex: commaResult(item.resultLatex, true) };
+    if (item.status === "done" && ctx.decimalComma) return { text: commaResult(item.text, false), latex: commaResult(item.resultLatex, true) };
     return { text: item.text, latex: item.resultLatex };
   }
 
@@ -571,18 +538,21 @@ export class Session {
    *  its code (the tidy chunk, as R40's σ line) is in: the row keeps the line's place, so nothing moves when the text comes. */
   reason(item: HistoryItem): string | null {
     const m = this.settings.marks === "reason" ? this.mark(item) : null;
-    return m?.mark === "⚠" ? (sigmaCode?.whyLine(item, m, this.settings.digits) ?? "") : null;
+    // R886: a unit row whose σ has ⚠ has the line too, on a row of any mark (whyLine.ts reasonLine); until the code is in
+    // only a ⚠ row keeps its place
+    return m ? (sigmaCode ? sigmaCode.reason(item, m, this.settings.digits) : m.mark === "⚠" ? "" : null) : null;
   }
   /** The mark before a finished result (docs/04 2.4), for the form it is drawn in; null: a non-number, or none known. */
   mark(item: HistoryItem): MarkInfo | null {
     if (item.status !== "done") return null;
-    return (formsCode?.baseMark ?? markFor)(item, modeOf(item, this.settings), this.displayContext()); // R192: a base form's, lazy
+    return (formsCode?.baseMark ?? drawCode?.markFor)?.(item, modeOf(item, this.settings), this.displayContext()) ?? null; // R192: a base form's, lazy
   }
 
-  /** `mute` (R40), `groupSep` (R125): the muted digits' code once in, the separator; only the screen's row uses them. */
+  /** `mute` (R40), `groupSep` (R125): the muted digits' code once in, the separator; only the screen's row uses them.
+   *  `sigma` (R885): a unit row's σ drawing rule, once in (the row and Copy as shown). */
   displayContext(): DisplayContext {
     const s = this.settings;
-    return { format: s.format, digits: s.digits, fixDecimals: s.fixDecimals, angle: s.angle, ...(this.decimalComma ? { decimalComma: true } : {}), groupSep: s.groupSep, mute: sigmaCode?.muter };
+    return { format: s.format, digits: s.digits, fixDecimals: s.fixDecimals, angle: s.angle, ...(this.decimalComma ? { decimalComma: true } : {}), groupSep: s.groupSep, mute: sigmaCode?.muter, sigma: sigmaCode?.sigmaRow, round: s.uncertainty === "round" };
   }
 
   /** The row the Format key (cycleFormat) or the a b/c key on an empty line (cycleForm, R10; cycleForms.ts) takes: the picked
@@ -594,8 +564,9 @@ export class Session {
   }
   /** The Format or the a b/c key on formRow's row, taken at the press before any await, and only when nothing runs: a later
    *  row must not take the act (R135f1). The code loaded: no await, the act is done before the next key. True when the
-   *  display changed; `dead` is called when nothing did (G785: the code was not in at the press, so deadPress could not know). */
-  async formKey(key: FormKey, at?: number | null, dead?: () => void): Promise<boolean> {
+   *  display changed (R871: Fmt's text to say instead, when Say the format is on); `dead` is called when nothing did (G785: the
+   *  code was not in at the press, so deadPress could not know). */
+  async formKey(key: FormKey, at?: number | null, dead?: () => void): Promise<boolean | string> {
     const item = this.formRow(key, at);
     if (!item || this.busy) return false; // (deadPress gave the dead press)
     const m = formsCode ?? (await loadForms());
@@ -617,7 +588,7 @@ export class Session {
   }
 
   /** What the last Clear or Delete took in each view, one level per view, until that view's next Enter (R98, R119). */
-  private copies = $state.raw<Copies>({ home: null, cas: null });
+  private copies = $state.raw<Copies>({ home: null, cas: null, units: null });
   /** The open view's copy (History draws its note). */
   get undoCopy(): RemovedRows | null {
     return this.copies[this.view];
@@ -671,7 +642,7 @@ export class Session {
     if (saved ? migrated : true) this.save();
     this.onLook?.($state.snapshot(this.settings.look));
     const view = await this.kv.get<View>("view");
-    if (view === "home" || view === "cas") this.view = view;
+    if (PLACES.includes(view as View)) this.view = view as View; // R1008: a relaunch in Units comes back to Units
   }
   /** Entry LaTeX, result LaTeX and the Home numeric value of finished entries; nothing that needs the engine. */
   saveHistory(): void {
@@ -699,7 +670,7 @@ export class Session {
     const keep = (xs: HistoryItem[]): HistoryItem[] =>
       $state.snapshot(xs).filter((i) => i.status === "done" || i.status === "error").slice(-HISTORY_LIMIT);
     const undo = removedCode?.storedCopies($state.snapshot(this.copies) as Copies);
-    void this.kv.set("history", { home: keep(this.home), cas: keep(this.cas), ...(undo ? { undo } : {}) });
+    void this.kv.set("history", { home: keep(this.home), cas: keep(this.cas), units: keep(this.units), ...(undo ? { undo } : {}) });
   }
   /** The stored history (up to HISTORY_LIMIT entries per view); the app reads it after the keypad is drawn. */
   async restoreHistory(): Promise<void> {
@@ -707,22 +678,23 @@ export class Session {
     // reader that will not load (R264: a lazy chunk, fetched beside the read). A read that fails reads as nothing stored
     // here, and the store drops every write of `history` for the session (R93, storage.ts).
     const reader = storedReader();
-    const hist = await this.kv.get<{ home?: HistoryItem[]; cas?: HistoryItem[]; undo?: unknown }>("history");
-    if (hist) {
-      const r = await reader;
-      if (!r) return;
+    const draw = loadDraw(); // R965: the rows' drawing, fetched beside the reader
+    const stored = await this.kv.get<{ home?: HistoryItem[]; cas?: HistoryItem[]; units?: HistoryItem[]; undo?: unknown }>("history");
+    if (stored) {
+      const [r, drawn] = await Promise.all([reader, draw]);
+      if (!r || !drawn) return; // R965 fix 1: a row drawn without the draw code would have no mark; left unread, as for the reader
       // Entries typed before the store answered stay after the restored ones.
       // Fresh ids: entries typed before the store answered already use the low numbers (ids key the list).
       const next = (): number => this.nextId++;
-      const { home, cas, gained } = r.restoredLists(hist, next); // (G211: `gained`, a row given its uid now, is written back below)
-      this.home.splice(0, 0, ...home);
-      this.cas.splice(0, 0, ...cas);
+      const hist = r.movedUnits(stored); // R1007: a record from before has its unit rows in Home: they are Units' (written back below)
+      const lists = r.restoredLists(hist, next); // (G211: `gained`, a row given its uid now, is written back below)
+      for (const v of PLACES) this[v].splice(0, 0, ...lists[v]);
       // A Clear or Delete before the read kept places in the list without the stored rows, now in front (a copy means its code is in)
-      if (removedCode) this.copies = removedCode.front(this.copies, home.length, cas.length);
+      if (removedCode) this.copies = removedCode.front(this.copies, lists);
       // R98: the stored Undo copies (one per view, R119), unless an Enter or a Clear before the read (or meanwhile) changed the history
       const m = hist.undo && !this.savePending ? await loadRemoved() : undefined;
       if (m && !this.savePending) this.copies = m.withStored(this.copies, hist.undo, (i) => r.restoredItem(i, next()), HISTORY_LIMIT);
-      if (gained) this.savePending = true;
+      if (lists.gained || hist !== stored) this.savePending = true;
     }
     this.#read = true;
     if (this.savePending) {

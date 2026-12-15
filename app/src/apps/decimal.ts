@@ -14,13 +14,23 @@ export function parseDec(s: string): Dec | undefined {
   const r = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(t);
   if (!r || (r[2] === "" && (r[3] ?? "") === "")) return undefined;
   const frac = r[3] ?? "";
+  // the exponent as a number: past four digits is no number anyone means, and it bounds 10n ** … and decText's padding
+  const e = r[4] === undefined ? 0 : Number(r[4]);
+  if (!Number.isFinite(e) || Math.abs(e) > 9999) return undefined;
   let m = BigInt(`${r[2] || "0"}${frac}`);
-  let scale = frac.length - Number(r[4] ?? 0);
+  let scale = frac.length - e;
   if (scale < 0) {
     m *= 10n ** BigInt(-scale);
     scale = 0;
   }
   return { m: r[1] === "-" ? -m : m, scale };
+}
+
+/** True when the two plain decimals are the same number (R368: a `=` only for the value itself). */
+export function sameDecimal(a: string, b: string): boolean {
+  const x = parseDec(a);
+  const y = parseDec(b);
+  return !!x && !!y && x.m * 10n ** BigInt(y.scale) === y.m * 10n ** BigInt(x.scale);
 }
 
 /** The entry line as a plain decimal: "-0.5", "1.5\\emark3" (1.5ᴇ3), "1.5\\times10^{3}" → "1.5e3"; undefined if it is not one.

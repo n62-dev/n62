@@ -34,7 +34,7 @@ function valueCmd(cmd: string): { name: string; rhs: string } | null {
 const FROZEN = "(pi/180)";
 
 /** The value text read as degrees, with the factor frozen (the mode it was typed in no longer matters). */
-export function degreeReading(rhs: string): string {
+function degreeReading(rhs: string): string {
   return mapNames(rewriteAngles(rhs, "printed"), (n) => (n.name === PASDEG ? FROZEN : null), "printed");
 }
 

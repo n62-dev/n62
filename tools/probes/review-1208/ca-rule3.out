@@ -1,0 +1,4 @@
+== rule 3 widened
+src/goldenRun.ts -> src/engine/host.ts
+src/goldenRun.ts -> src/engine/homeEval.ts
+src/goldenRun.ts -> src/engine/chipFacts.ts -> src/engine/numeric.ts

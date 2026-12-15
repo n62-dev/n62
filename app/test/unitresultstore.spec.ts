@@ -5,14 +5,8 @@
 // No result yet, or a result whose chip lacks the unit or σ shown: dead, with the reason under the result. The real
 // engine. Expected values: derived (5 km × 2 = 10; (9.81 ± 0.01) × 2 = 19.62 ± 0.02, σ scales with the factor).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, lastResult, open, tap } from "./helpers.ts";
+import { entryValue, flick, lastResult, open, tap, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const result = (page: Page) => page.getByTestId("unit-result");
 const store = (page: Page) => page.getByTestId("store");
 const cell = (page: Page, letter: string) => store(page).locator(`[data-id="name:${letter}"]`);
@@ -60,9 +54,9 @@ async function storesX(page: Page): Promise<void> {
   await expect(store(page)).toBeHidden();
   await expect(done(page)).toHaveCount(2); // the unit row, then the store row
   await expect.poll(async () => (await stored(page, "X"))?.unit, { timeout: 5000 }).toEqual({ text: "km", dim: "m1", slot: { tokens: [{ prefix: "k", unit: "m" }] } });
-  await tap(page, ["alpha", "mul", "mul", "d2", "enter"]); // X × 2
+  await tap(page, ["alpha", "mul", "mul", "d2", "enter", "enter"]); // X × 2 (R1009: the boxes, X's with its km, then Eval)
   await expect(done(page)).toHaveCount(3);
-  await expect(lastResult(page)).toHaveAttribute("data-text", "10");
+  await expect(lastResult(page)).toHaveAttribute("data-text", "10 km");
 }
 
 test.describe("Store ▶ in the unit view (R353)", () => {
@@ -89,8 +83,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await fiveKm(page);
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:tools"]').tap();
-    const row = find(page).locator('[role="menuitem"][data-id="utool:store"]');
+    await find(page).locator('[role^="menuitem"][data-id="ucat:tools"]').tap();
+    const row = find(page).locator('[role^="menuitem"][data-id="utool:store"]');
     await expect(row).toContainText("Store in a name");
     await row.tap();
     await storesX(page);
@@ -108,11 +102,9 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect(store(page)).toBeHidden();
     await expect.poll(async () => (await stored(page, "G"))?.facts?.uncSigma, { timeout: 5000 }).toBeDefined();
     expect(Number((await stored(page, "G"))?.facts?.uncSigma)).toBeCloseTo(0.01, 12);
-    await tap(page, ["alpha", "sin", "mul", "d2", "enter"]); // G × 2
+    await tap(page, ["alpha", "sin", "mul", "d2", "enter", "enter"]); // G × 2 (R1009: the 2's box, then Eval)
     await expect(done(page)).toHaveCount(3);
-    await expect(lastResult(page)).toHaveAttribute("data-text", "19.62");
-    const facts = await page.evaluate(() => window.n62.session.home.at(-1)?.facts);
-    expect(Number(facts?.uncSigma)).toBeCloseTo(0.02, 12);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "19.620 ± 0.020 m/s²"); // (R1009: G's box holds its m/s²)
   });
 
   test("no result yet: Store ▶ is dead with Eval first; the view stays, nothing is stored", async ({ page }) => {
@@ -128,8 +120,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     // Tools › Store in a name needs a result too
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:tools"]').tap();
-    await expect(find(page).locator('[role="menuitem"][data-id="utool:store"]')).toHaveAttribute("aria-disabled", "true");
+    await find(page).locator('[role^="menuitem"][data-id="ucat:tools"]').tap();
+    await expect(find(page).locator('[role^="menuitem"][data-id="utool:store"]')).toHaveAttribute("aria-disabled", "true");
   });
 
   test("after a refusal (5 m + 3 s): Store ▶ is dead with Eval first, the refusal stays", async ({ page }) => {
@@ -149,7 +141,7 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await fiveKm(page);
     // the result's row with a chip that lost its unit (as quantityChip gives for no shown slot or a unit text over 40)
     await page.evaluate(() => {
-      const u = window.n62.session.home.at(-1)?.units;
+      const u = window.n62.session.units.at(-1)?.units;
       if (u?.chip) delete u.chip.unit;
     });
     await tap(page, ["shift", "emark"]);
@@ -158,8 +150,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect(note(page)).toHaveText(NO_UNIT);
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:tools"]').tap();
-    const row = find(page).locator('[role="menuitem"][data-id="utool:store"]');
+    await find(page).locator('[role^="menuitem"][data-id="ucat:tools"]').tap();
+    const row = find(page).locator('[role^="menuitem"][data-id="utool:store"]');
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).toContainText(NO_UNIT);
     await tap(page, ["esc", "esc"]);
@@ -176,8 +168,8 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect.poll(() => page.evaluate(() => window.n62.unitView?.view.checking)).toBe(true);
     await tap(page, ["math"]);
     await expect(find(page)).toBeVisible();
-    await find(page).locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find(page).locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find(page).locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find(page).locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find(page)).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-unit", "%");
@@ -188,7 +180,7 @@ test.describe("Store ▶ in the unit view (R353)", () => {
     await expect(done(page)).toHaveCount(2); // the unit row, then the store row
     await expect.poll(async () => (await stored(page, "X")) !== undefined, { timeout: 5000 }).toBe(true);
     expect((await stored(page, "X"))?.unit).toBeUndefined();
-    await tap(page, ["alpha", "mul", "mul", "d2", "d0", "d0", "enter"]); // X × 200
+    await tap(page, ["alpha", "mul", "mul", "d2", "d0", "d0", "enter", "enter", "enter"]); // X × 200 (R1009: two boxes, then Eval)
     await expect(done(page)).toHaveCount(3);
     await expect(lastResult(page)).toHaveAttribute("data-text", "0.84");
   });

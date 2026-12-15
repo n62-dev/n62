@@ -32,27 +32,40 @@
 #                                  An insert with one #0 may carry `infix: true` (R585, ∥): with nothing selected and a
 #                                  term right before the cursor (entry/term.ts) the term becomes the first argument and
 #                                  the cursor goes to a second box (entry/field.ts selectOperand).
+#                                  An insert may carry `opens: true` (R912, Store ▶): the app opens a sheet after it, so
+#                                  its legend carries the mark ▾ (R143, keyboard/opens.ts).
 #                                  Any action may carry `line: <action>`, used instead of it when the
 #                                  one-line entry mode is on (a linear form of the same key).
 #   { cmd: "moveToNextChar" }      a MathLive editing command
-#   { special: shift|alpha|enter|clear|esc|home|cas|switch|settings|mode|apps|symb|plot|num|menu|copy|paste|tmpl|relations|symbols|chars|units|selectGrow|selectShrink|help|uncertainty|none }
+#   { special: shift|alpha|enter|clear|esc|home|cas|switch|settings|mode|fmtSettings|apps|symb|plot|num|menu|copy|paste|approxLine|tmpl|lists|relations|symbols|chars|units|selectGrow|selectShrink|help|uncertainty|none }
 #                                  handled by the app (home, cas: go to that view, from an app too; switch: Home <-> CAS,
 #                                  or back to Home/CAS from an app; apps, symb, plot, num, menu, mode: the status line's
 #                                  controls, R15c1, and what a user key may hold; selectGrow, selectShrink: Select grows
 #                                  the entry line's selection by the box model, Deselect walks it back, R279, entry/grow.ts;
 #                                  help: the syntax and example of the function at the cursor, else Find, R197;
 #                                  copy: what a hold on the picked or last row's result copies, R723; paste: Shift + Deselect, Paste's own path (paste.ts);
-#                                  uncertainty: the uncertainty sheet of a result with σ, R327)
+#                                  approxLine: Shift + Enter ≈, the line's decimal: approx() of the whole line, entered at once; of Ans on an empty
+#                                  line in a view with a result; at the cursor around a selection, or as approx(□) with no result, R576;
+#                                  uncertainty: the uncertainty sheet of a result with σ, R327; lists: the list sheet, R330; fmtSettings: Settings › Numbers ›
+#                                  Fmt key cycle, R871)
 # User keys (R15b, R15c): a key with `user: true` is a free key (U1-U6). Its layers here are only its defaults: the
 # user's own action for a layer (Settings > User keys, from Find, R4b) replaces the default, stored with a stamp in
 # IndexedDB (app/src/keyboard/userKeys.svelte.ts). A user key has three slots, tap, Shift and Alpha (R15c3), all empty
 # here; the Alpha slot is the user's own text, exempt from the letter-case rule below, and has no letter line in the cluster.
-# Missing layer: the key does nothing in that layer, except that alpha falls back to primary.
-# Empty line (docs/04 2.8, app/src/entry/ans.ts): in Home and CAS, + − × ÷ xʸ x², x⁻¹ and Store ▶ (Shift + ᴇ) on an empty
-# entry line insert Ans (the \ans chip) first, as on the reference; (−) stays negation. Only when the view has a result.
+# Missing layer: the key does nothing in that layer, except that alpha falls back to primary: such a key keeps the
+# tap's colour under Alpha, and its flick-down bubble the key pop's (R728).
+# Empty line (docs/04 2.8, app/src/entry/ans.ts): in Home, CAS and Units, + − × ÷ xʸ x², x⁻¹ and Store ▶ (Shift + ᴇ) on an
+# empty entry line insert Ans (the \ans chip) first, as on the reference; (−) stays negation. Only when the view has a
+# result. Ans is that place's last result; Units' has its unit and σ (R1010, docs/05 3.7).
 # Letters: Alpha types the capital in the alpha layer, Shift + Alpha its lower case (as on the reference); in the CAS
-# view the case is swapped (R58): Alpha alone is lower case, Shift + Alpha the capital.
-# `label` entries starting with "$" are i18n keys (app/src/i18n), anything else is shown as is.
+# view the case is swapped (R58): Alpha alone is lower case, Shift + Alpha the capital. The letter line (bottom left)
+# draws the letter in the case Alpha and a flick down type in the view: lower case in CAS (R728). A run of letters under
+# Alpha lock is one name (R358, entry/alphaWord.ts): R A T E is `\operatorname{RATE}`; the lock's end, a key that is no
+# letter, a cursor move or a tap ends it, ⌫ inside it takes its last letter; A–F right after `0x` stay hex digits (R191).
+# `label` entries starting with "$" are i18n keys (app/src/i18n), anything else is shown as is, except a backtick pair (R864): the
+# letter between them stands for the template's operand, a variable, drawn in the variable face as R142's letters ("`x`²", "|`x`|"); a
+# modifier letter there (ʸ ˣ ⁿ: "`x``ʸ`", "e`ˣ`") is drawn as its letter, raised (keyboard/variable.ts parts). Spoken names and the
+# desktop keys' list read the label without the backticks; a user key's own label is never parsed. a b/c has none: no operand letter.
 #
 # Gestures (docs/decisions.md P7, P11; app/src/keyboard/gestures.ts and Keypad.svelte; tests app/test/gestures.spec.ts
 # and app/test/flicks.spec.ts):
@@ -63,11 +76,12 @@
 #     as a circle with no drawn hub (R141): a drag may start at its centre; a tap there does nothing.
 #   Flicks (R9, P7 points 2 and 3): every other key fires when the finger lifts. A slide of 20 px up or down from
 #     the touch point (mostly vertical) arms a flick: up = the key's `shift` layer, down = its `alpha` layer (the
-#     capital; in the CAS view the lower case, R58), whatever Shift and Alpha are set to. Distance alone decides: no hold time and no dwell, so one fast
+#     capital; in the CAS view the lower case, R58, as the letter line draws it, R728), whatever Shift and Alpha are set to. Distance alone decides: no hold time and no dwell, so one fast
 #     press-slide-lift is a flick. While armed, a bubble above the key shows what the lift fires (✕ = nothing) and a
 #     haptic tick marks the threshold; sliding back within 12 px of the touch point cancels (nothing fires). A
 #     sideways slip or a long hold is still a tap. No left/right flicks; the trackpad and `bksp` have none.
-#     Legends: the shift layer at the top left of the key, the letter at the bottom left.
+#     Legends (R729): the face is always the tap; the shift layer at the top left, the letter at the bottom left in the case
+#     Alpha types in the view and state; Shift shows ⇧ and Alpha a and A there (their lock flicks); an empty corner is an empty layer.
 #     Lock flicks: up on `shift` = shift lock; down on `alpha` = capitals lock, up on `alpha` = lower-case lock; the
 #     same flick again, or a tap on that key, unlocks. A tap on Shift or Alpha arms it for one key, a second tap locks it, a
 #     third ends it (R726; while Alpha is on, Shift's second tap flips the case again); a tap on the bar's ⇧/α sign ends any.
@@ -129,12 +143,12 @@ keys:
       primary: { special: selectShrink }, shift: { special: paste }, source: assumed }  # shift Paste is ours too
 
   # ---- row 3 (r4). P8, docs/04 section 5.1: Vars = Find on variables (R4b), Math = Find (R4a), shift Math = Memory (R4b);
-  # shift Tmpl = the unit view (R24c). The Alpha letters stay. Tmpl opens the template palette (R10, `templates:` below).
+  # shift Tmpl = the units key (R24c, R1010). The Alpha letters stay. Tmpl opens the template palette (R10, `templates:` below).
   # Shift + Vars is Chars (R725, owner 2026-11-17; docs/06 section 3b; R723 had reserved it when Paste moved to Shift + Deselect): the
   # Greek letters and an engineer's symbols on a grid sheet over the view (`chars:` below).
   - { id: vars, row: 3, col: 0, cls: fn, label: { primary: "$key.vars", shift: "$key.chars", alpha: A }, primary: { special: vars }, shift: { special: chars }, alpha: { type: A }, source: virtual-calc }  # r4c1; Find on the user's variables and functions (R4b, docs/04 5.1)
   - { id: math, row: 3, col: 1, cls: fn, label: { primary: "$key.math", shift: "$key.memory", alpha: B }, primary: { special: find }, shift: { special: memory }, alpha: { type: B }, source: virtual-calc }  # r4c2; Find, everything (R4a); Shift = Memory, the reference's Mem (R4b, docs/04 5.1)
-  - { id: tmpl, row: 3, col: 2, cls: fn, label: { primary: "$key.tmpl", shift: "$key.units", alpha: C }, primary: { special: tmpl }, shift: { special: units }, alpha: { type: C }, source: virtual-calc }  # r4c3 (the palette: seen on a G2, 2026-10-13); shift: the units key (R24c, G2 item 30)
+  - { id: tmpl, row: 3, col: 2, cls: fn, label: { primary: "$key.tmpl", shift: "$key.units", alpha: C }, primary: { special: tmpl }, shift: { special: units }, alpha: { type: C }, source: virtual-calc }  # r4c3 (the palette: seen on a G2, 2026-10-13); shift: the units key (R24c, G2 item 30; in Units the unit view, from Home or CAS "units on this", R1010)
   # The variable key types x (the reference types the current app's variable, X in its Function app); shift y is
   # ours (the reference's shift is a Define dialog).
   - { id: x, row: 3, col: 3, cls: fn, label: { primary: x, shift: y, alpha: D }, primary: { type: x }, shift: { type: y }, alpha: { type: D }, source: virtual-calc }  # r4c4; shift y assumed
@@ -161,7 +175,7 @@ keys:
     row: 4
     col: 0
     cls: fn
-    label: { primary: "xʸ", shift: "ⁿ√", alpha: F }
+    label: { primary: "`x``ʸ`", shift: "`ⁿ`√", alpha: F }
     primary:
       insert: "#@^{#?}"
       sample: ["3^{2}", "3^2"]
@@ -200,7 +214,7 @@ keys:
     row: 4
     col: 4
     cls: fn
-    label: { primary: ln, shift: "eˣ", alpha: J }
+    label: { primary: ln, shift: "e`ˣ`", alpha: J }
     primary: { insert: "\\ln\\left(#0\\right)", sample: ["\\ln\\left(2\\right)", "ln(2)"] }
     shift: { insert: "\\exponentialE^{#0}", sample: ["\\exponentialE^{2}", "exp(2)"] }
     alpha: { type: J }
@@ -209,7 +223,7 @@ keys:
     row: 4
     col: 5
     cls: fn
-    label: { primary: log, shift: "10ˣ", alpha: K }
+    label: { primary: log, shift: "10`ˣ`", alpha: K }
     primary: { insert: "\\log\\left(#0\\right)", sample: ["\\log\\left(100\\right)", "log10(100)"] }
     shift: { insert: "10^{#0}", sample: ["10^{2}", "10^2"] }
     alpha: { type: K }
@@ -220,7 +234,7 @@ keys:
     row: 5
     col: 0
     cls: fn
-    label: { primary: "x²", shift: "√", alpha: L }
+    label: { primary: "`x`²", shift: "√", alpha: L }
     primary:
       insert: "#@^{2}"
       sample: ["3^{2}", "3^2"]
@@ -235,7 +249,7 @@ keys:
     row: 5
     col: 1
     cls: fn
-    label: { primary: "(−)", shift: "|x|", alpha: M }
+    label: { primary: "(−)", shift: "|`x`|", alpha: M }
     primary: { type: "-" }
     shift: { insert: "\\left|#0\\right|", sample: ["\\left|-3\\right|", "abs(-3)"] }
     alpha: { type: M }
@@ -253,7 +267,7 @@ keys:
     alpha: { type: N }
     source: virtual-calc  # r6c3 (a matched pair; shift tick marks not ours: ∥ is ours, assumed)
   # Shift + , is ± (R71, decisions.md "M4-2" point 5; the reference's Eval is omitted). `units: true`: only the unit view's
-  # formula (parser units mode, R28) reads \pm, so an app dims the key; on the Home and CAS line it types, for the units key to read.
+  # formula (parser units mode, R28) reads \pm, so an app dims the key; on the Home, CAS and Units lines it types, for the unit view to read.
   - id: comma
     row: 5
     col: 3
@@ -263,10 +277,11 @@ keys:
     shift: { insert: "\\pm", units: true, sample: ["2.5\\pm0.1", "pasupm(2.5,0.1)"] }
     alpha: { type: O }
     source: virtual-calc  # r6c4 (shift Eval not ours; ± is ours, assumed)
+  # In Units (R1009) Enter on the formula lays out the unit boxes, and Shift + Enter calculates at once: its legend reads Eval
   - { id: enter, row: 5, col: 4, span: 2, cls: enter, label: { primary: "$key.enter", shift: "≈" },
       primary: { special: enter },
-      shift: { insert: "\\operatorname{approx}\\left(#0\\right)", sample: ["\\operatorname{approx}\\left(\\frac{1}{3}\\right)", "approx(1/3)"] },
-      source: virtual-calc }  # r6c5 (wide; shift inserts approx())
+      shift: { special: approxLine },
+      source: virtual-calc }  # r6c5 (wide; Shift + Enter ≈: approx() of the line, entered at once, R576; app/src/keyboard/route.ts approxLine)
 
   # ---- rows 6-9 (r7-r10): five keys per row. The ÷ key makes a stacked fraction (seen on a G2, 2026-10-11).
   - id: emark
@@ -276,10 +291,14 @@ keys:
     label: { primary: "$key.emark", shift: "$key.sto", alpha: P }
     # the exponent mark ᴇ as one token (R14, P12 point 4): 1.5ᴇ-3 = 1.5·10⁻³; on an empty line it starts with 1 (1ᴇ)
     primary: { insert: "\\emark", sample: ["1.5\\emark-3", "1.5*10^(-3)"] }
-    shift: { insert: "\\blacktriangleright", sample: ["5\\blacktriangleright A", "A:=5"] }
+    # `opens: true` (R912): Home and CAS open "Store … in" after the ▶ (R281, route.ts), so the legend Store carries ▾ (R143)
+    shift: { insert: "\\blacktriangleright", opens: true, sample: ["5\\blacktriangleright A", "A:=5"] }
     alpha: { type: P }
     source: virtual-calc  # r7c1 (exponent mark ᴇ, a leading 1 on an empty line; shift store ▶: value, ▶, name)
-  - { id: d7, row: 6, col: 1, cls: num, label: { primary: "7", alpha: Q }, primary: { type: "7" }, alpha: { type: Q }, source: virtual-calc }  # r7c2 (shift List not ours)
+  # Shift + 7 (R330, the owner 2026-11-15; a reserved cell filled, docs/06 section 3b): the list sheet, the list functions of Find as its
+  # fixed rows 1 to 7, then the stored lists, a pick inserting the name (views/listSheet.ts); not a Statistics editor
+  - { id: d7, row: 6, col: 1, cls: num, label: { primary: "7", shift: "$key.list", alpha: Q }, primary: { type: "7" }, shift: { special: lists }, alpha: { type: Q },
+      source: virtual-calc }  # r7c2 (shift List, the reference's list editor: here a sheet of the list functions and the stored lists, assumed)
   # Shift + 8: the list braces { } (R54; docs/04 5.1), a template whose body is a comma-separated list
   - id: d8
     row: 6
@@ -299,7 +318,7 @@ keys:
     row: 6
     col: 4
     cls: op
-    label: { primary: "÷", shift: "x⁻¹", alpha: T }
+    label: { primary: "÷", shift: "`x`⁻¹", alpha: T }
     primary:
       insert: "\\frac{#@}{#?}"
       sample: ["\\frac{5}{5}", "5/5"]
@@ -362,9 +381,10 @@ keys:
     source: virtual-calc  # r9c4 (shift π; alpha #)
   - { id: sub, row: 8, col: 4, cls: op, label: { primary: "−", shift: "$key.base", alpha: ":" }, primary: { type: "-" }, shift: { special: base }, alpha: { type: ":" }, source: virtual-calc }  # r9c5 (alpha :); shift opens the Base menu for the last result, dead with text on the line (R193, docs/04 5.4)
 
-  # Shift + Fmt is RESERVED (docs/06 section 3b; R322, owner 2026-11-14: Mode left it; R723: Mode is on the bar's chips): no
-  # action and no legend, dimmed in that layer only, counted when pressed.
-  - { id: fmt, row: 9, col: 0, cls: ctl, label: { primary: "$key.fmt" }, primary: { special: fmt }, source: assumed }  # at the reference's On key (r10c1); ours cycles the display format of the last result (Settings: Format key cycle)
+  # Shift + Fmt opens the Fmt cycle's page, Settings › Numbers › Fmt key cycle, its ticks and Say the format (R871, owner
+  # 2026-11-22; a reserved cell filled, docs/06 section 3b: R322 had reserved it when Mode left it); in an app, a dead press.
+  - { id: fmt, row: 9, col: 0, cls: ctl, label: { primary: "$key.fmt", shift: "$key.fmtSettings" }, primary: { special: fmt },
+      shift: { special: fmtSettings }, source: assumed }  # at the reference's On key (r10c1); ours cycles the display format of the last result (Settings: Format key cycle)
   # Shift + 0 is % (R323, the owner 2026-11-14; a reserved cell filled): the Shift + 9 palette's % cell (R110), which stays
   - { id: d0, row: 9, col: 1, cls: num, label: { primary: "0", shift: "%" }, primary: { type: "0" },
       shift: { insert: "\\%", sample: ["5\\%", "1/20"] }, alpha: { special: none }, source: virtual-calc }  # r10c2 (no quote mark, docs/06 3 point 7; alpha is dead, not 0; shift Notes not ours: % is ours, assumed)
@@ -372,6 +392,18 @@ keys:
   - { id: space, row: 9, col: 3, cls: num, label: { primary: "␣", shift: "_" }, primary: { type: " " }, shift: { type: "_" }, source: virtual-calc }  # r10c4 (space; shift _)
   - { id: add, row: 9, col: 4, cls: op, label: { primary: "+", shift: "Ans", alpha: ";" }, primary: { type: "+" },
       shift: { insert: "\\ans", sample: ["\\ans", "7"] }, alpha: { type: ";" }, source: virtual-calc }  # r10c5 (shift Ans, docs/04 2.8: the view's last result, read at Enter; alpha ;)
+
+# ---- Runs (R781f1, owner 2026-12-07): keys read in order, left to right. Hand = Left (Settings › Appearance, R781) mirrors every
+# key's column, but a run turns as a whole: it takes its mirrored cells and keeps its order inside them (keyboard.ts handPlace,
+# Keypad.svelte), so the digits read 7 8 9, Undo stands before Redo (⇤ before ⇥) and the round pad's ◀ stays left of ▶. A run is
+# keys side by side in one row, each in at most one run. The layout lock pins Right; Left is no move (docs/06 section 3b).
+runs:
+  - [left, right]
+  - [undo, redo]
+  - [d7, d8, d9]
+  - [d4, d5, d6]
+  - [d1, d2, d3]
+  - [d0, dot, space]
 
 # ---- Desktop keys (R131; owner brief 2026-11-02 sections 2.8 and 3): the hardware key for every key and layer, read
 # by app/src/entry/hwkeys.ts (`keyboard.yaml?desktop`, a lazy chunk with MathLive; not in the start chunk) and listed in
@@ -383,64 +415,73 @@ keys:
 #     `@`); else Option is read by the key's place (Option + S, ß, is Alt+S). Alt + Shift + a digit stays the chord (R131f1)
 #   - every other name is KeyboardEvent.key (Enter, Escape, Home, F1, ArrowUp)
 #   - `e` or `E` right after a number's digits is ᴇ too, and `)` and a second `|` leave their pair (hwkeys.ts)
+#   - the number pad's decimal key (code NumpadDecimal) is the . key, the decimal mark, whatever it sends (`,` on a German layout; R995)
 # app/src/keyboard/desktopKeys.test.ts checks that every key and layer of `keys:` has an entry here (a user key's three slots too), and that no
 # two share a key: a key or layer added later brings its desktop key in the same change. A missing layer (a reserved or a
 # closed cell, docs/06 3b) needs neither. `actions:` are the status line's controls and results mode, which no key holds.
+# The place table (R1013; docs/archive/desktop-keys-2026-12-12.md 2.1): keys mode presses a keypad key at its grid place on
+# the keyboard, by KeyboardEvent.code (QWERTY and QWERTZ use the same physical keys). `place:` is that code on the key's line
+# (`also:` a second one; `{ why: … }` when it has none); Shift held with it is the key's Shift layer. `Shift` is either Shift
+# key held, `Tab` is type mode (the G2's Alpha). `digit:` stands for the number row's and the numpad's digit. `by:` names the
+# desktop keys above that press a key which has no place. Function keys sit under the left hand, operators under the right,
+# h j k l are the arrows (Shift + h and Shift + l are keys mode's own ⇤ ⇥; Shift + j and k are Undo and Redo). `actionPlaces:`, `numpad:`, `free:` and
+# `unmapped:` are below. app/src/keyboard/desktopPlaces.test.ts keeps the table whole, and spec/layout-lock.yaml `places:`
+# pins it: a place that works does not move.
 desktop:
   keys:
-    u1: { primary: Alt+1, shift: Alt+Shift+1, alpha: { why: "the slot's own text: type it" } }
-    u2: { primary: Alt+2, shift: Alt+Shift+2, alpha: { why: "the slot's own text: type it" } }
-    u3: { primary: Alt+3, shift: Alt+Shift+3, alpha: { why: "the slot's own text: type it" } }
-    u4: { primary: Alt+4, shift: Alt+Shift+4, alpha: { why: "the slot's own text: type it" } }
-    u5: { primary: Alt+5, shift: Alt+Shift+5, alpha: { why: "the slot's own text: type it" } }
-    u6: { primary: Alt+6, shift: Alt+Shift+6, alpha: { why: "the slot's own text: type it" } }
-    up: { primary: ArrowUp }
-    down: { primary: ArrowDown }
-    left: { primary: ArrowLeft }
-    right: { primary: ArrowRight }
-    help: { primary: Alt+Shift+M, shift: F1 }  # Settings keeps the chord it had on the ☰ key; F1 stays Help (R863)
-    esc: { primary: Escape, shift: Alt+Shift+Backspace }  # Shift+Escape is the browser's task manager on Windows
-    undo: { primary: Ctrl+Z, shift: Home }
-    redo: { primary: [Ctrl+Y, Ctrl+Shift+Z], shift: End }
-    select: { primary: Alt+ArrowUp, shift: Alt+Shift+Y }  # Copy (R723; Alt+Shift+C is cos.shift, acos)
-    deselect: { primary: Alt+ArrowDown, shift: Alt+Shift+V }  # Paste: the chord it had on Vars (R329)
-    vars: { primary: Alt+V, shift: Alt+Shift+H, alpha: A }
-    math: { primary: Alt+F, shift: Alt+Shift+F, alpha: B }
-    tmpl: { primary: Alt+Shift+U, shift: Alt+U, alpha: C }  # Alt+U, the shorter, for the units key
-    x: { primary: x, shift: y, alpha: D }
-    frac: { primary: Alt+D, alpha: E }
-    bksp: { primary: Backspace, shift: Delete }
-    pow: { primary: "^", shift: Alt+R, alpha: F }
-    sin: { primary: Alt+S, shift: Alt+Shift+S, alpha: G }
-    cos: { primary: Alt+C, shift: Alt+Shift+C, alpha: H }
-    tan: { primary: Alt+T, shift: Alt+Shift+T, alpha: I }
-    ln: { primary: Alt+L, shift: Alt+Shift+L, alpha: J }
-    log: { primary: Alt+G, shift: Alt+Shift+G, alpha: K }
-    sq: { primary: Alt+Q, shift: Alt+Shift+Q, alpha: L }
-    neg: { primary: Alt+N, shift: "|", alpha: M }
-    paren: { primary: "(", shift: Alt+Shift+9, alpha: N }  # by place: Shift + 9 is `(` on a US layout
-    comma: { primary: ",", shift: Alt+Shift+N, alpha: O }
-    enter: { primary: Enter, shift: Shift+Enter }
-    emark: { primary: Alt+E, shift: Alt+Shift+E, alpha: P }
-    d7: { primary: "7", alpha: Q }
-    d8: { primary: "8", shift: "{", alpha: R }
-    d9: { primary: "9", shift: Alt+Y, alpha: S }
-    div: { primary: /, shift: Alt+X, alpha: T }
-    alpha: { primary: { why: "letters are typed: Shift + a letter is its capital" } }
-    d4: { primary: "4", shift: Alt+J, alpha: U }
-    d5: { primary: "5", shift: "[", alpha: V }
-    d6: { primary: "6", shift: Alt+W, alpha: W }
-    mul: { primary: "*", shift: Alt+Shift+P, alpha: X }
-    shift: { primary: { why: "a chord names the Shift layer itself (Alt + Shift + its letter)" } }
-    d1: { primary: "1", shift: Alt+Shift+K, alpha: Y }  # R327: no letter of its own is free (Alt+K folds the keypad)
-    d2: { primary: "2", shift: Alt+I, alpha: Z }
-    d3: { primary: "3", shift: Alt+P, alpha: "#" }
-    sub: { primary: "-", shift: Alt+B, alpha: ":" }
-    fmt: { primary: Alt+O }
-    d0: { primary: "0", shift: "%", alpha: { why: "dead: Alpha + 0 types nothing (docs/06 section 3 point 7)" } }
-    dot: { primary: ".", shift: "=" }
-    space: { primary: Space, shift: _ }
-    add: { primary: "+", shift: Alt+Shift+A, alpha: ";" }
+    u1: { place: F7, primary: Alt+1, shift: Alt+Shift+1, alpha: { why: "the slot's own text: type it" } }
+    u2: { place: F8, primary: Alt+2, shift: Alt+Shift+2, alpha: { why: "the slot's own text: type it" } }
+    u3: { place: F9, primary: Alt+3, shift: Alt+Shift+3, alpha: { why: "the slot's own text: type it" } }
+    u4: { place: F10, primary: Alt+4, shift: Alt+Shift+4, alpha: { why: "the slot's own text: type it" } }
+    u5: { place: F11, primary: Alt+5, shift: Alt+Shift+5, alpha: { why: "the slot's own text: type it" } }
+    u6: { place: F12, primary: Alt+6, shift: Alt+Shift+6, alpha: { why: "the slot's own text: type it" } }
+    up: { place: KeyK, also: ArrowUp, primary: ArrowUp }
+    down: { place: KeyJ, also: ArrowDown, primary: ArrowDown }
+    left: { place: KeyH, also: ArrowLeft, primary: ArrowLeft }
+    right: { place: KeyL, also: ArrowRight, primary: ArrowRight }
+    help: { by: [Alt+Shift+M, F1], primary: Alt+Shift+M, shift: F1 }  # Settings keeps the chord it had on the ☰ key; F1 stays Help (R863)
+    esc: { place: Escape, primary: Escape, shift: Alt+Shift+Backspace }  # Shift+Escape is the browser's task manager on Windows
+    undo: { by: [Ctrl+Z, Home], primary: Ctrl+Z, shift: Home }
+    redo: { by: [Ctrl+Y, End], primary: [Ctrl+Y, Ctrl+Shift+Z], shift: End }
+    select: { place: KeyN, primary: Alt+ArrowUp, shift: Alt+Shift+Y }  # Copy (R723; Alt+Shift+C is cos.shift, acos)
+    deselect: { place: KeyM, primary: Alt+ArrowDown, shift: Alt+Shift+V }  # Paste: the chord it had on Vars (R329)
+    vars: { place: KeyQ, primary: Alt+V, shift: Alt+Shift+H, alpha: A }
+    math: { place: KeyW, primary: Alt+F, shift: Alt+Shift+F, alpha: B }
+    tmpl: { place: KeyE, primary: Alt+Shift+U, shift: Alt+U, alpha: C }  # Alt+U, the shorter, for the units key
+    x: { place: KeyR, primary: x, shift: y, alpha: D }
+    frac: { place: KeyT, primary: Alt+D, alpha: E }
+    bksp: { place: Backspace, primary: Backspace, shift: Delete }
+    pow: { place: KeyY, primary: "^", shift: Alt+R, alpha: F }
+    sin: { place: KeyA, primary: Alt+S, shift: Alt+Shift+S, alpha: G }
+    cos: { place: KeyS, primary: Alt+C, shift: Alt+Shift+C, alpha: H }
+    tan: { place: KeyD, primary: Alt+T, shift: Alt+Shift+T, alpha: I }
+    ln: { place: KeyF, primary: Alt+L, shift: Alt+Shift+L, alpha: J }
+    log: { place: KeyG, primary: Alt+G, shift: Alt+Shift+G, alpha: K }
+    sq: { place: KeyZ, primary: Alt+Q, shift: Alt+Shift+Q, alpha: L }
+    neg: { place: KeyX, primary: Alt+N, shift: "|", alpha: M }
+    paren: { place: KeyC, primary: "(", shift: Alt+Shift+9, alpha: N }  # by place: Shift + 9 is `(` on a US layout
+    comma: { place: KeyV, also: Comma, primary: ",", shift: Alt+Shift+N, alpha: O }
+    enter: { place: Enter, primary: Enter, shift: Shift+Enter }
+    emark: { place: KeyB, primary: Alt+E, shift: Alt+Shift+E, alpha: P }
+    d7: { digit: 7, primary: "7", shift: Alt+Shift+7, alpha: Q }  # R330: no letter of its own is free
+    d8: { digit: 8, primary: "8", shift: "{", alpha: R }
+    d9: { digit: 9, primary: "9", shift: Alt+Y, alpha: S }
+    div: { place: KeyU, primary: /, shift: Alt+X, alpha: T }
+    alpha: { place: Tab, primary: { why: "letters are typed: Shift + a letter is its capital" } }
+    d4: { digit: 4, primary: "4", shift: Alt+J, alpha: U }
+    d5: { digit: 5, primary: "5", shift: "[", alpha: V }
+    d6: { digit: 6, primary: "6", shift: Alt+W, alpha: W }
+    mul: { place: KeyI, primary: "*", shift: Alt+Shift+P, alpha: X }
+    shift: { place: Shift, primary: { why: "a chord names the Shift layer itself (Alt + Shift + its letter)" } }
+    d1: { digit: 1, primary: "1", shift: Alt+Shift+K, alpha: Y }  # R327: no letter of its own is free (Alt+K folds the keypad)
+    d2: { digit: 2, primary: "2", shift: Alt+I, alpha: Z }
+    d3: { digit: 3, primary: "3", shift: Alt+P, alpha: "#" }
+    sub: { place: KeyO, primary: "-", shift: Alt+B, alpha: ":" }
+    fmt: { place: Backquote, primary: Alt+O, shift: { why: "Alt + Shift + O is Mode (docs/05 3.4); Shift + Fmt's page has no chord" } }  # R871
+    d0: { digit: 0, primary: "0", shift: "%", alpha: { why: "dead: Alpha + 0 types nothing (docs/06 section 3 point 7)" } }
+    dot: { place: Period, primary: ".", shift: "=" }
+    space: { place: Space, primary: Space, shift: _ }
+    add: { place: KeyP, primary: "+", shift: Alt+Shift+A, alpha: ";" }
   actions:
     apps: Alt+A
     menu: Alt+M  # the bar's ☰ (R723: no key holds it)
@@ -450,6 +491,14 @@ desktop:
     plot: F3
     num: F4
     fold: Alt+K
+  # R1013: the places of the bar's actions. `units` has its place only, F5, no chord (R1014; keysMode.ts fKey)
+  actionPlaces: { symb: F2, plot: F3, num: F4, units: F5 }
+  # the numpad keeps its meaning: its digits are the digit keys' (`digit:`), these its signs
+  numpad: { NumpadDivide: div, NumpadMultiply: mul, NumpadSubtract: sub, NumpadAdd: add, NumpadDecimal: dot, NumpadEnter: enter }
+  # kept free for a later key: the test fails if anything takes it
+  free: [F6]
+  # no place: these keys type their character (R31), so a habit keeps its meaning
+  unmapped: [Minus, Equal, BracketLeft, BracketRight, Backslash, Semicolon, Quote, Slash, IntlBackslash, CapsLock]
 
 # ---- Template palette (the Tmpl key, r4c3; R10). A 6 x 3 grid in the order the reference shows it (seen on a G2,
 # 2026-10-13: its Function app, Tmpl menu open, the first cell selected), listed row by row. keyboard.ts reads this
@@ -595,7 +644,9 @@ relations:
 # variable names, never units (μ, Ω) and never Giac's own names (parse.ts GREEK maps β, γ, ε to free names); ε and φ
 # insert \varepsilon and \varphi, the shapes the G2 draws. R110: the fourth row is ours (the G2's grid is 8 × 3): `%` first
 # (`\%`, a percent of a number, and R104's relative σ after ±); the rest of the row stays empty, and a cell with its own
-# `source` is not the palette's `source: device`.
+# `source` is not the palette's `source: device`. R357: in a name field (the store sheet, Vars) Shift + 9 opens this palette as a
+# level over the sheet: a Greek letter's cell types the letter into the name, any other cell types nothing and the palette's line
+# names the grammar (the palette: app/src/views/tmplSheet.ts openNamePalette; the rule: app/src/views/nameField.ts).
 symbols:
   columns: 8
   items:

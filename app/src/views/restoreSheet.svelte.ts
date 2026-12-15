@@ -6,8 +6,9 @@
 import type { AppShell } from "../apps/shell.svelte.ts";
 import type { MenuItem } from "../apps/types.ts";
 import { dataText, shownTime } from "../i18n/enData.ts";
-import { BACKUP_KEYS, checkBackup, MAX_BACKUP_BYTES, partName, type CheckedBackup } from "../state/backup.ts";
+import { BACKUP_KEYS, checkBackup, MAX_BACKUP_BYTES, partName, tooBig, type CheckedBackup } from "../state/backup.ts";
 import { holdWrites, restoreParts, undoRestore } from "../state/restore.ts";
+import { movedUnits } from "../state/unitsMove.ts";
 
 type Say = (message: string) => void;
 
@@ -25,7 +26,8 @@ export function partSummary(key: string, value: unknown): string | undefined {
   const v = obj(value);
   if (key === "history") {
     const n = (xs: unknown): number => (Array.isArray(xs) ? xs.length : 0);
-    return dataText("restore.rows", { home: n(v["home"]), cas: n(v["cas"]) });
+    const h = movedUnits(v); // R1007: a file from before counts its unit rows as Units', where the start files them
+    return dataText("restore.rows", { home: n(h["home"]), cas: n(h["cas"]), units: n(h["units"]) });
   }
   if (key === "defs") return dataText("restore.defs", { n: Array.isArray(value) ? value.length : 0 });
   if (key === "settings") {
@@ -54,6 +56,7 @@ export function restoreItems(b: CheckedBackup, say: Say, ops: RestoreOps = live)
         id: k,
         label: partName(k),
         keep: true,
+        kind: "box", // R877
         ...(value === undefined ? {} : { value }),
         get selected() {
           return ticked[k] === true;
@@ -89,7 +92,7 @@ async function restore(parts: Record<string, unknown>, say: Say, ops: RestoreOps
 
 /** The picked file: refused with the check's message, else the sheet. */
 export async function offerRestore(file: File, shell: AppShell, say: Say): Promise<void> {
-  if (file.size > MAX_BACKUP_BYTES) return say(dataText("refuse.size")); // never read into memory
+  if (file.size > MAX_BACKUP_BYTES) return say(tooBig()); // never read into memory
   let bytes: Uint8Array;
   try {
     bytes = new Uint8Array(await file.arrayBuffer());

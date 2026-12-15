@@ -5,7 +5,7 @@
 // grid level keeps the line, whose cells are typed there (R189): the matrix list sits on the bar, its grid level above the
 // line. At 360 × 740, the Fairphone's 372 × 767 and 412 × 915, keys open and folded. Expected values derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, historyPoint, open, sheetKey, tap, touch } from "./helpers.ts";
+import { flick, historyPoint, inUnits, open, sheetKey, tap, touch } from "./helpers.ts";
 
 const SIZES = [[360, 740], [372, 767], [412, 915]] as const;
 /** How far the sheet's bottom may lie from the bar's top: the sheet's own margin (4 px). */
@@ -26,7 +26,7 @@ const SHEETS: Record<string, Opener> = {
   "Settings › Numbers": async (page) => {
     await sheetKey(page, ["help"]);
     await expect(page.getByTestId("sheet-title")).toContainText("Settings");
-    await sheetKey(page, ["d2"]);
+    await sheetKey(page, ["d3"]);
     await expect(page.getByTestId("sheet-title")).toContainText("Numbers");
   },
   credits: async (page) => {
@@ -54,6 +54,7 @@ async function onBar(page: Page, name: string): Promise<void> {
   const b = await boxes(page);
   expect(Math.abs(b.sheetBottom - b.barTop), `${name}: |sheet bottom ${b.sheetBottom} − bar top ${b.barTop}|`).toBeLessThanOrEqual(ON_BAR);
   if (!b.fits) return; // a sheet taller than the viewport fills it and scrolls (sheetfull.spec.ts, fit.spec.ts)
+  if (b.sheetTop <= b.overlayTop + ON_BAR) return; // as tall as its room, to the pixel (R927: Mode at 372 × 767, 244 px of rows in 243)
   expect(b.sheetTop, `${name}: a short sheet keeps its height`).toBeGreaterThan(b.historyTop + ON_BAR);
   const p = await historyPoint(page);
   if (!p) return; // Plot and the unit view have no history section; nothing above to tap
@@ -69,7 +70,7 @@ for (const [width, height] of SIZES)
         await open(page);
         await page.emulateMedia({ reducedMotion: "reduce" });
         await tap(page, ["d1", "add", "d1", "enter"]); // a history row to tap
-        await expect(page.locator("[data-status]")).toHaveCount(1);
+        await expect(page.locator('[data-status="done"]')).toHaveCount(1);
         if (folded) {
           const f = await touch(page, '[data-testid="entry"]');
           await f.move(0, 40, 4);
@@ -85,7 +86,7 @@ for (const [width, height] of SIZES)
       test("the unit view's ☰ sits on the bar", async ({ page }) => {
         if (folded) await sheetKey(page, ["shift", "tmpl"]);
         else await flick(page, "tmpl", "up");
-        await page.waitForFunction(() => window.n62.unitView !== undefined);
+        await inUnits(page);
         await page.keyboard.press("Alt+M");
         await expect(page.getByTestId("sheet-title")).toHaveText("Units");
         await onBar(page, "unit ☰");
@@ -121,12 +122,12 @@ test("R891: a Your units field closes the form, the line takes its value in sigh
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await tap(page, ["@mode", "d6", "d4"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="units"]').tap();
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="new"]').tap();
+  await tap(page, ["help", "d5"]);
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="units"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="new"]').tap();
   await expect(page.getByTestId("sheet-title")).toHaveText("New unit");
   await onBarOnly(page);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="name"]').tap();
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="name"]').tap();
   await expect(page.locator('[role="menu"]')).toHaveCount(0);
   await expect(page.getByTestId("entry-label")).toHaveText("Unit name");
   const reach = await page.evaluate(() => {

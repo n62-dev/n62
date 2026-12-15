@@ -7,15 +7,9 @@
 // chip's unit. Expected values: oracle (mpmath, tasks.yaml t04: 2π·0.025 = 0.1570796326794896619…, so 4π·0.025 =
 // 0.3141592653589793238…) and derived (t10: 12.34·3.2 = 39.488, σ² = 1.548381 by G41, decisions.md R61).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, entryValue, flick, open, PASTE, savePicker, savedText, tap, useClipboardLock } from "./helpers.ts";
+import { COPY, PASTE, entryValue, flick, open, openCopyAs, savePicker, savedText, tap, tapCounts, unitsKey } from "./helpers.ts";
 import { DATA_VERSION } from "../src/state/storage.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const result = (page: Page) => page.getByTestId("unit-result");
 /** R349: → Check / ✕ Check, and whether the end slot is on. */
 const check = (page: Page) => page.getByTestId("unit-check");
@@ -67,6 +61,21 @@ async function t10(page: Page): Promise<void> {
   await expect(result(page).locator(".value")).toHaveText("39.5 ± 1.2");
 }
 
+/** The note of a dropped unit on a Home row (R1008f1). */
+const HOME_NOTE = "unit dropped: Home has no units";
+/** R1008f1: from Units, the last row's number into Home (▲ picks it, ☰ › 6), onto an empty line: Home's still holds the
+ *  formula typed there before the units key (R1008), so it is cleared first. */
+async function toHome(page: Page): Promise<void> {
+  await tap(page, ["@home"]);
+  await page.waitForFunction(() => window.n62.session.view === "home");
+  await page.evaluate(() => window.n62.entry.clear());
+  await page.evaluate(() => window.n62.session.setView("units"));
+  await page.evaluate(() => window.n62.entry.clear());
+  await tap(page, ["up", "@menu", "d6"]);
+  await page.waitForFunction(() => window.n62.session.view === "home");
+  await expect.poll(() => entryValue(page)).toMatch(/^\\res\{\d+\}/);
+}
+
 /** Pick the last history row with ▲ on an empty line and put its result on the line (Enter). */
 async function pickLast(page: Page): Promise<void> {
   await page.evaluate(() => window.n62.entry.clear());
@@ -74,17 +83,68 @@ async function pickLast(page: Page): Promise<void> {
   await expect.poll(() => entryValue(page)).toMatch(/^\\res\{\d+\}/);
 }
 
+// R512: a dead hardware key in the unit view is a press (docs/04 5.2), as on the entry line (tasks.spec.ts, R107f1); a held key counts once
+test.describe("a dead hardware key in the unit view counts (R512)", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  });
+  /** The press count once the counter's lazy chunk is in (R320: until then `counts` reads 0 and the presses wait in the front; under load the
+   *  first read came before the chunk and $ on Home's line read 0, run 2126); tapCounts waits for it. */
+  const pressed = (page: Page): Promise<number> => tapCounts(page).then((c) => c.presses);
+  /** A hardware key on the open view; `repeat`: a second keydown before the keyup, an auto-repeat. */
+  const press = async (page: Page, key: string, repeat = false): Promise<void> => {
+    await page.keyboard.down(key);
+    if (repeat) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+  };
+
+  /** The unit view open on a 5, and the counter's value then. */
+  const inView = async (page: Page): Promise<number> => {
+    await tap(page, ["d5"]);
+    await unitsKey(page);
+    return pressed(page);
+  };
+
+  test("$ (no keypad key) counts 1 and its repeat 0", async ({ page }) => {
+    const base = await inView(page);
+    await press(page, "$");
+    expect(await pressed(page), "$ in the unit view").toBe(base + 1);
+    await press(page, "$", true);
+    expect(await pressed(page), "$ held: the first down counts 1, the repeat 0").toBe(base + 2);
+  });
+
+  test("Ctrl+Q (a chord the table does not hold) counts 1", async ({ page }) => {
+    const base = await inView(page);
+    await page.keyboard.down("Control");
+    await press(page, "q");
+    await page.keyboard.up("Control");
+    expect(await pressed(page), "Ctrl+Q in the unit view").toBe(base + 1);
+  });
+
+  test("controls: a digit counts 1 in the unit view, and $ on Home's line counts 1", async ({ page }) => {
+    await page.locator("math-field").focus();
+    const home = await pressed(page);
+    await press(page, "$");
+    expect(await pressed(page), "$ on Home's line").toBe(home + 1);
+    await page.evaluate(() => window.n62.entry.clear());
+    const base = await inView(page);
+    await press(page, "4");
+    expect(await pressed(page), "a digit in the unit view").toBe(base + 1);
+  });
+});
+
 test.describe("the way back from the unit view (R63)", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "");
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   });
 
-  test("2π·25 mm, tap m, pick the row: the row reads 0.157079632679 m, the chip 0.157079632679 with m set apart, and chip × 2 in Home is ≈ 0.314159265359, unit dropped", async ({ page }) => {
+  test("2π·25 mm, tap m, pick the row: the row reads 0.157079632679 m, the chip 0.157079632679 with m set apart, and chip × 2 is ≈ 0.314159265359, unit dropped, in Units and in Home", async ({ page }) => {
     await t04(page);
     // one row for this visit of the view, holding its last result (the m alternative), its line, slots and summary
     const row = await page.evaluate(() => {
-      const r = window.n62.session.home.at(-1);
+      const r = window.n62.session.units.at(-1);
       return r && { latex: r.latex, status: r.status, unit: r.units?.unit, dim: r.units?.dim, slots: Object.keys(r.units?.slots ?? {}).sort() };
     });
     expect(row).toEqual({ latex: "2\\times\\pi\\times25", status: "done", unit: "m", dim: "m1", slots: ["end", "u2"] });
@@ -99,35 +159,50 @@ test.describe("the way back from the unit view (R63)", () => {
     expect(line).toMatch(/^\\res\{\d+\}\{0\.157079632679\\htmlStyle\{color:var\(--muted\);font-size:smaller\}\{\\,\\text\{m\}\}\}$/);
     // its value: R61's quantityChip, the exact number in the unit shown with its unit as label and slot
     expect(await lineChip(page)).toEqual({ value: "1/20*pi", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } });
-    await tap(page, ["mul", "d2", "enter"]);
+    await tap(page, ["mul", "d2", "enter", "enter"]); // R1009: the boxes (the chip's holds its m), then on the last it calculates
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359 m");
+    await expect(lastRow(page).getByTestId("mark")).toHaveText("≈");
+    // Ans after a unit result is the same chip
+    await page.evaluate(() => window.n62.session.units.splice(-1, 1));
+    const ans = await page.evaluate(() => window.n62.session.lastChip("units")); // (R1008: both rows are Units')
+    expect(ans).toEqual({ value: "1/20*pi", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } });
+    // the number into Home: the same chip on Home's line, and Home's row says its own words
+    await toHome(page);
+    expect(await lineChip(page)).toEqual(ans);
+    await tap(page, ["mul", "d2", "enter"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.home.length)).toBe(1);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359");
     await expect(lastRow(page).getByTestId("mark")).toHaveText("≈");
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
-    // Ans after a unit result is the same chip
-    await page.evaluate(() => window.n62.session.home.splice(-1, 1));
-    const ans = await page.evaluate(() => window.n62.session.lastChip("home"));
-    expect(ans).toEqual({ value: "1/20*pi", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } });
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
   });
 
-  test("after a unit result, a line without its chip or Ans gets no unit-dropped note; Ans × 2 does", async ({ page }) => {
+  test("after a unit result, 1 + 1 in Home gets no unit-dropped note, nor does Home's own Ans × 2; in Units, Ans × 2 keeps the m (R1010)", async ({ page }) => {
     await t04(page);
     await leaveView(page);
+    // the unit row is Units' last result: × on an empty line starts with Ans (docs/04 2.8), which is its chip
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["mul", "d2", "enter", "enter"]); // (R1009: the 2's box, then Eval; R1010: Ans's box holds its m)
+    await expect(result(page)).toHaveAttribute("data-unit", "m");
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359 m");
+    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await tap(page, ["@home"]);
+    await page.waitForFunction(() => window.n62.session.view === "home");
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["d1", "add", "d1", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "2");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
-    // the unit row is the last result again: × on an empty line starts with Ans (docs/04 2.8), which is its chip
-    await page.evaluate(() => window.n62.session.home.splice(-1, 1));
-    await tap(page, ["mul", "d2", "enter"]);
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["mul", "d2", "enter"]); // Home's Ans is Home's own 2 (R1008)
     await expect(page.locator('[data-status="done"]')).toHaveCount(2);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.314159265359");
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "4");
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
   });
 
   // G782 (G369): a chip in one ratio unit is its pure number in Home (derived: 0.0042 = 0.42 %, 0.42 % × 100 = 0.42)
-  test("0.0042 ▶ % is 0.42 %; its chip × 100 in Home is 0.42 with no unit-dropped note, and Ans × 100 too", async ({ page }) => {
+  test("0.0042 ▶ % is 0.42 %; its chip × 100 in Home is 0.42 with no unit-dropped note; Ans × 100 in Units is 42 % (R1010)", async ({ page }) => {
     const find = page.getByTestId("find");
     await tap(page, ["d0", "dot", "d0", "d0", "d4", "d2"]);
     await unitsKey(page);
@@ -135,28 +210,30 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect.poll(() => page.evaluate(() => window.n62.unitView?.view.checking)).toBe(true);
     await tap(page, ["math"]); // Find on units
     await expect(find).toBeVisible();
-    await find.locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find.locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find.locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find.locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "0.42");
     await expect(result(page)).toHaveAttribute("data-unit", "%");
     await leaveView(page);
-    await pickLast(page);
+    // in Units, × on an empty line starts with Ans, the row's chip, its % in its box (R1010): 0.42 % × 100 = 42 %
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["mul", "d1", "d0", "d0", "enter", "enter"]);
+    await expect(result(page)).toHaveAttribute("data-text", "42");
+    await expect(result(page)).toHaveAttribute("data-unit", "%");
+    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await leaveView(page);
+    await page.evaluate(() => window.n62.session.units.splice(-1, 1)); // (the % row is the one the number into Home takes)
+    await toHome(page);
     // the chip shows 0.42 with % set apart, and keeps its unit (its value as shown, R61)
     expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{0\.42\\htmlStyle\{[^}]*\}\{\\,\\text\{\\%\}\}\}$/);
     expect(await lineChip(page)).toEqual({ value: "21/50", exact: true, unit: { text: "%", dim: "", slot: { tokens: [{ unit: "percent" }] } } });
     await tap(page, ["mul", "d1", "d0", "d0", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await expect.poll(() => page.evaluate(() => window.n62.session.home.length)).toBe(1);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.42");
     await expect(lastRow(page).getByTestId("mark")).toHaveText("=");
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
-    // the unit row is the last result again: × on an empty line starts with Ans, its chip, also the pure number
-    await page.evaluate(() => window.n62.session.home.splice(-1, 1));
-    await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["mul", "d1", "d0", "d0", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.42");
     await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
   });
 
@@ -170,8 +247,8 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect.poll(() => checking(page)).toBe(true);
     await tap(page, ["math"]);
     await expect(find).toBeVisible();
-    await find.locator('[role="menuitem"][data-id="ucat:Ratio"]').tap();
-    await find.locator('[role="menuitem"][data-id="unit:percent"]').tap();
+    await find.locator('[role^="menuitem"][data-id="ucat:Ratio"]').tap();
+    await find.locator('[role^="menuitem"][data-id="unit:percent"]').tap();
     await expect(find).toBeHidden();
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-unit", "%");
@@ -195,7 +272,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["alpha", "d8", "mul", "d2"]);
     await unitsKey(page);
-    await tap(page, ["sin"]);
+    await tap(page, ["enter", "sin"]); // (R346: past R's own slot, left empty, A in the 2's)
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-text", "9400");
     await expect(page.getByTestId("unit-unit")).toHaveText("A");
@@ -274,7 +351,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await expect(page.getByTestId("unit-mark")).toHaveText("=");
   });
 
-  test("a row saved with an end slot (lb) opens with it on and filled, after a relaunch too; one without, off", async ({ page }) => {
+  test("a row saved with an end slot (lb) opens with it on and filled; a relaunch keeps it in Units' list; one without, off", async ({ page }) => {
     await tap(page, ["d5"]);
     await unitsKey(page);
     await tap(page, ["d4", "d6"]);
@@ -298,10 +375,12 @@ test.describe("the way back from the unit view (R63)", () => {
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
+    // R1007: the row is in Units' list now, its slots kept; R1008: the relaunch comes back to Units, which draws it
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    const slots = await page.evaluate(() => window.n62.session.units.map((r) => JSON.stringify(r.units?.slots)));
+    expect(slots).toHaveLength(1);
+    expect(slots[0]).toMatch(/"end":.*"lb"/);
     await page.evaluate(() => window.n62.entry.ready);
-    await reopen();
-    await leaveView(page);
     // a row without one (7 kg, Enter) opens without it (a new line: "5" keeps its slots, lb too)
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["d7"]);
@@ -335,10 +414,10 @@ test.describe("the way back from the unit view (R63)", () => {
     await t10(page);
     await leaveView(page);
     await page.evaluate(() => {
-      const u = window.n62.session.home.at(-1)?.units;
+      const u = window.n62.session.units.at(-1)?.units;
       if (u) delete u.chip;
     });
-    expect(await page.evaluate(() => window.n62.session.chipFor(window.n62.session.home.at(-1)!))).toBeUndefined();
+    expect(await page.evaluate(() => window.n62.session.chipFor(window.n62.session.units.at(-1)!))).toBeUndefined();
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["up", "enter"]);
     await expect.poll(() => entryValue(page)).toBe("39.488");
@@ -356,8 +435,10 @@ test.describe("the way back from the unit view (R63)", () => {
       unc: "sqrt(1548381)/1000",
       unit: { text: "m²", dim: "m2", slot: { tokens: [{ unit: "m", power: "2" }] } },
     });
+    await page.evaluate(() => window.n62.entry.clear());
+    await toHome(page); // (R1009: Units' Enter keeps the unit; Home computes the number)
     await tap(page, ["mul", "d2", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "78.976");
     await expect(lastRow(page).getByTestId("mark")).not.toHaveText("=");
     const facts = await page.evaluate(() => window.n62.session.home.at(-1)?.facts);
@@ -401,31 +482,21 @@ test.describe("the way back from the unit view (R63)", () => {
     expect(F?.facts?.uncDigits).toBe(1);
   });
 
-  test("a relaunch keeps the row, its slots and its chip's facts; the units key on the picked row shows its slots again", async ({ page }) => {
+  test("a relaunch keeps the row in Units' list (R1007), with its slots and its chip's facts", async ({ page }) => {
     await t04(page);
     await leaveView(page);
-    const before = await page.evaluate(() => window.n62.session.chipFor(window.n62.session.home.at(-1)!));
+    const before = await page.evaluate(() => window.n62.session.chipFor(window.n62.session.units.at(-1)!));
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
+    // R1007: Home holds no unit row; Units' list does, with its chip as before; R1008: the relaunch comes back to Units, which draws it
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "0.157079632679 m");
-    expect(await lastRow(page).locator(".out .math").getAttribute("data-latex")).toContain("\\text{m}");
-    expect(await page.evaluate(() => window.n62.session.chipFor(window.n62.session.home.at(-1)!))).toEqual(before);
-    await page.evaluate(() => window.n62.entry.ready);
-    await page.evaluate(() => window.n62.entry.clear());
-    await tap(page, ["up"]);
-    await unitsKey(page);
-    expect(await slotText(page, "u1")).toBe("");
-    expect(await slotText(page, "u2")).toBe("m:m");
-    expect(await slotText(page, "end")).toBe("m");
-    expect(await page.evaluate(() => window.n62.unitView?.view.checking)).toBe(true); // R349: the row has an end slot
-    await flick(page, "enter", "up");
-    await expect(result(page)).toHaveAttribute("data-text", "0.157079632679");
-    await expect(page.getByTestId("unit-unit")).toHaveText("m");
-    await leaveView(page);
-    await pickLast(page);
-    expect(await lineChip(page)).toEqual(before);
+    const back = await page.evaluate(() => {
+      const s = window.n62.session;
+      const row = s.units.at(-1)!;
+      return { n: s.units.length, text: s.display(row).text, chip: s.chipFor(row), slots: Object.keys(row.units?.slots ?? {}).sort() };
+    });
+    expect(back).toEqual({ n: 1, text: "0.157079632679 m", chip: before, slots: ["end", "u2"] });
   });
 
   // Fix round 1 (run 459): only the picked row seeds the slots. The same line typed again after a relaunch is a new
@@ -441,7 +512,7 @@ test.describe("the way back from the unit view (R63)", () => {
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
-    await expect(page.locator('[data-status="done"]')).toHaveCount(1); // the stored unit row is back before the key
+    await page.waitForFunction(() => window.n62.session.units.length === 1); // the stored unit row is back (in Units' list, R1007) before the key
     await page.evaluate(() => window.n62.entry.ready);
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["d7", "d2"]);
@@ -469,46 +540,60 @@ test.describe("a Home row that reads a name stored with a unit (G392)", () => {
     await page.evaluate(() => window.n62.entry.ready);
     await page.evaluate(() => window.n62.entry.clear());
   };
-  /** t10's row, its chip ▶ F (G371's path): the store row has the chip on its line, so the note, as today. */
+  /** t10's row, its number into Home, its chip ▶ F there (G371's path): Home's store row has the chip on its line, so the note. */
   async function storeF(page: Page): Promise<void> {
     await t10(page);
     await leaveView(page);
-    await pickLast(page);
+    await toHome(page);
     await tap(page, ["shift", "emark", "alpha", "pow", "enter"]);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2);
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
+    await expect.poll(() => page.evaluate(() => window.n62.session.home.length)).toBe(1);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
   }
   const timesTwo = async (page: Page, done: number): Promise<void> => {
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, ["alpha", "pow", "mul", "d2", "enter"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.home.length)).toBe(done);
     await expect(page.locator('[data-status="done"]')).toHaveCount(done);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "78.976");
   };
 
   test("chip ▶ F, then F × 2: 78.976 with the note, and the work report carries it", async ({ page }) => {
     await storeF(page);
-    await timesTwo(page, 3);
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
+    await timesTwo(page, 2);
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
     await tap(page, ["@menu", "d4"]);
     await expect(page.getByTestId("sheet-title")).toHaveText(/› Export$/);
     await tap(page, ["d1"]);
     await expect(page.getByTestId("notice")).toHaveText("Work report saved");
     const text = (await savedText(page))?.text ?? "";
-    const step3 = text.slice(text.lastIndexOf("\n## Step 3\n"));
-    expect(step3).toContain("- Value: `78.976`");
-    expect(step3).toContain("- Note: unit dropped: Home has no units");
+    const step2 = text.slice(text.lastIndexOf("\n## Step 2\n"));
+    expect(step2).toContain("- Value: `78.976`");
+    expect(step2).toContain(`- Note: ${HOME_NOTE}`);
   });
 
   test("after a relaunch: the F × 2 row keeps its note, and F × 2 typed again gets it", async ({ page }) => {
     await storeF(page);
-    await timesTwo(page, 3);
+    await timesTwo(page, 2);
     await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
     await page.reload();
     await ready(page);
-    await expect(page.locator('[data-status="done"]')).toHaveCount(3);
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
-    await timesTwo(page, 4);
-    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
+    await expect(page.locator('[data-status="done"]')).toHaveCount(2); // (R1008: the relaunch comes back to Home; t10's row is Units')
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
+    await timesTwo(page, 3);
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
+  });
+
+  test("a CAS row that reads F (G874): F × 2 is 78.976 with the note", async ({ page }) => {
+    await storeF(page);
+    await tap(page, ["@cas"]);
+    await page.waitForFunction(() => window.n62.session.view === "cas");
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["shift", "alpha", "pow", "mul", "d2", "enter"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.cas.length)).toBe(1);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "78.976");
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveText(HOME_NOTE);
   });
 
   test("control: a name stored from a plain number (A:=5), A + 3 is 8 with no note", async ({ page }) => {
@@ -526,7 +611,6 @@ test.describe("a Home row that reads a name stored with a unit (G392)", () => {
 test.describe("Copy as shown on a unit row (R63f1)", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
   test.describe.configure({ mode: "serial" });
-  useClipboardLock(); // first hook, so the lock is held before the page opens
   test.beforeEach(async ({ page }) => {
     await open(page, "");
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
@@ -537,7 +621,7 @@ test.describe("Copy as shown on a unit row (R63f1)", () => {
     await leaveView(page);
     await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "39.488 ± 1.2 m²");
     await lastRow(page).locator(".result").tap(); // a first tap picks the row: its bar, Copy › (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+    await openCopyAs(page);
     await expect(page.getByTestId("menu")).toBeVisible();
     await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("39.488 ± 1.2 m²");
@@ -583,6 +667,8 @@ test.describe("Copy as shown on a unit row (R63f1)", () => {
     await expect(result(page).locator(".value")).toHaveText("395 000 ± 12 000");
     await leaveView(page);
     // Enter on the pasted chip alone (Home: the unit dropped): 39.488, never =, with the chip's σ 1.2
+    await tap(page, ["@home"]);
+    await page.waitForFunction(() => window.n62.session.view === "home");
     await page.evaluate(() => window.n62.entry.clear());
     await tap(page, PASTE);
     await expect.poll(() => lineChip(page)).toBeDefined();

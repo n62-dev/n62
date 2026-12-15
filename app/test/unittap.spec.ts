@@ -2,10 +2,8 @@
 // R801 (owner, 2026-11-20, walk point B4): a tap on a unit slot makes it the active slot (refused as ◀ ▶ is when the active
 // slot cannot be left), and after any tap that opens no sheet the keys stay with the unit view (the focus is on its element).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap, useClipboardLock } from "./helpers.ts";
+import { entryValue, open, tap, inUnits, unitsKey, unitsRow } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
 const slot = (page: Page, id: string): Promise<string> =>
   page.evaluate((id) => {
@@ -43,10 +41,9 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await open(page, "engine=fake");
-      await tap(page, ["d5", "enter"]); // a Home row to tap later
+      await unitsRow(page); // a Units row to tap later (R1008: the view stands in Units, over its list)
       await tap(page, ["d1", "add", "d2"]);
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
     });
 
     test("a tap on the second slot's box makes it active, and the pad's k, m fill it", async ({ page }) => {
@@ -112,8 +109,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const) {
       await page.waitForFunction(() => window.n62.unitView === undefined);
       await page.evaluate(() => window.n62.entry.clear());
       await tap(page, ["d3", "div", "d4"]);
-      await flick(page, "tmpl", "up");
-      await up(page);
+      await unitsKey(page);
       expect(await page.evaluate(() => window.n62.unitView?.view.ids)).toEqual(["u1", "u2"]);
       expect(await activeId(page)).toBe("u1");
       await tapFromTop(page, 1); // the denominator
@@ -140,15 +136,15 @@ test.describe("R918: a tap on the history under the unit view", () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 412, height: 915 });
     await open(page, "engine=fake");
-    await tap(page, ["d5", "enter"]);
+    await unitsRow(page); // (R1008: a Units row, the list the view stands over)
     await expect(row(page)).toBeVisible();
     await tap(page, ["d7", "d2", "shift", "tmpl"]);
-    await up(page);
+    await inUnits(page);
     await tap(page, ["d4", "d9"]); // k m: the view reads 72 km
     expect(await slot(page, "u1")).toBe("k:m");
   });
 
-  test("R888: two taps on the row change nothing; Esc, then Enter enters 72", async ({ page }) => {
+  test("R888: two taps on the row change nothing; Esc, then Enter brings the boxes back", async ({ page }) => {
     const field = await viewField(page);
     expect(field).toMatch(/^72/);
     await row(page).tap();
@@ -162,28 +158,28 @@ test.describe("R918: a tap on the history under the unit view", () => {
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
     expect(await entryValue(page)).toBe("72");
-    await tap(page, ["enter"]);
-    await expect(page.locator("article.item")).toHaveCount(2);
-    await expect(page.locator("article.item").last().locator(".in")).toHaveText("72");
-    expect(await entryValue(page)).toBe("");
+    await tap(page, ["enter"]); // (R1009: the boxes come back with km)
+    await inUnits(page);
+    expect(await slot(page, "u1")).toBe("k:m");
   });
 
-  test("one tap on a row: no pick, no row bar, the line unchanged, the keys still the view's", async ({ page }) => {
+  test("one tap on a row: no pick, the line unchanged, the keys still the view's", async ({ page }) => {
     await row(page).tap();
     await page.waitForTimeout(300);
     await expect(picks(page)).toHaveCount(0);
-    await expect(page.getByTestId("row-actions")).toHaveCount(0);
     expect(await entryValue(page)).toBe("72");
     expect(await focusOnView(page)).toBe(true);
-    // F367: no pick outlives the view: Esc, then Enter enters the line
+    // F367: no pick outlives the view: Esc, then Enter takes the line (R1009: its boxes), not a row
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
     await tap(page, ["enter"]);
-    await expect(page.locator("article.item").last().locator(".in")).toHaveText("72");
+    await inUnits(page);
+    expect(await viewField(page)).toMatch(/^72/);
+    await expect(picks(page)).toHaveCount(0);
   });
 
   test("the undo note's tap still brings a deleted row back under the view", async ({ page }) => {
-    await page.evaluate(() => window.n62.session.removeItem(window.n62.session.home[0]!));
+    await page.evaluate(() => window.n62.session.removeItem(window.n62.session.units[0]!));
     await expect(page.locator("article.item")).toHaveCount(0);
     await page.getByTestId("undo-note").tap();
     await expect(page.locator("article.item")).toHaveCount(1);
@@ -193,7 +189,6 @@ test.describe("R918: a tap on the history under the unit view", () => {
 
   test.describe("a hold", () => {
     test.use({ permissions: ["clipboard-read", "clipboard-write"] });
-    useClipboardLock();
     test("a hold on the row's result copies its value, as without the view; the line unchanged", async ({ page }) => {
       await page.evaluate(() => navigator.clipboard.writeText("before"));
       const box = await row(page).boundingBox();
@@ -219,13 +214,12 @@ test("R918: a tap on a row while the view's code loads leaves no pick under the 
     await r.continue();
   });
   await open(page, "engine=fake");
-  await tap(page, ["d5", "enter"]);
+  await unitsRow(page); // (R1008: a Units row)
   const row = page.locator("article.item").first().locator(".result");
   await expect(row).toBeVisible();
   await tap(page, ["d7", "d2", "shift", "tmpl"]);
   await row.tap();
-  await up(page);
+  await inUnits(page);
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
   expect(await entryValue(page)).toBe("72");
 });

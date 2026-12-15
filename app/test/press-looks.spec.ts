@@ -3,10 +3,9 @@
 // a pressed d-pad zone shows a dot behind its arrow, a locked Shift's ring stays inside its key, and a notice ("Copied")
 // draws over the history's foot instead of moving the rows. Computed style and pixels, the fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, flick, lastResult, open, tap, useClipboardLock } from "./helpers.ts";
+import { COPY, flick, lastResult, open, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
-useClipboardLock(); // (the "Copied" test writes the system clipboard)
 
 const highlights = (page: Page, root: string): Promise<{ n: number; bad: string[] }> =>
   page.evaluate((root) => {
@@ -90,7 +89,7 @@ test("an arrow pressed before the key names are in draws no dot (none on the hub
   expect(dot).toBe("hidden");
 });
 
-test("a locked Shift's ring lies within its key and the screen, in N62 High contrast", async ({ page }) => {
+test("a locked Shift's ring lies within its key and the screen, in n62 High contrast", async ({ page }) => {
   await open(page);
   await page.evaluate(async () => {
     const url = "/src/theme/apply.ts";
@@ -136,7 +135,7 @@ test("the name prompt's hint covers no row: the last result's box and the hint's
   await tap(page, ["d2", "add", "d3", "enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await tap(page, ["d4", "add", "d5"]);
-  await tap(page, ["@mode", "d5", "d1"]); // Presets › Save: the name prompt
+  await tap(page, ["@mode", "d1", "d1"]); // Presets › Save: the name prompt
   await expect(page.getByTestId("prompt-hint")).toBeVisible();
   const hint = await page.getByTestId("prompt-hint").boundingBox();
   const result = await lastResult(page).boundingBox();

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G215: Copy as Python runs and agrees with N62, a gate stage. Each group of scripts/pydiff-rows.yaml is one Home session
-// on a fresh engine: every row is run through N62's engine and written as its session line (G210, state/sessionLine.ts),
+// G215: Copy as Python runs and agrees with n62, a gate stage. Each group of scripts/pydiff-rows.yaml is one Home session
+// on a fresh engine: every row is run through n62's engine and written as its session line (G210, state/sessionLine.ts),
 // the lines become Copy as Python's script (clipboard/python.ts translateRows), the script runs in tests/golden/.venv,
-// and each translated row's Python value (sympy's N at 30 digits) must give N62's value at 12 significant digits (at
-// n for a `⚠ n` row), both written by N62's own realText. A row the yaml marks `comment: true` must come out NOT
+// and each translated row's Python value (sympy's N at 30 digits) must give n62's value at 12 significant digits (at
+// n for a `⚠ n` row), both written by n62's own realText. A row the yaml marks `comment: true` must come out NOT
 // TRANSLATED, every other row translated; the file as copied must run as it is. G216: a row with `slots` is a unit-view
 // row (its slots in scripts/unit-case.ts's text, by prompt id), run through the unit evaluator as the view runs it and
-// written by units/row.ts; its Python Quantity is compared in the unit N62 shows. G217: a σ row's Python value is a ufloat:
-// its nominal value is compared as any value, its σ (uncertainties, first order) with N62's within SIGMA_TOL, except on a
+// written by units/row.ts; its Python Quantity is compared in the unit n62 shows. G217: a σ row's Python value is a ufloat:
+// its nominal value is compared as any value, its σ (uncertainties, first order) with n62's within SIGMA_TOL, except on a
 // row whose `why` is order2, jump or singular (not compared). The stage runs pyunits-check.ts first.
 //   node scripts/pydiff.ts                      # the gate stage: exit 1 on any problem
 //   node scripts/pydiff.ts --corrupt sin=cos    # the same with one function-table entry changed: it must go red
@@ -31,9 +31,9 @@ import { realText } from "../src/clipboard/text.ts";
 import { FUNCTIONS, translateCells, translateRows, type PyRow } from "../src/clipboard/python.ts";
 import { PyUnitMissing, pintText } from "../src/clipboard/pyUnits.ts";
 import { constKey, type ChipTable } from "../src/input/chips.ts";
-import { slotFormula, unitRequest } from "../src/input/unitFormula.ts";
+import { nameTable, slotFormula, unitRequest } from "../src/input/unitFormula.ts";
 import type { IndexItem } from "../src/find/types.ts";
-import { buildJob } from "../src/units/build.ts";
+import { buildJob, slotDim, slotText } from "../src/units/build.ts";
 import { factorTable, type FactorTable } from "../src/units/factors.ts";
 import { unitRow } from "../src/units/row.ts";
 import { isUnitError, type UnitSlot } from "../src/units/types.ts";
@@ -51,10 +51,10 @@ export const PINNED: Readonly<Record<string, string>> = Object.fromEntries(
 );
 /** The digits a row is compared at (docs/04: STD 12). */
 export const DIGITS = 12;
-/** G217: the relative difference allowed between uncertainties' σ and N62's. A row without `why` has a second-order
+/** G217: the relative difference allowed between uncertainties' σ and n62's. A row without `why` has a second-order
  *  share of σ² of at most 0.1 (units/evaluate.ts ORDER2_SHARE), so σ differs by 1 − √0.9 ≈ 5.1 % at most. */
 export const SIGMA_TOL = 0.06;
-/** G217: N62's σ reasons under which σ is not compared: the second order passes the share, or first order cannot hold. */
+/** G217: n62's σ reasons under which σ is not compared: the second order passes the share, or first order cannot hold. */
 const SIGMA_SKIP: ReadonlySet<string> = new Set(["order2", "jump", "singular"]);
 /** Fewer translated rows than this compared fails the stage: the translator must not go quiet on the row set. */
 export const MIN_COMPARED = 30;
@@ -66,6 +66,9 @@ export interface RowIn {
   comment?: boolean;
   /** G216: a unit-view row: its filled slots and end slot by prompt id (`u1`, `end`), each as unit-case.ts writes one. */
   slots?: Record<string, string>;
+  /** R315f1: a unit-view row's stored names with a unit (an earlier row stored the value), each with its unit as unit-case.ts
+   *  writes one, as the session's definitions log holds it (G371): the row reads each as a result chip with its slot. */
+  names?: Record<string, string>;
 }
 export interface Group {
   id: string;
@@ -76,15 +79,15 @@ export function readGroups(path = join(app, "scripts/pydiff-rows.yaml")): Group[
   return (parse(readFileSync(path, "utf8")) as { groups: Group[] }).groups;
 }
 
-/** One row as N62 gave it: its session line as the translator reads it, and the value N62 shows (absent: no number).
+/** One row as n62 gave it: its session line as the translator reads it, and the value n62 shows (absent: no number).
  *  G216: a unit row's unit as pint's text (`''` for a pure number), the unit `value` is in. */
 export interface N62Row {
   line: PyRow;
   value?: ComplexValue;
   shown?: string;
-  /** G216: N62's unit has no pint text in the table. */
+  /** G216: n62's unit has no pint text in the table. */
   noShown?: string;
-  /** G217: N62's σ, in the unit `value` is in. */
+  /** G217: n62's σ, in the unit `value` is in. */
   sigma?: DecimalValue;
 }
 
@@ -112,12 +115,19 @@ function unitItem(host: EngineHost, row: RowIn, k: number, s: HomeSettings, ix: 
     const it = ix.items.find((x) => x.id === `const:${m[1]}`);
     if (it?.value !== undefined) chips[constKey(m[1] as string)] = it.unc === undefined ? { value: it.value, exact: true } : { value: it.value, exact: false, unc: it.unc };
   }
+  // R315f1: the stored names with a unit, as the view's nameChips reads the session's (units/open.ts parseChips)
+  const named = new Map(Object.entries(row.names ?? {}).map(([n, t]) => [n, slotOf(t, ix.table)]));
+  Object.assign(chips, nameTable([...named.keys()], (n) => {
+    const slot = named.get(n) as UnitSlot;
+    return { value: n, exact: true, unit: { text: slotText(slot, ix.table), dim: slotDim(slot, ix.table), slot } };
+  }));
   // the view's own request (input/unitFormula.ts unitRequest): its σ chips and value chips' facts too (G216f1)
-  const req = unitRequest(slotFormula(row.input), (id) => filled[id], chips);
+  const f = slotFormula(row.input, true, chips);
+  const req = unitRequest(f, (id) => filled[id], chips);
   const job = buildJob(req, ix.table);
   const q = isUnitError(job) ? job : host.units(job, s);
   if (isUnitError(q)) return { item: { id: k + 1, view: "home", latex: row.input, status: "error", resultLatex: "", text: JSON.stringify(q), startedAt: 0, approximate: false } };
-  const item: HistoryItem = { id: k + 1, ...unitRow({ line: row.input, chips, q, slots: filled, input: row.input, digits: DIGITS }) };
+  const item: HistoryItem = { id: k + 1, ...unitRow({ line: row.input, chips, q, slots: filled, input: row.input, digits: DIGITS, job: { ...req, angle: s.angle } }) };
   let shown: string | undefined;
   let noShown: string | undefined;
   try {
@@ -174,7 +184,7 @@ const PRELUDE = [
   '    v = v.nominal_value if hasattr(v, "nominal_value") else v',
   "    z = _n62_N(_n62_sympify(v), 30, chop=True)",
   '    print(_n62_json.dumps({"line": line, "re": str(_n62_N(_n62_re(z), 30)), "im": str(_n62_N(_n62_im(z), 30)), "sigma": s}), flush=True)',
-  // G216: a unit row's Quantity in the unit N62 shows ('' a pure number)
+  // G216: a unit row's Quantity in the unit n62 shows ('' a pure number)
   "def _n62_in(v, u):",
   '    return v.to(u or "dimensionless").magnitude if hasattr(v, "to") else v',
 ];
@@ -212,7 +222,7 @@ export function probed(rows: readonly PyRow[], shown: readonly (string | undefin
     for (const l of lines) push(l, ++n);
     const last = lines[lines.length - 1] ?? "";
     const m = /^([A-Za-z_][A-Za-z0-9_]*) = /.exec(last);
-    if (m && !c.code.startsWith("# N62 NOT TRANSLATED")) {
+    if (m && !c.code.startsWith("# n62 NOT TRANSLATED")) {
       probes.push({ fileLine: n, code: last, name: m[1] as string, row });
       const unit = shown[row];
       push(unit === undefined ? `_n62_probe(${n}, ${m[1]})` : `_n62_probe(${n}, _n62_in(${m[1]}, ${JSON.stringify(unit)}))`, 0);
@@ -235,7 +245,7 @@ export function runPython(py: string, path: string, text: string): PyRun {
   return { code: r.status ?? 1, out: r.stdout ?? "", err: `${r.stderr ?? ""}${r.error ? r.error.message : ""}` };
 }
 
-/** v at n significant digits as N62 writes it, the imaginary part after the real one when it is not zero. */
+/** v at n significant digits as n62 writes it, the imaginary part after the real one when it is not zero. */
 export function complexAt(re: DecimalValue, im: DecimalValue, n: number): string {
   return isZero(im) ? realText(re, n) : `${realText(re, n)} ${im.neg ? "-" : "+"} ${realText({ ...im, neg: false }, n)} i`;
 }
@@ -254,7 +264,7 @@ export interface GroupResult {
   file: string;
 }
 
-/** One group's verdict: the file as copied runs; every translated row agrees with N62; `comment` rows and only they are
+/** One group's verdict: the file as copied runs; every translated row agrees with n62; `comment` rows and only they are
  *  comments. Each problem names the file's line and its text. */
 export function judgeGroup(group: Group, n62: readonly N62Row[], py: string, dir: string): GroupResult {
   const rows = n62.map((r) => r.line);
@@ -288,11 +298,11 @@ export function judgeGroup(group: Group, n62: readonly N62Row[], py: string, dir
       continue;
     }
     if (!n?.value) {
-      problems.push(`line ${p.fileLine}: ${p.code}: N62 gave no number to compare`);
+      problems.push(`line ${p.fileLine}: ${p.code}: n62 gave no number to compare`);
       continue;
     }
     if (n.noShown) {
-      problems.push(`line ${p.fileLine}: ${p.code}: N62 shows ${n.noShown}, which the table does not write`);
+      problems.push(`line ${p.fileLine}: ${p.code}: n62 shows ${n.noShown}, which the table does not write`);
       continue;
     }
     const re = decimalFromString(v.re.replace("E", "e"));
@@ -305,7 +315,7 @@ export function judgeGroup(group: Group, n62: readonly N62Row[], py: string, dir
     const pyText = complexAt(re, im, digits);
     const n62Text = complexAt(n.value.re, n.value.im, digits);
     compared++;
-    if (pyText !== n62Text) problems.push(`line ${p.fileLine}: ${p.code}: Python ${pyText}, N62 ${n62Text} (${digits} digits)`);
+    if (pyText !== n62Text) problems.push(`line ${p.fileLine}: ${p.code}: Python ${pyText}, n62 ${n62Text} (${digits} digits)`);
     const sp = judgeSigma(v.sigma, n, sig);
     if (sp) problems.push(`line ${p.fileLine}: ${p.code}: ${sp}`);
   }
@@ -317,11 +327,11 @@ export function judgeGroup(group: Group, n62: readonly N62Row[], py: string, dir
   return { problems, compared, ...sig, comments: comments.length, file };
 }
 
-/** G217: Python's σ (uncertainties) against N62's: within SIGMA_TOL of it, not compared for a `why` of SIGMA_SKIP; a σ
+/** G217: Python's σ (uncertainties) against n62's: within SIGMA_TOL of it, not compared for a `why` of SIGMA_SKIP; a σ
  *  on one side only is a problem. Counts into `sig`; returns the problem, else undefined. */
 export function judgeSigma(py: string | null, n: N62Row, sig: { sigmas: number; sigmaSkipped: number }): string | undefined {
   if (py === null && !n.sigma) return undefined;
-  if (py === null || !n.sigma) return py === null ? "N62 gives σ, Python none" : `Python gives σ ${py}, N62 none`;
+  if (py === null || !n.sigma) return py === null ? "n62 gives σ, Python none" : `Python gives σ ${py}, n62 none`;
   const why = n.line.sigmaWhy;
   if (typeof why === "string" && SIGMA_SKIP.has(why)) {
     sig.sigmaSkipped++;
@@ -331,14 +341,14 @@ export function judgeSigma(py: string | null, n: N62Row, sig: { sigmas: number; 
   const a = Number(py);
   const b = Number(decimalToString(n.sigma));
   if (Number.isFinite(a) && Math.abs(a - b) <= SIGMA_TOL * Math.abs(b)) return undefined;
-  return `Python σ ${py}, N62 σ ${realText(n.sigma, DIGITS)} (more than ${SIGMA_TOL * 100} % apart)`;
+  return `Python σ ${py}, n62 σ ${realText(n.sigma, DIGITS)} (more than ${SIGMA_TOL * 100} % apart)`;
 }
 
 const lastLine = (s: string): string => s.trim().split("\n").filter(Boolean).pop()?.slice(0, 160) ?? "(no message)";
 /** A NOT TRANSLATED row's comment line in the file. */
 function cellText(file: string, rows: readonly PyRow[], row: number): string {
   const input = rows[row]?.input ?? "";
-  return file.split("\n").find((l) => l.startsWith("# N62 NOT TRANSLATED") && l.endsWith(`: ${input.replace(/\s*[\r\n]+\s*/g, " ")}`)) ?? "(no comment line)";
+  return file.split("\n").find((l) => l.startsWith("# n62 NOT TRANSLATED") && l.endsWith(`: ${input.replace(/\s*[\r\n]+\s*/g, " ")}`)) ?? "(no comment line)";
 }
 
 /** The venv's versions of the three packages; null and why when Python or a package is missing. */

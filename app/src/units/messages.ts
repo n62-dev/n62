@@ -5,38 +5,30 @@ import { t } from "../i18n/index.ts";
 import { SUM_UNCHECKED } from "../i18n/sumWords.ts";
 import { typedName } from "../render/home.ts";
 import { dimensionText } from "./dims.ts";
-import type { UncWhy, UnitError, UnitNote } from "./types.ts";
+import { markOf, type FormatOptions } from "../engine/format.ts";
+import { precisionFacts } from "../engine/precisionFacts.ts";
+import type { Quantity, UncWhy, UnitCheck, UnitError, UnitNote } from "./types.ts";
+
+/** G391: the sides of a mismatch ("L vs T"), a pure number's ("") in words: dimensionText keeps "1" for the panel and a row. */
+const vs = (list: readonly string[], text: (s: string) => string = dimensionText): string =>
+  list.map((s) => (s ? text(s) : unitText("units.pure"))).join(unitText("units.mismatchSep"));
 
 export function unitErrorMessage(e: UnitError): string {
   switch (e.error) {
     case "dimension":
-      return unitText("units.mismatch", { dims: e.dims.map(dimensionText).join(unitText("units.mismatchSep")) });
+    case "sigmadim":
+      // G391: the end slot's names both units first (the unit view's chunk has no room for a template of its own)
+      return unitText(e.error === "dimension" ? "units.mismatch" : "units.sigmadim", { dims: e.units ? `${vs(e.units, String)} (${vs(e.dims)})` : vs(e.dims) });
     case "cycle":
       return unitText(e.unit === "rpm" ? "units.cycle.rpm" : "units.cycle.rev", { unit: e.unit });
-    case "power":
-      return unitText("units.power");
-    case "temperature":
-      return unitText("units.temperature");
     case "scales":
       return unitText("units.scales", { a: e.units[0], b: e.units[1] });
     case "logarithmic":
       return unitText("units.logarithmic", { unit: e.unit });
+    case "absoluteInSum":
+      return unitText("units.absoluteInSum", { unit: e.unit });
     case "nofactor":
       return unitText("units.nofactor", { unit: e.unit });
-    case "level":
-      return unitText("units.level");
-    case "belowzero":
-      return unitText("units.belowzero");
-    case "function":
-      return unitText("units.function");
-    case "divzero":
-      return unitText("units.divzero");
-    case "uncpower":
-      return unitText("units.uncpower");
-    case "sigma":
-      return unitText("units.sigma");
-    case "sigmadim":
-      return unitText("units.sigmadim", { dims: e.dims.map(dimensionText).join(unitText("units.mismatchSep")) });
     case "minus":
       return unitText("units.minus", { unit: e.unit });
     case "symbolic":
@@ -45,12 +37,13 @@ export function unitErrorMessage(e: UnitError): string {
       // Home's words (en.ts holds enEngine): the start chunk's table, so enEngine is no chunk of its own (G319 fix 1);
       // G618's words are in no app table (the start chunk's pin), so they come from their own module
       return e.code === "sumUnchecked" ? SUM_UNCHECKED : t(`error.${e.code}`);
-    case "store":
-      return unitText("units.store");
+    case "owned":
+      return e.note; // G394: the re-check's own words (state/nameStore.ts)
     case "own":
       return unitText("units.own.gone", { name: e.name });
-    case "engine":
-      return unitText("units.engine");
+    // the refusals without a value (power, temperature, …, G387's uncletters and toolong): their key is the error's
+    default:
+      return unitText(`units.${e.error}`);
   }
 }
 
@@ -68,4 +61,27 @@ export function unitNamesText(names: readonly string[]): string {
 /** G41: the why-line of a σ shown with ⚠. */
 export function unitWhyText(w: UncWhy): string {
   return unitText(w === "order2" ? "units.why.order2" : w === "jump" ? "units.why.jump" : "units.why.singular");
+}
+
+/** G388: an equation's verdict (docs/04 4.3): the units match, then both sides' values; letters leave the values out.
+ *  A value carries its mark whenever it is not "=" (as the view marks a value: ≈ with a σ, ⚠ kept): 1/3 m shown as
+ *  0.333333333333 m is ≈; values not compared exactly carry theirs, "=" too. R121's note on the names read as pure
+ *  numbers follows the verdict. */
+export function unitCheckText(c: UnitCheck, o: FormatOptions = { format: "STD", digits: 12 }): string {
+  const verdict = checkVerdict(c, o);
+  return c.names?.length ? unitText("units.check.names", { verdict, note: unitNamesText(c.names) }) : verdict;
+}
+
+function checkVerdict(c: UnitCheck, o: FormatOptions): string {
+  const unit = c.unit || unitText("units.pure");
+  if (!c.values) return unitText("units.check.letters", { unit });
+  const side = (q: Quantity, always: boolean): string => {
+    const m = markOf(precisionFacts(q.value), o)?.mark;
+    const mark = m === "⚠" ? "⚠" : q.unc ? "≈" : (m ?? "≈");
+    return `${always || mark !== "=" ? `${mark} ` : ""}${q.unc?.shown ?? q.value.display}${q.unit ? ` ${q.unit}` : ""}`;
+  };
+  const [a, b] = c.values;
+  if (c.equal === true) return unitText("units.check.equal", { unit, value: side(a, false) });
+  if (c.equal === false) return unitText("units.check.differ", { unit, a: side(a, false), b: side(b, false) });
+  return unitText("units.check.inexact", { unit, a: side(a, true), b: side(b, true) });
 }

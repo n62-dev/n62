@@ -4,7 +4,7 @@
 // keypad's own gesture code; a user cell emits its unit; the cells are drawn in the keys' faces and legends, and every
 // legend fits its key at 360 px.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { anyTap, entryValue, flick, inUnits, open, tap } from "./helpers.ts";
 
 type Emit = { do: string; [k: string]: unknown };
 interface Cell { key: string; kind: string; tap?: { emit: Emit }; up?: { emit: Emit }; down?: { emit: Emit } }
@@ -29,8 +29,11 @@ const ways: Record<string, Reach> = {
     if (layer !== "primary") await onKey(p, layer);
     await onKey(p, id);
   },
-  "by touch, tap and flicks": async (p, id, layer) => (layer === "primary" ? tap(p, [id]) : flick(p, id, layer === "shift" ? "up" : "down")),
-  "by touch, Shift or Alpha then the cell": async (p, id, layer) => tap(p, layer === "primary" ? [id] : [layer, id]),
+  "by touch, tap and flicks": async (p, id, layer) => (layer === "primary" ? anyTap(p, id) : flick(p, id, layer === "shift" ? "up" : "down")),
+  "by touch, Shift or Alpha then the cell": async (p, id, layer) => {
+    if (layer !== "primary") await tap(p, [layer]);
+    await anyTap(p, id);
+  },
 };
 
 for (const [name, reach] of Object.entries(ways))
@@ -101,9 +104,9 @@ test("the cells are the keys' own faces and legends, the prefixes in their own c
   await expect(text("d9", "alphalegend")).toHaveText("in");
   await expect(text("vars", "alphalegend")).toHaveText("mil");
   await expect(text("math", "main")).toHaveText("Find");
-  await tap(page, ["shift"]);
-  await expect(text("d9", "main")).toHaveText("ft");
-  await expect(text("d9", "shiftlegend")).toHaveText("");
+  await tap(page, ["shift"]); // (R729: nothing moves; the Shift legend is lit)
+  await expect(text("d9", "main")).toHaveText("m");
+  await expect(text("d9", "shiftlegend")).toHaveText("ft");
   await page.evaluate(() => window.n62.session.releaseModifiers()); // off again (a second Shift tap would lock it, R726)
   const bg = (id: string): Promise<string> => page.locator(`[data-key="${id}"]`).evaluate((el) => getComputedStyle(el).backgroundColor);
   await expect(page.locator('[data-key="d1"]')).toHaveAttribute("data-pad", "prefix");
@@ -150,7 +153,42 @@ test("every legend and face fits its key within the fit code's floor at 360 px",
   }
 });
 
-// R803: the power keys read x², √x, x³, x⁴, ÷ and x⁻¹ (upright, as the main keypad's x²), whole at both phone widths
+// R907: a unit's size does not hang on the main key under it (the cell kept its key's class: J 17 px on a function key, W 20 px
+// on a digit, Torr 16 px on a control key). Every unit and prefix cell's face has one size before fit.ts shrinks a long one (its
+// inline size taken off for the reading), the digits' 20 px, in all three layers.
+test("every unit and prefix face has one size before fitting, in all three layers", async ({ page }) => {
+  for (const state of [[], ["shift"], ["alpha"]]) {
+    await tap(page, state);
+    const sizes = await page.evaluate(() => {
+      const out: Record<string, string[]> = {};
+      for (const key of document.querySelectorAll<HTMLElement>('.pad .key:is([data-pad="unit"], [data-pad="prefix"])')) {
+        const el = key.querySelector<HTMLElement>(".main");
+        if (!el) continue;
+        const fitted = el.style.fontSize;
+        if (fitted !== "" && parseFloat(fitted) < 20) (out["fitted"] ??= []).push(`${el.textContent}`);
+        el.style.fontSize = "";
+        const px = getComputedStyle(el).fontSize;
+        el.style.fontSize = fitted;
+        (out[px] ??= []).push(`${key.dataset["key"]} "${el.textContent}"`);
+      }
+      return out;
+    });
+    delete sizes["fitted"];
+    const where = state.join("+") || "plain";
+    expect(Object.values(sizes).flat().length, `${where}: the cells`).toBeGreaterThan(20);
+    expect(Object.keys(sizes), `${where}: ${JSON.stringify(sizes)}`).toEqual(["20px"]);
+    if (state.length) await tap(page, state); // off again
+  }
+  // control (R729: gal_US is Shift's legend in every layer, no longer a face under Shift): fit.ts draws it whole in its key
+  const gal = await page.evaluate(() => {
+    const el = [...document.querySelectorAll<HTMLElement>(".pad .shiftlegend")].find((e) => e.textContent === "galUS" && e.querySelector("sub")?.textContent === "US"); // R583: gal with US lowered
+    const key = el?.closest<HTMLElement>(".key");
+    return el && key ? el.getBoundingClientRect().right <= key.getBoundingClientRect().right + 0.5 : null;
+  });
+  expect(gal, "gal with US lowered, whole in its key").toBe(true);
+});
+
+// R803: the power keys read x², √x, x³, x⁴, ÷ and x⁻¹ (the legend upright, as the main keypad's x²; its x italic, R864: the test below), whole at both phone widths
 for (const [w, h] of [[412, 915], [360, 740]] as const)
   test(`the power cells read x², x³, x⁴, x⁻¹ and √x, whole and upright at ${w} × ${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
@@ -170,10 +208,11 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
       return out;
     });
     expect(bad).toEqual([]);
-    await tap(page, ["shift"]);
-    await expect(part("sq", "main")).toHaveText("√x");
-    await expect(part("pow", "main")).toHaveText("x⁴");
-    await expect(part("div", "main")).toHaveText("x⁻¹");
+    await tap(page, ["shift"]); // (R729: the faces stay; the Shift legends are lit)
+    await expect(part("sq", "main")).toHaveText("x²");
+    await expect(part("sq", "shiftlegend")).toHaveText("√x");
+    await expect(part("pow", "shiftlegend")).toHaveText("x⁴");
+    await expect(part("div", "shiftlegend")).toHaveText("x⁻¹");
   });
 
 // R861: the Math cell's face "Find" ends in ▾ (it opens Find on units, R143), and at 360 px face and mark fit its key at (within 5 %
@@ -209,11 +248,13 @@ test("the Find cell carries ▾ and fits at 360 px at the main keypad's size", a
 });
 
 // R866 (the owner's list of 2026-11-22, point 9): a prefix cell's face ends in a slot line (G_), drawn by CSS (a pseudo-element
-// of the face), because the colour step alone differs by 1.03 to 1.41:1 from the unit cells (N62 Dark: 1.11:1). The line is a
+// of the face), because the colour step alone differs by 1.03 to 1.41:1 from the unit cells (n62 Dark: 1.11:1). The line is a
 // box at least 2 px high and 0.3 em wide, starts within 0.15 em after the letter and sits on the text's baseline (read off the
 // pixels drawn); no other cell or key has one; the text and the spoken names stay the letter; face and line fit the key and are
-// centred in it together. In the unit view (5, then Shift + Tmpl), N62 Dark and Light, Plain keys off and on, High contrast.
+// centred in it together. In the unit view (5, then Shift + Tmpl), n62 Dark and Light, Plain keys off and on, High contrast.
 const PREFIXES: Record<string, string> = { d7: "G", d8: "M", d4: "k", d5: "c", d1: "m", d2: "µ", d0: "n", dot: "p" };
+/** R908: the prefix legends (T tera on G's Shift line, h hecto and f femto on k's and p's Alpha line) carry the slot too. */
+const PREFIX_LEGENDS = ["d7/shiftlegend::after", "d4/alphalegend::after", "dot/alphalegend::after"];
 const SLOT_LOOKS: [string, string, string][] = [["dark", "normal", "colour"], ["light", "normal", "colour"], ["dark", "normal", "plain"], ["light", "normal", "plain"], ["dark", "high", "colour"], ["light", "high", "plain"]];
 const setLook = (page: Page, brightness: string, contrast: string, keys: string): Promise<void> =>
   page.evaluate(async ([brightness, contrast, keys]) => {
@@ -304,14 +345,14 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
     // the main view: no key has a slot line
     expect(await slotted(page), "the main view").toEqual([]);
     await tap(page, ["d5", "shift", "tmpl"]);
-    await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="prefix"]') !== null);
+    await inUnits(page);
     const ids = Object.keys(PREFIXES);
     for (const [brightness, contrast, keys] of SLOT_LOOKS) {
-      const look = `N62 ${brightness}, ${contrast} contrast, ${keys} keys`;
+      const look = `n62 ${brightness}, ${contrast} contrast, ${keys} keys`;
       await setLook(page, brightness, contrast, keys);
       await page.waitForTimeout(150);
-      // only the prefix faces have one: no unit, op, keep or user cell, no legend
-      expect(await slotted(page), look).toEqual(ids.map((id) => `${id}/main::after`).sort());
+      // only the prefix faces and the prefix legends have one (R908): no unit, op, keep or user cell, no unit legend
+      expect(await slotted(page), look).toEqual([...ids.map((id) => `${id}/main::after`), ...PREFIX_LEGENDS].sort());
       const geo = await geometry(page, ids);
       const boxes = await drawn(page, geo);
       geo.forEach((k, i) => {
@@ -333,14 +374,14 @@ for (const [w, h] of [[360, 740], [412, 915]] as const)
         expect(Math.abs((k.textL + lineR) / 2 - (k.keyL + k.keyR) / 2), `${where}: letter and line centred in the key`).toBeLessThanOrEqual(1);
       });
     }
-    // Shift armed: T (Shift + G) is a prefix and keeps its line; σ (Shift + 1, the uncertainty sheet) is no prefix: ▾ only
+    // Shift armed: T (Shift + G, its legend: R729) is a prefix and keeps its line; σ (Shift + 1, the uncertainty sheet) is no prefix: ▾ only
     await page.evaluate(() => {
       window.n62.session.shift = true;
     });
     await page.waitForTimeout(120);
     const face = (id: string) =>
       page.evaluate((id) => {
-        const el = document.querySelector<HTMLElement>(`.pad [data-key="${id}"] .main`) as HTMLElement;
+        const el = document.querySelector<HTMLElement>(`.pad [data-key="${id}"] .shiftlegend`) as HTMLElement;
         return [el.textContent, getComputedStyle(el, "::after").content];
       }, id);
     expect(await face("d7")).toEqual(["T", '""']);
@@ -353,3 +394,84 @@ test("the unit pad's spec no longer says the prefix and unit cells never look al
   expect(yaml.includes("never look alike"), "spec/unit-pad.yaml still says \"never look alike\"").toBe(false);
   expect(yaml.includes("slot line"), "spec/unit-pad.yaml names the slot line").toBe(true);
 });
+
+// R908 (owner-style hunt 2026-11-23, h1 #6): the prefix legends T (tera), h (hecto) and f (femto) carry the slot line as the faces do,
+// scaled to the legend, so the hecto h on k's Alpha line and the hour h on s's Shift line differ at rest; no unit legend has one.
+test("the prefix legends end in a slot line too, scaled to the legend; no unit legend has one (R908)", async ({ page }) => {
+  await open(page);
+  await tap(page, ["d5", "shift", "tmpl"]);
+  await inUnits(page);
+  const legs = await page.evaluate(() => {
+    const out: Record<string, { text: string; content: string; h: number; w: number; font: number; fits: boolean }> = {};
+    for (const k of document.querySelectorAll<HTMLElement>(".pad .key[data-pad]"))
+      for (const part of ["shiftlegend", "alphalegend"]) {
+        const el = k.querySelector<HTMLElement>(`.${part}`);
+        if (!el || el.textContent === "") continue;
+        const a = getComputedStyle(el, "::after");
+        out[`${k.dataset["key"]}/${part}`] = {
+          text: el.textContent ?? "", content: a.content, h: parseFloat(a.height) || 0, w: parseFloat(a.width) || 0,
+          font: parseFloat(getComputedStyle(el).fontSize), fits: k.scrollWidth <= k.clientWidth,
+        };
+      }
+    return out;
+  });
+  for (const [where, text] of [["d7/shiftlegend", "T"], ["d4/alphalegend", "h"], ["dot/alphalegend", "f"]] as const) {
+    const l = legs[where];
+    expect(l?.text, where).toBe(text);
+    expect(l?.content, `${where}: a drawn box`).toBe('""');
+    expect(l?.h ?? 0, `${where}: at least 1 px high`).toBeGreaterThanOrEqual(1);
+    expect(l?.w ?? 0, `${where}: at least 0.3 em of the legend wide`).toBeGreaterThanOrEqual(0.3 * (l?.font ?? 0));
+    expect(l?.w ?? 99, `${where}: scaled to the legend, not the face`).toBeLessThan(0.42 * 20);
+    expect(l?.fits, `${where}: the key does not overflow`).toBe(true);
+  }
+  // the hour h (s's Shift legend) and every other unit legend: none (Store on the mol cell, Shift + ᴇ passed through, ends in
+  // the mark ▾ instead, R912: menumark.spec.ts)
+  expect(legs["d3/shiftlegend"]?.text).toBe("h");
+  const units = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.pad .key[data-pad="unit"] :is(.shiftlegend, .alphalegend)')]
+      .filter((el) => el.dataset["opens"] !== "true" && !["none", "normal"].includes(getComputedStyle(el, "::after").content))
+      .map((el) => `${el.closest<HTMLElement>(".key")?.dataset["key"]}/${el.className}`),
+  );
+  expect(units).toEqual([]);
+});
+
+// R864: in the unit view (5, then Shift + Tmpl) the x of x³, x⁴, x², √x and x⁻¹ is italic in the entry line's variable face (MathLive's
+// .ML__mathit), weight 400, as on the main keypad; the digits, √ and ⁻¹ stay upright, and the legend itself is upright
+for (const [w, h] of [[412, 915], [360, 740]] as const)
+  test(`the unit view's power cells draw their x italic and the rest upright at ${w} × ${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await open(page);
+    await tap(page, ["alpha", "vars"]); // A on the line: the variable face as the entry line draws it
+    const mathit = await page.evaluate(() => {
+      const el = document.querySelector("math-field")?.shadowRoot?.querySelector(".ML__mathit");
+      return el ? (getComputedStyle(el).fontFamily.split(",")[0] ?? "").trim().replace(/["']/g, "") : "";
+    });
+    expect(mathit).not.toBe("");
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["d5", "shift", "tmpl"]);
+    await inUnits(page);
+    const want: Record<string, [string, string]> = { "pow/main": ["x", "³"], "pow/shiftlegend": ["x", "⁴"], "sq/main": ["x", "²"], "sq/shiftlegend": ["x", "√"], "div/shiftlegend": ["x", "⁻¹"] };
+    for (const state of [[], ["shift"]]) {
+      await tap(page, state);
+      const seen = await page.evaluate((ids) =>
+        ids.map((id) => {
+          const [key, part] = id.split("/");
+          const el = document.querySelector<HTMLElement>(`.pad [data-key="${key}"] .${part}`);
+          if (!el) return { id, italic: [] as string[], fam: [] as string[], weight: [] as string[], rest: "", style: "" };
+          const kids = [...el.querySelectorAll<HTMLElement>("*")].filter((e) => getComputedStyle(e).fontStyle === "italic");
+          let rest = "";
+          for (const n of el.childNodes) if (!(n instanceof HTMLElement && kids.includes(n))) rest += n.textContent ?? "";
+          return { id, italic: kids.map((e) => e.textContent ?? ""), fam: kids.map((e) => getComputedStyle(e).fontFamily), weight: kids.map((e) => getComputedStyle(e).fontWeight), rest, style: getComputedStyle(el).fontStyle };
+        }), Object.keys(want));
+      for (const s of seen) {
+        const at = `${state.join("+") || "plain"}: ${s.id}`;
+        const [letter, rest] = want[s.id] as [string, string];
+        expect(s.style, `${at}: the legend upright`).toBe("normal");
+        expect(s.italic, `${at}: the italic letter`).toEqual([letter]);
+        expect(s.rest, `${at}: the upright rest`).toBe(rest);
+        expect((s.fam[0] ?? "").split(",")[0]?.trim().replace(/["']/g, ""), `${at}: the variable face`).toBe(mathit);
+        expect(s.weight, at).toEqual(["400"]);
+      }
+      if (state.length) await page.evaluate(() => window.n62.session.releaseModifiers());
+    }
+  });

@@ -3,7 +3,7 @@
 // second of a cold start) wait in the session's front and are counted once each when it loads: Settings › Counters
 // shows them all.
 import { expect, test } from "@playwright/test";
-import { tap } from "./helpers.ts";
+import { tap, tapCounts } from "./helpers.ts";
 
 test("keys and a screen tap in the first second of a cold start are each counted once in Settings › Counters", async ({ page }) => {
   await page.addInitScript(() => {
@@ -20,7 +20,7 @@ test("keys and a screen tap in the first second of a cold start are each counted
   const value = (id: string) => page.getByTestId("menu").locator(`[data-id="${id}"]`).getByTestId("sheet-value");
   await expect(value("presses")).toHaveText("7");
   await expect(value("taps")).toHaveText("1 / 0"); // Shift / Alpha
-  expect(await page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }))).toEqual({
+  expect((await tapCounts(page)).keys).toEqual({
     "d1:primary": 1,
     "d2:primary": 1,
     "shift:primary": 1,

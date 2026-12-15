@@ -3,7 +3,7 @@
 // Vitest's and Playwright's JSON reporters.
 import { describe, expect, it } from "vitest";
 import {
-  formatLine, retryable, coreCount, regeneratesIndex, selectsGolden, playwrightFailedSpecs, playwrightFailures, summarizeDocs, summarizeGolden, summarizePlaywright, summarizeCasBack, summarizePyDiff, summarizeSeqSweep, summarizeSize, summarizeSweep, summarizeViewSweep, summarizeFindCensus, summarizeTypecheck, summarizeVitest, vitestFailures,
+  formatLine, retryable, coreCount, regeneratesIndex, selectsGolden, playwrightFailedSpecs, playwrightFailures, summarizeDocs, summarizeGolden, summarizePlaywright, summarizeCasBack, summarizePyDiff, summarizeSeqSweep, summarizeSize, summarizeSweep, summarizeViewSweep, summarizeUnitSweep, summarizeFindCensus, summarizeTypecheck, summarizeVitest, vitestFailures,
 } from "./gate-summary.ts";
 
 const vitestOk = {
@@ -174,6 +174,16 @@ describe("summarizeFindCensus", () => {
   });
 });
 
+describe("summarizeUnitSweep (G800)", () => {
+  it("reads the passed line and names the new rows of a failed one", () => {
+    const ok = "  unitsweep known (F490) 4 x [sigma1]: d\nUNITSWEEP PASSED: 1200 runs of 200 cases (seed 20261123), 1.8 s; 2 known failures, 0 new, 0 now passing";
+    expect(summarizeUnitSweep(ok, 0)).toEqual({ ok: true, detail: "200 cases, 1200 runs, 2 known failures, 1.8 s" });
+    const bad = summarizeUnitSweep("  unitsweep NEW PFX 12 pasupm(4.7,0.1)*{k:m} [form]: σ in plain units\nUNITSWEEP FAILED: 1200 runs of 200 cases (seed 20261123), 1.8 s; 2 known failures, 1 new, 0 now passing", 1);
+    expect(bad.ok).toBe(false);
+    expect(bad.detail).toMatch(/^1 to look at: NEW PFX 12 pasupm\(4\.7,0\.1\)\*\{k:m\} \[form\]/);
+  });
+});
+
 describe("summarizeViewSweep", () => {
   it("passes with the counts", () => {
     const ok = "VIEWSWEEP PASSED: 48 expressions (seed 1), 1434 comparisons, total 17.7 s; 6 known failures, 0 new, 0 now passing";
@@ -204,10 +214,10 @@ describe("summarizePyDiff (G215)", () => {
     expect(summarizePyDiff(ok, 0)).toEqual({ ok: true, detail: "75 of 78 rows agree at 12 digits, 3 not translated, 3.9 s" });
   });
   it("names the line of a problem", () => {
-    const out = "  pydiff degrees: line 3: _1 = cos(rad(30))  # N62: = 1/2: Python 0.866025403784, N62 0.5 (12 digits)\nPYDIFF FAILED: 1 problem; 7 groups, 78 rows: 75 compared at 12 digits, 3 not translated; sympy 1.14.0; total 3.9 s";
+    const out = "  pydiff degrees: line 3: _1 = cos(rad(30))  # n62: = 1/2: Python 0.866025403784, n62 0.5 (12 digits)\nPYDIFF FAILED: 1 problem; 7 groups, 78 rows: 75 compared at 12 digits, 3 not translated; sympy 1.14.0; total 3.9 s";
     const s = summarizePyDiff(out, 1);
     expect(s.ok).toBe(false);
-    expect(s.detail).toBe("degrees: line 3: _1 = cos(rad(30))  # N62: = 1/2: Python 0.866025403784, N62 0.5 (12 digits); PYDIFF FAILED: 1 problem");
+    expect(s.detail).toBe("degrees: line 3: _1 = cos(rad(30))  # n62: = 1/2: Python 0.866025403784, n62 0.5 (12 digits); PYDIFF FAILED: 1 problem");
   });
   it("a venv without the packages is a failure with the install line", () => {
     const s = summarizePyDiff("PYDIFF FAILED: sympy, pint and uncertainties are not all in x; install them: pip install sympy==1.14.0", 1);

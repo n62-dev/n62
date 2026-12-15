@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R139: the test hook is window.n62 (it was window.pascaline before the name N62).
+// R139: the test hook is window.n62 (it was window.pascaline before the name n62).
 import { expect, test } from "@playwright/test";
 import { open } from "./helpers.ts";
 

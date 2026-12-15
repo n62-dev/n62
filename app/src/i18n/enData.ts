@@ -9,6 +9,7 @@ export const enData = {
   "backup.offered": "Backup offered as a download",
   "backup.cancelled": "Backup cancelled",
   "backup.failed": "Could not save the backup",
+  "backup.overCap": "{notice}, but it is {size} MB, over the {mb} MB a restore reads: it cannot be restored", // R978: Save a backup and Write now of a file over the cap
   // R272: the one note, once per install, when a view's history first drops its oldest row (state/dropNote.ts)
   "history.dropped": "Older rows are dropped after 200. Save a backup: Settings › Data.",
   // R127: Settings › Counters › Export the counts
@@ -32,22 +33,23 @@ export const enData = {
   "restore.failed": "Could not restore the backup",
   "restore.undo": "Undo the restore ({time})",
   "restore.undoFailed": "Could not undo the restore",
-  "restore.rows": "Home {home} · CAS {cas} rows",
+  "restore.rows": "Home {home} · CAS {cas} · Units {units} rows",
   "restore.defs": "{n} definitions",
   "restore.keys": "{n} slots: {which}",
   "restore.digits": "{n} digits",
-  "refuse.size": "Not a backup: the file is over 4 MB",
+  "refuse.size": "Not a backup: the file is over {mb} MB",
   "refuse.utf8": "Not a backup: the file is not text",
   "refuse.json": "Not a backup; a library is imported under Settings › Data",
-  "refuse.envelope": "Not an N62 backup",
+  "refuse.envelope": "Not an n62 backup",
   "refuse.format": "Not a backup: its format number is broken",
-  "refuse.newerFormat": "Made by a newer N62 (backup format {n}; this one reads up to {max})",
+  "refuse.newerFormat": "Made by a newer n62 (backup format {n}; this one reads up to {max})",
   "refuse.parts": "Not a backup: it holds no parts",
   "refuse.unknown": "{part}: a part this version does not know",
   "refuse.noStamp": "{part}: no version stamp or no value",
   "refuse.stamp": "{part}: a broken version stamp",
-  "refuse.newer": "{part}: made by a newer N62 (version {v}; this one reads up to {max})",
+  "refuse.newer": "{part}: made by a newer n62 (version {v}; this one reads up to {max})",
   "refuse.invalid": "{part}: holds data this version cannot read",
+  "refuse.nameCap": "{part}: holds more than 1,000 names spelled differently from their letters", // G394
   "part.settings": "Settings",
   "part.view": "Open view",
   "part.place": "Open app",
@@ -55,15 +57,20 @@ export const enData = {
   "part.history": "History",
   "part.defs": "Definitions",
   "part.userKeys": "Your keys",
+  "part.userKeysAlpha": "Your keys' third layer (Alpha)",
   "part.unitPadCells": "Unit pad cells",
   "part.taps": "Counters",
   "part.presets": "Presets",
   "part.app.function": "Function app",
   "part.app.solve": "Solve app",
   "part.units.targets": "Unit targets",
+  "part.units.letters": "Letters' last units", // R351
   "part.units.own": "Your units",
   "part.word": "Word size and sign",
   "part.rpn": "RPN stack", // R252
+  "part.fmtSay": "Say the format", // R871
+  "part.names": "Names", // G394: the name registry
+  "names.giacOwn": "⚠ {name} is now Giac's own name", // G394: the start's re-check (state/nameStore.ts), in Vars and on read
   // R128: Settings › Data › Sync folder, its notices and the start's offer (sync/backupSync.ts)
   "sync": "Sync folder",
   "sync.web": "Android only",
@@ -75,7 +82,7 @@ export const enData = {
   "sync.mode.silent": "Restore silently",
   "sync.now": "Write now",
   "sync.stop": "Stop syncing",
-  "sync.line": "The backup and the library file are kept. The session, Python, report and counts files: the form of these files can change until N62 says otherwise.",
+  "sync.line": "The backup and the library file are kept. The session, Python, report and counts files: the form of these files can change until n62 says otherwise.",
   "sync.jupyter": "Jupyter opens the .py as a script; for a notebook view it needs jupytext.",
   // R183: the page's Status and Device name rows
   "sync.status": "Status",
@@ -96,9 +103,13 @@ export const enData = {
   "sync.failed": "Could not write to the sync folder",
   "sync.stopped": "Sync stopped; the files stay in the folder",
   "sync.offer": "A newer backup from {device}, made {made}",
+  "sync.differs": "Differs from this device: {parts}", // R964: the offer's line, the parts the user makes it would change
   "sync.restore": "Restore",
   "sync.notNow": "Not now",
   "sync.refused": "The backup from {device} was not restored: {why}",
+  "sync.tooBig": "too big to read (over {mb} MB)", // R364: a file the start's look does not read (sync.refused's {why})
+  "sync.unreadable": "the file could not be read", // R364: a read that failed in the start's look (sync.refused's {why})
+  "sync.ownThere": "This device's backup is in the sync folder", // R978f1: backup.overCap's {notice}, this device's own file over the cap
   "sync.restored": "Restored the backup from {device}, made {made}, from the sync folder (Settings › Data: Undo the restore)",
   // R59: Settings › Data › Library (decisions.md S4, archive/r10-connector.md)
   "library": "Library",

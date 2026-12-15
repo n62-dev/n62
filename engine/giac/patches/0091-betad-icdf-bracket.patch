@@ -1,0 +1,236 @@
+# Upstream: giac 2.1.0 moyal.cc (after patch 0089). betad_icdf ran newton from its own start, with random restarts and no bracket, on the symbolic Beta(a,b,x,1) (Giac's incomplete_beta, a continued fraction of at most 100 terms), after a cut to 0 or 1 within 1E-13 of an end: betad_icdf(1/2,100,1-10^-13) never returned (right 0.24233352904, mpmath), betad_icdf(2,3,1-10^-15) = 1 (0.999993700385), betad_icdf(2,3,10^-13) = 0 (1.29099455985E-7), at Digits 40 betad_icdf(2,3,1-10^-12) = 3.44 and betad_icdf(1000,1/2,3/10) = -2.29 (2.23 at Digits 12; outside [0, 1]), betad_icdf(1000,1000,1/2) undef, and 13 of 832 sweep inputs at Digits 40 (1 at Digits 12) ran past a 5 s clock; a float t below 1e-12 was 0 for is_zero and came back as itself (betad_icdf(2,3,1e-13) = 1e-13). Now the target is the smaller tail (1-t taken from t itself: exact for a rational, normal for a symbolic t) and the unknown the one of x and 1-x below 1/2 (x when t is at most the cdf at 1/2); Newton on our own double continued fraction (DLMF 8.17.22, modified Lentz, up to 100000 terms, control_c every 64) with the density as its derivative, ln B from C's lgamma (Stirling's difference for a parameter of 100 or more), the arguments read as full doubles through MPFR (Giac's double gen keeps fewer bits in this build), kept inside a bracket [lo, hi] of [0, 1/2] that every step narrows; a step that leaves it, or does not halve the step before the last, is a bisection (geometric while hi > 2*lo > 0). control_c on every step; past 2000 steps the input is refused, never guessed. A root below the double range is 0 (1 on the other side), as Giac's "Underflow to 0". The result stays a double; on the sweep (a, b in 1/10 ... 1000, t from 10^-300 to 1-10^-20) every value is within 4E-13 of mpmath's, in at most 6 ms.
+# Changed by Pascaline contributors, 2026-12-10
+--- a/src/moyal.cc
++++ b/src/moyal.cc
+@@ -2746,48 +2746,199 @@
+   static define_unary_function_eval (__betad_cdf,&_betad_cdf,_betad_cdf_s);
+   define_unary_function_ptr5( at_betad_cdf ,alias_at_betad_cdf,&__betad_cdf,0,true);
+ 
++  // Pascaline patch 0091 (G849): betad_icdf by a bracketed Newton. Stock Giac called newton from its own start, with random
++  // restarts and no bracket, on the symbolic Beta(a,b,x,1) (incomplete_beta: at most 100 terms), after a cut to 0 or 1
++  // within 1E-13 of an end: betad_icdf(1/2,100,1-10^-13) never returned, betad_icdf(2,3,1-10^-15) was 1, and at Digits 40
++  // betad_icdf(2,3,1-10^-12) was 3.44, outside [0, 1].
++  static const int PAS_BETAD_ICDF_STEPS=2000;
++  // ln B(a,b): C's lgamma, and for a parameter g >= 100 lnGamma(g+s)-lnGamma(g) by Stirling's series (DLMF 5.11.1)
++  // written without the cancellation of two values near g*ln(g) (lgamma(1000) = 5905.2, whose last bit is 9E-13).
++  static double pas_lnbeta(double a,double b){
++    double s=std::min(a,b),g=std::max(a,b);
++    if (g<100)
++      return std::lgamma(a)+std::lgamma(b)-std::lgamma(a+b);
++    double D=(g-0.5)*std::log1p(s/g)+s*std::log(g+s)-s;
++    double u=1/(g+s),v=1/g,u2=u*u,v2=v*v;
++    D+=(u-v)/12-(u*u2-v*v2)/360+(u*u2*u2-v*v2*v2)/1260-(u*u2*u2*u2-v*v2*v2*v2)/1680;
++    return std::lgamma(s)-D;
++  }
++  // The lower tail I_x(a,b) in doubles, x and y = 1-x both given (the smaller one is the exact one), by the continued
++  // fraction of DLMF 8.17.22 (modified Lentz) where it converges fast, x < (a+1)/(a+b+2), else 1 - I_y(b,a): relative
++  // accuracy in the tail it computes. NaN when it does not converge in 100000 terms or is interrupted (control_c every
++  // 64 terms).
++  static double pas_betad_lower(double a,double b,double x,double y,double lnB){
++    if (x<=0)
++      return 0;
++    if (y<=0)
++      return 1;
++    bool flip=x>(a+1)/(a+b+2);
++    if (flip){
++      std::swap(a,b);
++      std::swap(x,y);
++    }
++    const double tiny=1e-300;
++    double c=1,d=1-(a+b)*x/(a+1);
++    if (std::abs(d)<tiny)
++      d=tiny;
++    d=1/d;
++    double h=d;
++    for (int m=1;m<=100000;++m){
++      double m2=2.0*m;
++      double e=m*(b-m)*x/((a-1+m2)*(a+m2));
++      d=1+e*d;
++      if (std::abs(d)<tiny)
++	d=tiny;
++      c=1+e/c;
++      if (std::abs(c)<tiny)
++	c=tiny;
++      d=1/d;
++      h*=d*c;
++      e=-(a+m)*(a+b+m)*x/((a+m2)*(a+1+m2));
++      d=1+e*d;
++      if (std::abs(d)<tiny)
++	d=tiny;
++      c=1+e/c;
++      if (std::abs(c)<tiny)
++	c=tiny;
++      d=1/d;
++      double del=d*c;
++      h*=del;
++      if (std::abs(del-1)<=1e-15){
++	double r=std::exp(a*std::log(x)+b*std::log(y)-lnB)/a*h;
++	return flip?1-r:r;
++      }
++      if ((m&63)==0){
++	control_c();
++	if (ctrl_c || interrupted)
++	  break;
++      }
++    }
++    return std::nan("");
++  }
++  // The root v in (0, 1/2] of I_v(a,b) = p (lower) or 1 - I_v(a,b) = p (not lower), p the smaller tail, by Newton with
++  // the density as its derivative, kept inside a bracket [lo, hi] of [0, 1/2] that every step narrows (the sign of the
++  // residual moves lo or hi to v); a step that leaves the bracket, or that does not halve the step before the last
++  // (rtsafe), is a bisection instead, geometric while hi > 2*lo > 0 (a root can be 1E-300). The lower tail starts from its
++  // leading term, I_v ~ v^a/(a*B(a,b)). Newton's error after a step is of the order of the step squared, so a step below
++  // 1e-12*v ends it (the cdf's rounding, about 1e-15*|a*ln(v)| of it, keeps a smaller test from being met), as does a
++  // bracket within 4 units of v's last bit. 0 found, 1 the root is below the double range (it rounds to 0), -1 past
++  // PAS_BETAD_ICDF_STEPS steps, -2 interrupted (control_c on every step: Home's step budget and clock), -3 the cdf has no
++  // value at a step.
++  static int pas_betad_root(double a,double b,double p,bool lower,double lnB,double & v){
++    double lo=0,hi=.5,dx=1,dxold=1;
++    v=.25;
++    if (lower){
++      double ls=(std::log(a*p)+lnB)/a;
++      if (ls<-708)
++	return 1;
++      if (ls<std::log(.5))
++	v=std::exp(ls);
++    }
++    for (int k=0;k<PAS_BETAD_ICDF_STEPS;++k){
++      control_c();
++      if (ctrl_c || interrupted)
++	return -2;
++      double y=1-v;
++      double I=lower?pas_betad_lower(a,b,v,y,lnB):pas_betad_lower(b,a,y,v,lnB);
++      if (ctrl_c || interrupted)
++	return -2;
++      if (!(I==I))
++	return -3;
++      double f=lower?I-p:p-I;
++      if (f==0)
++	return 0;
++      if (f<0)
++	lo=v;
++      else
++	hi=v;
++      if (hi-lo<=8.9e-16*hi){
++	v=lo+(hi-lo)/2;
++	return 0;
++      }
++      double d=std::exp((a-1)*std::log(v)+(b-1)*std::log(y)-lnB);
++      double nv=v-f/d;
++      dxold=dx;
++      if (nv==nv && std::abs(nv-v)<=1e-12*v){
++	v=std::min(std::max(nv,lo),hi); // a root at the bracket's end (1/2, for a = b at t = 1/2) is that end
++	return 0;
++      }
++      if (nv>lo && nv<hi && 2*std::abs(nv-v)<=std::abs(dxold)){
++	dx=nv-v;
++	v=nv;
++	continue;
++      }
++      nv=(lo>0 && hi>2*lo)?std::sqrt(lo*hi):(lo>0?lo+(hi-lo)/2:hi/2);
++      dx=nv-v;
++      v=nv;
++    }
++    return -1;
++  }
++  // x as the double nearest its value, read through MPFR for an integer, a fraction or an MPFR float: Giac's own double
++  // gen keeps fewer bits in this build (a = 1/10 came 3.5E-15 off, and betad_icdf(1/10,1,10^-20) = p^(1/a) = 1E-200
++  // was 1.7E-12 off: |ln x| times it); evalf_double for the rest (a typed double, a symbolic value). False when no real.
++  static bool pas_full_double(const gen & g,double & d,GIAC_CONTEXT){
++#ifdef HAVE_LIBMPFR
++    gen r=g;
++    if (r.type==_INT_ || r.type==_ZINT || r.type==_FRAC)
++      r=accurate_evalf(r,64);
++    if (r.type==_REAL){
++      d=mpfr_get_d(r._REALptr->inf,MPFR_RNDN);
++      return d==d;
++    }
++#endif
++    gen e=evalf_double(g,1,contextptr);
++    if (e.type!=_DOUBLE_)
++      return false;
++    d=e._DOUBLE_val;
++    return true;
++  }
+   gen betad_icdf(const gen &alpha_orig,const gen & beta_orig,const gen & t_orig,GIAC_CONTEXT){
+-    if (is_zero(t_orig)|| is_one(t_orig))
++    // Pascaline patch 0091 (G849): an exact 0 only (is_zero took a float t below 1e-12 for 0 and returned t itself:
++    // betad_icdf(2,3,1e-13) = 1e-13, right 1.29099455985E-7).
++    if (is_exactly_zero(t_orig)|| is_one(t_orig))
+       return t_orig;
+     gen t=evalf_double(t_orig,1,contextptr);
+     gen alpha=evalf_double(alpha_orig,1,contextptr);
+     gen beta=evalf_double(beta_orig,1,contextptr);
+     if (alpha.type!=_DOUBLE_ || beta.type!=_DOUBLE_ || t.type!=_DOUBLE_ || alpha._DOUBLE_val<=0 || beta._DOUBLE_val<=0 || t._DOUBLE_val<0 || t._DOUBLE_val>1)
+       return gensizeerr(contextptr); // symbolic(at_betad_icdf,makesequence(alpha_orig,beta_orig,t_orig));
+-    double y=t._DOUBLE_val;
+-    if (y<=1e-13){
+-      *logptr(contextptr) << "Underflow to 0" << "\n";
+-      return 0;
++    // Pascaline patch 0091 (G849): 1-t from t itself (exact for a rational, an MPFR difference for a float, normal for a
++    // symbolic t such as 1-exp(-50)), not from t's double: 1-10^-15 as a double is 1-1.11E-15. The target is the smaller
++    // tail, the unknown the one of x and 1-x below 1/2 (x when t is at most the cdf at 1/2): betad_icdf(1/10,1000,7/10) =
++    // 1.74E-5 lost digits as 1-z. No cut at 1E-13 (stock: 0 or 1 within 1E-13 of an end).
++    gen q0=1-t_orig;
++    if (q0.type==_SYMB)
++      q0=normal(q0,contextptr);
++    double a=alpha._DOUBLE_val,b=beta._DOUBLE_val,P=t._DOUBLE_val,Q=0,v=0;
++    if (!pas_full_double(q0,Q,contextptr) || Q<0 || Q>1)
++      return gensizeerr(contextptr);
++    pas_full_double(alpha_orig,a,contextptr);
++    pas_full_double(beta_orig,b,contextptr);
++    pas_full_double(t_orig,P,contextptr);
++    double lnB=pas_lnbeta(a,b);
++    bool small=P<=Q,left=true;
++    int st=1;
++    if (small?P>0:Q>0){
++      left=small?P<=pas_betad_lower(a,b,.5,.5,lnB):Q>=pas_betad_lower(b,a,.5,.5,lnB);
++      st=left?pas_betad_root(a,b,small?P:Q,small,lnB,v):pas_betad_root(b,a,small?P:Q,!small,lnB,v);
+     }
+-    if (y>=1-1e-13){
+-      *logptr(contextptr) << "Overflow to 1" << "\n";
+-      return 1;
+-    }
+-    // Initial guess
+-    double x0=.5;
+-    double prefactor=.5;
+-    if (alpha._DOUBLE_val>1){
+-      if (beta._DOUBLE_val>1){
+-	x0=(alpha._DOUBLE_val-1)/(alpha._DOUBLE_val+beta._DOUBLE_val-2);
+-	prefactor=1.;
++    else
++      left=small;
++    if (st==1){
++      if (!left){
++	*logptr(contextptr) << "Overflow to 1" << "\n";
++	return 1;
+       }
+-      else
+-	return 1-betad_icdf(beta,alpha,1-y,contextptr);
+-    }
+-    else {
+-      gen tmp;
+-      if (beta._DOUBLE_val<1 && y>.5)
+-	return 1-betad_icdf(beta,alpha,1-y,contextptr);
+-      double Y=y*Beta(alpha,beta,contextptr)._DOUBLE_val;
+-      tmp=exp(ln(alpha*gen(Y),contextptr)/alpha,contextptr);
+-      tmp=tmp*(1+tmp*gen(beta._DOUBLE_val-1)/(alpha._DOUBLE_val+1));
+-      if (tmp.type==_DOUBLE_ && tmp._DOUBLE_val>0)
+-	x0=tmp._DOUBLE_val;
+-      if (x0<1e-4)
+-	return x0;
++      *logptr(contextptr) << "Underflow to 0" << "\n";
++      return 0;
+     }
+-    identificateur x(" x");
+-    return newton(symbolic(at_Beta,makesequence(alpha,beta,x,1))-y,x,x0,NEWTON_DEFAULT_ITERATION,1e-5,1e-12,true,1,0,1,0,prefactor,contextptr);
++    if (st==-1)
++      return gensizeerr(gettext("betad_icdf: no root found in 2000 steps"));
++    if (st==-2)
++      return gensizeerr(gettext("Stopped by user interruption."));
++    if (st==-3)
++      return gensizeerr(gettext("betad_icdf: the cdf has no value at a step"));
++    return gen(left?v:1-v);
+   }
+   gen _betad_icdf(const gen & g,GIAC_CONTEXT){
+     if (pas_list_x(g)) return pas_map_x(g,_betad_icdf,contextptr);

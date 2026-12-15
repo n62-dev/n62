@@ -33,7 +33,7 @@ const timesOf = (c: Clip): number[] => c.blocks.flatMap((b) => beats.filter((e) 
 async function press(page: Page, s: Step): Promise<void> {
   if (typeof s === "string") await tap(page, [s]);
   else if ("cell" in s) await page.getByTestId("menu").locator(`[data-id="${s.cell}"]`).tap();
-  else if ("row" in s) await page.getByTestId("find").locator(`[role="menuitem"][data-id="${s.row}"]`).tap();
+  else if ("row" in s) await page.getByTestId("find").locator(`[role^="menuitem"][data-id="${s.row}"]`).tap();
   else if ("up" in s) await flick(page, s.up, "up");
   else if ("down" in s) await flick(page, s.down, "down");
   else await replay(page, [s]);
@@ -71,7 +71,7 @@ test.describe("showcase clips at the song's tempo", () => {
         await untimed(page, [...(prev.setup ?? []), ...prev.presses, prev.eval]);
       }
       await untimed(page, c.setup ?? []);
-      await expect(page.locator("html"), "the setup leaves the page in N62 (R153)").toHaveAttribute("data-family", "n62");
+      await expect(page.locator("html"), "the setup leaves the page in n62 (R153)").toHaveAttribute("data-family", "n62");
       const steps = [...c.presses, c.eval];
       const late: number[] = [];
       const t0 = Date.now() + 300;

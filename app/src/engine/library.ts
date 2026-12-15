@@ -12,7 +12,7 @@ import { CAS_ANS, isOurName, isOwnName, readTests, renameOurCalls, writeTests, w
 import { parseText } from "../i18n/enParser.ts";
 import { dropAngleFactor, PASDEG, rewriteAngles } from "./angles.ts";
 import { isFlagName } from "./flags.ts";
-import { typedName } from "./standIns.ts";
+import { typedName } from "./nameRegistry.ts";
 import { callsOf, isName, mapNames, names, noneOpen, typedFromPrinted, walk, wordsOf } from "./giacPrint.ts";
 
 import { HEADER, LIB_MAX_BYTES } from "./libraryHeader.ts";
@@ -132,7 +132,7 @@ export function parseLibrary(input: Uint8Array | string, parse: (text: string) =
   const h = HEADER.exec(lines[0]!.trim());
   if (!h) throw new LibError(1, `the first line must be \`// n62 library ${format.written}\``);
   const version = Number(h[1]);
-  if (version > format.version) throw new LibError(1, `made by a newer N62 (version ${version}; this one reads up to ${format.version})`);
+  if (version > format.version) throw new LibError(1, `made by a newer n62 (version ${version}; this one reads up to ${format.version})`);
   // The same migration steps as the stored defs (state/storage.ts), on the text below the stamp.
   const body = format.migrate(lines.slice(1).join("\n"), version);
   const rest = body.split("\n");
@@ -193,7 +193,7 @@ export function parseLibrary(input: Uint8Array | string, parse: (text: string) =
     // G341: a `pas` name (and pcasans) is ours, in the parser's words; a trailing `_` too (OUR_BOUND, ourNames.ts), except
     // the parser's letter stand-ins (`beta_`, `e_`: G311), the user's names
     if (isOurName(def.name)) throw new LibError(at, ourWhy(def.name));
-    if (isOwnName(def.name)) throw new LibError(at, `${def.name} is one of N62's own names`);
+    if (isOwnName(def.name)) throw new LibError(at, `${def.name} is one of n62's own names`);
     // R64, G341: a body that names one of ours (a `local pasdeg` would change every angle in it; a free `pasx` reads
     // Solve's root) is refused as a typed one is
     const ours = namedOurs(block);

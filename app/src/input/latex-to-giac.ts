@@ -6,6 +6,7 @@ import type { ChipTable } from "./chips.ts";
 import { LETTER_NAMES, parseLatexInfo, type UnitsInfo } from "./parse.ts";
 import type { UserName } from "../engine/defs.ts";
 import { CHIP_PREFIX, CONST_PREFIX } from "../engine/ourNames.ts";
+import type { Names } from "../engine/nameRegistry.ts";
 
 export interface LatexToGiacOptions extends SerializeOptions {
   /** Not read (R57f1: parsing never depends on the decimal mark); kept for the golden rows' options. */
@@ -18,6 +19,10 @@ export interface LatexToGiacOptions extends SerializeOptions {
   /** R258: the stored values, read from `\operatorname{name}` (userValuesOf); without it such a name is refused, as in
    *  Function and Solve. */
   userValues?: ReadonlySet<string> | undefined;
+  /** R630: the stored values that hold a list or matrix (userArraysOf): a bracket after one indexes it. */
+  userArrays?: ReadonlySet<string> | undefined;
+  /** R356: the name registry; a display it lacks comes back in `names` (ParseOptions.registry). */
+  registry?: Names | undefined;
   /** R28: units mode (docs/04 4.3). The Giac text is then G16's `UnitRequest.formula`: `72*pasu1` per unit slot,
    *  `pask1` per constant, `pasupm(value,sigma)` per ± (G18); `units` names the slots, the constants and the end slot. */
   units?: boolean;
@@ -25,7 +30,8 @@ export interface LatexToGiacOptions extends SerializeOptions {
 
 export type { UnitsInfo };
 
-/** f, g and h are always functions; other single letters once the user defines them (L6). */
+/** f, g and h are always functions; other single letters once the user defines them (L6). The set is used by Home, CAS,
+ *  Solve and the Function definitions (R600). */
 export const DEFAULT_USER_FUNCTIONS: ReadonlySet<string> = new Set(["f", "g", "h"]);
 
 /** A function name of one typed letter, as the engine has it: the letter, or its stand-in (`e_`, `i_`, R67, R260). */
@@ -44,6 +50,13 @@ export function userFunctionsOf(names: readonly Pick<UserName, "name" | "kind">[
  *  so, find/names.svelte.ts), as the definitions log has them: a name deleted since is refused, never loose letters. */
 export function userValuesOf(names: readonly Pick<UserName, "name" | "kind">[]): ReadonlySet<string> {
   return new Set(names.filter((u) => u.kind === "var").map((u) => u.name));
+}
+
+/** R630: the stored values that hold a list or matrix, which a bracket after indexes (`L(2)`): R818's shape (Giac's list type,
+ *  a matrix), or a value shown in brackets (a bare vector, which `shape` leaves out; defsCheck.ts shapeOfEntry reads a
+ *  preview so too). An old log's entry has its shape from its preview as it is read. */
+export function userArraysOf(names: readonly (Pick<UserName, "name" | "kind"> & Partial<Pick<UserName, "shape" | "preview">>)[]): ReadonlySet<string> {
+  return new Set(names.filter((u) => u.kind === "var" && (u.shape === "list" || u.shape === "matrix" || (u.preview ?? "").trimStart().startsWith("["))).map((u) => u.name));
 }
 
 /** The single letter an input defines as a function (`p(x):=...`), if any. */
@@ -74,17 +87,19 @@ function byKind(names: ChipTable): { named?: ChipTable; consts?: ChipTable } {
 export function latexToGiacInfo(
   latex: string,
   o: LatexToGiacOptions = {},
-): { giac: string; inexact: boolean; unitDropped?: true; named?: ChipTable; consts?: ChipTable; defines?: string; units?: UnitsInfo } {
+): { giac: string; inexact: boolean; unitDropped?: true; named?: ChipTable; consts?: ChipTable; defines?: string; units?: UnitsInfo; names?: Record<string, string> } {
   if (latex.trim() === "") throw parseError("parse.emptyInput");
   const user = o.userFunctions ?? DEFAULT_USER_FUNCTIONS;
-  const { json, inexact, unitDropped, named, units } = parseLatexInfo(latex, {
+  const { json, inexact, unitDropped, named, units, names } = parseLatexInfo(latex, {
     userFunctions: user,
     ...(o.userValues ? { userValues: o.userValues } : {}),
+    ...(o.userArrays ? { userArrays: o.userArrays } : {}),
+    ...(o.registry ? { registry: o.registry } : {}),
     ...(o.chips ? { chips: o.chips } : {}),
     ...(o.chipNames ? { chipNames: true } : {}),
     ...(o.units ? { units: true } : {}),
   });
   const giac = mathJsonToGiac(json, { ...o, userFunctions: user });
   const defines = definedFunction(json);
-  return { giac, inexact, ...(unitDropped ? { unitDropped } : {}), ...(named ? byKind(named) : {}), ...(defines ? { defines } : {}), ...(units ? { units } : {}) };
+  return { giac, inexact, ...(unitDropped ? { unitDropped } : {}), ...(named ? byKind(named) : {}), ...(defines ? { defines } : {}), ...(units ? { units } : {}), ...(names ? { names } : {}) };
 }

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
-  import { appEntry, placeGlyph } from "../apps/registry.ts";
+  import { appEntry, isHomePlace, placeGlyph } from "../apps/registry.ts";
   import type { AppId } from "../apps/types.ts";
   import type { AppShell } from "../apps/shell.svelte.ts";
   import { t } from "../i18n/index.ts";
@@ -19,15 +19,15 @@
     cas: boolean;
     /** A tap on a control, as the press of a key (the same path as a key press). */
     onpress: (key: Key, layer: Layer) => void;
-    /** A tap on `STD 12 ▾`: the Mode sheet, on that row. */
-    onmode: (at: string) => void;
-    /** R786: ⌄ at the bar's left end folds the keypad (Home and CAS, not wide, the fold's code in). Not given: the 28 px cell stays empty, so nothing to its right moves. */
+    /** A tap on `STD 12 ▾`: the Mode sheet, on that row; `list` (R977, the number): that row's list opened. */
+    onmode: (at: string, list?: boolean) => void;
+    /** R786: ⌄ at the bar's left end folds the keypad (Home, CAS and Plot, R928; not wide, the fold's code in). Not given: the 28 px cell stays empty, so nothing to its right moves. */
     onfold?: () => void;
     /** R783: a hardware keyboard is in use (input/hwSeen.svelte.ts): the ⇧ α badge shows with the keys up too. */
     hw?: boolean;
     /** R724: in the folded bar (keyboard/Fold.svelte): the nav lays out as Fold's row (display: contents), and only the
-     *  tabs, the slot, the modes group (R856; hidden while a row is picked) and ☰ show, each at its place in the row (`order`)
-     *  among Fold's ⌃, free stretch and row buttons. */
+     *  tabs, the slot, the modes group (R856) and ☰ show, each at its place in the row (`order`)
+     *  among Fold's ⌃ and free stretch. */
     folded?: boolean;
   } = $props();
 
@@ -36,24 +36,24 @@
   const PLACE_KEY = barKey("place", "apps"), MENU_KEY = barKey("menu-status", "menu");
   const HOME_KEY = barKey("tab-home", "home"), SLOT_KEY = barKey("tab-slot", "slot");
 
-  /** A place's name: Home, CAS or an app's. */
-  const nameOf = (p: string): string => (p === "home" || p === "cas" ? t(`view.${p}`) : t(appEntry(p as AppId).name));
+  /** A place's name: Home, CAS, Units (R1008) or an app's. */
+  const nameOf = (p: string): string => (isHomePlace(p) ? t(`view.${p}`) : t(appEntry(p as AppId).name));
   /** Where you are (docs/05 3.2): Home, CAS, or an app and its view. */
   const place = $derived(nameOf(shell.app ?? session.view));
   const angle = $derived(session.settings.angle);
-  /** R782: slot 2 holds CAS or an app (Settings.barSlot); Home is fixed. Each pill is its glyph and a short name, one width everywhere. */
+  /** R782: slot 2 holds CAS, an app or Units (R1008; Settings.barSlot); Home is fixed. Each pill is its glyph and a short name, one width everywhere. */
   const barSlot = $derived(session.settings.barSlot);
-  const slotCur = $derived(shell.app === null ? barSlot === "cas" && session.view === "cas" : shell.app === barSlot);
-  /** APP▾ shows a place's glyph, highlighted and with the ring, when that place is current and not in a pill: an app that is not in slot 2, or CAS once slot 2 holds an app. */
-  const appCur = $derived(shell.app !== null ? shell.app !== barSlot : session.view === "cas" && barSlot !== "cas");
-  const glyph = $derived(appCur ? placeGlyph(shell.app ?? "cas") : null);
+  const slotCur = $derived(shell.app === null ? session.view !== "home" && barSlot === session.view : shell.app === barSlot);
+  /** APP▾ shows a place's glyph, highlighted and with the ring, when that place is current and not in a pill: an app that is not in slot 2, or CAS (Units) once slot 2 holds another place. */
+  const appCur = $derived(shell.app !== null ? shell.app !== barSlot : session.view !== "home" && barSlot !== session.view);
+  const glyph = $derived(appCur ? placeGlyph(shell.app ?? session.view) : null);
   const PILLS = $derived([
     { id: "home", key: HOME_KEY, cur: shell.app === null && session.view === "home", place: "home", name: t("view.home"), label: t("view.home") },
-    { id: "slot", key: SLOT_KEY, cur: slotCur, place: barSlot, name: barSlot === "cas" ? t("view.cas") : t(appEntry(barSlot).short), label: t("status.slot", { place: nameOf(barSlot) }) },
+    { id: "slot", key: SLOT_KEY, cur: slotCur, place: barSlot, name: barSlot === "cas" ? t("view.cas") : barSlot === "units" ? t("view.units.short") : t(appEntry(barSlot).short), label: t("status.slot", { place: nameOf(barSlot) }) },
   ] as const);
   /** The current tile's ring: a job running, or the engine starting (R82f2: the ⟳ went). */
   const ring = $derived(busy || session.engineState === "starting");
-  /** The ⇧ α slot: one sign, underlined when locked; `a` when Alpha types lower case here, `α` when it types capitals (R101). */
+  /** The ⇧ α slot: one sign, ringed when armed and filled when locked (R729); `a` when Alpha types lower case here, `α` when it types capitals (R101). */
   const mod = $derived(
     session.alpha
       ? { id: "alpha" as const, lock: session.alphaLock, text: alphaLower(session.shift, true, cas) ? "a" : "α" }
@@ -166,11 +166,15 @@
         {/if}
       </span>
     {/if}
-    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; it opens Mode on Format, R785), a divider, and the
+    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; the word opens Mode on Format, R785, the number the digits list, R977), a divider, and the
          angle as a word, RAD or DEG, last, so it stands at the same x in every place and folded; a tap on it switches. Never filled. -->
     <span class="modes" data-testid="bar-modes">
       {#if shell.app === null}
-        <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`), digits: String(session.settings.digits) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span> <span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+        <!-- R977: two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
+        <span class="fmt">
+          <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span></button>
+          <button type="button" class="digits" use:pressFlag data-testid="chip-digits" data-item="digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+        </span>
       {/if}
       <button type="button" class="angle" use:pressFlag data-testid="chip-angle" data-item="angle" data-angle={angle} aria-label={t(`status.angle.${angle}`)} onclick={switchAngle}>{angle.toUpperCase()}</button>
     </span>
@@ -255,6 +259,64 @@
     align-items: center;
     justify-content: center;
     min-width: var(--bar-h);
+    --ra: calc(0 * var(--sp-1));
+    --rb: calc(0 * var(--sp-1));
+  }
+  /* R708: each control takes touches in a box at least 48 px wide where the line allows, and the line's height; nothing drawn
+     changes. The box is the button's ::after, reaching --ra toward the bar's start and --rb toward its end past the drawn
+     control, into the room the faces leave (an empty cell, the gap, the free stretch, a neighbour's blank margin); a later
+     control wins an overlap (--rz lifts an earlier one over the track's padding). No box covers another control's face (the tabs', ☰'s edges 2 px in stay theirs: statusfit.spec.ts).
+     Hand = Left swaps the sides. Not in the folded bar (Fold's own row). */
+  .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: calc(-1 * var(--ra));
+    right: calc(-1 * var(--rb));
+    z-index: var(--rz, auto);
+  }
+  .bar :is(.place, .menubtn) {
+    position: relative;
+  }
+  /* wide: the place over the empty or ⌄'s blank cell and a blank margin of ⌄; Slot to the views; the angle over the number's
+     blank margin (an app has none: the free stretch); ☰ over the angle's blank end */
+  .bar:not(.folded) .place {
+    --ra: calc(var(--sp-2) + var(--stroke-thin));
+    --rb: calc(var(--sp-1) + var(--stroke-thin));
+    --rz: 1; /* over the track's own 2 px (it comes later in the row) */
+  }
+  .bar:not(.folded) .ptab:first-child {
+    --rb: var(--sp-05);
+  }
+  .bar:not(.folded) .ptab:last-child {
+    --rb: calc(var(--sp-1) - var(--sp-05));
+  }
+  /* R977: the format's word over the free stretch before it (12 px: the unit view's segment stands 15 px away at 360), not over
+     the ⇧ α sign when it shows, nor with Hand = Left (☰ is its neighbour there) */
+  .bar:not(.folded) .mode {
+    --ra: var(--sp-3);
+  }
+  .bar.bar:not(.folded):has(.mod) .mode,
+  :global(:root[data-hand="left"]) .bar:not(.folded) .mode {
+    --ra: 0;
+  }
+  /* (R977: 4 px of the number's 8 px end margin, so the number keeps the bar's 28 px of its own) */
+  .bar:not(.folded) .angle {
+    --ra: var(--sp-1);
+  }
+  .bar:not(.folded).inapp .angle {
+    --ra: var(--sp-4);
+  }
+  .bar:not(.folded) .menubtn {
+    --ra: calc(var(--sp-3) - var(--stroke-thin));
+  }
+  /* the ⇧ α sign (a hardware keyboard in use) stands in the 16 px between the views and the word: no box reaches it */
+  .bar.bar:not(.folded).inapp:has(.mod) .angle {
+    --ra: 0;
+  }
+  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+    left: calc(-1 * var(--rb));
+    right: calc(-1 * var(--ra));
   }
   /* the icons come from ICONS through {@html}, outside the component's scope */
   .bar :global(svg) {
@@ -444,11 +506,15 @@
     justify-content: center;
   }
   /* R726: the sign is a button while one is on: the bar's 28 × 28 target over the 16 px slot (the slot keeps its width, so
-     nothing moves; the group after it is drawn over the overlap); a lock's underline sits on the bar's lower edge */
+     nothing moves; the group after it is drawn over the overlap). R729: armed, a ring in its colour; locked, a fill, as on the keys */
   .mod {
-    color: var(--shift);
+    --c: var(--shift);
+    --on-c: var(--on-shift);
+    color: var(--c);
     font-weight: 700;
     line-height: var(--lh-small);
+    border-radius: var(--radius-s);
+    box-shadow: inset 0 0 0 var(--stroke-mid) currentColor;
   }
   .slot button.mod {
     width: var(--bar-h);
@@ -456,10 +522,13 @@
     min-width: 0;
   }
   .mod[data-testid="mod-alpha"] {
-    color: var(--alpha);
+    --c: var(--alpha);
+    --on-c: var(--on-alpha);
   }
-  .mod[data-lock="true"] {
-    box-shadow: inset 0 calc(-1 * var(--stroke)) 0 currentColor;
+  .bar .mod[data-lock="true"] {
+    background: var(--c);
+    color: var(--on-c);
+    box-shadow: none;
   }
   /* R856: the modes, one outlined group (owner, 2026-11-22: no on/off look, never filled): `STD 12 ▾`, a divider, the word RAD or
      DEG at a fixed width, last; in an app the word alone. It takes the room left over (the slot before it, when drawn, does). */
@@ -493,12 +562,20 @@
   .modes button > :global(*) {
     position: relative;
   }
-  .mode {
-    gap: var(--sp-1);
-    padding: 0 var(--sp-2);
+  /* R977: the format chip's two targets side by side, the word and the number with ▾; the inner gap split between them */
+  .fmt {
+    flex: none;
+    display: flex;
   }
-  /* the divider between the halves, inside the outline's height */
-  .mode::after {
+  .mode {
+    padding: 0 var(--sp-05) 0 var(--sp-2);
+  }
+  .digits {
+    gap: var(--sp-1);
+    padding: 0 var(--sp-2) 0 var(--sp-05);
+  }
+  /* the divider between the chip and the angle word, inside the outline's height */
+  .digits::after {
     content: "";
     position: absolute;
     right: 0;
@@ -507,7 +584,7 @@
     width: var(--stroke-thin);
     background: var(--line);
   }
-  .mode .cv {
+  .digits .cv {
     color: var(--muted);
     font-size: var(--fs-cell);
   }
@@ -518,6 +595,29 @@
     width: var(--menu-w);
     font-size: var(--fs-key-fn);
     color: var(--text);
+  }
+  /* R781: Hand = Left (Appearance; theme/lookApply.ts and index.html set data-hand on the root) mirrors the bar's order, open and
+     folded (Fold.svelte turns its row): ⌄ at the right end, ☰ at the left; each control, the track and the modes group read as
+     before. Every margin above changes side, so each control stands at the mirror of its Right x. */
+  :global(:root[data-hand="left"]) .bar {
+    flex-direction: row-reverse;
+  }
+  :global(:root[data-hand="left"]) .slot,
+  :global(:root[data-hand="left"]) .modes {
+    margin-left: 0;
+    margin-right: auto;
+  }
+  :global(:root[data-hand="left"]) .slot + .modes,
+  :global(:root[data-hand="left"]) .folded .slot {
+    margin-right: 0;
+  }
+  :global(:root[data-hand="left"]) .folded .place {
+    margin-left: 0;
+    margin-right: calc(var(--bar-h) - var(--unfold-w, var(--bar-h)) + 2 * var(--bar-gap));
+  }
+  :global(:root[data-hand="left"]) .folded .modes {
+    margin-right: 0;
+    margin-left: var(--bar-gap);
   }
   /* narrow (a phone under 400 px wide): one gap of 1 px, the track's inset and gap 1 px, the word 33 px and ☰ 32 px, the same in
      every place, so an app's views and the 16 px ⇧ α slot fit at 360 (R856: 359 px in Function with a hardware keyboard) */
@@ -532,6 +632,15 @@
     }
     .menubtn {
       width: var(--view-w);
+    }
+    .bar:not(.folded) .place {
+      --rb: calc(var(--sp-05) + var(--stroke-thin));
+    }
+    .bar:not(.folded).inapp .angle {
+      --ra: var(--sp-3);
+    }
+    .bar:not(.folded) .menubtn {
+      --ra: var(--sp-1);
     }
   }
 </style>

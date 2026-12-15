@@ -109,10 +109,10 @@ describe("licences of what ships (THIRD_PARTY.md, LICENSES/)", () => {
 });
 
 describe("copyright and changes", () => {
-  it("the owner of the work is N62 contributors, in README and package.json", () => {
-    expect(read("README.md")).toContain("Copyright © 2026 N62 contributors");
+  it("the owner of the work is n62 contributors, in README and package.json", () => {
+    expect(read("README.md")).toContain("Copyright © 2026 n62 contributors");
     const pkg = JSON.parse(read("app/package.json")) as { author?: string };
-    expect(pkg.author).toBe("N62 contributors");
+    expect(pkg.author).toBe("n62 contributors");
   });
 
   it("each Giac patch says who changed Giac and when (GPL-3.0 section 5a)", () => {
@@ -143,7 +143,7 @@ describe("PRIVACY.md", () => {
   });
 });
 
-describe("A78: N62 on the web and in every link", () => {
+describe("A78: n62 on the web and in every link", () => {
   const files = ["README.md", "CONTRIBUTING.md", "PRIVACY.md", "THIRD_PARTY.md", ".github/workflows/pages.yml", "engine/giac/build-wasm.sh", "engine/giac/README.md", "tools/probes/unit-freq/fetch.mjs", "app/src/views/aboutItems.ts", "fdroid/README.md"];
   it("the old address and repository are in none of the files that carry links", () => {
     for (const f of files) expect(read(f), f).not.toMatch(new RegExp("pascaline" + "-calc|buer" + "lino", "i"));
@@ -155,16 +155,12 @@ describe("A78: N62 on the web and in every link", () => {
       "docs/release-0.1.0.md": ["`pascaline" + "-calc.org` already points to Pages", "green, pascaline" + "-calc.org serves the app"],
       "docs/02-architecture-plan.md": ["https://github.com/buer" + "lino/pascaline (GPL-3.0)"],
       "docs/decisions.md": ["no redirect from pascaline" + "-calc.org"],
-      "docs/shifts/packages/A77.md": ["io/github/buer" + "lino/pascaline/"],
     };
-    // A78's own package text names the old addresses by definition: any line of it
-    const wholeFile = ["docs/shifts/packages/A78.md"];
-    expect([...Object.keys(history), ...wholeFile].every((f) => f.startsWith("docs/"))).toBe(true);
+    expect(Object.keys(history).every((f) => f.startsWith("docs/"))).toBe(true);
     const stray = r.stdout.split("\n").filter(Boolean).filter((l) => {
       const m = /^([^:]+):\d+:(.*)$/.exec(l);
       if (!m) return true;
       const [, file = "", text = ""] = m;
-      if (wholeFile.includes(file)) return false;
       return !(history[file] ?? []).some((sub) => text.includes(sub));
     });
     // this file names neither string whole, so it never matches; a hit elsewhere is a link or an instruction that still has the old address
@@ -176,12 +172,12 @@ describe("A78: N62 on the web and in every link", () => {
     expect(read("engine/giac/build-wasm.sh")).toContain("https://github.com/n62-dev/n62/releases/download/deps-giac-");
     expect(read("engine/giac/README.md")).toContain("--repo n62-dev/n62");
   });
-  it("the fastlane title is N62 and the texts do not name Pascaline", () => {
+  it("the fastlane title is n62 and the texts do not name Pascaline", () => {
     const dir = "fastlane/metadata/android/en-US/";
-    expect(read(dir + "title.txt").trim()).toBe("N62");
+    expect(read(dir + "title.txt").trim()).toBe("n62");
     for (const f of ["short_description.txt", "full_description.txt"]) expect(read(dir + f), f).not.toMatch(/pascaline/i);
   });
-  it("README, CONTRIBUTING, PRIVACY and package.json name N62, never Pascaline", () => {
+  it("README, CONTRIBUTING, PRIVACY and package.json name n62, never Pascaline", () => {
     for (const f of ["README.md", "CONTRIBUTING.md", "PRIVACY.md", "app/package.json"]) expect(read(f), f).not.toMatch(/pascaline/i);
   });
 });

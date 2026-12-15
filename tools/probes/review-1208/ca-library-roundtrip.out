@@ -1,0 +1,18 @@
+-- worker (no setNames): exported
+// n62 library 3
+
+// DeltaT_ = 2
+DeltaT_:=(2)
+
+// rate = 3
+rate:=(3)
+-- worker (no setNames): refused: line 4: DeltaT_ is one of N62's own names
+-- main thread's table (setNames done): exported
+// n62 library 3
+
+// ΔT = 2
+DeltaT_:=(2)
+
+// rate = 3
+rate:=(3)
+-- main thread's table (setNames done): read back: DeltaT_, rate

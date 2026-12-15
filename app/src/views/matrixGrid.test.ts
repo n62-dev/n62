@@ -14,6 +14,7 @@ import { keyboard } from "../keyboard/keyboard.ts";
 import { findText } from "../i18n/enFind.ts";
 import { createMatrix, MatrixGrid, type CellLine } from "./matrixGrid.svelte.ts";
 import { Sheet } from "./sheet.svelte.ts";
+import { NameTable, setNames } from "../engine/nameRegistry.ts";
 
 const SETTINGS: AppHost["settings"] = { digits: 12, angle: "rad", format: "std" };
 const none = (): Promise<HomeOutcome> => Promise.resolve({ ok: false, display: "", approximate: false, facts: { exact: false, reliableDigits: null }, full: "" });
@@ -277,6 +278,30 @@ describe("the matrix grid's cell edit (R189)", () => {
   });
 
   // R190: ☰ opens the grid's menu; a pick writes the matrix back as a cell does (the same store check, the same path).
+  it("R1003: a cell \\operatorname{\\Delta T} is checked with ΔT's value (its engine name), not the ASCII DeltaT's", async () => {
+    setNames(new NameTable([{ display: "DeltaT", engine: "DeltaT" }, { display: "ΔT", engine: "DeltaT_" }]));
+    try {
+      const { g, line, entry, session, sent } = await at21();
+      (session as unknown as { userNames: unknown }).userNames = [{ name: "DeltaT", kind: "var" }, { name: "DeltaT_", kind: "var" }];
+      g.key(line, key("d9"), undefined);
+      entry.value = "\\operatorname{\\Delta T}";
+      g.key(line, key("enter"), undefined);
+      await g.loading();
+      expect(g.refusal).toBeNull();
+      expect(checks).toEqual(["M:=[[1,2],[DeltaT_,approx(0.1)]]"]);
+      expect(sent).toEqual(["M:=\\begin{pmatrix}1&2\\\\\\operatorname{\\Delta T}&\\operatorname{approx}\\left(0.1\\right)\\end{pmatrix} | "]);
+      // a cell with a display the registry lacks (a fresh Δx) is refused before any check: the grid allocates no name
+      g.key(line, key("d9"), undefined);
+      entry.value = "\\operatorname{\\Delta x}";
+      g.key(line, key("enter"), undefined);
+      await g.loading();
+      expect(g.refusal).toBe("Δx is not a stored name");
+      expect(checks).toHaveLength(1);
+    } finally {
+      setNames(new NameTable());
+    }
+  });
+
   describe("the grid's menu (R190)", () => {
     const WAS = ["1", "2", "3", "evalf(1/10,15)"];
     const A = "\\operatorname{approx}\\left(0.1\\right)";

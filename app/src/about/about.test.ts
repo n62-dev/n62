@@ -7,6 +7,7 @@ import about from "virtual:about";
 import { aboutPlugin } from "../../vite-plugin-about.ts";
 import { AUTHOR_SOURCE_DATE, aboutTrust, goldenFacts, patchFacts, trapTable, trustFacts, type TrustFacts } from "../../../tools/trust/facts.mts";
 import { trustText } from "../views/trustText.ts";
+import { enTrust } from "../i18n/enTrust.ts";
 import { en } from "../i18n/en.ts";
 import { enAbout } from "../i18n/enAbout.ts";
 import { enEngine } from "../i18n/enEngine.ts";
@@ -93,10 +94,12 @@ describe("About trust facts (A94)", () => {
     expect(about.trust.patches.total).toBeGreaterThan(5);
   });
 
-  it("counts the patches as Parisse's 22 Nov tarball has them (G787): 49 integrated, 0043 and 0045 applied, 0052–0066 not sent", () => {
-    expect(about.trust.patches).toEqual({ total: 66, sent: 51, reported: 49, applied: 2, waiting: 0, notSent: 15, authorDate: "22 Nov" });
-    expect(p.rows.filter((r) => r.status === "applied, with differences").map((r) => r.patch.slice(0, 4))).toEqual(["0043", "0045"]);
-    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0052", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0062", "0063", "0064", "0065", "0066"]);
+  it("counts the patches as Parisse's 11 Dec 2026 tarball and email 9 have them (G866, G864): 56 integrated, 0050 and 0057 applied, 0059–0093 sent, 0094–0101 not", () => {
+    expect(about.trust.patches).toEqual({ total: 101, sent: 93, reported: 56, applied: 2, waiting: 35, notSent: 8, authorDate: "11 Dec 2026" });
+    expect(p.rows.filter((r) => r.status === "applied, with differences").map((r) => r.patch.slice(0, 4))).toEqual(["0050", "0057"]);
+    const sent = p.rows.filter((r) => r.status === "sent 2026-12-12").map((r) => r.patch.slice(0, 4));
+    expect(sent).toEqual(Array.from({ length: 35 }, (_, i) => String(59 + i).padStart(4, "0")));
+    expect(p.rows.filter((r) => r.status === "not sent").map((r) => r.patch.slice(0, 4))).toEqual(["0094", "0095", "0096", "0097", "0098", "0099", "0100", "0101"]);
   });
 
   it("carries the five traps with the input, expect and mark of their golden rows", () => {
@@ -108,8 +111,9 @@ describe("About trust facts (A94)", () => {
       expect(t.mark, t.id).toBe(row?.mark);
       expect(t.input, t.id).toBe(row?.input);
       expect(t.input.length, t.id).toBeGreaterThan(0);
-      expect(t.truth.length, t.id).toBeGreaterThan(0);
-      expect(t.double.length, t.id).toBeGreaterThan(0);
+      expect(t.truth.length > 0 || enTrust[`trap.${t.id}.truth` as keyof typeof enTrust] !== undefined, t.id).toBe(true);
+      expect(enTrust[`trap.${t.id}.label` as keyof typeof enTrust].length, t.id).toBeGreaterThan(0);
+      expect(enTrust[`trap.${t.id}.double` as keyof typeof enTrust].length, t.id).toBeGreaterThan(0);
     }
     expect(about.trust.traps[0]?.truth).toBe("-54767/66192");
   });
@@ -136,16 +140,12 @@ describe("About trust facts (A94)", () => {
   });
 });
 
-/** The N62 cell of each row of README's trap table, and the N62 line of each trap on the page, in trap order. */
-function n62Cells(f: TrustFacts): { table: string[]; page: string[] } {
-  const table = trapTable(f).split("\n").slice(2).map((l) => (l.split(/ \| /)[1] ?? "").trim());
-  const page = trustText(aboutTrust(f)).split("\n").filter((l) => l.startsWith("N62: ")).map((l) => l.slice(5));
-  return { table, page };
+/** The n62 cell of each row of tests/golden/README.md's trap table, in trap order. */
+function n62Cells(f: TrustFacts): string[] {
+  return trapTable(f).split("\n").slice(2).map((l) => (l.split(/ \| /)[1] ?? "").trim());
 }
-/** The README's markdown quotes and the page's curly quotes are one style argument: compare without them. */
-const plainQuotes = (s: string): string => s.replace(/[“”"]/g, "'");
 
-describe("About trust page and README (R174f1): one rule for what N62 shows", () => {
+describe("tests/golden/README.md's trap table (R174f1)", () => {
   const facts = trustFacts();
   /** The facts with every trap's golden mark set by `mark(id)`. */
   const withMarks = (mark: (id: string) => string): TrustFacts => ({
@@ -153,20 +153,29 @@ describe("About trust page and README (R174f1): one rule for what N62 shows", ()
     golden: { ...facts.golden, traps: Object.fromEntries(Object.entries(facts.golden.traps).map(([id, r]) => [id, { ...r, mark: mark(id) }])) },
   });
 
-  it("gives the README's N62 cell and the page's N62 line the same mark and value for the five traps", () => {
-    const { table, page } = n62Cells(facts);
+  it("follows the golden mark: a mark shows mark and value, no mark is a refusal, whatever the trap", () => {
+    const table = n62Cells(withMarks((id) => (id === "g39-int-1/x-pv" ? "≈" : "")));
     expect(table).toHaveLength(5);
-    expect(page.map(plainQuotes)).toEqual(table.map(plainQuotes));
-  });
-
-  it("follows the golden mark in both: a mark shows mark and value, no mark is a refusal, whatever the trap", () => {
-    for (const mark of [(id: string) => (id === "g39-int-1/x-pv" ? "≈" : ""), (id: string) => (id === "trust-cos-12" ? "=" : id === "trust-rump-12" ? "" : "≈")]) {
-      const { table, page } = n62Cells(withMarks(mark));
-      expect(page.map(plainQuotes)).toEqual(table.map(plainQuotes));
-    }
-    const { table } = n62Cells(withMarks((id) => (id === "g39-int-1/x-pv" ? "≈" : "")));
     expect(table[4]).toMatch(/^≈ /);
     expect(table[0]).toMatch(/^refused: /);
+  });
+});
+
+describe("About Testing page (R1018)", () => {
+  const trust = aboutTrust(trustFacts());
+  // counts no golden file has, so the page can only get them from the data it is given
+  const data = { ...trust, golden: { ...trust.golden, answers: 1234567, computed: 7654, open: 9 } };
+  const words =
+    "Each change to the engine, the parser or the units re-runs 1,234,567 recorded answers; 7,654 of their expected values are computed " +
+    "independently of Giac, and 9 cases are still open. Fixes we find in Giac go to its author. The details are in the source code, in tests/golden/README.md.";
+
+  it("is one paragraph with the data's counts and the source link: no trap, no table line", () => {
+    expect(trustText(data)).toBe(words);
+  });
+
+  it("takes its words from the table it is given (R372)", () => {
+    const stub = Object.fromEntries(Object.entries(enTrust).map(([k, v]) => [k, `§${v}`]));
+    expect(trustText(data, stub)).toBe(`§${words}`);
   });
 });
 

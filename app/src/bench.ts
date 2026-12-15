@@ -7,16 +7,12 @@
 import raw from "../../tests/golden/bench.yaml";
 import type { Session, HistoryItem } from "./state/session.svelte.ts";
 import { mark } from "./marks.ts";
+import { pct, r1, sleep } from "./benchMath.ts";
 import { asGiac } from "./engine/library.ts";
+import { kvSet, open as openStore } from "./state/storage.ts";
 
 interface Case { id: string; input: string; expect?: string }
-const r1 = (x: number): number => Math.round(x * 10) / 10;
-const pct = (xs: number[], p: number): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)] ?? 0;
-};
 const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** Enter -> result drawn, in ms; the item is the history entry it created. */
 async function enter(session: Session, giac: string): Promise<{ ms: number; item: HistoryItem }> {
@@ -61,6 +57,30 @@ export async function runLibraryBench(session: Session): Promise<void> {
   for (const p of libraryBenchPrograms()) await enter(session, asGiac(p));
   await sleep(2000);
   mark("library-seeded");
+}
+
+/**
+ * ?bench=kv (A203): what the store's open costs. 50 kvSet of a 2 kB value in a row, then 50 of open() alone, one at a
+ * time; median and p95 of each. One untimed kvSet first makes the database.
+ */
+export async function runKvBench(session: Session): Promise<void> {
+  while (session.engineState === "starting") await sleep(20);
+  await sleep(3000); // the idle loads of the start are in
+  const value = "x".repeat(2048);
+  await kvSet("bench.kv", value);
+  const time = async (run: () => Promise<unknown>): Promise<{ p50: number; p95: number; max: number }> => {
+    const ms: number[] = [];
+    for (let i = 0; i < 50; i++) {
+      const t0 = performance.now();
+      await run();
+      ms.push(performance.now() - t0);
+    }
+    return { p50: r1(pct(ms, 50)), p95: r1(pct(ms, 95)), max: r1(Math.max(...ms)) };
+  };
+  const set = await time(() => kvSet("bench.kv", value));
+  const opened = await time(openStore);
+  console.log(`N62_BENCH summary ${JSON.stringify({ bench: "kv", kvSet: set, open: opened })}`);
+  mark("bench-done");
 }
 
 export async function runBench(session: Session): Promise<void> {

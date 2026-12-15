@@ -5,7 +5,7 @@
 // scheme and our brightness are set opposite each other (and the same), in every family: after `(`, `0` the box is
 // --pick, the caret --alpha, the selection --sel with --on-sel glyphs (R274); the unit view's field gets the same mapping.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap } from "./helpers.ts";
+import { inUnits, open, tap } from "./helpers.ts";
 
 const FAMILIES = ["n62", "bw", "solarized"] as const;
 
@@ -98,7 +98,7 @@ test("the unit view's field (dark look, light system) takes the same mapping", a
   await open(page);
   await setLook(page, "n62", "dark");
   await tap(page, ["d1", "shift", "tmpl"]);
-  await page.getByTestId("unit-field").waitFor();
+  await inUnits(page);
   const c = await colours(page, "unit-field");
   expect([c.boxVar, c.selVar, c.caret, c.selColor, c.bracketVar]).toEqual([c.pick, c.selTok, c.alpha, c.onSel, c.text]);
 });

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Which history row Up and Down pick (P4). A "note" row is a line the app says itself (G19's safe start): it is never
-// drawn as picked, so it is never picked.
+// drawn as picked, so it is never picked; nor is an app's row (R368: a muted note, one tap inserts its answer).
 import type { HistoryItem } from "./session.svelte.ts";
 
-type Row = Pick<HistoryItem, "status">;
+type Row = Pick<HistoryItem, "status" | "app">;
 
-const pickable = (items: readonly Row[], i: number): boolean => items[i] !== undefined && items[i]!.status !== "note";
+const pickable = (items: readonly Row[], i: number): boolean => items[i] !== undefined && items[i]!.status !== "note" && !items[i]!.app;
 
 /** The nearest row at or before `from` that can be picked, or null when there is none. */
 export function pickAtOrBefore(items: readonly Row[], from: number): number | null {
@@ -33,13 +33,13 @@ export const rowTap = (selected: number | null, lit: PickPart, index: number, ta
   index !== selected ? "pick" : tapped === "row" ? (lit === "row" ? "drop" : "pick") : lit === "row" || lit === tapped ? "act" : "pick";
 
 /** R63: the input as a row draws and copies it: a unit row's request with the units in it, else `input` (the line as drawn,
- *  R100). The recall puts back the line itself (Home has no units). */
+ *  R100; an app's row its request in the decimal mark, Session.input, R368f1). The recall puts back the line itself (Home has no units). */
 export function drawnInput(item: HistoryItem, input: (i: HistoryItem) => string): string {
   const u = item.units?.input;
   return input(typeof u === "string" ? { ...item, latex: u } : item);
 }
 
 /** The row an action means (Copy's rule, R775): the given (picked) one when it is finished, none when it is not; with no
- *  row given, the newest finished one. Copy, Fmt and a b/c share it. */
+ *  row given, the newest finished one that is no app's row (R368: never Ans). Copy, Fmt, a b/c and Ans share it. */
 export const targetRow = <T extends Row>(items: readonly T[], row?: T): T | undefined =>
-  (row ? [row] : [...items].reverse()).find((i) => i.status === "done");
+  (row ? [row] : [...items].reverse()).find((i) => i.status === "done" && !i.app);

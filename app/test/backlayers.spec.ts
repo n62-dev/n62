@@ -3,12 +3,12 @@
 // a picked history row, the unit view, an armed or locked Shift or Alpha, each as Esc would, in the order they opened
 // (app/src/input/backLayer.ts). With nothing open back leaves. The fake engine, 412 × 839.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, sheet, tap, touch } from "./helpers.ts";
+import { entryValue, flick, inUnits, open, sheet, tap, touch } from "./helpers.ts";
 
 test.use({ viewport: { width: 412, height: 839 } });
 
 const picked = (p: Page) => p.locator('[data-selected="true"]');
-const bar = (p: Page) => p.getByTestId("row-actions");
+const bar = (p: Page) => p.getByTestId("row-actions"); // R940: always absent
 const layer = (p: Page) => p.evaluate(() => (history.state as { n62Layer?: number } | null)?.n62Layer);
 const inLine = (p: Page): Promise<boolean> => p.evaluate(() => document.activeElement?.tagName === "MATH-FIELD");
 const gone = (p: Page) => expect.poll(() => p.url()).toBe("about:blank"); // back left the app
@@ -38,7 +38,7 @@ test("(a) a picked row: back drops the pick, the line is empty and focused; a se
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await tap(page, ["up"]);
   await expect(picked(page)).toHaveCount(1);
-  await expect(bar(page)).toBeVisible();
+  await expect(picked(page)).toHaveCount(1); // (R940: the lit row is the pick's sign; no bar)
   await page.goBack();
   await expect(picked(page)).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
@@ -53,7 +53,7 @@ test("(a) a picked row: back drops the pick, the line is empty and focused; a se
 test("(b) the unit view: back closes it as Esc does, and the line is as it was", async ({ page }) => {
   await tap(page, ["d7"]);
   await tap(page, ["shift", "tmpl"]);
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element);
+  await inUnits(page);
   await tap(page, ["d5"]);
   await page.goBack();
   await page.waitForFunction(() => window.n62.unitView === undefined);
@@ -94,13 +94,15 @@ test("(d) Alpha lock: back unlocks", async ({ page }) => {
   stays(page);
 });
 
-test("(e) stacked: the keypad folded, then Shift armed: Shift, then the fold, then leave; Copy › ends the pick, so no pick lies under it", async ({ page }) => {
+test("(e) stacked: the keypad folded, then Shift armed: Shift, then the fold, then leave; Copy as › (☰ 5) ends the pick, so no pick lies under it", async ({ page }) => {
   await tap(page, ["d2", "add", "d3", "enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await tap(page, ["up"]);
-  await bar(page).getByRole("button", { name: /Copy ›/ }).tap();
+  await tap(page, ["@menu", "d5"]);
   await expect(sheet(page)).toBeVisible();
-  await expect(picked(page)).toHaveCount(0); // (the bar's button ends the pick before the sheet opens)
+  await expect(picked(page)).toHaveCount(0); // (the pick ends when the Menu's row opens its sheet)
+  await page.goBack(); // (Copy as › is a level of ☰'s sheet: back first returns to ☰'s list, then closes it)
+  await expect(page.getByTestId("sheet-title")).toHaveText("History");
   await page.goBack();
   await expect(sheet(page)).toBeHidden();
   stays(page);
@@ -143,7 +145,7 @@ test("control: back with nothing open leaves; a typed line does not stop it", as
 // starts (R776): one back ends both, as Esc would; the line is what it was, Alpha is off, the app stays, and no entry is
 // left for a second back to use up.
 const label = (p: Page) => p.getByTestId("entry-label");
-const menuRow = (p: Page, id: string) => sheet(p).locator(`[role="menuitem"][data-id="${id}"]`);
+const menuRow = (p: Page, id: string) => sheet(p).locator(`[role^="menuitem"][data-id="${id}"]`);
 async function backEnds(p: Page, name: string, after?: () => Promise<void>): Promise<void> {
   await expect(label(p)).toHaveText(name);
   await expect.poll(async () => (await mods(p)).al).toBe(true);
@@ -162,23 +164,23 @@ async function backEnds(p: Page, name: string, after?: () => Promise<void>): Pro
 
 test("(g) Mode › Presets › Save: back ends the name prompt and its Alpha lock at once; a second back leaves", async ({ page }) => {
   await tap(page, ["d7", "add", "d1"]);
-  await tap(page, ["@mode", "d5", "d1"]);
+  await tap(page, ["@mode", "d1", "d1"]);
   await backEnds(page, "Preset name");
 });
 
 test("(h) a preset's Rename: back ends the prompt as Esc would; the name is kept", async ({ page }) => {
-  await tap(page, ["@mode", "d5", "d1"]); // Save, as Lab
+  await tap(page, ["@mode", "d1", "d1"]); // Save, as Lab
   await expect(label(page)).toHaveText("Preset name");
   await page.keyboard.type("Lab");
   await page.keyboard.press("Enter");
   await expect(label(page)).toHaveCount(0);
   await tap(page, ["d7", "add", "d1"]);
-  await tap(page, ["@mode", "d5", "d3", "d1", "d7", "d1"]); // Edit › Lab › Rename or delete › Rename
+  await tap(page, ["@mode", "d1", "d3", "d1", "d7", "d1"]); // Edit › Lab › Rename or delete › Rename
   await backEnds(page, "Preset name", async () => {
-    await tap(page, ["@mode", "d5", "d3"]); // Edit: the preset is still Lab (not Labz, not gone)
+    await tap(page, ["@mode", "d1", "d3"]); // Edit: the preset is still Lab (not Labz, not gone)
     await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Presets › Edit");
     await expect(sheet(page).getByRole("menuitem").locator(".label")).toHaveText(["Lab"]);
-    await tap(page, ["esc", "esc", "esc"]);
+    await tap(page, ["esc", "esc", "esc", "esc"]); // Edit, Presets, Mode, Settings (R927)
     await expect(sheet(page)).toHaveCount(0);
     await expect.poll(() => layer(page)).toBeUndefined();
   });
@@ -192,7 +194,7 @@ test("(i) Settings › Sync › Device name: back ends the prompt", async ({ pag
   });
   await open(page);
   await tap(page, ["d7", "add", "d1"]);
-  await tap(page, ["@mode", "d6", "d5"]);
+  await tap(page, ["help", "d6"]);
   await menuRow(page, "sync").tap();
   await menuRow(page, "device").tap();
   await backEnds(page, "Device name");
@@ -200,7 +202,7 @@ test("(i) Settings › Sync › Device name: back ends the prompt", async ({ pag
 
 test("(j) a field of the unit form (no Alpha lock): back ends it, the line is as it was", async ({ page }) => {
   await tap(page, ["d7", "add", "d1"]);
-  await tap(page, ["@mode", "d6", "d4"]);
+  await tap(page, ["help", "d5"]);
   await menuRow(page, "units").tap();
   await menuRow(page, "new").tap();
   await menuRow(page, "name").tap();
@@ -216,7 +218,7 @@ test("(j) a field of the unit form (no Alpha lock): back ends it, the line is as
 
 test("control (R919): Esc in a name prompt ends it and Alpha; back then leaves", async ({ page }) => {
   await tap(page, ["d7", "add", "d1"]);
-  await tap(page, ["@mode", "d5", "d1"]);
+  await tap(page, ["@mode", "d1", "d1"]);
   await expect(label(page)).toHaveText("Preset name");
   await tap(page, ["d2", "esc"]);
   await expect(label(page)).toHaveCount(0);

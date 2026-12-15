@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { idle } from "./idle.ts";
+import { holdForEngine, idle, idleAfterEngine } from "./idle.ts";
 import { mark } from "./marks.ts";
 mark("js-start");
 import "mathlive/static.css";
@@ -11,10 +11,11 @@ import type { Calc } from "./calc/port.ts";
 import { loadBackLayer } from "./input/backLayerFront.ts";
 import { loadSheetView } from "./views/sheetView.svelte.ts";
 import { EntryController } from "./entry/controller.ts";
-import { lineKeeper, lineRecord, type KeptLine } from "./entry/keep.ts";
+import { lineKeeper, lineRecord } from "./entry/keep.ts";
 import type { ChipTable } from "./input/chips.ts";
 import { renderStats } from "./render/mathlive.svelte.ts";
 import { loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelte.ts";
+import { putBoxes, takeBoxes, type Boxes } from "./units/kept.ts";
 import { AppShell } from "./apps/shell.svelte.ts";
 import { idbKv } from "./state/storage.ts";
 import { UserKeys } from "./keyboard/userKeys.svelte.ts";
@@ -35,11 +36,13 @@ claimWriter((writer) => setTimeout(() => void import("./state/handOver.ts").then
 const entry = new EntryController();
 // The engine worker starts at launch (D2): it compiles the wasm on another thread while the page paints.
 const calc = createCalc();
+holdForEngine(calc.ready()); // R990: the start's preloads wait for it (idle.ts idleAfterEngine)
 const session = new Session(calc);
 if (import.meta.env.VITE_MEASURE === "1") {
   void calc.ready().then(() => mark("engine-ready"));
   if (new URLSearchParams(location.search).get("bench") === "defs") void import("./bench.ts").then((m) => m.runDefsBench(session));
   else if (new URLSearchParams(location.search).get("bench") === "library") void import("./bench.ts").then((m) => m.runLibraryBench(session));
+  else if (new URLSearchParams(location.search).get("bench") === "kv") void import("./bench.ts").then((m) => m.runKvBench(session));
   else if (new URLSearchParams(location.search).get("bench") === "keypad") void import("./keypadBench.ts").then((m) => m.runKeypadBench());
   else if (new URLSearchParams(location.search).get("bench") === "find") void import("./findBench.ts").then((m) => m.runFindBench(shell, entry));
   else if (new URLSearchParams(location.search).get("bench") === "golden") void import("./goldenBench.ts").then((m) => m.runGoldenBench());
@@ -49,26 +52,47 @@ session.saveDelayMs = 400;
 // Settings › Appearance (R50e): the stored look goes on the page once the settings are read, and on every change; the
 // inline script of index.html has already shown it (lazy chunk, off the start).
 session.onLook = (look) => void import("./theme/lookApply.ts").then((m) => m.applyLook(look)).catch(() => {});
+// R898: Home and CAS share the line, not its undo. R1008: Units' line is its own: a switch into or out of Units sets the line it
+// leaves aside (its unit boxes too, R1009) and puts the other back
+let otherLine: { latex: string; chips: ChipTable; boxes?: Boxes | undefined } = { latex: "", chips: {} };
+let homeView: "home" | "cas" = "home"; // the view Home/CAS's line was typed in, while it is set aside in Units (R34's record)
+let switched = false; // a switch before the kept lines are read: the line set aside is the user's, not the stored one
+session.onView = (from, to) => {
+  if ((from === "units") === (to === "units")) return entry.freshUndo();
+  switched = true;
+  if (from !== "units") homeView = from;
+  const was = { latex: entry.value, chips: entry.chips, boxes: takeBoxes() };
+  entry.set(otherLine.latex, otherLine.chips);
+  putBoxes(otherLine.boxes);
+  otherLine = was;
+  entry.freshUndo(); // after the swap: the line of the place entered is Undo's only entry (R1008f1)
+};
 const shell = new AppShell(calc, idbKv, entry, () => session.settings, () => session.userNames);
-shell.onEvent = (n) => void session.taps.load().then((c) => c?.event(n)); // R361: an event that is no press, in the counter's chunk
+shell.session = session; // R361 an app's event, R367f1 Ans on its Num line, R368 its row in Home's history (apps/shellOpen.ts host)
 entry.shell = shell; // R747: an app's line holds no chip: a constant goes in as its value (entry/appValue.ts)
 const place = shell.restorePlace();
 const settingsRead = session.restoreSettings();
 // the free keys U1–U3 (R15b): their defaults are drawn first, the user's slots replace them when read
 const userKeys = new UserKeys(idbKv);
 void userKeys.restore();
-// R34 (F30): the half-typed Home/CAS line survives a kill (an app's line belongs to the app, which keeps its slots).
+// R34 (F30): the half-typed Home/CAS line survives a kill (an app's line belongs to the app, which keeps its slots). R1008:
+// Units' own line too, in the same record: the place's line and the one set aside (otherLine) are both written on every save.
 const keeper = lineKeeper(idbKv);
 // R270: while an app is open the kept line is Home's line set aside in the shell, and an app's clear leaves it.
-const record = (l: { latex: string; chips: ChipTable } | null): KeptLine | null => l && lineRecord(session.view, l.latex, l.chips);
+const keep = (l: { latex: string; chips: ChipTable } | null): void => {
+  const units = session.view === "units";
+  const here = l && lineRecord(units ? "units" : session.view, l.latex, l.chips);
+  const other = lineRecord(units ? homeView : "units", otherLine.latex, otherLine.chips);
+  keeper.save(units ? other : here, units ? here : other);
+};
 // R302: a matrix cell's edit on Home's line set the user's line aside: a clear of the cell's line leaves it kept.
-entry.onClear = () => keeper.save(record(shell.app !== null ? shell.aside : shell.editAside));
+entry.onClear = () => keep(shell.app !== null ? shell.aside : shell.editAside);
 const flush = (): void => {
   session.flushHistory();
   shell.flush();
   // before the kept line is on the field (or the line was typed or cleared) the stored line stays as it is; while a
   // name is typed on the line (R89), or a matrix cell (R302), the line it set aside is the one kept (R123)
-  if (entry.settled) keeper.save(record(shell.app !== null ? shell.aside : (shell.prompt?.aside ?? shell.editAside ?? { latex: entry.value, chips: entry.chips })));
+  if (entry.settled) keep(shell.app !== null ? shell.aside : (shell.prompt?.aside ?? shell.editAside ?? { latex: entry.value, chips: entry.chips }));
 };
 // Leaving the app (a swipe, the app switcher): drop the focus. Android restores focus to the focused element when
 // the app comes back and opens the system keyboard on it, inputmode=none or not (K0, user 2026-10-13). The next key
@@ -122,18 +146,27 @@ requestAnimationFrame(() =>
     mark("keyboard-ready");
     // Key vibration with strength needs @capacitor/core, which stays out of the start chunk (R35): load it when idle.
     idle(() => void loadNative());
-    idle(() => void import("./views/modeSheet.ts")); // fetched when idle, so the first Mode or Settings open is not slower
-    idle(() => void loadSheetView().catch(() => {})); // the sheet's view, likewise (R46)
-    idle(() => void loadTidy().catch(() => {})); // the result tidy-up (R91), likewise
-    idle(() => void loadForms()); // the Format and a b/c keys (R135), likewise
-    idle(() => void loadRemoved()); // the Undo copy of Clear and Delete (R98), likewise
-    idle(() => void loadBackLayer()); // Android back's layers (R782), likewise
+    // The preloads wait for the engine's start (R990, idle.ts): a key that needs one before it loads it on demand.
+    idleAfterEngine(() => void import("./views/modeSheet.ts")); // fetched when idle, so the first Mode or Settings open is not slower
+    idleAfterEngine(() => void loadSheetView().catch(() => {})); // the sheet's view (R46), likewise (R991: a press before it waits for it); its Base menu brings the forms' code (cycleForms.ts)
+    idleAfterEngine(() => void loadTidy().catch(() => {})); // the result tidy-up (R91), likewise
+    idleAfterEngine(() => void loadForms()); // the Format and a b/c keys (R135), likewise
+    idleAfterEngine(() => void loadRemoved()); // the Undo copy of Clear and Delete (R98), likewise
+    idleAfterEngine(() => void loadBackLayer()); // Android back's layers (R782), likewise
     // The history is read after the keypad is up, so it does not compete with the first paint. The kept line comes
     // after it (an Ans on it is the restored last result) and only into the view it was typed in.
     const history = session.restoreHistory();
     // With an app open at the last exit the kept line is Home's, set aside in the shell (R270): the app opens on an empty line.
+    // R1008: the line of the place left aside (Home/CAS's in Units, Units' elsewhere) is read back with it.
     const kept = Promise.all([settingsRead, history, place]).then(async ([, , app]) => {
-      const l = await keeper.read(session.view);
+      const { line, units } = await keeper.read(session.view);
+      const inUnits = session.view === "units";
+      const other = inUnits ? line : units;
+      if (other && !switched) {
+        otherLine = { latex: other.latex, chips: other.chips };
+        if (inUnits && other.view !== "units") homeView = other.view;
+      }
+      const l = inUnits ? units : line;
       if (!app || !l) return l;
       shell.aside = l;
       return undefined;

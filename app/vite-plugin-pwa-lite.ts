@@ -52,8 +52,8 @@ export function engineFiles(dir: string): EngineFiles | null {
 
 /**
  * Renames `outDir/engine/giac.{mjs,wasm}` to their hashed names (the engine files are the only ones Vite does not hash,
- * so a new giac.mjs could meet a stale giac.wasm from a cache). The workers name the file through `__GIAC_MJS__`
- * (vite.config.ts); a build whose JS lacks the new name fails here.
+ * so a new giac.mjs could meet a stale giac.wasm from a cache). The app and its workers name them through `__GIAC_WASM__`
+ * and `__GIAC_MJS__` (vite.config.ts); a build whose JS lacks the new wasm name fails here.
  */
 export function hashEngine(outDir: string): void {
   const dir = join(outDir, "engine");
@@ -63,8 +63,8 @@ export function hashEngine(outDir: string): void {
   writeFileSync(join(dir, e.wasm), e.wasmBytes);
   rmSync(join(dir, "giac.mjs"));
   rmSync(join(dir, "giac.wasm"));
-  const used = walk(join(outDir, "assets")).some((f) => f.endsWith(".js") && readFileSync(f, "utf8").includes(e.mjs));
-  if (!used) throw new Error(`engine: no built script names ${e.mjs}; vite.config.ts and the plugin disagree`);
+  const used = walk(join(outDir, "assets")).some((f) => f.endsWith(".js") && readFileSync(f, "utf8").includes(e.wasm));
+  if (!used) throw new Error(`engine: no built script names ${e.wasm}; vite.config.ts and the plugin disagree`);
 }
 
 /** List the files in `outDir`, fingerprint them and write `outDir/sw.js` from `root/pwa/sw.js`. */

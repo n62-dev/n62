@@ -4,13 +4,9 @@
 // are drawn and copied with the comma, and a pasted 1,5e-3 is a number. Key sequences on the real engine. Expected values
 // are derived: 3,5 × 2 = 7, 1,5 ÷ 2 = 0,75, 1,5ᴇ-3 = 0,0015, 3,ᴇ3 = 3.ᴇ3 = 3000.
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, PASTE, entryValue, lastResult, menuItem, open, setClipboard, sheetKey, tap, useClipboardLock } from "./helpers.ts";
+import { COPY, PASTE, entryValue, inUnits, lastResult, menuItem, open, setClipboard, sheetKey, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
-// The system clipboard is one for the whole browser: these tests run one after another.
-test.describe.configure({ mode: "serial" });
-
-useClipboardLock();
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -249,15 +245,14 @@ test("max(1,5) in point mode gives 5; after Settings › Numbers › Decimal mar
   await tap(page, ["d1", "comma", "d5"]);
   await tap(page, ["enter"]);
   await resultIs(page, "5", 1);
-  await page.getByTestId("chip-format").tap();
-  await tap(page, ["d6", "d2"]);
-  const mark = page.getByTestId("menu").locator('[role="menuitem"][data-id="mark"]');
-  await expect(mark.getByTestId("sheet-value")).toHaveText("Point");
+  await tap(page, ["help", "d3"]); // ⚙, Numbers (R927: Mode is row 1)
+  const mark = page.getByTestId("menu").locator('[role^="menuitem"][data-id="mark"]');
+  await expect(mark.locator('[data-option="point"]')).toHaveAttribute("aria-pressed", "true");
   const active = page.getByTestId("menu").locator('[data-active="true"]');
   for (let n = 0; n < 8 && (await active.getAttribute("data-id")) !== "mark"; n++) await sheetKey(page, ["up"]);
   await expect(active).toHaveAttribute("data-id", "mark");
   await sheetKey(page, ["right"]);
-  await expect(mark.getByTestId("sheet-value")).toHaveText("Comma");
+  await expect(mark.locator('[data-option="comma"]')).toHaveAttribute("aria-pressed", "true");
   await tap(page, ["esc", "esc", "esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
   expect(await page.evaluate(() => window.n62.session.settings.decimalMark)).toBe("comma");
@@ -272,8 +267,9 @@ test("max(1,5) in point mode gives 5; after Settings › Numbers › Decimal mar
   await expect(row).toHaveAttribute("data-latex", /1,5/);
 });
 
-// R100 fix round 1: the units key on a picked row puts its input on the line as the row draws it, not as it was typed.
-test("the units key on the row max(1,5), typed in point mode, puts max(1;5) on the line in comma mode", async ({ page }) => {
+// R1010: the units key on a picked Home row carries its result to Units as a chip, not its input (R100's `;` rule for a
+// picked input holds in Units, where the key takes the input).
+test("the units key on the row max(1,5), typed in point mode, puts its result 5 on the line in comma mode", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setDecimalMark("point"));
   await maxCall(page);
   await tap(page, ["d1", "comma", "d5", "enter"]);
@@ -281,7 +277,8 @@ test("the units key on the row max(1,5), typed in point mode, puts max(1;5) on t
   await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
   await tap(page, ["up", "shift", "tmpl"]);
   await expect(page.getByTestId("unit-view")).toBeVisible();
-  expect(await entryValue(page)).toMatch(/1;5/);
+  await inUnits(page);
+  expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{5\}$/);
   await tap(page, ["esc"]);
   await expect(page.getByTestId("unit-view")).toBeHidden();
 });
@@ -313,7 +310,7 @@ test("a pasted {1,5;2,25} is the list 1,5 and 2,25; a pasted {1,5} is refused", 
   await tap(page, ["enter"]);
   await resultIs(page, "{1,5;2,25}", 1);
   await tap(page, COPY);
-  await expect.poll(() => clipboard(page)).toBe("{3/2;9/4}");
+  await expect.poll(() => clipboard(page)).toBe("{1,5;2,25}"); // R947: the elements as digits (docs/04 2.6), not 3/2;9/4, which Paste refuses
   await setClipboard(page, "{1,5}");
   await tap(page, PASTE);
   await expect(page.getByTestId("notice")).toHaveText("Paste: not a number");

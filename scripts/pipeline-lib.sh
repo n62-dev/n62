@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
-# scripts/pipeline-lib.sh: small helpers of scripts/pipeline.sh, sourced by it and by scripts/pipeline.test.sh (A17).
+# scripts/pipeline-lib.sh: small helpers of scripts/pipeline.sh, sourced by it, by scripts/gc.sh, scripts/night.sh and the shell tests (A17). The red-first stage (red_first and its stock engine build) is in scripts/pipeline-redfirst.sh (A274).
 
 # audited_head_check <worktree> <branch> <audited sha>: succeeds when refs/heads/<branch> is the audited commit;
 # otherwise prints why on stdout and fails. A worker that detached HEAD and committed there leaves the branch behind
@@ -12,6 +12,21 @@ audited_head_check() {
   [[ -n "$tip" ]] || { echo "branch $br does not exist"; return 1; }
   [[ "$tip" == "$sha" ]] || { echo "branch $br is at ${tip:0:9}, the audit read ${sha:0:9}"; return 1; }
   return 0
+}
+
+# sync_diff <worktree> <sha> (A256): the audit input of a --sync run, on stdout: (1) the merge commits on the branch's own line since
+# phase-1 with their --remerge-diff (only the hunks resolved by hand; first-parent, so the commits a merge brought in are not walked), or
+# the one line "no conflicts: the merge resolved nothing by hand"; (2) the run's own non-merge commits on that line in full (a merge-back's
+# reverts, a sync's fix rounds); (3) one stat of phase-1...<sha>, headed "audited where it was made".
+sync_diff() {
+  local wt="$1" sha="$2" merges
+  merges="$(git -C "$wt" log --first-parent --merges -p --diff-merges=remerge -U5 --format='### merge commit %h %s' "phase-1..$sha")"
+  echo "## Merge commits: conflict resolutions (git log --first-parent --merges --remerge-diff -U5 phase-1..$sha)"
+  if grep -q '^diff ' <<<"$merges"; then printf '%s\n' "$merges"; else echo "no conflicts: the merge resolved nothing by hand"; fi
+  echo; echo "## The run's own commits, in full (git log -p --no-merges --first-parent -U5 phase-1..$sha)"
+  git -C "$wt" log --first-parent --no-merges -p -U5 --format='### commit %h %s' "phase-1..$sha"
+  echo; echo "## The rest of phase-1...$sha, audited where it was made (git diff --stat phase-1...$sha)"
+  git -C "$wt" diff --stat "phase-1...$sha"
 }
 
 # from_opus_pass <reply file>: the reply from its last OPUS PASS line on (a line before it breaks the brief's form;
@@ -67,11 +82,11 @@ merge_failure_reason() {
 }
 
 # ---- A124: free fix rounds ----
-# docs_size_only <failure file>: succeeds when the file's "## <check> failed" headings are all docs or size, and there is one (a lint,
-# typecheck, vitest, e2e, golden, red-first or shell failure in it makes the round an ordinary one).
+# docs_size_only <failure file>: succeeds when the file's "## <check> failed" headings are all docs, docsstep (A275), trust (A279) or size, and there is
+# one (a lint, typecheck, vitest, e2e, golden, red-first or shell failure in it makes the round an ordinary one).
 docs_size_only() {
   local h; h="$(grep -E '^## [a-z0-9]+ failed' "$1" 2>/dev/null | awk '{ print $2 }' | sort -u || true)"
-  [[ -n "$h" ]] && ! grep -qvxE 'docs|size' <<<"$h"
+  [[ -n "$h" ]] && ! grep -qvxE 'docs|docsstep|trust|size' <<<"$h"
 }
 # round_free <failure file> <audit asked for fixes: 0|1> <free rounds used>: succeeds when this fix round is free: the only failures are
 # docs or size, the audit asked for nothing, and fewer than two free rounds were used (a run has at most two; then it counts as any).
@@ -208,12 +223,13 @@ job_port() { echo $((5200 + $1 % 100)); }
 # lock_wait <resource> <owner> <log prefix> <wait s> [quiet]: a devlock lock, waiting up to <wait s>; logs (with the caller's log
 # function, when it has one) "waiting for <resource> (<holder>)" once, and the wait's length when it ends. With quiet it logs nothing
 # (the caller logs one line, A86). Either way it sets lock_was_busy (1 when the first try found the lock held) and lock_waited (s).
-lock_was_busy=0; lock_waited=0
+# A301: every busy wait is added to lock_waits_total, and the work cap's alarm (pipeline-lockwaits.sh; no-ops here) stops while it waits.
+lock_was_busy=0; lock_waited=0; lock_waits_total=0; work_cap_pause() { :; }; work_cap_resume() { :; }
 lock_wait() {
   local res="$1" owner="$2" pre="$3" wait="$4" t0=$SECONDS holder locks
   lock_was_busy=0; lock_waited=0
   tools/devlock.sh acquire "$res" "$owner" 0 >/dev/null 2>&1 && return 0
-  lock_was_busy=1
+  lock_was_busy=1; work_cap_pause
   local say=_lib_log; [[ "${5:-}" != quiet ]] || say=:
   locks="${coord:-${N62_COORD:-$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/.coord}}/locks"
   holder="$(cat "$locks/$res/owner" 2>/dev/null || echo '?')"
@@ -239,7 +255,7 @@ lock_wait() {
   wait "$pid" || rc=$?
   session_kill "$pid" || true
   owned_forget "$pid"
-  lock_waited=$((SECONDS - t0))
+  lock_waited=$((SECONDS - t0)); lock_waits_total=$((lock_waits_total + lock_waited)); work_cap_resume
   if [[ $rc -eq 0 ]]; then
     $say "$pre $res taken after a wait of $lock_waited s"; return 0
   fi
@@ -284,6 +300,11 @@ host_cpu_drop() {
 # which kills the whole session (timeout's group included) and waits until it is empty, and only then do the traps drop the locks.
 # own_sh and owned_kill work in the main shell only: in $( ) or a pipe the registry and the traps are lost.
 owned_sessions=()
+# pid_running <pid>: succeeds while the process runs (a zombie, not yet reaped by wait, does not; kill -0 would say it does).
+pid_running() { local st; st="$(ps -o stat= -p "$1" 2>/dev/null || true)"; [[ -n "$st" && "$st" != Z* ]]; }
+# own_tick_on / own_tick <pid> (A276): own_sh, with own_tick_on=1, calls own_tick <the session's pid> once a second while the child runs;
+# pipeline.sh defines it (the audit's verdict: a FIX ends the running long check). Unset or 0: own_sh just waits.
+own_tick_on=0
 # session_alive <sid>: succeeds while a process of the session is not a zombie.
 session_alive() { ps -o stat= --sid "$1" 2>/dev/null | grep -qv '^Z'; }
 # session_kill <sid>: TERM to the whole session, KILL after N62_KILL_GRACE seconds (20), then waits (at most 10 s more) until it is empty.
@@ -323,6 +344,9 @@ own_sh() {
   setsid bash -c "$1" _ "${@:2}" <&0 &
   pid=$!
   owned_sessions+=("$pid")
+  if [[ "${own_tick_on:-0}" -eq 1 ]]; then  # A276: a long check: once a second own_tick may end the session (it returns 0 when it did)
+    while pid_running "$pid"; do own_tick "$pid" && break; sleep 1 & wait $! || true; done
+  fi
   wait "$pid" || rc=$?
   session_kill "$pid" || true
   for s in "${owned_sessions[@]}"; do [[ "$s" == "$pid" ]] || keep+=("$s"); done
@@ -392,10 +416,10 @@ quiet_wait() {
 }
 # rerun_kind (A129) <check> <log>: prints why the failing check runs once more before a fix round, "timing" (every failing item is a
 # wall-clock test, timing_only) or "flake" (e2e only: 1 to 5 failing tests whose specs the branch did not change, no shared test
-# helper changed, nothing interrupted, rerunnable in pipeline-logs.ts; `changed` is the branch's diff); 1 for neither.
+# helper the failing specs import changed (A284), nothing interrupted, rerunnable in pipeline-logs.ts; `changed` is the branch's diff); 1 for neither.
 rerun_kind() {
   if timing_only "$1" "$2"; then echo timing
-  elif [[ "$1" == e2e ]] && changed | node "$wt/app/scripts/pipeline-logs.ts" rerunnable e2e "$2"; then echo flake
+  elif [[ "$1" == e2e ]] && changed | node "$wt/app/scripts/pipeline-logs.ts" rerunnable e2e "$2" "$wt"; then echo flake
   else return 1; fi
 }
 # flake_log (A129) <kind> <log>: after a rerun of kind "flake" that passed, one log line per test that failed first; the failing
@@ -406,8 +430,28 @@ flake_log() {
   return 0
 }
 _lib_log() { if declare -F log >/dev/null; then log "$*"; fi; }
+# A273: the family tests' nightly runs (pipeline.sh nightly <n>): <name>:<script in app/> [its options]; each runs as `node <script> --nightly [options]`, prints
+# a last line `<TOOL> NIGHTLY: ...` with its runs (`N runs` or `N checked`), failures (`N failures` or `N failed`), the new ones (`N not in the
+# known files` or `; N new` at the end) and `seed S`; G805: viewsweep (G799's checks; its runs are its comparisons) at count 300 (178.5 s on
+# 2026-11-25, seed 20782; its default 600 ran past 600 s with 30 engine hangs and crashes, near the 1200 s limit); G800: unitsweep (round trips,
+# σ against the GUM, one drawing; its runs are its checks) at its default 2000 cases (about 30 s on 2026-11-27); R953: entrysweep (random key
+# sequences through the real keypad and line; its runs are its sequences) as many as fit in its own 600 s (app/test/entrysweep/README.md).
+# The list is the order they run in. A291: entrysweep first (a night without it does not count for the beta bar, docs/entry-sweep.md), so a
+# host-cpu wait that ends the step at a later tool does not cost the night.
+NIGHTLY_TOOLS=(entrysweep:scripts/entrysweep.ts sweep:scripts/sweep.ts casback:scripts/casback.ts "viewsweep:scripts/viewsweep.ts --count 300" unitsweep:scripts/unitsweep.ts)
+# nightly_counts <output file>: "<runs> <known> <new> <seed>" from the tool's last NIGHTLY line (known = failures - new), else fails.
+nightly_counts() {
+  local l runs failed new seed
+  l="$(grep -E '^[A-Z]+ NIGHTLY: ' "$1" | tail -n1)" && [[ -n "$l" ]] || return 1
+  runs="$(grep -oE '[0-9]+ (runs|checked)' <<<"$l" | head -n1 | cut -d' ' -f1 || true)"
+  failed="$(grep -oE '[0-9]+ (failures|failed)' <<<"$l" | head -n1 | cut -d' ' -f1 || true)"
+  new="$(grep -oE '[0-9]+ not in the known files|; [0-9]+ new$' <<<"$l" | head -n1 | grep -oE '[0-9]+' || true)"
+  seed="$(grep -oE 'seed [0-9]+' <<<"$l" | head -n1 | cut -d' ' -f2 || true)"
+  [[ -n "$runs" && -n "$failed" && -n "$new" && -n "$seed" ]] || return 1
+  echo "$runs $((failed - new)) $new $seed"
+}
 # The shell tests (A47a): run by `pipeline.sh selftest` and by the check `shell`. N62_SELFTEST_TESTS (absolute paths) overrides.
-SELFTESTS=(scripts/pipeline.test.sh scripts/night.test.sh scripts/gc.test.sh tools/devlock.test.sh tools/manifest-backup.test.sh tools/release-gate.test.sh tools/release-guard.test.sh)
+SELFTESTS=(scripts/pipeline.test.sh scripts/pipeline-books.test.sh scripts/night.test.sh scripts/gc.test.sh tools/devlock.test.sh tools/manifest-backup.test.sh tools/release-gate.test.sh tools/release-guard.test.sh tools/uiwalk-device.test.sh)
 # selftest_run <repo dir> <log>: runs each test (clean of the pipeline's own environment); prints "PASSED", or
 # "FAILED (<test>: <first failing line>)" and fails.
 selftest_run() {
@@ -516,6 +560,42 @@ preflight_lint() {
   [[ $found -eq 1 ]] || { echo "lint: no report commit (brief section 2: end with a commit whose body is the report, with its Done: and Tests: lines)"; bad=1; }
   return $bad
 }
+# A275: the third mechanical audit FIX: "the diff does not touch docs/05" (six FIXes in two days). docs_step_lint <worktree> <bundle>: the
+# files the task's Docs step names must be in the branch's diff against phase-1 (A287: no "at its budget" way out; a run's docs check warns on a full file).
+# The step is the first task-section line that starts with an optional "N. " or "- " and **Docs:**, else the sentence after `Docs:` in the task text.
+# `docs/NN` (a :line, 's or a section after it; with or without -<name>.md) is the one docs/NN-*.md, `docs/<path>.md` itself, a bare
+# decisions.md docs/decisions.md; docs/backlog.md (a tick waits for the pass when the file is full) and a name that is no file are skipped.
+# Prints one "lint: ..." line per missing file; exit 1 when there is one. Its own pre-flight check, `docsstep`: docs_size_only counts it as docs.
+docs_step_text() {  # <bundle>: the Docs step's text (the task section only), or nothing
+  local t l
+  t="$(awk '/^## /{ on = ($0 == "## Task"); next } on' "$1" 2>/dev/null || true)"
+  l="$(grep -m1 -E '^(- |[0-9]+\. )?\*\*Docs:\*\*' <<<"$t" || true)"
+  [[ -n "$l" ]] || l="$(grep -m1 -oE 'Docs: .*' <<<"$t" | sed -E 's/\. [A-Z].*$//; s/\.$//' || true)"
+  printf '%s\n' "$l"
+}
+docs_step_files() {  # <worktree> <bundle>: the docs files the step names, one path a line, sorted
+  local wt="$1" t tok m
+  t="$(docs_step_text "$2")"; [[ -n "$t" ]] || return 0
+  ! grep -qiE '^(- |[0-9]+\. )?(\*\*)?Docs:(\*\*)? *none([^A-Za-z]|$)' <<<"$t" || return 0  # "none (docs/04 already says it)" names nothing to change
+  {
+    grep -oE 'docs/[A-Za-z0-9_./-]+' <<<"$t" | sed -E 's/[.-]+$//' | while IFS= read -r tok; do
+      if [[ "$tok" =~ ^docs/[0-9][0-9]$ ]]; then
+        m=( "$wt/$tok"-*.md ); [[ ${#m[@]} -eq 1 && -f "${m[0]}" ]] && echo "${m[0]#"$wt"/}"
+      elif [[ "$tok" == *.md && -f "$wt/$tok" ]]; then echo "$tok"; fi
+    done
+    grep -qE '(^|[^A-Za-z0-9_/.-])decisions\.md' <<<"$t" && echo docs/decisions.md
+  } | { grep -vxE 'docs/backlog\.md|docs/shifts/packages/.*' || true; } | sort -u
+}
+docs_step_lint() {  # <worktree> <bundle>
+  local wt="$1" f bad=0 changed
+  changed="$(git -C "$wt" diff --name-only phase-1...HEAD 2>/dev/null || true)"
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    grep -qxF "$f" <<<"$changed" && continue
+    echo "lint: the Docs step names $f and the branch does not change it"; bad=1
+  done < <(docs_step_files "$wt" "$2")
+  return $bad
+}
 # first_failing_line <fail file>: the first line of the excerpt after the "## <check> failed" heading (grep's "N:" or "N-" taken off,
 # the "--- tail ---" mark and blank lines skipped), cut to 120 characters, for the log line.
 first_failing_line() {
@@ -546,170 +626,70 @@ head_is() {  # <dir> <sha>
   [[ "$(git -C "$1" rev-parse HEAD 2>/dev/null)" == "$2" ]]
 }
 
-# ---- A36: a regression test must fail on the old code ----
-# red_first_wanted <package spec file>: succeeds when the package says its tests fail on phase-1 or on the stock build.
-red_first_wanted() {
-  grep -qiE '(fail|failing) on (phase-1|the stock (build|engine))' "$1" 2>/dev/null
-}
-# red_first_stock_wanted <package spec file> (A71): succeeds when the package says its tests fail on the stock build (G125: an earlier merge
-# already fixed the bug, so the tests fail only on stock giac_2.1.0-1, not on phase-1). It wins when the file says both.
-red_first_stock_wanted() {
-  grep -qiE '(fail|failing) on the stock (build|engine)' "$1" 2>/dev/null
-}
-# ---- A71: the stock engine ----
-# stock_engine_ensure <worktree holding the sources> <out root> <log>: <root>/stock-<key> exists with its stamp, built once by
-# build-wasm.sh with GIAC_PATCHES=none (no patch applied); <key> comes from `build-wasm.sh stock-key` (the tarball's SHA-256, the
-# script's hash and the files of wasm/). A finished build is reused. Sets stock_dir; on failure sets engine_why and returns 1. Main shell only (the build is a
-# child session the pipeline owns, under host-cpu: a held lock is kept, like engine_build, A54). The build is 5 minutes and more.
-stock_dir=""
-stock_engine_ensure() {
-  local src="$1" root="$2" log="$3" key dest tmp rc=0 took=0
-  stock_dir=""; engine_why=""
-  key="$("$src/engine/giac/build-wasm.sh" stock-key 2>/dev/null)" && [[ "$key" =~ ^[0-9a-f]+$ ]] || { engine_why="no stock key from $src/engine/giac/build-wasm.sh (no GIAC_PATCHES=none there?)"; return 1; }
-  dest="$root/stock-$key"
-  if [[ -f "$dest/giac.wasm" && "$(engine_stamp "$dest")" == "$key" ]]; then stock_dir="$dest"; return 0; fi
-  [[ $host_cpu_held -eq 1 ]] || took=1
-  host_cpu_take "engine-stock-$key" "stock engine $key:" || { engine_why="host-cpu lock busy"; return 1; }
-  if [[ -f "$dest/giac.wasm" && "$(engine_stamp "$dest")" == "$key" ]]; then  # built by another run while this one waited
-    [[ $took -eq 0 ]] || host_cpu_drop
-    stock_dir="$dest"; return 0
+# A25: the paths whose change plans the golden check: the engine, Find, the golden cases, and every script
+# the golden gate or its engine stages run (golden.ts and golden/, golden-*.ts, invariants, calls-budget, behaviour-diff, the sweeps and their
+# known/parts files), and the app modules outside those directories that the gate or a stage imports (A136: what a mark, a chip and a Copy are
+# built from; A277: apps/function/compile.ts, which casback and viewsweep compile plots with); scripts/pipeline.test.sh walks the import closure
+# of all of them (tools/golden-closure.mjs: golden.ts, the six stages and behaviour-diff.ts) and fails when one is missing here (A285: golden_closure_missing, which the golden check of pipeline.sh runs on every branch and fails the round on).
+# A277: app/src/input/ and app/src/units/ are not listed whole: a file there plans golden only when it is in that closure (golden_selected
+# runs the tool once per plan) or is a data file (.yaml, .json: GOLDEN_DATA_RE); a tool that fails plans golden for both folders.
+# A277f1: what the gate starts as a child process or reads by a path (tools/giac-regress/, run by engine.ts; spec/keyboard.yaml and
+# spec/unit-pad.yaml, read by the rpn and units stages; behaviour-diff's Worker) is listed too: golden-closure.mjs --children finds them.
+GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(appRow|decimal|function/compile)|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enNum|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
+GOLDEN_DIRS_RE='^app/src/(input|units)/'
+GOLDEN_DATA_RE='\.(yaml|json)$'
+golden_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# golden_selected: succeeds when a changed file (one per line, on stdin) plans the golden check. GOLDEN_CLOSURE_LIST (the closure, one path
+# a line) is used when set, else the tool runs here, on the tree the scripts are in: a new import needs an edit of a file already in that
+# closure, which plans golden by itself, so phase-1's tree gives the answer for any branch.
+golden_selected() {
+  local files dirs closure f
+  files="$(cat)"
+  ! grep -qE "$GOLDEN_RE" <<<"$files" || return 0
+  dirs="$(grep -E "$GOLDEN_DIRS_RE" <<<"$files" || true)"
+  [[ -n "$dirs" ]] || return 1
+  ! grep -qE "$GOLDEN_DATA_RE" <<<"$dirs" || return 0
+  closure="${GOLDEN_CLOSURE_LIST:-}"
+  if [[ -z "$closure" ]]; then
+    closure="$(node "$golden_lib_dir/../tools/golden-closure.mjs")" || { echo "golden_selected: tools/golden-closure.mjs failed: golden planned for app/src/input/ and app/src/units/ whole" >&2; return 0; }
   fi
-  tmp="$root/.tmp-stock-$key.$$"; rm -rf "$tmp"; mkdir -p "$tmp"
-  own_sh 'GIAC_PATCHES=none GIAC_BUILD_OUT="$1" GIAC_BUILD_DIR="$2" exec timeout -k 60 3600 "$3"' "$tmp" "$root/.build-stock-$key" "$src/engine/giac/build-wasm.sh" > "$log" 2>&1 < /dev/null || rc=1
-  if [[ $rc -eq 0 && -f "$tmp/stock-$key/giac.wasm" ]]; then
-    echo "$key" > "$tmp/stock-$key/.engine-key"
-    rm -rf "$dest"; mv "$tmp/stock-$key" "$dest"
-  else rc=1; fi
-  rm -rf "$tmp" "$root/.build-stock-$key"
-  [[ $took -eq 0 ]] || host_cpu_drop
-  [[ $rc -eq 0 ]] || { engine_why="stock build-wasm.sh failed: $(tail -n 2 "$log" | tr '\n' ' ' | cut -c1-160)"; return 1; }
-  stock_dir="$dest"
+  while IFS= read -r f; do grep -qxF "$f" <<<"$closure" && return 0; done <<<"$dirs"
+  return 1
 }
-# red_first_stage <tests/golden/x.yaml>: the golden stage that reads the file (golden.ts); empty when none does.
-red_first_stage() {
-  case "$(basename "$1" .yaml)" in
-    home|precision|solve|function|bench|units|parser) basename "$1" .yaml;;
-  esac
+
+# golden_closure_missing (A285): the files of the golden closure (tools/golden-closure.mjs, or GOLDEN_CLOSURE_LIST) that golden_selected does not
+# select, one per line; nothing when GOLDEN_RE covers them all. The golden check of pipeline.sh fails a round on any (A136), pipeline.test.sh calls it
+# too. A tool failure is printed on stderr and fails (exit 1); the golden check logs it and runs the gate.
+golden_closure_missing() {
+  local closure f
+  closure="${GOLDEN_CLOSURE_LIST:-}"
+  [[ -n "$closure" ]] || closure="$(node "$golden_lib_dir/../tools/golden-closure.mjs")" || { echo "golden_closure_missing: tools/golden-closure.mjs failed" >&2; return 1; }
+  while IFS= read -r f; do
+    printf '%s\n' "$f" | GOLDEN_CLOSURE_LIST="$closure" golden_selected || printf '%s\n' "$f"
+  done <<<"$closure"
+  return 0
 }
-# reads_engine <file text> (A71f2): succeeds when a vitest file can see which engine build it runs on: it names GIAC_OUT, or it imports
-# nodeGiac (app/src/engine/nodeGiac.ts reads GIAC_OUT; 49 engine test files, host.test.ts among them, load the engine only through it).
-reads_engine() {
-  grep -qE 'GIAC_OUT|nodeGiac' <<<"$1"
-}
-# red_first_test_files <worktree> (A67): one "count<TAB>path", "edit<TAB>path" or "drop<TAB>path" line per app/**/*.test.ts the branch
-# adds, changes or renames (the new path). count: its diff against phase-1 adds more test lines (it( or test(, .each/.only and the like
-# too) or more assertion lines (expect(, expect.soft(, assert) than it takes away. edit: no net gain, but it adds at least one line that
-# is not a comment or blank (an assertion edited in place: a tightened expected value, or R112's loosening; a new row of an it.each
-# table or a for (const [...] of ...) list, the usual way to add a case here); red_first runs it and lets a red one satisfy the stage,
-# and skips with a note when it passes. drop: it adds no such line (lines only removed, a pure rename): never run.
-red_first_test_files() {
-  git -C "$1" diff -M -U0 --diff-filter=AMR phase-1...HEAD -- '*.test.ts' | awk '
-    function flush() { if (f ~ /^app\/.*\.test\.ts$/) print ((nt > 0 || na > 0) ? "count" : (ga > 0 ? "edit" : "drop")) "\t" f }
-    /^diff --git / { flush(); f = ""; nt = 0; na = 0; ga = 0; hdr = 1; next }
-    hdr && /^rename to / { f = substr($0, 11); next }
-    hdr && /^\+\+\+ b\// { f = substr($0, 7); next }
-    hdr && /^@@/ { hdr = 0 }
-    hdr { next }
-    /^[+-]/ {
-      d = (substr($0, 1, 1) == "+") ? 1 : -1; l = substr($0, 2)
-      if (l ~ /^[[:space:]]*(\/\/|\*|\/\*)/ || l !~ /[^[:space:]]/) next
-      if (d > 0) ga++
-      if (l ~ /(^|[^A-Za-z0-9_.$])(it|test)(\.[A-Za-z]+)*[[:space:]]*[(`]/) nt += d
-      if (l ~ /(^|[^A-Za-z0-9_.$])(expect|assert)(\.[A-Za-z]+)*[[:space:]]*\(/) na += d
-    }
-    END { flush() }'
-}
-# red_first <worktree> <spec file> <phase-1 engine dir> <log> [<stock engine dir>]: for a package that says its tests fail on phase-1, runs the vitest files and
-# golden cases the branch adds or changes on phase-1's code (a scratch worktree with those files laid over it). Its vitest and golden runs
-# both get GIAC_OUT=<phase-1's engine dir> (A150: never the caller's). A package that says its
-# tests fail on the stock build (A71) runs the golden cases, and the vitest files that read GIAC_OUT, on phase-1's code with GIAC_OUT
-# set to the stock engine dir (stock_engine_ensure); no other vitest file runs, it would test phase-1's code, not the stock engine. The log's first line names the engine. Succeeds when the
-# stage is skipped (also when the branch adds no vitest file or golden case) or at least one of them fails there; otherwise prints the reason on stdout and fails. N62_REDFIRST_VITEST
-# (default "npx vitest run") is called with the files, N62_REDFIRST_GOLDEN (default "node scripts/golden.ts") with ONLY set.
-red_first() {
-  local wt="$1" spec="$2" eng="$3" log="$4" stock="${5:-}" f ids="" stages="" scratch rc red=0 ran=0 err="" stage
-  local where="phase-1" label="phase-1" vitest_out="$eng"  # where: the words of the reason; vitest_out: GIAC_OUT of the vitest run (the engine of the claim; A150: never the caller's, which for an engine package is the branch's own build)
-  red_first_wanted "$spec" || { echo "red-first: skipped (the package does not say its tests fail on phase-1 or on the stock build)" > "$log"; return 0; }
-  if red_first_stock_wanted "$spec"; then
-    where="the stock build"; label="stock"
-    [[ -n "$stock" ]] || { echo "no stock engine (the package says its tests fail on the stock build; stock_engine_ensure gave none)"; return 1; }
-    eng="$stock"; vitest_out="$stock"
-  fi
-  local -a files=() gfiles=()
-  local -a dropped=() edits=() e2e=(); local kind
-  while IFS=$'\t' read -r kind f; do  # A67: a file that adds no line (removals, a rename) is not run; one that edits in place runs
-    case "$kind" in count) files+=("$f");; edit) edits+=("$f");; drop) dropped+=("$f");; esac
-  done < <(red_first_test_files "$wt")
-  local note=""; [[ ${#dropped[@]} -eq 0 ]] || note="red-first: not counted (adds no line but comments): ${dropped[*]}"
-  if [[ $label == stock ]]; then  # only the files that read the engine can see the stock build
-    local -a keep=(); for f in "${files[@]}"; do [[ -n "$f" ]] && reads_engine "$(git -C "$wt" show "HEAD:$f")" && keep+=("$f"); done
-    files=("${keep[@]}")
-    keep=(); for f in "${edits[@]}"; do [[ -n "$f" ]] && reads_engine "$(git -C "$wt" show "HEAD:$f")" && keep+=("$f"); done
-    edits=("${keep[@]}")
-  fi
-  mapfile -t gfiles < <(git -C "$wt" diff --name-only --diff-filter=AMR phase-1...HEAD -- 'tests/golden/*.yaml' || true)
-  for f in "${gfiles[@]}"; do
-    [[ -n "$f" ]] || continue
-    stage="$(red_first_stage "$f")"; [[ -n "$stage" ]] || continue  # corpus, g2, *-known and calls-baseline have no stage of their own
-    ids+=" $(git -C "$wt" diff -U0 phase-1...HEAD -- "$f" | grep '^+' | grep -oE '\bid: *"?[A-Za-z0-9_.-]+' | sed -E 's/id: *"?//' | tr '\n' ' ')"
-    case ",$stages," in *",$stage,"*) ;; *) stages+="${stages:+,}$stage";; esac
-  done
-  mapfile -t e2e < <(git -C "$wt" diff --name-only --diff-filter=AMR phase-1...HEAD -- 'app/test/*.spec.ts' tests/core/core.yaml || true)
-  [[ ${#e2e[@]} -gt 0 && -n "${e2e[0]}" ]] || e2e=()
-  if [[ ${#files[@]} -eq 0 && ${#edits[@]} -eq 0 && -z "${ids// /}" ]]; then
-    { if [[ ${#e2e[@]} -gt 0 ]]; then echo "red-first: skipped (no new unit test; the package's red tests are e2e: ${e2e[*]}; e2e is not run on $where)"
-      else echo "red-first: skipped (no new or changed golden case$([[ $label == stock ]] && echo ' or vitest file that reads GIAC_OUT' || echo ' or vitest file') that adds a line; e2e is not run on $where)"; fi
-      [[ -z "$note" ]] || echo "$note"; } > "$log"
-    return 0
-  fi
-  scratch="$(mktemp -d)"; rmdir "$scratch"
-  git -C "$wt" worktree add -q --detach "$scratch" phase-1 >/dev/null 2>&1 || { echo "could not make a scratch worktree of phase-1"; return 1; }
-  { echo "red-first: $label engine, GIAC_OUT=$eng (phase-1's code)"; [[ -z "$note" ]] || echo "$note"; } > "$log"
-  for f in "${files[@]}" "${edits[@]}" "${gfiles[@]}"; do
-    [[ -n "$f" ]] || continue
-    mkdir -p "$scratch/$(dirname "$f")"; git -C "$wt" show "HEAD:$f" > "$scratch/$f"
-  done
-  [[ ! -d "$wt/app/node_modules" ]] || ln -sT "$wt/app/node_modules" "$scratch/app/node_modules"
-  [[ ! -d "$wt/app/src/find/_gen" ]] || { mkdir -p "$scratch/app/src/find"; cp -a "$wt/app/src/find/_gen" "$scratch/app/src/find/"; }
-  local -a vfiles=("${files[@]}" "${edits[@]}")  # the edited files run beside the counted ones; any red file satisfies the stage
-  if [[ ${#vfiles[@]} -gt 0 ]]; then
-    ran=1; rc=0
-    own_sh 'cd "$1" && { [ -z "$3" ] || export GIAC_OUT="$3"; } && eval "$2"' "$scratch/app" "${N62_REDFIRST_VITEST:-FORCE_COLOR=0 NO_COLOR=1 timeout 600 npx vitest run} $(printf '%q ' "${vfiles[@]#app/}")" "$vitest_out" >> "$log" 2>&1 < /dev/null || rc=$?
-    if [[ $rc -eq 0 ]]; then :
-    elif [[ $rc -eq 124 ]]; then err="stage error: vitest timed out on $where"
-    elif grep -qE '(Test Files|Tests) +[0-9]+ failed' "$log"; then red=1
-    else err="stage error: vitest exit $rc on $where without failed tests (no test files, import or environment error?)"; fi
-  fi
-  if [[ -n "${ids// /}" && $red -eq 0 && -z "$err" ]]; then
-    ran=1; rc=0
-    own_sh 'cd "$1" && GIAC_OUT="$2" ONLY="$3" eval "$4"' "$scratch/app" "$eng" "$stages" "${N62_REDFIRST_GOLDEN:-timeout 900 node scripts/golden.ts}" >> "$log" 2>&1 < /dev/null || rc=$?
-    if [[ $rc -eq 0 ]]; then :
-    elif [[ $rc -eq 124 ]]; then err="stage error: golden timed out on $where"
-    elif ! grep -q 'GOLDEN GATE FAILED' "$log"; then err="stage error: golden exit $rc on $where without GOLDEN GATE FAILED (engine or environment error?)"
-    else  # red only when a detail line (two spaces, the stage, the id, a colon: golden.ts:218) names the id as a whole token; the FAIL summary line names no case
-      local re
-      for f in $ids; do
-        re="$(sed 's/[][\.^$*+?(){}|\/-]/\\&/g' <<<"$f")"
-        grep -qE "^  [A-Za-z0-9_-]+ ${re}:" "$log" && grep -q 'GOLDEN GATE FAILED' "$log" && red=1
-      done
-    fi
-  fi
-  rm -f "$scratch/app/node_modules"; git -C "$wt" worktree remove --force "$scratch" >/dev/null 2>&1 || rm -rf "$scratch"
-  [[ -z "$err" ]] || { echo "$err"; return 1; }
-  if [[ $red -eq 0 && ${#files[@]} -eq 0 && -z "${ids// /}" ]]; then  # only in-place edits, all green there (R112's loosening): skipped, named
-    { echo "red-first: skipped (no new unit test; edited in place and passing on $where: ${edits[*]}$([[ ${#e2e[@]} -eq 0 ]] || echo "; the package's red tests are e2e: ${e2e[*]}"); e2e is not run on $where)"
-      cat "$log"; } > "$log.tmp" && mv "$log.tmp" "$log"
-    return 0
-  fi
-  [[ $red -eq 1 ]] || { echo "every new test passes on $where"; return 1; }
-}
-# A25: the paths whose change plans the golden check: the engine, the parser, units, Find, the golden cases, and every script
-# the golden gate or its engine stages run (golden.ts and golden/, golden-*.ts, invariants, calls-budget, behaviour-diff, the sweeps), and
-# the app modules outside those directories that golden.ts imports (A136: what a mark, a chip and a Copy are built from);
-# scripts/pipeline.test.sh walks the import closure (tools/golden-closure.mjs) and fails when one is missing here.
-GOLDEN_RE='^(engine/|app/src/engine/|app/src/input/|app/src/units/|app/src/(clipboard/(exact|paste|plaintext|strings|text|whyLine)|entry/(macros|rpn|rpnCompose)|goldenRun|i18n/(en|enEngine|enParser|enUnits|index|sumWords)|render/home|state/(displayMode|resultItem|results|sigmaDigits))\.ts|tests/golden/|find/|tools/find-index/|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/)|tests/engine/|app/scripts/(unit-case\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff\.ts|sweep\.ts|seqsweep\.ts|casback\.ts|viewsweep\.ts|findcensus\.ts))'
-# golden_selected: succeeds when a changed file (one per line, on stdin) plans the golden check.
-golden_selected() { grep -qE "$GOLDEN_RE"; }
+
+# A280: the paths outside the engine and golden list whose change plans e2e or size, though no file under app/ changed. E2E_RE: app/, the
+# layout files and the lists the e2e specs read (spec/, tests/core/, tests/tasks/, tests/fixtures/, the probes they run, tools/trust/, which the app
+# imports at run time); BUILD_RE: what the app's build reads (size): app/, spec/, tests/golden/, tests/tasks/, tools/trust/, tools/third-party/,
+# THIRD_PARTY.md, LICENSES/ and the Giac patch list (the About page). scripts/pipeline.test.sh greps the specs and the app for every such path and
+# fails when one is missing here; docs/backlog.md is the one read left out (core.spec checks the `known:` ids against it, every package ticks it).
+# A280f1: both hold find/ and tools/find-index/, the sources of the Find index (app/src/find/_gen/find-index.json: gitignored, so in no diff),
+# which the app imports (find/finder.ts) and the build holds as an asset; the test's scan maps a generated file to its sources (gen_sources).
+# R953: the entry sweep's spec reads its known rows (tests/golden/entrysweep-known.yaml) and the sweep's PRNG (tools/probes/sweep/gen.ts).
+E2E_RE='^(app/|spec/|find/|tests/(core|tasks|fixtures)/|tests/golden/entrysweep-known\.yaml$|tools/(trust/|find-index/|probes/(library/|find-cost\.mjs$|unit-presses\.mjs$|sweep/gen\.ts$)))'
+BUILD_RE='^(app/|spec/|find/|tests/(golden|tasks)/|tools/(trust|third-party|find-index)/|THIRD_PARTY\.md$|LICENSES/|engine/giac/patches/)'
+# e2e_selected, build_selected: succeed when a changed file (one per line, on stdin) plans the e2e or the size check.
+e2e_selected() { grep -qE "$E2E_RE"; }
+build_selected() { grep -qE "$BUILD_RE"; }
+# A279: what `npm run trust:check` reads (tools/trust/facts.mts, cli.mts): the golden files and oracle-counts.json (tests/golden/, the
+# table and counts of tests/golden/README.md among them), the Giac patch list and the files and the tool itself
+# (tools/trust/). A changed file of these plans the trust check, after docs and before typecheck; a golden row without
+# `npm run trust:refresh` from app/ cost G804 a whole round on stale counts. README.md is no longer read (A304); its pattern stays:
+# a needless check is harmless.
+TRUST_RE='^(tests/golden/|README\.md$|engine/giac/patches/|tools/trust/)'
+trust_selected() { grep -qE "$TRUST_RE"; }
 
 # behaviour_selected: succeeds when a changed file (one per line, on stdin) is engine, input or units code (A18).
 behaviour_selected() { grep -qE '^(engine/|app/src/engine/|app/src/input/|app/src/units/)'; }
@@ -734,27 +714,34 @@ behaviour_section() {
 }
 
 # The gate's engine stages, run after golden (A25; app/scripts/gate.ts).
-ENGINE_STAGES=(sweep seqsweep casback viewsweep findcensus)
+ENGINE_STAGES=(sweep seqsweep casback viewsweep findcensus unitsweep)
 # stage_findings <log>: prints the lines naming a NEW, NOW PASSING, CHANGED or GONE entry of a stage and succeeds when there are any.
-stage_findings() { grep -E '^ {2}(sweep|seq|casback|viewsweep|findcensus) (NEW|NOW PASSING|CHANGED|GONE)' "$1"; }
+# (R953: entrysweep's lines too, from its nightly run and its gate script)
+stage_findings() { grep -E '^ {2}(sweep|seq|casback|viewsweep|findcensus|unitsweep|entrysweep) (NEW|NOW PASSING|CHANGED|GONE)' "$1"; }
 
 # ---- A47c: night lanes ----
-# lane_tag: "[A] " or "[B] " when N62_LANE (exported by `night.sh --lane`) names a lane, else nothing; every log line of a lane
+# NIGHT_LANES (A286): the night's lanes, one letter each, in one place: night.sh's checks, lane_tag, henri_input and after_ids read it
+# (as a bracket class, [$NIGHT_LANES]); a lane is one night.sh --lane <letter> with its own table "### Lane <letter> queue".
+NIGHT_LANES=ABC
+# lanes_text [<word>] (A286): the lanes as words, "A, B or C" (with <word> "and": "A, B and C").
+lanes_text() { local w="${1:-or}" s="" i n=${#NIGHT_LANES}; for ((i = 0; i < n; i++)); do s+="${s:+$([[ $i -eq $((n - 1)) ]] && echo " $w " || echo ", ")}${NIGHT_LANES:i:1}"; done; echo "$s"; }
+# lane_tag: "[A] ", "[B] " or "[C] " when N62_LANE (exported by `night.sh --lane`) names a lane, else nothing; every log line of a lane
 # starts with it after the time.
-lane_tag() { if [[ "${N62_LANE:-}" =~ ^[AB]$ ]]; then printf '[%s] ' "$N62_LANE"; fi; }
+lane_tag() { if [[ "${N62_LANE:-}" =~ ^[$NIGHT_LANES]$ ]]; then printf '[%s] ' "$N62_LANE"; fi; }
 # henri_input <log> <lane> [<n>]: henri's stdin in a lane: his lane's lines (its tagged lines with their indented continuation lines,
 # untagged lines and headers) from its newest `Opus pass <k> reply:` line on, at least the last <n> (80) and at most the last 400
-# (A260: a pass per six packages, which 80 lines do not hold), and every MERGED, NOT MERGED or SKIPPED line of the other lane since
+# (A260: a pass per six packages, which 80 lines do not hold), and every MERGED, NOT MERGED or SKIPPED line of the other lanes since
 # the newest night header, in log order. With <lane> empty (a night without lanes) the untagged lines are his.
 henri_input() {
-  awk -v me="$2" -v keep="${3:-80}" -v most=400 '
+  awk -v me="$2" -v keep="${3:-80}" -v most=400 -v tagged="^- [0-9][0-9]:[0-9][0-9] \\\\[[$NIGHT_LANES]\\\\] " \
+    -v passre="^- [0-9][0-9]:[0-9][0-9] (\\\\[[$NIGHT_LANES]\\\\] )?Opus pass [0-9]+ reply:" '
     { line[NR] = $0
       if ($0 ~ /^## .* night/) { night = NR; cur = ""; lane[NR] = "" }
       else if ($0 ~ /^#/) { cur = ""; lane[NR] = "" }
-      else if ($0 ~ /^- [0-9][0-9]:[0-9][0-9] \[[AB]\] /) { cur = substr($0, 10, 1); lane[NR] = cur }
+      else if ($0 ~ tagged) { cur = substr($0, 10, 1); lane[NR] = cur }
       else if ($0 ~ /^- /) { cur = ""; lane[NR] = "" }
       else lane[NR] = cur
-      if (lane[NR] == me && $0 ~ /^- [0-9][0-9]:[0-9][0-9] (\[[AB]\] )?Opus pass [0-9]+ reply:/) pass = NR }
+      if (lane[NR] == me && $0 ~ passre) pass = NR }
     END {
       if (pass) { c = 0; for (i = pass; i <= NR; i++) if (lane[i] == "" || lane[i] == me) c++; if (c > keep) keep = c < most ? c : most }
       k = 0; for (i = NR; i >= 1 && k < keep; i--) if (lane[i] == "" || lane[i] == me) { own[i] = 1; k++ }
@@ -762,25 +749,25 @@ henri_input() {
         if (own[i] || (i > night && lane[i] != "" && lane[i] != me && line[i] ~ /^- / && line[i] ~ /MERGED|SKIPPED/)) print line[i]
     }' "$1"
 }
-# night_section <log>: the report writer's stdin: from the newest night header on (both lanes' lines), never less than the last 400 lines.
+# night_section <log>: the report writer's stdin: from the newest night header on (every lane's lines), never less than the last 400 lines.
 night_section() {
   awk '/^## .* night/ { h = NR } { l[NR] = $0 } END { s = NR - 399; if (h && h < s) s = h; if (s < 1) s = 1; for (i = s; i <= NR; i++) print l[i] }' "$1"
 }
 
 # ---- A127: a row waits for its After ----
 # after_ids <brief file> <package id>: the ids (one a line) in the After column of the package's row in a lane table of brief 0c
-# (the tables under "### Lane A queue", "### Lane B queue", or "### The queue"); a row is the one whose What column starts with the id, bare or as
+# (the tables under "### Lane <X> queue" for each lane of NIGHT_LANES, or "### The queue"); a row is the one whose What column starts with the id, bare or as
 # a link `[ID](...)`. Plain words in the column ("the v0.1.0 tag") and "–" give none; an id with no row gives none.
 after_ids() {
-  awk -F'|' -v id="$2" '
-    /^###? / { lane = ($0 ~ /^### (Lane [AB] queue|The queue)/); next }
+  awk -F'|' -v id="$2" -v tables="^### (Lane [$NIGHT_LANES] queue|The queue)" '
+    /^###? / { lane = ($0 ~ tables); next }
     lane && NF >= 6 {
       w = $3; gsub(/^[ \t]+|[ \t]+$/, "", w)
       if (w ~ ("^\\[?" id "([]) ]|$)")) { a = $(NF - 1); while (match(a, /[AGRS][0-9]+[a-z0-9]*/)) { print substr(a, RSTART, RLENGTH); a = substr(a, RSTART + RLENGTH) } }
     }' "$1"
 }
 # id_merged <id> <git ref>: succeeds when the id counts as merged on the ref: a merge subject `: <id> (pipeline run` or `: <id>f<k> (pipeline run`,
-# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by A75).
+# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by the books after its merge, A287).
 id_merged() {
   local s; s="$(git log "$2" --format=%s 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
   ! grep -qE ": $1(f[0-9]+)? \(pipeline run" <<<"$s" || return 0

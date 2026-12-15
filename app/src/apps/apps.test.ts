@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, expect, it } from "vitest";
 import { addMul, decText, nearestK, niceStep, parseDec, plainNumber, showDecimal } from "./decimal.ts";
-import { compileDefinition } from "./function/compile.ts";
+import { compileDefinition, definitionAt } from "./function/compile.ts";
 import { compileEquation } from "./solve/app.svelte.ts";
 
 describe("exact decimal steps", () => {
@@ -76,6 +76,23 @@ describe("Function definitions", () => {
     const c = compileDefinition("x^{\\frac{1}{3}}");
     expect(c.giac).toBe("surd(x,3)");
     expect(c.fn?.(-8)).toBeCloseTo(-2, 12);
+  });
+});
+
+describe("R600: a user function is a call in a Function definition, as in Solve", () => {
+  const A = new Set(["f", "g", "h", "A"]);
+  it("A(x+1) is a call when A is a user function, a product when it is not", () => {
+    expect(compileDefinition("A\\left(x+1\\right)", "rad", undefined, undefined, A).giac).toBe("A(x+1)");
+    expect(compileDefinition("A\\left(x+1\\right)").giac).toBe("A*(x+1)");
+    expect(compileDefinition("A\\left(x+1\\right)", "rad", undefined, undefined, A).fn).toBeUndefined();
+  });
+  it("controls: f(x) is a call by default, a stored value stays a product", () => {
+    expect(compileDefinition("f\\left(x\\right)").giac).toBe("f(x)");
+    expect(compileDefinition("ax", "rad", undefined, undefined, A).giac).toBe("a*x");
+  });
+  it("definitionAt reads the call too: a call by name takes the subst road (G810f1), a product the number in place", () => {
+    expect(definitionAt("A\\left(x+1\\right)", "2", A)).toBe("");
+    expect(definitionAt("A\\left(x+1\\right)", "2")).toBe("A*((2)+1)");
   });
 });
 

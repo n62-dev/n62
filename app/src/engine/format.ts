@@ -45,6 +45,9 @@ export interface FormatOptions {
   fixed?: number;
   /** FIX only: significant digits of the scientific fallback (default fixed + 1); confirmedOptions sets it (G36). */
   sciDigits?: number;
+  /** FIX only: a value whose integer part has more digits than this (its confirmed digits) is drawn in the SCI fallback
+   *  too (G795); confirmedOptions and markOf set it from reliableDigits. */
+  sciAbove?: number;
   /** PFX only: keep the mantissa's trailing zeros as ENG does (the σ line's two digits, 9.0 G). */
   keepZeros?: boolean;
 }
@@ -139,11 +142,10 @@ function eng(v: DecimalValue, n: number): FormattedNumber {
   return { neg: r.neg, mantissa, exponent: e3 };
 }
 
-/** FIX: a non-zero value whose every shown decimal would be 0 falls back to SCI with f decimals (G2 item 60: 4.7ᴇ-6 → 4.7000ᴇ-6). */
-function fix(v: DecimalValue, f: number, sciDigits: number = f + 1): FormattedNumber {
-  const r = fixPlain(v, f);
-  if (!isZero(v) && /^0(\.0*)?$/.test(r.mantissa)) return sci(v, sciDigits);
-  return r;
+/** FIX: a value that falls back (fixFallsBack) is drawn in SCI with f decimals (G2 item 60: 4.7ᴇ-6 → 4.7000ᴇ-6). */
+function fix(v: DecimalValue, o: FormatOptions): FormattedNumber {
+  const f = o.fixed ?? 4;
+  return fixFallsBack(v, o) ? sci(v, o.sciDigits ?? f + 1) : fixPlain(v, f);
 }
 
 function fixPlain(v: DecimalValue, f: number): FormattedNumber {
@@ -194,7 +196,7 @@ export function formatReal(v: DecimalValue, o: FormatOptions): FormattedNumber {
     case "ENG":
       return eng(v, o.digits);
     case "FIX":
-      return fix(v, o.fixed ?? 4, o.sciDigits);
+      return fix(v, o);
   }
 }
 
@@ -317,6 +319,11 @@ export interface PrecisionWhy {
    *  inexact constant or chip) and that are not in `inherited`: why an `≈` result is rounded ("uses B, itself rounded").
    *  A name stored exact (Home's 1/3) lends no facts, so it is never one. */
   rounded?: string[];
+  /** G550: the σ inputs (a stored name, `pasc_<id>`, `pasr_<k>`) whose σ the result does not carry: no derivative at the
+   *  point, not one real number, or a name read only through a call. Never dropped in silence: ⚠ (docs/04 2.4). */
+  sigmaLost?: string[];
+  /** G840: a number past Giac's print limit (a part of a million digits) shown by its value in CAS: "too long to show exactly". */
+  tooLong?: boolean;
 }
 
 /** The engine's facts about one result with its value (ValueFacts, so the formatter does not depend on HomeResult). */
@@ -334,19 +341,29 @@ export interface MarkInfo {
   mark: Mark;
   /** ⚠ with fewer confirmed digits than the format asks for: how many are confirmed (and shown). */
   n?: number;
+  /** FIX's ⚠ n only: the significant digits the form asks for (whyLine's "n of …"; other formats ask for `digits`, G795). */
+  of?: number;
   warn?: PrecisionWarn;
 }
 
-/** Significant digits that `o` shows for v (FIX: the digits up to the last decimal place, at least 1). */
-function digitsShown(v: DecimalValue, o: FormatOptions): number {
+/** Significant digits that `o` shows for v (FIX: the digits up to the last decimal place, at least 1). Copy reads it too
+ *  (clipboard/text.ts, G796f1: a warned row copies what it draws). */
+export function digitsShown(v: DecimalValue, o: FormatOptions): number {
   if (o.format !== "FIX") return o.digits;
   if (fixFallsBack(v, o)) return o.sciDigits ?? (o.fixed ?? 4) + 1;
   return Math.max(1, v.exp + 1 + (o.fixed ?? 4));
 }
 
-/** FIX shows a non-zero v in scientific notation (every shown decimal would be 0). */
+/** FIX shows a non-zero v in scientific notation: every shown decimal would be 0, or its integer part is longer than
+ *  its confirmed digits (`sciAbove`, G795: exp(100) in FIX 4 is 2.6881E43, never 44 digits of which 40 are confirmed). */
 function fixFallsBack(v: DecimalValue, o: FormatOptions): boolean {
-  return o.format === "FIX" && !isZero(v) && /^0(\.0*)?$/.test(fixPlain(v, o.fixed ?? 4).mantissa);
+  if (o.format !== "FIX" || isZero(v)) return false;
+  return (o.sciAbove !== undefined && v.exp + 1 > o.sciAbove) || /^0(\.0*)?$/.test(fixPlain(v, o.fixed ?? 4).mantissa);
+}
+
+/** `o` with FIX's fallback for an integer part longer than the confirmed digits (G795); other formats unchanged. */
+function withConfirmedFix(o: FormatOptions, reliableDigits: number | null): FormatOptions {
+  return o.format === "FIX" && reliableDigits !== null ? { ...o, sciAbove: Math.max(1, reliableDigits) } : o;
 }
 
 /** The text in format `o` is exactly v: nothing non-zero is cut off. */
@@ -360,28 +377,26 @@ function shownExactly(v: DecimalValue, o: FormatOptions): boolean {
 
 /**
  * The format options that show only confirmed digits of `value`: `o` itself when every digit it shows is confirmed,
- * otherwise fewer significant digits (FIX: fewer decimals; SCI when not even the integer part is confirmed).
+ * otherwise fewer significant digits (FIX: fewer decimals; the SCI fallback when not even the integer part is confirmed).
  * One reliable digit is the least shown (a ⚠ 0 value still shows its leading digit, with the mark saying so).
  */
-export function confirmedOptions(value: ComplexValue, reliableDigits: number | null, o: FormatOptions): FormatOptions {
-  if (reliableDigits === null) return o;
+export function confirmedOptions(value: ComplexValue, reliableDigits: number | null, asked: FormatOptions): FormatOptions {
+  if (reliableDigits === null) return asked;
   const n = Math.max(1, reliableDigits);
+  const o = withConfirmedFix(asked, reliableDigits);
   const parts = [value.re, value.im].filter((v) => !isZero(v));
   if (parts.every((v) => digitsShown(v, o) <= n)) return o;
   if (o.format !== "FIX") return { ...o, digits: Math.min(o.digits, n) };
-  // Parts in the SCI fallback show sciDigits = n digits; only the others bound `fixed`. Lowering it can push a part
-  // into the fallback, so repeat until nothing changes (G36).
+  // Parts in the SCI fallback show sciDigits = n digits; only the others bound `fixed`, and their integer parts fit in n
+  // (sciAbove), so it never goes below 0. Lowering it can push a part into the fallback, so repeat until nothing changes (G36).
   let fixed = o.fixed ?? 4;
   for (;;) {
     let next = fixed;
     for (const v of parts) if (!fixFallsBack(v, { ...o, fixed })) next = Math.min(next, n - (v.exp + 1));
-    if (next === fixed || next < 0) {
-      fixed = next;
-      break;
-    }
+    if (next === fixed) break;
     fixed = next;
   }
-  return fixed >= 0 ? { ...o, fixed, sciDigits: Math.min(n, (o.fixed ?? 4) + 1) } : { ...o, format: "SCI", digits: n };
+  return { ...o, fixed, sciDigits: Math.min(n, (o.fixed ?? 4) + 1) };
 }
 
 const RANK: Record<Mark, number> = { "⚠": 0, "≈": 1, "=": 2 };
@@ -389,8 +404,10 @@ const RANK: Record<Mark, number> = { "⚠": 0, "≈": 1, "=": 2 };
 function weakest(a: MarkInfo, b: MarkInfo): MarkInfo {
   if (RANK[a.mark] !== RANK[b.mark]) return RANK[a.mark] < RANK[b.mark] ? a : b;
   if (a.mark !== "⚠") return a;
-  const n = a.n === undefined ? b.n : b.n === undefined ? a.n : Math.min(a.n, b.n);
-  return { mark: "⚠", ...(n === undefined ? {} : { n }), ...((a.warn ?? b.warn) ? { warn: a.warn ?? b.warn } : {}) };
+  // the fewer confirmed digits, with the count its form asks for (both are ⚠ here), and either's warning
+  const p = a.n === undefined ? b : b.n === undefined || a.n <= b.n ? a : b;
+  const warn = a.warn ?? b.warn;
+  return warn ? { ...p, warn } : p;
 }
 
 /**
@@ -400,6 +417,12 @@ function weakest(a: MarkInfo, b: MarkInfo): MarkInfo {
  * `warn` for an un-audited or unchecked float; `≈` otherwise. A list or matrix gets its weakest element's mark.
  */
 export function markOf(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {
+  const m = markOfValue(f, o);
+  // G550: a σ input whose σ is not carried (why.sigmaLost) is ⚠ on any row with a mark, never = or a bare ≈
+  return m && m.mark !== "⚠" && f.why?.sigmaLost ? { mark: "⚠" } : m;
+}
+
+function markOfValue(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {
   if (f.items) {
     if (f.items.length === 0) return null;
     let m: MarkInfo | null = null;
@@ -417,34 +440,40 @@ export function markOf(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {
   // G325f1: compared with reliableDigits itself: a value with none confirmed is drawn with one digit (confirmedOptions),
   // which is not confirmed either, so ⚠ 0, never ≈ (acos(sqrt(-2)*10^-330-2) showed ≈ 5-7E2*i); a zero shown too
   const rd = f.reliableDigits;
-  if (rd !== null && (rd < 1 || parts.some((p) => digitsShown(p, o) > rd))) {
-    return { mark: "⚠", n: Math.max(0, rd), ...(f.warn ? { warn: f.warn } : {}) };
-  }
+  // G795: FIX judged as drawn, an integer part longer than the confirmed digits in the SCI fallback
+  const oc = withConfirmedFix(o, rd);
+  const shown = Math.max(0, ...parts.map((p) => digitsShown(p, oc)));
+  if (rd !== null && (rd < 1 || shown > rd)) return { mark: "⚠", n: Math.max(0, rd), ...(oc.format === "FIX" && shown ? { of: shown } : {}), ...(f.warn ? { warn: f.warn } : {}) };
   if (f.warn) return { mark: "⚠", warn: f.warn };
-  if (f.exact && parts.every((p) => shownExactly(p, o))) return { mark: "=" };
+  if (f.exact && parts.every((p) => shownExactly(p, oc))) return { mark: "=" };
   return { mark: "≈" };
 }
 
 /** The value formatted in `o`, showing confirmed digits only (canonical text: lists `[a,b]`, Giac's list type `{a,b}`
  *  (G109); with `shape`, a matrix `[[a,b],[c,d]]`). */
 export function formatConfirmed(f: PrecisionFacts & { shape?: [number, number] }, o: FormatOptions): string | null {
-  if (f.items) {
-    const texts: string[] = [];
-    for (const it of f.items) {
-      const t = formatConfirmed(it, o);
-      if (t === null) return null;
-      texts.push(t);
-    }
-    if (f.shape && f.shape[0] * f.shape[1] === texts.length && f.shape[1] > 0) {
-      const [rows, cols] = f.shape;
-      const rs: string[] = [];
-      for (let r = 0; r < rows; r++) rs.push(`[${texts.slice(r * cols, (r + 1) * cols).join(",")}]`);
-      return `[${rs.join(",")}]`;
-    }
-    return f.braces ? `{${texts.join(",")}}` : `[${texts.join(",")}]`;
-  }
+  if (f.items) return itemsText(f, (it) => formatConfirmed(it, o));
   if (!f.value) return null;
   return formatComplex(f.value, confirmedOptions(f.value, f.reliableDigits, o)).text;
+}
+
+/** A list or matrix as text, each element by `each` (null: an element it cannot write, then the whole is null): `[a,b]`,
+ *  `{a,b}` for Giac's list type, `[[a,b],[c,d]]` with `shape`. formatConfirmed's, and Copy's (clipboard/text.ts). `grid`
+ *  (R578): a shape's rows as a LaTeX pmatrix, each of `each`'s texts a cell. */
+export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [number, number]; braces?: true }, each: (it: T) => string | null, grid?: true): string | null {
+  const texts: string[] = [];
+  for (const it of f.items ?? []) {
+    const t = each(it);
+    if (t === null) return null;
+    texts.push(t);
+  }
+  if (f.shape && f.shape[0] * f.shape[1] === texts.length && f.shape[1] > 0) {
+    const [rows, cols] = f.shape;
+    const rs: string[] = [];
+    for (let r = 0; r < rows; r++) rs.push(grid ? texts.slice(r * cols, (r + 1) * cols).join("&") : `[${texts.slice(r * cols, (r + 1) * cols).join(",")}]`);
+    return grid ? `\\begin{pmatrix}${rs.join("\\\\")}\\end{pmatrix}` : `[${rs.join(",")}]`;
+  }
+  return f.braces ? `{${texts.join(",")}}` : `[${texts.join(",")}]`;
 }
 
 // --- The agreement check (docs/04 section 2.4 rule 2) ---------------------------------------------------------------

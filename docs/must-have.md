@@ -21,12 +21,12 @@ Not planned (decided): Python on the device (P11), direct Wi-Fi link or cloud sy
 - **Release notes** [part]. A90 (`47b5fe22`); A91 after the freeze.
 - **First-run tips** [have]. R171 (`72e872c6`).
 - **Report a problem** [have]. A92, R172, R173, A95.
-- **Why trust it** [have]. G200, G201, G202, A93, A94, R174.
+- **Testing** (Settings › Help and about; R1018: one paragraph of the counts) [have]. G200, G201, G202, A93, A94, R174, R1018.
 - **Showcase video** [part]. The v6 cut opens on d/dx; units are blocks 12–16. Owner's act on the release candidate (Mon 11-23, or after the tag); no package. Decision 4.
 - **F-Droid and IzzyOnDroid** [part]. The recipe is built by A96, A97, A98; then the owner's acts after the tag: the fdroiddata merge request and the IzzyOnDroid request. Acceptance takes weeks.
 - **APK and site** [not yet; the list's "have" is early]. Releases hold only `deps-giac-2.1.0-1d9536e0`; Pages has one test deployment from 11-05. The tag produces both. Owner's act, no package. Do not publicise n62.dev before the tag.
 
-**The figures "Why trust it" prints** (counted at de659c02; A93 reads them from the files):
+**The figures A93 counted** (at de659c02, read from the files; now under "The counts" in tests/golden/README.md, A304):
 - Golden: 1,966 recorded answers, 5 of them open cases. 892 expected values are computed independently of Giac (790 by mpmath, 102 by exact arithmetic); 422 more are hand-derived or reference values cross-checked by machine; the other 652 are hand-derived expected results or behaviour guards. Parser (648) and bench (57) rows are not answers.
 - Patches: 52 Giac patches. 51 sent to the author: 36 by 8 Nov, when he wrote that his updated source archive "should be synchronized" with them (his statement, not compared here), and 0037–0051 on 2026-11-15; 0052 not sent.
 - Traps: Rump ≈ -0.827396059947 (ordinary IEEE double: about ±1.18E21, the sign depends on evaluation order); `1-cos(10⁻⁸)` RAD ≈ 5E-17 (double 0); `(1+10⁻¹⁶)^(10¹⁶)` ≈ 2.71828182846 (double 1); `e^(π√163)` at 30 digits ≈ 262537412640768743.999999999999 (double 2.6253741264076826E17); `∫1/x` from -1 to 1 refused (Giac alone gives 0).
@@ -79,7 +79,7 @@ The phasor fix landed on 11-12 (R180, d89df4cc; F192 closed): `10∡30+5` from t
 - `[have]` A mark when first order is unreliable: G41 covers every ± entry path (`1/(0.1±0.06)` ⚠ singular point, `(1±0.5)²` ⚠ first order). The list's `[miss]` was wrong. No package; the only gap, Home's constants-only σ line near a pole, is marginal, and B15a is dropped.
 
 **Finding things and help**
-- `[part]` Help for the function at the cursor. Help key dead; no examples in tier 0. G231, R196, R197.
+- `[part]` Help explains the highlight: the function at the line's cursor (R197; 73 tier-0 functions with an example) and Find's highlighted row, with a card for units, prefixes and constants from the index (R869), and the unit view's active slot (R870). G231, R196, R197, R869, R870.
 - `[have]` Find shows where a function sits: the preview ends with its key (`asin` … · Shift sin; G230, R195 merged 3adeda3c).
 
 **Everywhere**
@@ -126,8 +126,8 @@ The phasor fix landed on 11-12 (R180, d89df4cc; F192 closed): `10∡30+5` from t
 
 ## C. What makes them want it, not just use it (v0.5 to v1)
 
-- **mh-C1 Uncertainty budget** [built: R327, R328]. `pasuu` returns each input's term with its key (G271, `Uncertainty.terms`). The model has no cross terms; eq. 10 holds for its inputs only. Correlation is modelled by shared leaves where a basis exists; R61 chips and constants with no basis say so on their rows; CODATA leaf correlations are treated as independent without a note. Packages G271, G272, G274, R220 (mockup), R327 (Shift + 1, the head), R328 (the rows, variant A: input, uᵢ, % of σ², one signed second-order row; `app/src/budget/`). Left: a leaf's row reads its name (`fine structure`, via the constants that share it), not its symbol, which needs the Find index.
-- **mh-C2 Expanded uncertainty, relative σ, short form** [built: R327, R328]. Packages G270, G273, R327 (Shift + 1 opens the sheet with this head: short form, σ, U, relative σ), R328 (the inputs' rows under it). Stub: Copy of the sheet (C2c), unsplit; it says "standard uncertainty (σ)", no "k = 1".
+- **mh-C1 Uncertainty budget** [built: R327, R328]. `pasuu` returns each input's term with its key (G271, `Uncertainty.terms`). The model has no cross terms; eq. 10 holds for its inputs only. Correlation is modelled by shared leaves where a basis exists; R61 chips and constants with no basis say so on their rows; CODATA leaf correlations are treated as independent without a note. Packages G271, G272, G274, R220 (mockup), R327 (Shift + 1, the head), R328 (the rows, variant A: input, uᵢ, % of σ², one signed second-order row; `app/src/budget/`). A leaf's row reads its symbol and name (R506).
+- **mh-C2 Expanded uncertainty, relative σ, short form** [built: R327, R328]. Packages G270, G273, R327 (Shift + 1 opens the sheet with this head: short form, σ, U, relative σ), R328 (the inputs' rows under it). Copy: R505 (the sheet's last item, plain text; it says "standard uncertainty (σ)", no "k = 1").
 - **mh-C3 Formula sets** [part: Solve holds ten equations and systems, no units]. A step is one closed expression over the inputs, since chained chips ignore a shared input and σ can be wrong in either direction. Packages G275, G276. Stubs: the app view (C3c), split when the pick on `docs/archive/mockups/results-mode.html` and decision 6 land; storage and laptop import (C3d), split when the view lands. °C, °F and level inputs work only alone (`build.ts:428-434`).
 - **mh-C4 Library from a laptop** [have]. Import, export, "copy the format for your AI", tested (`libraryJobs.engine.test.ts:71`). No package.
 - **mh-C5 Published benchmark** [part: harness exists, `compare` empty, no `qalculate` column; only t07 is truly unbuilt; t08 and t09 work today]. Packages S50, R221, R222, R223. Hand-measuring is the owner's act, not a package. A task N62 loses triggers rework or removal (docs/03 rule 13).

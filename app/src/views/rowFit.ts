@@ -7,8 +7,8 @@
 import { textZoom } from "../keyboard/fit.ts";
 
 /** Smallest drawn size (px) of a row's label, and of its other texts. */
-export const MIN_LABEL_PX = 12;
-export const MIN_ROW_TEXT_PX = 9;
+const MIN_LABEL_PX = 12;
+const MIN_ROW_TEXT_PX = 9;
 
 const PARTS = ".label, .n, .opt, .value, .note";
 

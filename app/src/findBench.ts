@@ -10,13 +10,9 @@ import doc from "../../tests/tasks/find-queries.yaml";
 import type { AppShell } from "./apps/shell.svelte.ts";
 import type { EntryController } from "./entry/controller.ts";
 import { mark } from "./marks.ts";
+import { pct, r1 } from "./benchMath.ts";
 
 const frames = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-const r1 = (x: number): number => Math.round(x * 10) / 10;
-const pct = (xs: number[], p: number): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1))] ?? 0;
-};
 
 export async function runFindBench(shell: AppShell, entry: EntryController): Promise<void> {
   const queries = (doc as { queries: { query: string; status?: string }[] }).queries.filter((q) => q.status !== "pending").slice(0, 50);

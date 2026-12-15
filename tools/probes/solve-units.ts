@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Probe (S45, docs/research/r-solveunits.md): the facts the units-inside-Solve note rests on.
+// Probe (S45, docs/archive/r-solveunits.md): the facts the units-inside-Solve note rests on.
 //   1. the parser: Home mode refuses a unit in an equation; units mode reads an equation with slots;
 //   2. the unknown's dimension from the terms' exponents: each unknown U as U·pasdimU (a base of its own), each term's
 //      exponents read on the bases and the pasdimU, then homogeneity (every term of an equation one dimension) solved

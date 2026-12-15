@@ -5,12 +5,10 @@
 // browser returns null even when the form opened, so the fallback would always show).
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap, useClipboardLock } from "./helpers.ts";
+import { open, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
-
-useClipboardLock();
 
 const version = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
@@ -37,7 +35,7 @@ async function stubOpen(page: Page, returns: "window" | "null"): Promise<void> {
 async function reportRow(page: Page): Promise<void> {
   await tap(page, ["d2", "add", "d3", "enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-  await tap(page, ["@mode", "d6"]);
+  await tap(page, ["help"]);
   const menu = page.getByTestId("menu");
   await menu.locator('[data-id="help"]').tap();
   await menu.locator('[data-id="report"]').tap();

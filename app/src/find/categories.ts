@@ -17,14 +17,14 @@ export interface Category {
 const fn = (...names: string[]): string[] => names.map((n) => `fn:${n}`);
 
 export const CATEGORIES: readonly Category[] = [
-  { id: "arith", title: "cat.arith", ids: fn("abs", "floor", "ceil", "frac", "irem", "gcd", "lcm", "factorial", "comb", "sigfig", "max", "min") },
+  { id: "arith", title: "cat.arith", ids: fn("abs", "floor", "ceil", "frac", "irem", "gcd", "lcm", "factorial", "comb", "perm", "sigfig", "max", "min") },
   { id: "powers", title: "cat.powers", ids: [...fn("sqrt", "surd"), "tmpl:cbrt", ...fn("exp", "ln", "log10")] },
-  { id: "trig", title: "cat.trig", ids: fn("sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "atan2") },
+  { id: "trig", title: "cat.trig", ids: [...fn("sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "atan2"), "tmpl:dms"] },
   { id: "calculus", title: "cat.calculus", ids: fn("int", "diff", "limit") },
   { id: "algebra", title: "cat.algebra", ids: fn("solve") },
   { id: "matrix", title: "cat.matrix", ids: fn("det", "inv", "tran", "trn", "cross", "dot", "norm", "rref", "eigenvals", "egv") },
   { id: "stats", title: "cat.stats", ids: fn("mean", "median", "percentile", "variance", "stddev", "stddevp", "sem", "stats1", "linreg", "normald", "normald_cdf", "normald_icdf", "student", "student_cdf", "student_icdf", "erf", "Gamma") },
-  { id: "eng", title: "cat.eng", ids: fn("par", "eseries", "linterp") },
+  { id: "eng", title: "cat.eng", ids: [...fn("par", "eseries", "linterp"), "tmpl:dbp", "tmpl:dbv", "tmpl:dbpinv", "tmpl:dbvinv"] },
   { id: "const", title: "cat.const", kinds: ["const"] },
   { id: "units", title: "cat.units", kinds: ["unit", "pfx"] },
   // G235: the eleventh, so the digits 1…9, 0 keep their categories; the word operations are ours (engine/wordOps.ts), the three bit* are Giac's

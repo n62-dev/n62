@@ -5,11 +5,11 @@
 // the removal test (docs/03 rule 11). The fake engine; the full generated index (`npm run index`). Expected values are
 // the index's (find/functions.yaml, checked on the engine by examples.test.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, tap } from "./helpers.ts";
+import { entryValue, open, tap, tapCounts } from "./helpers.ts";
 
 const help = (page: Page) => page.getByTestId("menu");
-const row = (page: Page, id: string) => help(page).locator(`[role="menuitem"][data-id="${id}"]`);
-const keys = (page: Page): Promise<Record<string, number>> => page.evaluate(() => ({ ...window.n62.session.taps.counts.keys }));
+const row = (page: Page, id: string) => help(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+const keys = (page: Page): Promise<Record<string, number>> => tapCounts(page).then((c) => c.keys);
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -133,6 +133,8 @@ test("Select's tap is still Select; Shift + Select is Copy now (R723), live and 
   expect(await page.evaluate(() => window.n62.entry.field?.getValue(window.n62.entry.field.selection, "latex"))).toBe("4");
   await tap(page, ["shift"]);
   await expect(page.locator('[data-key="select"]')).not.toHaveAttribute("data-dead", "true");
-  await expect(page.locator('[data-key="select"] .main')).toHaveText("Copy");
-  await expect(page.locator('[data-key="help"] .main')).toHaveText("Help");
+  // R729: the face stays the tap; the lit Shift legend says what the press does
+  await expect(page.locator('[data-key="select"] .shiftlegend')).toHaveText("Copy");
+  await expect(page.locator('[data-key="select"] .main')).toHaveText("Select");
+  await expect(page.locator('[data-key="help"] .shiftlegend')).toHaveText("Help");
 });

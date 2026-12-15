@@ -1,0 +1,116 @@
+# Upstream: giac 2.1.0 subst.cc tsimplify (G872; backlog F442). The exponentials of a radicand were written as factors outside the root: pow2expln turns sqrt(b) into exp(ln(b)/2), simplifylnarg takes exp(a) out of that ln as a, and the final normal writes sqrt(n/d) as sqrt(n*d)/d; both hold for a real a or d only. tsimplify(sqrt(sin(x)-2)) was sqrt(...)/(2*exp(i/2*x)), at x=1 -1.0763*i (right +1.0763*i), the cos form too, sqrt(sin(x)+2) at x=4 the other root, sqrt(1-sin(x)^2) = cos(x). Now a root or non-integer power whose radicand holds a trig function, an exp of a non-real argument or a non-integer power of a base not proven positive stays whole while the rest is simplified; its radicand is simplified only when the result has no exp and no ln (sqrt(sin(x)^2+cos(x)^2) = 1). A ln of such an argument did the same (G872f1): tsimplify(ln(sin(x)-2)) at x=1 was the conjugate, log10 and logb too. It stays a ln, its argument simplified on the same condition and a fresh name otherwise, so that exp(c*ln(a)) is still a^c (tsimplify(exp(ln(sin(x)-2)/2)) was the other root). Not changed: normal's own sqrt(n/d), simplify.
+# Changed by Pascaline contributors, 2026-12-14
+--- a/src/subst.cc
++++ b/src/subst.cc
+@@ -2100,11 +2100,109 @@ namespace giac {
+     g=normal(g,contextptr); 
+     return g;// ratnormal(g,contextptr);
+   }
++  // N62 patch 0098 (G872): does g turn, in tsimplify, into an exp whose argument is not proven real? A trig function does
++  // (trig2exp), as do exp and the hyperbolics of such an argument and a non-integer power of a base that sign does not
++  // prove positive (pow2expln: exp(c*ln(b))). A free name is read as real.
++  static bool has_nonreal_exp(const gen & g,GIAC_CONTEXT){
++    if (g.type==_VECT){
++      for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it){
++        if (has_nonreal_exp(*it,contextptr))
++          return true;
++      }
++      return false;
++    }
++    if (g.type!=_SYMB)
++      return false;
++    const unary_function_ptr & u=g._SYMBptr->sommet;
++    const gen & f=g._SYMBptr->feuille;
++    if (u==at_sin || u==at_cos || u==at_tan)
++      return true;
++    if ((u==at_exp || u==at_sinh || u==at_cosh || u==at_tanh) && !is_exactly_zero(im(f,contextptr)))
++      return true;
++    if (u==at_sqrt && !is_one(sign(f,contextptr)))
++      return true;
++    if (u==at_pow && f.type==_VECT && f._VECTptr->size()==2){
++      const gen & b=f._VECTptr->front(), & c=f._VECTptr->back();
++      if (!is_integer(c) && (!is_one(sign(b,contextptr)) || !is_exactly_zero(im(c,contextptr))))
++        return true;
++    }
++    return has_nonreal_exp(f,contextptr);
++  }
++
++  // N62 patch 0098 (G872): x as the fresh name in names that stands for it while the rest is simplified
++  static gen whole_name(const gen & x,vecteur & wholes,vecteur & names){
++    int i=equalposcomp(wholes,x);
++    if (!i){
++      wholes.push_back(x);
++      names.push_back(identificateur(" tswhole"+print_INT_(int(wholes.size()))));
++      i=int(wholes.size());
++    }
++    return names[i-1];
++  }
++
++  // N62 patch 0098 (G872): s holds nothing that tsimplify writes as an exp or a ln
++  static bool is_exp_ln_free(const gen & s,GIAC_CONTEXT){
++    return !has_nonreal_exp(s,contextptr) && lop(s,at_exp).empty() && lop(s,at_ln).empty();
++  }
++
++  // N62 patch 0098 (G872): tsimplify wrote the exponentials of a radicand as factors outside the root (simplifylnarg
++  // takes exp(a) out of the ln that pow2expln makes of it, and normal writes sqrt(n/d) as sqrt(n*d)/d), right for a real
++  // a or d only: sqrt(sin(x)-2) became sqrt(...)/(2*exp(i/2*x)), the other root at x=1. Such a root is a fresh name in
++  // names while the rest is simplified, and stays whole. It is simplified only when its radicand simplifies to something
++  // with no exp and no ln (sqrt(sin(x)^2+cos(x)^2) is 1). A ln, log10 or logb of such an argument stays too:
++  // simplifylnarg takes exp(a) out of it as a, so ln(sin(x)-2) became its conjugate at x=1. Its argument is the name, so
++  // that exp(c*ln(name)) is still name^c; it is simplified on the same condition (ln(sin(x)^2+cos(x)^2) is 0).
++  static gen keep_roots_whole(const gen & g,vecteur & wholes,vecteur & names,GIAC_CONTEXT);
++  static gen keep_ln_arg(const gen & a,vecteur & wholes,vecteur & names,GIAC_CONTEXT){
++    if (!has_nonreal_exp(a,contextptr))
++      return keep_roots_whole(a,wholes,names,contextptr);
++    gen s=tsimplify(a,contextptr);
++    return is_exp_ln_free(s,contextptr)?s:whole_name(a,wholes,names);
++  }
++
++  static gen keep_roots_whole(const gen & g,vecteur & wholes,vecteur & names,GIAC_CONTEXT){
++    if (g.type==_VECT){
++      vecteur v;
++      for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
++        v.push_back(keep_roots_whole(*it,wholes,names,contextptr));
++      return gen(v,g.subtype);
++    }
++    if (g.type!=_SYMB)
++      return g;
++    const unary_function_ptr & u=g._SYMBptr->sommet;
++    const gen & f=g._SYMBptr->feuille;
++    bool sq=u==at_sqrt;
++    if (sq || (u==at_pow && f.type==_VECT && f._VECTptr->size()==2 && !is_integer(f._VECTptr->back()))){
++      gen b=sq?f:f._VECTptr->front();
++      if (has_nonreal_exp(b,contextptr)){
++        gen s=tsimplify(b,contextptr);
++        if (is_exp_ln_free(s,contextptr))
++          return sq?sqrt(s,contextptr):pow(s,f._VECTptr->back(),contextptr);
++        return whole_name(g,wholes,names);
++      }
++    }
++    if ((u==at_ln || u==at_log10) && f.type!=_VECT && has_nonreal_exp(f,contextptr))
++      return u(keep_ln_arg(f,wholes,names,contextptr),contextptr);
++    if (u==at_logb && f.type==_VECT && f._VECTptr->size()==2 && has_nonreal_exp(f,contextptr)){
++      vecteur v;
++      v.push_back(keep_ln_arg(f._VECTptr->front(),wholes,names,contextptr));
++      v.push_back(keep_ln_arg(f._VECTptr->back(),wholes,names,contextptr));
++      return u(gen(v,f.subtype),contextptr);
++    }
++    gen h=keep_roots_whole(f,wholes,names,contextptr);
++    return h==f?g:gen(symbolic(u,h));
++  }
++
+   gen tsimplify(const gen & e,GIAC_CONTEXT){
++    vecteur wholes,names;
++    gen g=keep_roots_whole(e,wholes,names,contextptr);
+     // replace trig/inv trig expressions with exp/ln
+-    gen g=trig2exp(e,contextptr);
++    g=trig2exp(g,contextptr);
+     g=atrig2ln(g,contextptr);
+-    return tsimplify_common(g,contextptr);
++    g=tsimplify_common(g,contextptr);
++    if (!names.empty())
++      g=subst(g,names,wholes,false,contextptr);
++    return g;
+   }
+   gen tsimplify_noexpln(const gen & e,int s1,int s2,GIAC_CONTEXT){
+     int te=taille(e,65536);

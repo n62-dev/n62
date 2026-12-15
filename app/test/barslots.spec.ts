@@ -30,7 +30,7 @@ const left = (page: Page, id: string): Promise<string> =>
     return r ? `${r.left.toFixed(1)},${r.width.toFixed(1)}` : "missing";
   }, id);
 const apps = (page: Page) => page.getByTestId("apps");
-const row = (page: Page, id: string) => apps(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => apps(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const slot = (page: Page) => page.getByTestId("tab-slot");
 const state = (page: Page) => page.evaluate(() => ({ app: window.n62.shell.app, view: window.n62.session.view, slot: window.n62.session.settings.barSlot }));
 

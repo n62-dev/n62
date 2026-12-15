@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R89 (docs/05 3.4, docs/archive/mockups/settings.html section 4): the presets in Mode. Mode's row 5 shows the active preset and
+// R89 (docs/05 3.4, docs/archive/mockups/settings.html section 4): the presets in Mode. Mode's row 1 (R927) shows the active preset and
 // what it holds; ◀ ▶ apply the previous or next one with the sheet open; a tap, a digit or Enter opens `Mode › Presets`
 // (the presets, Save, Edit ›). A preset's page holds its five ticks, Update and Rename or delete ›. A name is typed in the
 // entry line under the label "Preset name" (AppShell.prompt: route.ts gives it each key first, so Enter and Esc never
@@ -13,11 +13,13 @@ import type { ActionBody } from "../keyboard/keyboard.ts";
 import { t } from "../i18n/index.ts";
 import { lookText, type LookKey } from "../i18n/enLook.ts";
 import { presetText as pt, type PresetKey } from "../i18n/enPresets.ts";
+import { isObject } from "../state/guards.ts";
 import type { UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { PRESET_GROUPS, PresetError, presetsFor, type GroupValues, type Preset, type PresetGroup, type Presets } from "../state/presets.svelte.ts";
 import type { Session } from "../state/session.svelte.ts";
 import { familyOf } from "../theme/lookView.ts";
 import { openLayer } from "../input/backLayerFront.ts";
+import { guardTaps } from "../input/tapGuard.ts";
 import { tick } from "svelte";
 
 type Family = Parameters<typeof familyOf>[0];
@@ -27,10 +29,12 @@ type Family = Parameters<typeof familyOf>[0];
 export interface PresetsHost {
   readonly userKeys?: UserKeys;
   readonly shell?: { prompt: EntryPrompt | null; readonly sheet: unknown; readonly app: unknown; readonly view: unknown };
-  readonly entry?: Pick<EntryController, "value" | "chips" | "set" | "run" | "clear"> & Partial<Pick<EntryController, "fieldPending" | "fieldUp">>;
+  readonly entry?: Pick<EntryController, "value" | "chips" | "set" | "run" | "clear"> & Partial<Pick<EntryController, "fieldPending" | "fieldUp" | "freshUndo">>;
   data?(run: (c: ClipActions) => void | Promise<void>): void;
   /** R776: a name prompt locks Alpha in lower case while it is open (true) and lets it go at its end (false); App.svelte's session. */
   alpha?(on: boolean): void;
+  /** R921f1: the dead press's pulse, for a tap outside the name's line. */
+  dead?(): void;
 }
 const say = (host: PresetsHost, message: string): void => host.data?.((c) => c.say(message));
 
@@ -56,7 +60,6 @@ export function setPresetsModel(m: Presets | null): void {
 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** How many free-key slots a held Your keys group sets (an emptied slot is not counted). */
 export function keysSet(keys: GroupValues | undefined): number {
@@ -167,24 +170,30 @@ export function nameFrom(latex: string): string {
 /** A name as the line takes it (rename starts from the old name). */
 const nameLatex = (name: string): string => name.replace(/[\\{}]/g, "").replace(/ /g, "\\ ");
 
-/** R919 (F375): Android back ends a prompt as Esc does. Its layer opens a tick later, after the one App.svelte's effect
- *  opens for the Alpha lock the prompt starts (R776), so it lies on top and one back ends both: `cancel` lets Alpha go.
- *  The result releases it when the prompt ends some other way. */
-function backEnds(host: PresetsHost, prompt: EntryPrompt): () => void {
+/** The prompt as a layer over Home (docs/04 5.5), from its start to `release`. R919 (F375): Android back ends it as Esc does. Its
+ *  back layer opens a tick later, after the one App.svelte's effect opens for the Alpha lock the prompt starts (R776), so it
+ *  lies on top and one back ends both: `cancel` lets Alpha go. R921f1: a tap on the screen outside the name's line is the dead
+ *  press while no sheet is over the prompt (Chars, R725), as under the unit view (R918, input/tapGuard.ts): no pick, no row
+ *  bar, nothing on the line; a hold on a row still copies. The result releases both when the prompt ends some other way. */
+function layerOf(host: PresetsHost, prompt: EntryPrompt): () => void {
   let off = false;
   let release: (() => void) | undefined;
   void tick().then(() => {
     if (!off && host.shell?.prompt === prompt) release = openLayer(() => prompt.cancel());
   });
+  const shell = host.shell;
+  const own = typeof document === "undefined" ? null : document.querySelector(".entry");
+  const untap = shell && own ? guardTaps(own, () => host.dead?.(), () => shell.prompt === prompt && shell.sheet === null) : () => {};
   return () => {
     off = true;
     release?.();
+    untap();
   };
 }
 
 /** The sheet has closed: the entry line takes a name under its label, and every key goes to it first. Enter offers the
  *  name to `save` (a refusal is the notice, and the line stays for another try); Esc cancels; C empties the name only,
- *  never the history nor the kept line (R123: the line's own clear would drop it, main.ts onClear); the space key types a space; a key or a tap that goes elsewhere (a sheet, a place) cancels first. Either way the
+ *  never the history nor the kept line (R123: the line's own clear would drop it, main.ts onClear); the space key types a space; a key or a tap that goes elsewhere (a sheet, a place: the bar) cancels first, a tap on the screen outside the line is the dead press (R921f1). Either way the
  *  line then holds what it held before. `read` turns the line's LaTeX into the text offered (R201: a unit's text, ownUnitsText.ts).
  *  R776: a name prompt (not `plain`, the unit form's fields) locks Alpha in lower case at its start, says "Type a name. Enter saves,
  *  Esc cancels." for as long as it is open, and lets Alpha go at its end. */
@@ -217,7 +226,7 @@ export function askName(host: PresetsHost, start: string, save: (name: string) =
     },
   };
   shell.prompt = hold;
-  const holdBack = backEnds(host, hold);
+  const holdBack = layerOf(host, hold);
   void entry.fieldUp.then(() => {
     if (shell.prompt !== hold) return;
     shell.prompt = null;
@@ -241,6 +250,7 @@ function nameNow(host: PresetsHost, start: string, save: (name: string) => void,
     if (!plain) host.alpha?.(false);
     queueMicrotask(stop); // (not from inside the watch's own run)
     entry.set(line, chips);
+    entry.freshUndo?.(); // R898: the name typed is not Undo's to bring back on the line
   };
   const offer = (): void => {
     const name = read(entry.value);
@@ -271,8 +281,9 @@ function nameNow(host: PresetsHost, start: string, save: (name: string) => void,
     },
   };
   shell.prompt = prompt;
-  const back = backEnds(host, prompt);
+  const back = layerOf(host, prompt);
   entry.set(nameLatex(start));
+  entry.freshUndo?.(); // R898: Undo stops at the name the prompt starts with, never the line it set aside
   // a tap that goes elsewhere ends the name as Esc does: a sheet opens, or another app or view (the place name, Plot).
   // Watched here, in the Mode chunk, so the start chunk's shell carries only the `prompt` field (R89 fix round 2).
   const app = shell.app;
@@ -297,7 +308,7 @@ function switchTo(m: Presets, id: number, host: PresetsHost): void {
 
 const activeOf = (m: Presets): Preset | undefined => m.list.find((x) => x.id === m.active);
 
-/** Mode's row 5: the active preset's name (a dot after it once a held setting changed) and what it holds; ◀ ▶ apply
+/** Mode's row 1 (R927): the active preset's name (a dot after it once a held setting changed) and what it holds; ◀ ▶ apply
  *  the previous or next preset, round the ends; a tap, a digit or Enter lists them. */
 export function presetRow(session: Session, host: PresetsHost): MenuItem {
   void load(session, host);
@@ -375,6 +386,7 @@ function pageRow(m: Presets, p: Preset, host: PresetsHost): MenuItem {
     id: g,
     label: pt(GROUP_LABEL[g]),
     keep: true,
+    kind: "box", // R877
     get selected() {
       return now()?.groups[g] !== undefined;
     },

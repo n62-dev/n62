@@ -1,0 +1,8 @@
+== vvr-omega.mts
+parse \omega_{n}+1 => "omega_n+1"
+cas omega_n+1 => {"text":"omega_n+1","latex":"\\mathrm{omega\\_n}+1"}
+drawn => "\\mathrm{omega}_{n}+1"
+== vr-silent-deleted-row.mts
+A deleted its last row r3: rowsKept = true (true: no offer; B's file brings r3 back)
+A deleted a middle row r2: rowsKept = true (true: no offer; r2 comes back)
+control, A cleared Home: rowsKept = false (false: an offer, R964)

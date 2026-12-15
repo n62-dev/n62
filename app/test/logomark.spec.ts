@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R157, R856 (owner, 2026-11-22): Home's tile is the house in the segment's colour (R745's colour logo left the bar);
-// CAS and the apps keep their glyphs; the N62 mark is faint on an
+// CAS and the apps keep their glyphs; the n62 mark is faint on an
 // empty history (--mark-faint, the hint's colour at 1.2 to 1.3:1 on --bg, R874), gone after one result; it takes no tap (R924). The fake engine.
 import { expect, test, type Page } from "@playwright/test";
 import { entryValue, open, sheet, tap } from "./helpers.ts";
@@ -27,7 +27,7 @@ const show = (page: Page, look: Look): Promise<void> =>
   page.evaluate(async (l) => {
     const url = "/src/theme/lookApply.ts";
     const m = (await import(/* @vite-ignore */ url)) as typeof import("../src/theme/lookApply.ts");
-    await m.applyLook({ ...l, shadow: true, pops: true });
+    await m.applyLook({ ...l, shadow: true, pops: true, findFull: false, hand: "right" });
   }, look);
 
 const credits = (page: Page) => page.getByTestId("credits");
@@ -77,7 +77,7 @@ test.describe("fake engine", () => {
     await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-label", "Home");
   });
 
-  test("the house is drawn in the segment's colour in N62, N62 Dark and Black & White (R856)", async ({ page }) => {
+  test("the house is drawn in the segment's colour in n62, n62 Dark and Black & White (R856)", async ({ page }) => {
     for (const look of [LOOKS[1]!, LOOKS[0]!, LOOKS[2]!]) {
       await show(page, look);
       await expect(page.locator(":root")).toHaveAttribute("data-family", look.family);
@@ -177,7 +177,7 @@ test.describe("fake engine", () => {
       });
 
       // R924 (owner, 2026-11-23): the mark takes no tap; a touch at its centre opens no sheet and leaves the line and
-      // the history as they were (the credits stay on N62 then Enter, credits.spec.ts)
+      // the history as they were (the credits stay on n62 then Enter, credits.spec.ts)
       test("a tap on it opens no sheet and submits nothing (R924)", async ({ page }) => {
         await tap(page, ["d1"]);
         const line = await entryValue(page);

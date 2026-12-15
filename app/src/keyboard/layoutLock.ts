@@ -9,10 +9,14 @@
 // A live pinned line is never edited or deleted. A reserved line may turn into a live one (the fill), and a line may be
 // appended after a list's last fixed row. Everything else is a move: a line under `moves:` with the owner's decision.
 import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse } from "yaml";
+import { LINE_STEPS, type DeskPlaces } from "./desktopKeys.ts";
 import type { ActionBody, Key, Keyboard, Layer, Palette } from "./keyboard.ts";
+import { isObject } from "../state/guards.ts";
 
-export const RESERVED = "reserved";
+const RESERVED = "reserved";
 export type Section = Readonly<Record<string, string>>;
 export type Pins = Readonly<Record<string, Section>>;
 /** One owner-approved change to a pinned line: `entry` is `<section>/<slot>`, `to` is `reserved` for a removal. */
@@ -31,7 +35,7 @@ export interface Lock {
 const LAYERS: readonly Layer[] = ["primary", "shift", "alpha"];
 
 /** An action as one line: its kind and name (`special menu`, `type 7`, `insert \sin…`), the one-line form after ` | line `. */
-export function actionLine(a: ActionBody & { readonly line?: ActionBody }): string {
+function actionLine(a: ActionBody & { readonly line?: ActionBody }): string {
   const body = (b: ActionBody): string => `${b.kind} ${b.kind === "type" ? b.text : b.kind === "insert" ? b.latex : b.name}`;
   return a.line ? `${body(a)} | line ${body(a.line)}` : body(a);
 }
@@ -46,6 +50,20 @@ export function layerPins(kb: Keyboard): Record<string, string> {
       out[`${k.id}.${layer}`] = actionLine(a);
     }
   }
+  return out;
+}
+
+/** The desktop keys' place table (R1013), `<key id>` → its code (`… also <code>`), `digit <n>` or `by <desktop keys>`;
+ *  `action.<name>` → the bar's action's code; `numpad.<code>` → the key a numpad sign presses. A key with a reason has no line. */
+export function placePins(places: DeskPlaces): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, p] of places.keys) {
+    const parts = [p.code, p.also && `also ${p.also}`, p.digit === undefined ? undefined : `digit ${p.digit}`, p.by && `by ${p.by.join(" ")}`].filter(Boolean);
+    if (parts.length > 0) out[id] = parts.join(" ");
+  }
+  for (const [action, code] of places.actions) out[`action.${action}`] = code;
+  for (const [arrow, key] of Object.entries(LINE_STEPS)) out[`shift.${arrow}`] = key; // R1031: Shift + J and K
+  for (const [code, t] of places.byCode) if (/^Numpad\D/.test(code) && "key" in t) out[`numpad.${code}`] = t.key;
   return out;
 }
 
@@ -94,15 +112,17 @@ export function modifierPins(fresh: () => ModifierSession): Record<string, strin
 
 /** The numbered-list builders: each pinned list section → the source files (under app/src) that build or open it. A list that
  *  is not here and not in UNPINNED_LISTS fails layoutLock.test.ts, so a new numbered list cannot ship outside the lock. The
- *  sections `layers`, `tmpl`, `relations`, `symbols` and `chars` are the keypad's, not lists of this kind. */
+ *  sections `layers`, `tmpl`, `relations`, `symbols`, `chars`, `modifiers` and `places` are the keypad's, not lists of this kind. */
 export const LIST_BUILDERS: Readonly<Record<string, readonly string[]>> = {
   "home-menu": ["clipboard/actions.svelte.ts"],
   "home-copy": ["clipboard/actions.svelte.ts"],
+  "units-row-menu": ["clipboard/actions.svelte.ts"], // R1008: ☰ on a picked Units row (Home's rows, then 6 The number into Home)
   mode: ["views/modeSheet.ts", "App.svelte"],
   settings: ["views/modeSheet.ts"],
   apps: ["apps/shell.svelte.ts"],
   base: ["views/baseSheet.ts"],
   matrix: ["views/matrixSheet.ts"],
+  lists: ["views/listSheet.ts"],
   "function-symb": ["apps/function/app.svelte.ts"],
   "function-plot": ["apps/function/app.svelte.ts"],
   "function-num": ["apps/function/app.svelte.ts"],
@@ -115,6 +135,7 @@ export const LIST_BUILDERS: Readonly<Record<string, readonly string[]>> = {
   "units-view": ["units/menu.ts", "units/find.ts"], // R862: the unit view's ☰ (menu.ts builds it, find.ts opens it)
   bar: ["views/barItems.ts"],
   "folded-bar": ["views/barItems.ts"],
+  "folded-bar-app": ["views/barItems.ts"], // R928
 };
 
 /** The other files that open a sheet (`showMenu`) or an app's ☰ (`menu(view`), each with why its rows have no fixed digit. */
@@ -124,8 +145,10 @@ export const UNPINNED_LISTS: Readonly<Record<string, string>> = {
   "views/libraryJobs.ts": "the names a library import clashes with (stored content)",
   "sync/live.ts": "the start's one offer of another device's backup: its first row names the file (content), then Restore and Not now (R128)",
   "views/helpSheet.ts": "the rows of the Find item at the cursor (its syntax and examples, content)",
+  "units/slotHelp.ts": "the factors of the unit view's active slot, each with its size (content: the units typed, R870)",
   "views/uncSheet.ts": "no rows: the head is text (R327); R328's rows are the result's inputs (content)",
-  "find/finder.ts": "an empty placeholder while the matrix sheet loads",
+  "find/finder.ts": "an empty placeholder while the matrix or the list sheet loads",
+  "views/yourKeys.ts": "a free key's own sheet (R848): one row per layer, Tap, Shift ⇧, then Alpha α with the switch on; the layer order is the key's own",
 };
 
 /** A palette's cells, `row,col` → id, in reading order. */
@@ -138,24 +161,22 @@ export function listSlots(ids: readonly string[]): Record<string, string> {
   return Object.fromEntries(ids.map((id, i) => [String(i + 1), id]));
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Reads a lock file; throws with the place of a malformed line. Keys and values are read as strings. */
 export function parseLock(text: string, where = "layout-lock.yaml"): Lock {
   const doc: unknown = parse(text);
-  if (!isObj(doc) || doc["schema"] !== 1) throw new Error(`${where}: schema must be 1`);
+  if (!isObject(doc) || doc["schema"] !== 1) throw new Error(`${where}: schema must be 1`);
   const pins: Record<string, Record<string, string>> = {};
   for (const [name, v] of Object.entries(doc)) {
     if (name === "schema" || name === "moves") continue;
-    if (!isObj(v)) throw new Error(`${where}: section '${name}' must be a mapping`);
+    if (!isObject(v)) throw new Error(`${where}: section '${name}' must be a mapping`);
     pins[name] = Object.fromEntries(Object.entries(v).map(([slot, val]) => [slot, String(val)]));
   }
   const moves: Move[] = [];
   const list = doc["moves"] ?? [];
   if (!Array.isArray(list)) throw new Error(`${where}: 'moves' must be a list`);
   for (const m of list as unknown[]) {
-    if (!isObj(m)) throw new Error(`${where}: a move must be a mapping`);
+    if (!isObject(m)) throw new Error(`${where}: a move must be a mapping`);
     const f = (k: string): string => {
       const v = m[k];
       if (v === undefined || v === null || String(v) === "") throw new Error(`${where}: a move needs '${k}'`);
@@ -182,6 +203,14 @@ function isTitle(line: string, decision: string): boolean {
 function isHeading(line: string, decision: string): boolean {
   const m = /^#+ (.*)$/.exec(line);
   return m !== null && ((m[1] as string) === decision || (m[1] as string).startsWith(`${decision} (`));
+}
+
+/** The text a move's decision is looked up in: docs/decisions.md and every docs/archive/decisions-*.md under `root` (the repo).
+ *  An entry the Opus pass archives still binds, found there by its name (decisions.md, its line 4); pass 249 archived
+ *  "Settings over Mode", which the lock's mode and settings moves name. */
+export function decisionsText(root: string): string {
+  const archive = readdirSync(join(root, "docs/archive")).filter((f) => /^decisions-[\d-]+\.md$/.test(f)).sort();
+  return [join(root, "docs/decisions.md"), ...archive.map((f) => join(root, "docs/archive", f))].map((p) => readFileSync(p, "utf8")).join("\n");
 }
 
 /** The lock's lines with its moves applied, in order. Problems: a move that does not fit the line it moves, or whose

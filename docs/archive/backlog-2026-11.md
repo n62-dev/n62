@@ -34,3 +34,8 @@ Moved here as they stood, each in full and once (links adjusted to this folder):
 ## 6. The intro line
 
 The one place for "where are we and what's left", one or two lines per open item. The architecture is [04-architecture.md](../04-architecture.md) (it supersedes [02-architecture-plan.md](../02-architecture-plan.md) where they differ; 02 section 12 keeps the milestone history); decisions are in [decisions.md](../decisions.md); the order of the packages is [shifts/brief.md](../shifts/brief.md) section 0, and each package's cause, steps and tests are in its file in [shifts/packages/](../shifts/packages/). Done items leave this file (git history keeps them).
+
+## 7. "Next", the Milestone 6 line; "Open bugs", the F537 line (pass 326: built, F537 closed by G847; the open part stays)
+
+- **Milestone 6, Structure:** built (the archive); EN7 built (G504: dB ↔ ratio as four Find templates, 10 and 20 log, both ways); EN4 built (R630: `L(2)`, `M(1,2)` from the keys index, from 1).
+- **F537, F539, F540 (pass 310, G835's and G834's rest).** F537 ✓ (G847, G847f1, G847f2). F539's rest: gammad_icdf's cut stays (row icdf-cut; families 3, 5, 6). F540: [G862](../shifts/packages/G862.md). F552: research/background-stream.md.

@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MathJSON -> JavaScript expression source for plotting: real numbers only, one or more named variables,
-// fully parenthesised, so the result can be compiled once with new Function and called allocation-free.
+// fully parenthesised, so the result can be built once into a function (jsClosure.ts) and called allocation-free.
 // 1/0 gives Infinity and invalid points (sqrt(-1), ln(-1)) give NaN, which curve renderers treat as a break.
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANGLE_IN, ANGLE_OUT } from "../engine/angles.ts";
 import { FN, oddIndex, oddRootExponent, type Json } from "./emit.ts";
+import { assertLogArity } from "./logArity.ts";
 import { parseLatex } from "./parse.ts";
 
-const FN1: Record<string, string> = {
+export const FN1: Record<string, string> = {
   Sin: "Math.sin", Cos: "Math.cos", Tan: "Math.tan", Arcsin: "Math.asin", Arccos: "Math.acos", Arctan: "Math.atan",
   Sinh: "Math.sinh", Cosh: "Math.cosh", Tanh: "Math.tanh", Arsinh: "Math.asinh", Arcosh: "Math.acosh", Artanh: "Math.atanh",
   Exp: "Math.exp", Ln: "Math.log", Lg: "Math.log10", Abs: "Math.abs", Sqrt: "Math.sqrt", Floor: "Math.floor",
   Ceil: "Math.ceil", Round: "Math.round", Sign: "Math.sign",
 };
-const CONST: Record<string, string> = { Pi: "Math.PI", ExponentialE: "Math.E", PositiveInfinity: "Infinity" };
+export const CONST: Record<string, string> = { Pi: "Math.PI", ExponentialE: "Math.E", PositiveInfinity: "Infinity" };
 
 function num(e: Json): string | undefined {
   if (typeof e === "object" && !Array.isArray(e) && "num" in e) return e.num;
@@ -63,7 +64,7 @@ function js(e: Json, vars: ReadonlySet<string>, deg = false, values: NameValues 
       // Same default as emit.ts (L6): an odd whole index gives the real root.
       if (oddIndex(a[1])) return r(1) === "3" ? `Math.cbrt(${r(0)})` : `(Math.sign(${r(0)})*Math.pow(Math.abs(${r(0)}),1/${r(1)}))`;
       return `Math.pow(${r(0)},1/${r(1)})`;
-    case "Log": return a.length === 1 ? "Math.log10(" + r(0) + ")" : `(Math.log(${r(0)})/Math.log(${r(1)}))`;
+    case "Log": assertLogArity(a.length); return a.length === 1 ? "Math.log10(" + r(0) + ")" : `(Math.log(${r(0)})/Math.log(${r(1)}))`;
     case "Max": return `Math.max(${a.map((_, i) => r(i)).join(",")})`;
     case "Min": return `Math.min(${a.map((_, i) => r(i)).join(",")})`;
     case "Cot": case "Sec": case "Csc": {

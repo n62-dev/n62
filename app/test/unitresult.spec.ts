@@ -5,14 +5,8 @@
 // picked by touch (a tap on a chip) and by keys (▼ ◀ ▶ Enter, Esc leaves). A pick writes the unit into the end slot and
 // evaluates again.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { flick, open, tap, tapTwice, useClipboardLock } from "./helpers.ts";
+import { flick, open, openCopyAs, tap, tapCounts, tapTwice, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const result = (page: Page) => page.getByTestId("unit-result");
 const mark = (page: Page) => page.getByTestId("unit-mark");
 const chips = (page: Page) => page.getByTestId("unit-alt");
@@ -127,7 +121,7 @@ test.describe("the unit result view (R62)", () => {
       document.addEventListener("click", () => void (w.clicks += 1), true);
     });
   const clicks = (page: Page): Promise<number> => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
-  const presses = (page: Page): Promise<number> => page.evaluate(() => window.n62.session.taps.counts.presses);
+  const presses = (page: Page): Promise<number> => tapCounts(page).then((c) => c.presses);
   /** A finger of radius 16 down and up at `y(height)` below the chip's top and its centre's x, through CDP. The chip's box is read
    *  once it has stopped moving (the row's layout shifts a few px after it is drawn), so the point is where the chip is. */
   const touchAt = async (page: Page, target: Locator, y: (height: number) => number): Promise<void> => {
@@ -250,7 +244,7 @@ test.describe("the unit result view (R62)", () => {
     await expect(result(page).locator(".value")).toHaveText(/ ± ⚠0\.0\d+$/);
     await expect(page.getByTestId("unit-warn")).toHaveText("⚠");
     await expect(page.getByTestId("unit-why")).toHaveText("first order does not hold here");
-    await expect(page.getByTestId("unit-sub")).toContainText("σ 0.007\u2009071\u2009067\u200981"); // grouped (R120)
+    await expect(page.getByTestId("unit-sub")).toHaveText(/· σ 0\.0071$/); // R885: σ at 2 significant digits
     await expect(page.getByTestId("unit-dim")).toHaveCount(0);
     await expect(page.getByTestId("unit-alts")).toHaveCount(0);
   });
@@ -263,13 +257,13 @@ test.describe("the unit result view (R62)", () => {
     await expect(mark(page)).toHaveText("≈");
     await expect(result(page).locator(".value")).toHaveText("39.5 ± 1.2");
     await expect(page.getByTestId("unit-unit")).toHaveText("m²");
-    await expect(page.getByTestId("unit-sub")).toContainText("39.488 · σ 1.244");
+    await expect(page.getByTestId("unit-sub")).toContainText("39.488 · σ 1.2"); // R885: σ at 2 significant digits
     await expect(page.getByTestId("unit-warn")).toHaveCount(0);
     expect(await texts(page)).toContain("ft²");
   });
 
   // R271: sem of 10.1, 10.3, 9.9, 10.0, 10.2 is 0.07071067811865475244… (source: oracle, mpmath); its chip after ± is σ
-  test("mean and sem of a list, then 10.1 ± the sem chip in m: ≈ 10.100 ± 0.071 m with σ to the chip's 12 digits", async ({ page }) => {
+  test("mean and sem of a list, then 10.1 ± the sem chip in m: ≈ 10.100 ± 0.071 m with σ at 2 digits under it (R885)", async ({ page }) => {
     const list = "\\left(\\left\\{10.1,10.3,9.9,10.0,10.2\\right\\}\\right)";
     for (const [i, f] of ["mean", "sem"].entries()) {
       await page.evaluate((t) => window.n62.session.submit(t), `\\operatorname{${f}}${list}`);
@@ -287,7 +281,7 @@ test.describe("the unit result view (R62)", () => {
     await expect(result(page).locator(".value")).toHaveText("10.100 ± 0.071");
     await expect(page.getByTestId("unit-unit")).toHaveText("m");
     await expect(page.getByTestId("unit-warn")).toHaveCount(0);
-    await expect.poll(async () => (await page.getByTestId("unit-sub").textContent())?.replaceAll("\u2009", "")).toBe("10.1 · σ 0.0707106781187");
+    await expect.poll(async () => (await page.getByTestId("unit-sub").textContent())?.replaceAll("\u2009", "")).toBe("10.1 · σ 0.071");
   });
 
   test("3000 rpm × 0.1 m → m/s shows the rpm note under = 5 m/s, and the value stays", async ({ page }) => {
@@ -377,14 +371,13 @@ test.describe("the unit result view (R62)", () => {
 test.describe("t10 with the decimal comma (R120)", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
   test.describe.configure({ mode: "serial" });
-  useClipboardLock(); // first hook, so the lock is held before the page opens
   test.beforeEach(async ({ page }) => {
     await open(page, "");
     await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
     await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
   });
 
-  test("12,34 ± 0,05 m × 3,2 ± 0,1 m shows ≈ 39,5 ± 1,2 m² and 39,488 · σ 1,244…; the Home row and Copy as shown keep 39,488 ± 1,2 m²", async ({ page }) => {
+  test("12,34 ± 0,05 m × 3,2 ± 0,1 m shows ≈ 39,5 ± 1,2 m² and 39,488 · σ 1,2; the Home row and Copy as shown keep 39,488 ± 1,2 m²", async ({ page }) => {
     await tap(page, ["d1", "d2", "dot", "d3", "d4", "shift", "comma", "d0", "dot", "d0", "d5"]);
     await tap(page, ["mul", "d3", "dot", "d2", "shift", "comma", "d0", "dot", "d1"]);
     await unitsKey(page);
@@ -392,7 +385,7 @@ test.describe("t10 with the decimal comma (R120)", () => {
     await expect(mark(page)).toHaveText("≈");
     await expect(result(page).locator(".value")).toHaveText("39,5 ± 1,2");
     await expect(page.getByTestId("unit-unit")).toHaveText("m²");
-    await expect(page.getByTestId("unit-sub")).toContainText("39,488 · σ 1,244");
+    await expect(page.getByTestId("unit-sub")).toContainText("39,488 · σ 1,2");
     await expect(page.getByTestId("unit-sub")).not.toContainText(".");
     await expect(result(page)).toHaveAttribute("data-text", "39,488");
     await tap(page, ["esc"]);
@@ -400,7 +393,7 @@ test.describe("t10 with the decimal comma (R120)", () => {
     const row = page.locator("article.item").last().locator(".result");
     await expect(row).toHaveAttribute("data-text", "39,488 ± 1,2 m²");
     await row.tap(); // a first tap picks the row: its bar, Copy › (R830: ☰ has no Copy row)
-    await page.getByTestId("row-actions").getByRole("button", { name: /Copy/ }).tap({ timeout: 5000 });
+    await openCopyAs(page);
     await expect(page.getByTestId("menu")).toBeVisible();
     await page.getByRole("menuitem", { name: /^\d As shown$/ }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("39,488 ± 1,2 m²");
@@ -430,7 +423,8 @@ test.describe("the row at phone widths", () => {
 });
 
 // R259 (bu-7): × on an empty line starts with Ans (docs/04 2.8), and the unit view reads it: the view's last result (Home's
-// or CAS's, as Enter there reads it), once, when the view opens. Expected values derived: 7 × 2 = 14, 5 × 2 = 10.
+// or CAS's, as Enter there reads it), once, when the view opens: R1010: as its result chip on Units' line, so the chip takes
+// the first box. Expected values derived: 7 × 2 = 14, 5 × 2 = 10, 3 m × 2 m = 6 m².
 test.describe("Ans in the unit view (R259)", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "");
@@ -451,7 +445,7 @@ test.describe("Ans in the unit view (R259)", () => {
     await ansTimes2InM(page);
     await expect(result(page)).toHaveAttribute("data-text", "14");
     await expect(result(page)).toHaveAttribute("data-unit", "m");
-    await expect(page.locator('[data-status="done"]')).toHaveCount(2); // the view's Home row, now the last result
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1); // the view's row (R1008: in Units' list, drawn under the view), now the last result
     await page.evaluate(() => window.n62.unitView?.view.evaluate()); // what the second Enter in the last slot does, awaited
     await tap(page, ["enter"]);
     await expect(page.getByTestId("unit-message")).toHaveCount(0);
@@ -470,6 +464,40 @@ test.describe("Ans in the unit view (R259)", () => {
     await expect(result(page)).toHaveAttribute("data-unit", "m");
   });
 
+  // R963 (bu-3): the view's row keeps the Ans it read (R1010: as its chip): a later result changes Ans, never the row's
+  // drawing. Derived: Ans was 7 (Home) and 5 (CAS).
+  const chipIn = (page: Page, k: number) => page.locator("article.item[data-status]").nth(k).locator('.in [style*="--chip-tint"]');
+  const leaveAndEnter9 = async (page: Page, rows: number): Promise<void> => {
+    await tap(page, ["esc"]);
+    await page.waitForFunction(() => window.n62.unitView === undefined);
+    await tap(page, ["esc", "d9", "enter", "enter"]); // a new line: its box, then it calculates (R1009)
+    await expect(page.locator('[data-status="done"]')).toHaveCount(rows);
+  };
+  test("R963: Home 7, then Ans × 2 in m (14 m), Esc, 9: the unit row still draws 7, not 9 nor the word Ans", async ({ page }) => {
+    await tap(page, ["d7", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await ansTimes2InM(page);
+    await expect(result(page)).toHaveAttribute("data-text", "14");
+    await leaveAndEnter9(page, 2); // (R1008: in Units' list, the view's row and the 9's)
+    const kept = await page.evaluate(() => Object.values(window.n62.session.units[0]?.chips ?? {}).map((c) => c.value));
+    expect(kept).toEqual(["7"]);
+    await expect(chipIn(page, 0)).toHaveText("7");
+  });
+
+  test("R963: from CAS (Home holds 7): CAS 5, then Ans × 2 in m: the row keeps CAS's Ans (5, from the CAS row)", async ({ page }) => {
+    await tap(page, ["d7", "enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await page.evaluate(() => window.n62.session.setView("cas"));
+    await tap(page, ["d5", "enter"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.cas.filter((i) => i.status === "done").length)).toBe(1);
+    await ansTimes2InM(page);
+    await expect(result(page)).toHaveAttribute("data-text", "10");
+    await leaveAndEnter9(page, 2); // (R1008: in Units' list, the view's row and the 9's)
+    const kept = await page.evaluate(() => Object.values(window.n62.session.units[0]?.chips ?? {}).map((c) => c.value));
+    expect(kept).toEqual(["5"]);
+    await expect(chipIn(page, 0)).toHaveText("5");
+  });
+
   test("control: with no result yet, Ans in the view still says there is none", async ({ page }) => {
     await page.evaluate(() => window.n62.entry.run({ kind: "insert", latex: "\\ans\\times2" }));
     await expect.poll(() => line(page)).toMatch(/^\\ans\\times2$/);
@@ -479,7 +507,7 @@ test.describe("Ans in the unit view (R259)", () => {
     await expect(result(page)).toHaveCount(0);
   });
 
-  test("a 3 m unit row as Ans: Ans × 2 in m is refused with its own line, no number", async ({ page }) => {
+  test("a 3 m unit row as Ans: Ans × 2 in m reads its unit, = 6 m² (R1010; refused before, R259)", async ({ page }) => {
     await tap(page, ["d3"]);
     await unitsKey(page);
     await plan(page, "d9 enter enter");
@@ -487,8 +515,11 @@ test.describe("Ans in the unit view (R259)", () => {
     await tap(page, ["esc"]);
     await page.waitForFunction(() => window.n62.unitView === undefined);
     await page.evaluate(() => window.n62.entry.clear());
-    await ansTimes2InM(page);
-    await expect(page.getByTestId("unit-message")).toHaveText("Ans has a unit here: use its row's chip");
-    await expect(result(page)).toHaveCount(0);
+    await tap(page, ["mul", "d2"]);
+    await expect.poll(() => line(page)).toMatch(/^\\ans\\times2$/);
+    await unitsKey(page);
+    await plan(page, "d9 enter"); // Ans's box holds m, the caret in the 2's: m, then Eval
+    await expect(result(page)).toHaveAttribute("data-text", "6");
+    await expect(result(page)).toHaveAttribute("data-unit", "m²");
   });
 });

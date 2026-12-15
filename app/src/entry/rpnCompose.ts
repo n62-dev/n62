@@ -6,6 +6,7 @@
 // and the audit are the typed line's. UI-free and lazy, as entry/rpn.ts (R254 wires the keys and the real port).
 import { resKey, type Chip, type ChipTable } from "../input/chips.ts";
 import type { ActionBody, Layer } from "../keyboard/keyboard.ts";
+import { APPROX_TEMPLATE } from "./approx.ts";
 import type { HistoryItem, Session } from "../state/session.svelte.ts";
 import { resChip } from "./macros.ts";
 import { arityOf, inputsOfAll, sameIdentity, sharesInput, type RpnLevel, type RpnStack } from "./rpn.ts";
@@ -20,6 +21,9 @@ export const RPN_NOT_UNARY: Readonly<Record<string, string>> = {
   "d8.shift": "{ }: a list typed into it",
   "d5.shift": "[ ]: a matrix typed into it",
 };
+
+/** ≈ (Shift + Enter, special approxLine since R576) as the stack reads it: approx of level 1. */
+const RPN_APPROX: ActionBody = { kind: "insert", latex: APPROX_TEMPLATE };
 
 /** An operation's row: its line, the chips the line holds, and whether it goes to the unit view (`units`). */
 export interface Composed {
@@ -56,6 +60,7 @@ function unary(a: ActionBody, B: string): string | null {
  * takes no levels (arity 0), the stack holds too few, or the action has no form for its arity.
  */
 export function compose(levels: readonly RpnLevel[], keyId: string, layer: Layer, action: ActionBody): Composed | null {
+  if (action.kind === "special" && action.name === "approxLine") action = RPN_APPROX; // R576: ≈ is no template any more; on the stack it is approx of level 1
   const n = arityOf(keyId, layer);
   if (n === 0 || levels.length < n) return null;
   const ops = levels.slice(0, n).reverse();

@@ -2,112 +2,41 @@
 // G213: Copy as Python, the core (docs/04 2.6). Rows of the session format (G210, state/sessionLine.ts) become a sympy
 // script: each row is parsed by our own parser (the tree emit.ts reads, so this sees what the app sends, never
 // MathLive's text) and written through a closed allow-list, head → template. Anything not listed is not translated,
-// by construction: the row becomes `# N62 NOT TRANSLATED (<reason>): <input>` and binds nothing, and a later row that
-// reads what it would have bound is comment-only too (owner, 2026-11-12). Every row ends with N62's own answer as a
+// by construction: the row becomes `# n62 NOT TRANSLATED (<reason>): <input>` and binds nothing, and a later row that
+// reads what it would have bound is comment-only too (owner, 2026-11-12). Every row ends with n62's own answer as a
 // comment. G214: the tier-0 Find functions with a one-to-one sympy form (FUNCTIONS), each in the row's own angle mode;
 // a row that does not keep its angle mode refuses trig rather than assume radians. G216: a unit row (its slots kept by
 // the session line) through pint, by pyUnits.ts's table: numbers, + − × ÷, whole powers, its slots and constants, and
 // nothing else. G217: σ through uncertainties (pySigma.ts), a ufloat per typed ± and per chip with σ. Lazy: reached only
 // through clipboard/impl.ts.
-import { parseLatex, parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
+import { parseLatexInfo, type UnitsInfo } from "../input/parse.ts";
+import { storedNames } from "../input/parseNames.ts";
 import { validSlots } from "../input/chipUnit.ts";
-import { END, filledLatex, slotFormula } from "../input/unitFormula.ts";
+import { END, filledLatex, nameTable, slotFormula } from "../input/unitFormula.ts";
 import type { UnitSlot } from "../units/types.ts";
 import { KEYWORDS } from "./pyWords.ts";
 import { PY_CONSTS, PyUnitMissing, absTemp, pintAttr, pintDim, pintText } from "./pyUnits.ts";
 import { affinity, floatText, isUncertain, sigmaTail } from "./pySigma.ts";
 import { FN, oddIndex, type Json } from "../input/emit.ts";
+import { holdsList } from "../engine/giacPrint.ts";
 import { ANS_KEY, type ChipTable } from "../input/chips.ts";
 import { angleInSpec, returnsAngle } from "../engine/angles.ts";
-
-/** A chip of a row's table as the session line keeps it. */
-export interface PyChip {
-  value: string;
-  exact: boolean;
-  /** G217: a result chip's σ (R61) or a constant's, when it had one. */
-  unc?: string | null;
-}
-
-/** The fields of one session line (G210) the translator reads; any can be absent or null, as in the format. */
-export interface PyRow {
-  view?: string | null;
-  input: string;
-  chips?: Record<string, PyChip> | null;
-  ok: boolean;
-  error?: string | null;
-  exact?: string | null;
-  value?: string | null;
-  mark?: string | null;
-  unit?: string | null;
-  dim?: string | null;
-  sigma?: string | null;
-  /** G217: why σ has ⚠ (`order2`, `jump`, `singular`). */
-  sigmaWhy?: string | null;
-  /** G216: a unit row's filled slots and end slot by prompt id, as the session line keeps them (checked here). */
-  slots?: Readonly<Record<string, unknown>> | null;
-  /** G219: this many earlier lines were dropped before this one. */
-  gap?: number | null;
-  /** G211: `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. */
-  angle?: string | null;
-  /** The stored values the input read: a name here was a value when the row ran, so `name(…)` multiplied it. */
-  defs?: readonly { name: string }[] | null;
-  /** G213f1: the value Ans held at Enter; absent on a line written before G213f1. */
-  ans?: PyChip | null;
-  /** G213f1: each stored name the input read, with its full value and exactness; absent on a line written before. */
-  reads?: readonly ({ name: string } & PyChip)[] | null;
-}
-
-export interface PyOptions {
-  /** The app's version, for the first line. */
-  app: string;
-}
+import { FUNCTIONS, PY_FUNCTIONS } from "./pyFunctions.ts";
+export { FUNCTIONS, PY_FUNCTIONS };
+import type { PyChip, PyOptions, PyRow } from "./pyRow.ts";
+export type { PyChip, PyOptions, PyRow };
 
 /** The sympy names a template may write; a user name equal to one is not bound either (it would shadow it). */
 const SYMPY = new Set(["E", "I", "Integer", "Rational", "pi", "sqrt", "rad", "deg", "log", "root", "real_root", "cos", "sin"]);
 /** G216: the names a unit row writes besides sympy's (pint's registry, its Quantity, Python's Fraction): never bound either. */
 const PINT = new Set(["Fraction", "ureg", "Q_", "UnitRegistry", "ufloat"]);
-
-/** G214, the function table: a Find tier-0 function (find/functions.yaml, by its Giac name) → its sympy function, which
- *  takes the same arguments in the same order and gives the same value. Closed: a name not here is not translated,
- *  tier 1 by construction. ln, log10 and surd are written by their own rule below (ROOT_LOG). Left out on purpose
- *  (G214 report): N62's own definitions (median, percentile, sem, irem, par, eseries, sigfig, linterp, the word operations),
- *  Giac's own conventions (dot conjugates its first argument, stddevp is the sample deviation, frac is not settled for
- *  a negative number), and what needs a list, a matrix or a free variable (the core translates none). */
-// Which of them takes or gives an angle is never written here: fn() asks angles.ts, the lists emit.ts adds pasdeg by.
-// Exported for G215's stage only (scripts/pydiff.ts --corrupt): its test corrupts one entry and sees the stage go red.
-export const FUNCTIONS: ReadonlyMap<string, { py: string; args: number }> = new Map([
-  ["sqrt", { py: "sqrt", args: 1 }],
-  ["exp", { py: "exp", args: 1 }],
-  ["sin", { py: "sin", args: 1 }],
-  ["cos", { py: "cos", args: 1 }],
-  ["tan", { py: "tan", args: 1 }],
-  ["asin", { py: "asin", args: 1 }],
-  ["acos", { py: "acos", args: 1 }],
-  ["atan", { py: "atan", args: 1 }],
-  ["sinh", { py: "sinh", args: 1 }],
-  ["cosh", { py: "cosh", args: 1 }],
-  ["tanh", { py: "tanh", args: 1 }],
-  ["abs", { py: "Abs", args: 1 }],
-  ["floor", { py: "floor", args: 1 }],
-  ["ceil", { py: "ceiling", args: 1 }],
-  // sympy's gcd(a, b, c) reads c as a generator, so two arguments only
-  ["gcd", { py: "gcd", args: 2 }],
-  ["lcm", { py: "lcm", args: 2 }],
-  ["factorial", { py: "factorial", args: 1 }],
-  ["comb", { py: "binomial", args: 2 }],
-  // Giac's Gamma(a, x) of two arguments is the incomplete one
-  ["Gamma", { py: "gamma", args: 1 }],
-  ["erf", { py: "erf", args: 1 }],
-]);
-/** The tier-0 functions written by their own rule: ln is sympy's log, log10 is log(x, 10), surd the real root. */
-const ROOT_LOG = ["ln", "log10", "surd"];
-/** Every Giac name the translator reads as a function (the test checks each is a tier-0 Find function). */
-export const PY_FUNCTIONS: ReadonlySet<string> = new Set([...FUNCTIONS.keys(), ...ROOT_LOG]);
 for (const f of FUNCTIONS.values()) SYMPY.add(f.py);
 
 /** Python ints stay exact under + - * and ** n; a division or a negative power of two of them would be a float. G216:
- *  `unit` is a pint Quantity (sympy cannot take it); in a unit row `sym` is a Fraction. */
-type Kind = "int" | "sym" | "unit";
+ *  `unit` is a pint Quantity (sympy cannot take it); in a unit row `sym` is a Fraction. R630: `list` and `matrix` are Python
+ *  lists of sympy numbers (a matrix one of rows), read only by an index (`L[2-1]`), a store or a row of their own: Python's
+ *  + and * on a list join or repeat it, so anything else refuses them (Row.ser). */
+type Kind = "int" | "sym" | "unit" | "list" | "matrix";
 /** Precedence as Python reads it: 1 + -, 2 * /, 3 unary minus, 4 **, 5 an atom. */
 interface Out {
   s: string;
@@ -209,9 +138,18 @@ class Row {
     return { s: `${wrap(base, 5)}**${wrap(ex, 5)}`, p: 4, k: "sym" };
   }
 
-  /** The allow-list: each head this package translates, and nothing else; a unit row's own (uSer) in a unit row. */
-  ser(e: Json): Out {
-    return this.u ? this.uSer(e) : this.core(e);
+  /** The allow-list: each head this package translates, and nothing else; a unit row's own (uSer) in a unit row. R630: a
+   *  list or matrix only where `lists` allows it (an index's target, a row's whole value). */
+  ser(e: Json, lists = false): Out {
+    const o = this.u ? this.uSer(e) : this.core(e);
+    return !lists && (o.k === "list" || o.k === "matrix") ? no("a list in arithmetic is not translated") : o;
+  }
+
+  /** R630: an element of a list or matrix literal, as a sympy number (an int would divide as a float once read out). */
+  private element(e: Json): string {
+    const o = this.ser(e);
+    if (o.k === "unit") no("a unit in a list is not translated");
+    return o.k === "int" ? `${this.use("Integer")}(${o.s})` : o.s;
   }
 
   /** The heads of a Home or CAS row. + − × and brackets serve a unit row too, its terms through ser. */
@@ -259,6 +197,21 @@ class Row {
         return { s: `${this.use("sqrt")}(${this.ser(one()).s})`, p: 5, k: "sym" };
       case "Delimiter":
         return this.ser(one());
+      case "List":
+      case "Vector": // R630: a list or vector of numbers, a Python list
+        return { s: `[${args.map((a) => this.element(a)).join(", ")}]`, p: 5, k: "list" };
+      case "Matrix": {
+        const rows = isHead(args[0] as Json, "List") ? (args[0] as Json[]).slice(1) : no("a matrix is not translated");
+        const row = (r: Json): string => (isHead(r, "List") ? `[${r.slice(1).map((x) => this.element(x as Json)).join(", ")}]` : no("a matrix is not translated"));
+        return { s: `[${rows.map(row).join(", ")}]`, p: 5, k: "matrix" };
+      }
+      case "Index": {
+        // R630: n62 counts from 1, Python from 0 (`L(2)` is `L[2-1]`, `M(1,2)` `M[1-1][2-1]`, `M(2)` a row)
+        const [target, ...at] = args;
+        const t = this.ser(target as Json, true);
+        if ((t.k !== "list" && t.k !== "matrix") || at.length < 1 || at.length > (t.k === "matrix" ? 2 : 1)) return no("an index is not translated");
+        return { s: `${wrap(t, 5)}${at.map((a) => `[${this.ser(a).s}-1]`).join("")}`, p: 5, k: t.k === "matrix" && at.length === 1 ? "list" : "sym" };
+      }
       case "Chip":
         return this.chip(one());
       case "Call": {
@@ -334,7 +287,7 @@ class Row {
     return { s: returnsAngle(name) && this.angle() === "deg" ? `${this.use("deg")}(${call})` : call, p: 5, k: "sym" };
   }
 
-  /** An n-th root as N62 takes it (emit.ts Root): an odd whole index is the real root (sympy's real_root; its plain
+  /** An n-th root as n62 takes it (emit.ts Root): an odd whole index is the real root (sympy's real_root; its plain
    *  root where the radicand is a number literal not below 0, the same value); any other index the principal root,
    *  x^(1/n). surd is the real root and nothing else. */
   private root(x: Json, n: Json, surd: boolean): Out {
@@ -449,10 +402,18 @@ class Row {
     return this.earlierValue(c);
   }
 
-  /** A value N62 put in as it was (`# an earlier result`): a fraction or a decimal literal; any other text refuses. */
+  /** A value n62 put in as it was (`# an earlier result`): a fraction or a decimal literal; any other text refuses. */
   private earlierValue(c: PyChip): Out {
     this.earlier = true;
-    return this.valueOut(c.value) ?? no(`an earlier result ${c.value.trim()} is not translated`);
+    return (this.u ? this.uValueOut(c.value) : this.valueOut(c.value)) ?? no(`an earlier result ${c.value.trim()} is not translated`);
+  }
+
+  /** valueOut in a unit row, by uLit's rule (pint takes no sympy number): an int, or a Fraction. */
+  private uValueOut(text: string): Out | undefined {
+    const v = text.trim();
+    const q = /^(-?)(\d+)\/(\d+)$/.exec(v);
+    if (q) return { s: `${q[1]}${this.use("Fraction")}(${q[2]}, ${q[3]})`, p: q[1] ? 3 : 5, k: "sym" };
+    return /^-?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v) ? this.uLit(v) : undefined;
   }
 
   /** G218: stored name n bound to the value this row read, when that value is a number the file can write. */
@@ -464,11 +425,11 @@ class Row {
     const o = this.valueOut(kept.value);
     if (!o) return undefined;
     const exact = kept.exact === true;
-    this.defs.set(n, { code: `${py} = ${o.s}  # N62: stored, ${exact ? "=" : "≈"} ${oneLine(kept.value)}`, k: o.k, value: { value: kept.value, exact } });
+    this.defs.set(n, { code: `${py} = ${o.s}  # n62: stored, ${exact ? "=" : "≈"} ${oneLine(kept.value)}`, k: o.k, value: { value: kept.value, exact } });
     return { s: py, p: 5, k: o.k };
   }
 
-  /** A value N62 gave as text: a fraction or a decimal literal; undefined for any other text. */
+  /** A value n62 gave as text: a fraction or a decimal literal; undefined for any other text. */
   private valueOut(text: string): Out | undefined {
     const v = text.trim();
     const q = /^(-?)(\d+)\/(\d+)$/.exec(v);
@@ -480,7 +441,7 @@ class Row {
   }
 
   /** G216, a unit row: an absolute temperature alone (`20 °C`, `-5 °C`) carries its offset, `Q_(20, 'degC')` (docs/04
-   *  4.3); any other formula goes through uSer, where °C and °F are refused as N62 refuses them in arithmetic. */
+   *  4.3); any other formula goes through uSer, where °C and °F are refused as n62 refuses them in arithmetic. */
   unitTop(e: Json): Out {
     const neg = isHead(e, "Negate") && e.length === 2;
     const m = neg ? (e[1] as Json) : e;
@@ -569,12 +530,21 @@ class Row {
         if (n === undefined || !/^\d+$/.test(n)) no("a power that is not a whole number in a unit row is not translated");
         return this.uPow([args[0] as Json], isHead(ex, "Negate") ? -Number(n) : Number(n));
       }
-      case "Call":
+      case "Call": // any other Call: the default's refusal
         if (isUncertain(e)) return this.uncertain(args.slice(1));
-        return no(`${head} in a unit row is not translated`);
-      default:
-        return no(`${head} in a unit row is not translated`);
+      default: // R315f1: a stored name with a unit, a chip with its slot as the view reads it, says so; R963: Ans, a number (sessionLine.ts)
+        if (head !== "Chip") return no(`${head} in a unit row is not translated`);
+        return this.uChip(args[0] as Json);
     }
+  }
+
+  /** A chip of a unit row: its number alone, the unit is its slot's (R63). R963: Ans; R1010: a result chip, which is also how
+   *  the units key carries Ans to Units' line. */
+  private uChip(a: Json): Out {
+    const key = this.keyOf(a);
+    if (key === ANS_KEY) return this.ans();
+    if (key?.startsWith("res:")) return this.result(key);
+    return no(key?.startsWith("name:") ? "a stored name with a unit is not translated" : "Chip in a unit row is not translated");
   }
 
   private uPow(args: Json[], n: number): Out {
@@ -584,7 +554,7 @@ class Row {
     return { s: `${wrap(b, 5)}**${n < 0 ? `(${n})` : n}`, p: 4, k };
   }
 
-  /** A constant of a unit row: N62's value (the row's chip) as a literal with its SI unit, never pint's (G216). */
+  /** A constant of a unit row: n62's value (the row's chip) as a literal with its SI unit, never pint's (G216). */
   private constant(id: string): Out {
     const dim = PY_CONSTS.get(id) ?? no(`constant ${id}`);
     const c = this.t.rows[this.i]?.chips?.[`const:${id}`];
@@ -620,7 +590,7 @@ class Translator {
     return this.rows[i]?.view ?? "";
   }
 
-  /** The Python name of an N62 name; a Python word or a sympy name is refused. */
+  /** The Python name of an n62 name; a Python word or a sympy name is refused. */
   pyName(n: string): string {
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(n)) return no(`the name ${n} is not translated`);
     if (KEYWORDS.has(n) || SYMPY.has(n) || PINT.has(n)) return no(`${n} is a Python word`);
@@ -633,11 +603,15 @@ class Translator {
   private parse(r: PyRow, chips: ChipTable): Json {
     const read = new Set([...(r.defs ?? []), ...(Array.isArray(r.reads) ? r.reads : [])].map((d) => d.name));
     const values = { has: (n: string) => read.has(n) || this.names.has(n) } as unknown as ReadonlySet<string>;
+    // R630: a name that held a list or matrix (its kept value, or this file's line) indexes, as the app read it
+    const kept = Array.isArray(r.reads) ? r.reads : [];
+    const arrays = { has: (n: string) => kept.some((d) => d.name === n && typeof d.value === "string" && holdsList(d.value)) || ((b) => b !== undefined && "k" in b && (b.k === "list" || b.k === "matrix"))(this.names.get(n)) } as unknown as ReadonlySet<string>;
+    // R1003: a name token through the registry, as the row's Enter read it (ΔT's DeltaT_ beside a typed DeltaT)
+    const tree = (userValues: ReadonlySet<string>): Json => storedNames((registry) => parseLatexInfo(r.input, { chips, userValues, userArrays: arrays, registry })).json;
     try {
-      return parseLatex(r.input, { chips, userValues: values });
+      return tree(values);
     } catch {
-      const loose = { has: (n: string) => values.has(n) || !PY_FUNCTIONS.has(n) } as unknown as ReadonlySet<string>;
-      return parseLatex(r.input, { chips, userValues: loose });
+      return tree({ has: (n: string) => values.has(n) || !PY_FUNCTIONS.has(n) } as unknown as ReadonlySet<string>);
     }
   }
 
@@ -647,7 +621,7 @@ class Translator {
     const kept = r.slots;
     if (!kept || typeof kept !== "object") return no("a unit row that does not keep its slots is not translated");
     const slots = validSlots(kept) ?? {};
-    const f = slotFormula(r.input);
+    const f = slotFormula(r.input, true, chips); // R315f1: the stored names with a unit take their slots (markers)
     if (Object.keys(slots).length !== Object.keys(kept).length || Object.keys(slots).some((id) => id !== END && !f.slots.includes(id))) no("a unit slot that is not read");
     const p = parseLatexInfo(filledLatex(f, (id) => slots[id] !== undefined), { units: true, chips });
     return { json: p.json, u: { info: p.units ?? { slots: [], consts: [] }, slots } };
@@ -664,7 +638,7 @@ class Translator {
   private forget(r: PyRow, line: number): void {
     let tree: Json;
     try {
-      tree = parseLatex(r.input, { chips: markers(r).table, userValues: ANY });
+      tree = storedNames((registry) => parseLatexInfo(r.input, { chips: markers(r).table, userValues: ANY, registry })).json; // R1003: the name the row stored to
     } catch {
       if (/\\blacktriangleright|:=/.test(r.input)) this.allUnknown = line;
       return;
@@ -683,19 +657,22 @@ class Translator {
     walk(tree);
   }
 
-  /** One row: its code line, or its NOT TRANSLATED comment; then N62's answer. */
+  /** One row: its code line, or its NOT TRANSLATED comment; then n62's answer. */
   row(i: number, uses: Set<string>): string {
     const r = this.rows[i] as PyRow;
     const line = i + 1;
     if ((r.gap ?? 0) > 0) this.cut = line;
-    // N62's answer as the row shows it: the value, ± σ when it has one (never dropped, principle 3), then the unit
+    // n62's answer as the row shows it: the value, ± σ when it has one (never dropped, principle 3), then the unit
     const sigma = typeof r.sigma === "string" && r.sigma !== "" ? ` ± ${r.sigma}` : "";
     const unit = r.ok && typeof r.unit === "string" && r.unit !== "" ? ` ${r.unit}` : "";
-    const answer = oneLine(r.ok ? `${r.mark ? `${r.mark} ` : ""}${(r.mark === "=" ? (r.exact ?? r.value) : (r.value ?? r.exact)) ?? ""}${sigma}${unit}` : (r.error ?? "no result"));
+    // R368: an app's row gives each answer with its own mark (`X ≈ 0.6, Y ⚠ 4E-7`)
+    const answer = oneLine(Array.isArray(r.answers) ? r.answers.map((a) => `${a.name} ${a.mark} ${a.value}`).join(", ") : r.ok ? `${r.mark ? `${r.mark} ` : ""}${(r.mark === "=" ? (r.exact ?? r.value) : (r.value ?? r.exact)) ?? ""}${sigma}${unit}` : (r.error ?? "no result"));
     try {
-      if (!r.ok) no("N62 gave no result");
+      if (!r.ok) no("n62 gave no result");
+      if (r.row != null) no("an app's row"); // R368: its input is the request as text (the equations and the knowns), no entry
       // G216: a unit row (any of its fields; the session line writes them only for one) reads its slots back
       const isUnit = r.unit != null || r.dim != null || r.slots != null;
+      if (r.formula === true) no("a formula with letters"); // R347: letters with units and no values bind nothing
       if (r.sigma && !isUnit) no("σ is not translated");
       const { table, keys } = markers(r, isUnit);
       let tree: Json;
@@ -719,21 +696,21 @@ class Translator {
       // G217: σ through uncertainties, its note from the tree (pySigma.ts), never from `why`
       const unc = u ? affinity(body) : 0;
       t.float = unc > 0;
-      let o = u ? t.unitTop(body) : t.ser(body);
+      let o = u ? t.unitTop(body) : t.ser(body, true);
       const end = u?.info.end !== undefined ? u.slots[u.info.end] : undefined;
       if (end) o = t.toEnd(o, end);
       for (const u of t.uses) uses.add(u);
-      // a ufloat is no number Home reads: Home's Ans and chips take N62's value of the row (unit dropped, as a Quantity)
+      // a ufloat is no number Home reads: Home's Ans and chips take n62's value of the row (unit dropped, as a Quantity)
       this.lines[i] = { name, k: unc > 0 ? "unit" : o.k };
       for (const [n, d] of t.defs) this.names.set(n, { line, view: this.view(i), k: d.k, def: d.value });
       if (!name.startsWith("_")) this.names.set(name, { line, view: this.view(i), k: o.k });
       const tail = unc > 0 ? sigmaTail(r.sigmaWhy, unc === 1) : "";
       const before = [...[...t.defs.values()].map((d) => d.code), ...t.uncLines].map((l) => `${l}\n`).join("");
-      return `${before}${name} = ${o.s}${t.earlier ? "  # an earlier result" : ""}  # N62: ${answer}${tail}`;
+      return `${before}${name} = ${o.s}${t.earlier ? "  # an earlier result" : ""}  # n62: ${answer}${tail}`;
     } catch (err) {
       if (!(err instanceof NotTranslated)) throw err;
-      this.forget(r, line);
-      return `# N62 NOT TRANSLATED (${oneLine(err.reason)}): ${oneLine(r.input)}\n# N62: ${answer}`;
+      if (r.row == null) this.forget(r, line); // R368: an app's row stores nothing (its input is text, no entry)
+      return `# n62 NOT TRANSLATED (${oneLine(err.reason)}): ${oneLine(r.input)}\n# n62: ${answer}`;
     }
   }
 }
@@ -744,16 +721,17 @@ const ANY: ReadonlySet<string> = { has: () => true } as unknown as ReadonlySet<s
 /** The row's chips as markers `pyc<n>` for the parser, so the tree says which chip stands where; Ans always has one.
  *  G217: in a unit row a chip with σ keeps one (`pycu<n>`), so the parser reads it as an uncertain input (R115). */
 function markers(r: PyRow, unit = false): { table: ChipTable; keys: string[] } {
-  const keys = [...Object.keys(r.chips ?? {}).filter((k) => k !== ANS_KEY), ANS_KEY];
+  // R315f1: a unit row's stored names with a unit are chips, as in the view (a marker each, so the tree names them)
+  const named = unit && Array.isArray(r.slotNames) ? Object.keys(nameTable(r.slotNames.filter((n): n is string => typeof n === "string"))) : [];
+  const keys = [...Object.keys(r.chips ?? {}).filter((k) => k !== ANS_KEY), ...named, ANS_KEY];
   const unc = (k: string, n: number): { unc?: string } => (unit && typeof r.chips?.[k]?.unc === "string" ? { unc: `pycu${n}` } : {});
   return { table: Object.fromEntries(keys.map((k, n) => [k, { value: `pyc${n}`, exact: true, ...unc(k, n) }])), keys };
 }
 
-
 const oneLine = (s: string): string => s.replace(/\s*[\r\n]+\s*/g, " ");
 
 /** G213's first line of a file, with the app's version. */
-export const pyHead = (app: string): string => `# N62 ${oneLine(app)} · Copy as Python · preview: the form of this file can change`;
+export const pyHead = (app: string): string => `# n62 ${oneLine(app)} · Copy as Python · preview: the form of this file can change`;
 
 /** One row's code (or its NOT TRANSLATED comment) and the sympy names it uses. */
 export interface PyCell {
@@ -789,7 +767,7 @@ export function pyImports(needs: Iterable<string>, had: ReadonlySet<string> = ne
   ];
 }
 
-/** The rows (a view's history in order, or one row) as a sympy script: the N62 line, the imports it needs, one line per row. */
+/** The rows (a view's history in order, or one row) as a sympy script: the n62 line, the imports it needs, one line per row. */
 export function translateRows(rows: readonly PyRow[], o: PyOptions): string {
   const cells = translateCells(rows);
   const imports = pyImports(cells.flatMap((c) => c.uses));

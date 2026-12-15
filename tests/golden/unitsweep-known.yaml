@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# G800: the failures the unit sweep (app/scripts/unitsweep.ts, seed 20261123, 200 cases) finds today. id = "<digits> <input>[ -> <end slot>]"
+# (a drawing's id starts with its format, STD, SCI, ENG or PFX), check = the check (unitsweep-checks.ts), package = the package or
+# finding whose fix removes the row. The stage passes when its failures are exactly these; remove a row when its fix lands.
+known: []

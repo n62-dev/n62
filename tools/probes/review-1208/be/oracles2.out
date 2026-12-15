@@ -1,0 +1,89 @@
+## oracle-n7
+geometric_icdf(1/2,1-10^-20) 67 (1/2,1-10^-15) 50 (1/2,10^-30) 1
+geometric_icdf(1/3,1/3) 1 (1/2,3/4) 2
+geometric_icdf(10^-20,1/2) = ceil 69314718055994530941.3766385555376841528409488884337176678279 = 69314718055994530942.0
+negbinomial_icdf(3,1/2,1-10^-20) 76 (3,1/2,1/8) 0 (3,1/2,10^-30) 0
+## oracle-n9
+sqrt(1/(pi-4)^3) => (0.0 + 1.25736064047141j)
+sqrt(1/(1-sqrt2)^3) => (0.0 + 3.75114220096566j)
+sqrt(2/(pi-4)^3) => (0.0 + 1.77817647054878j)
+sqrt(1/sin4^3) => (0.0 + 1.51888945498047j)
+sqrt(1/(pi-4)^5) => (0.0 + 1.4647598785467j)
+sqrt(1/(pi-4)) => (0.0 + 1.0793276108677j)
+(1/(pi-4)^3)^(1/4) => (0.792893637403973 + 0.792893637403973j)
+(1/(pi-4)^3)^(3/2) => (0.0 - 1.98783157235762j)
+sqrt(1/(-2)^3) => (0.0 + 0.353553390593274j)
+sqrt(1/(pi-4)^3)*sqrt((pi-4)^3) => (-1.0 + 0.0j)
+sqrt(1/(pi-4)^3)^2 => (-1.58095578020666 + 0.0j)
+Ci(1e-20) => -45.4744861949794
+Ei(1e-20) => -45.4744861949794
+Ci(1e-10) => -22.4486352650389
+Ei(-1e-20) => -45.4744861949794
+Psi(1+1e-20)+gamma => 1.64493406684823e-20
+Gamma(-2+1e-20) => 5.0e+19
+Gamma(-2+1e-10) => 5000000000.46139
+conj((pi-4)^(-1/2)) => (0.0 + 1.0793276108677j)
+conj(sqrt(pi-4)) => (0.0 - 0.926502750352208j)
+conj(ln(pi-4)) => (-0.152676529442477 - 3.14159265358979j)
+conj(asin(pi)) => (1.5707963267949 + 1.81152627246085j)
+conj(acos(2)) => (0.0 - 1.31695789692482j)
+conj(exp(sqrt(sin4))) => (0.644869378444678 - 0.76429280040072j)
+cos(10^300) => -0.291581094244624
+## oracle-n6
+poisson_icdf(1000,0.5) = 1000
+poisson_icdf(20000,0.5) = 20000
+poisson_icdf(90000,0.5) = 90000
+Traceback (most recent call last):
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/expintegrals.py", line 217, in _upper_gamma
+    return ctx.hypercomb(h, [z], force_series=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/hypergeometric.py", line 125, in hypercomb
+    v = ctx.fprod([ctx.hyper(a_s, b_s, z, **kwargs)] + \
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/hypergeometric.py", line 229, in hyper
+    elif q == 0: return ctx._hyp2f0(a_s, b_s, z, **kwargs)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/hypergeometric.py", line 985, in _hyp2f0
+    return ctx.hypsum(2, 0, (atype,btype), [a,b], z, **kwargsb)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/ctx_mp.py", line 714, in hypsum
+    zv, have_complex, magnitude = summator(coeffs, v, prec, wp, \
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 30, in hypsum_2_0_ZZ__R
+mpmath.libmp.libhyper.NoConvergence: Hypergeometric series converges too slowly. Try increasing maxterms.
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "<repo>/tools/probes/review-1208/be/oracle-n6.py", line 14, in <module>
+    print(f"poisson_icdf({l},{t}) =", least(lambda k: pcdf(mp.mpf(l), k), mp.mpf(t), 0, 4 * l))
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tools/probes/review-1208/be/oracle-n6.py", line 10, in least
+    if cdf(m) >= t: hi = m
+       ^^^^^^
+  File "<repo>/tools/probes/review-1208/be/oracle-n6.py", line 14, in <lambda>
+    print(f"poisson_icdf({l},{t}) =", least(lambda k: pcdf(mp.mpf(l), k), mp.mpf(t), 0, 4 * l))
+                                                      ^^^^^^^^^^^^^^^^^^
+  File "<repo>/tools/probes/review-1208/be/oracle-n6.py", line 5, in pcdf
+    def pcdf(l, k): return mp.gammainc(k + 1, l, mp.inf, regularized=True)       # P(K <= k) = Q(k+1, l)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/expintegrals.py", line 169, in gammainc
+    return ctx._upper_gamma(z, a, regularized)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/expintegrals.py", line 223, in _upper_gamma
+    return ctx.hypercomb(h, [z])
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/hypergeometric.py", line 125, in hypercomb
+    v = ctx.fprod([ctx.hyper(a_s, b_s, z, **kwargs)] + \
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/hypergeometric.py", line 222, in hyper
+    if   q == 1: return ctx._hyp1f1(a_s, b_s, z, **kwargs)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/functions/hypergeometric.py", line 342, in _hyp1f1
+    v = ctx.hypsum(1, 1, (atype, btype), [a, b], z, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/tests/golden/.venv/lib/python3.12/site-packages/mpmath/ctx_mp.py", line 714, in hypsum
+    zv, have_complex, magnitude = summator(coeffs, v, prec, wp, \
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<string>", line 30, in hypsum_1_1_Z_Z_R
+mpmath.libmp.libhyper.NoConvergence: Hypergeometric series converges too slowly. Try increasing maxterms.

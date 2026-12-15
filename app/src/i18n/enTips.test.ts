@@ -38,11 +38,14 @@ describe("the first-start tips (R290)", () => {
     expect(c).toMatch(/hold.*select/i);
     expect(c).toMatch(/Select and Deselect grow and shrink/);
   });
-  it("name what ☰ holds: Delete, Share and Export, and ⚙ for Settings (R830)", () => {
-    expect(card(/☰/)).toBe("Tap ☰ for Delete, Share and Export; ⚙ for Settings");
+  it("name what ☰ holds: Delete, Share, Export and Settings › (R830, R880: the title row's button is the word, not a ⚙)", () => {
+    expect(card(/☰/)).toBe("Tap ☰ for Delete, Share, Export and Settings ›");
   });
-  it("name the units key and → Check, the end slot of the unit view (R352, R349)", () => {
-    expect(card(/Units/)).toBe("Units: type the numbers, then Shift + Units (Tmpl). A unit after each number; → Check checks the result against a unit");
+  it("name no ⚙ on any card: ☰ shows none, and the keypad's key is not what a card means (R880f1)", () => {
+    expect(all).not.toContain("⚙");
+  });
+  it("teach the R1009 entry: Enter boxes each number and calculates on the last; → Check is the end slot (R349, R1011f1)", () => {
+    expect(card(/Units/)).toBe("Units: Enter boxes each number, walks them, calculates on the last. → Check against a unit");
   });
   it("name no control that is gone: a Copy or Paste key, the fold handle or fold bar; nor a dimmed Help (R722: the bar on the keys is there)", () => {
     expect(all).not.toMatch(/\b(copy|paste) key|key.*\b(copy|paste)\b.*key|handle|fold(ing)? bar|\bhelp\b/i);

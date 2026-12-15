@@ -17,12 +17,12 @@ export const prefetchTidy = (): Promise<typeof import("../render/tidy.ts")> => {
 };
 /** Tidy `raw`; a chunk that will not load (a tab open across a redeploy: the old hashed file is gone) never turns the
  *  finished result into an error: one more try, then `fallback` is drawn. */
-export async function tidyOr(load: Promise<typeof import("../render/tidy.ts")>, raw: string, fallback: string): Promise<string> {
+export async function tidyOr(load: Promise<typeof import("../render/tidy.ts")>, raw: string, fallback: string, printed?: string): Promise<string> {
   try {
-    return (await load).tidyGiacLatex(raw);
+    return (await load).tidyGiacLatex(raw, printed);
   } catch {
     try {
-      return (await loadTidy()).tidyGiacLatex(raw);
+      return (await loadTidy()).tidyGiacLatex(raw, printed);
     } catch {
       return fallback;
     }

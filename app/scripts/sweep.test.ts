@@ -221,6 +221,70 @@ describe("sweep edge generator (G116)", () => {
     // an infinite final value stays a pole (F8: Home must refuse it), not a skip
     expect(out[2]).toEqual({ kind: "novalue" });
   }, 60_000);
+  it("G813: raises the rungs past a saturated tanh (nightly 259: -1+tanh(5!) and log(arccos(tanh(5!))) were 0 and no value)", () => {
+    // derived: tanh x − 1 = −2/(e^(2x)+1), and arccos(tanh x) = arctan(1/sinh x) for x > 0 (cos θ = tanh x gives tan θ = sech x/tanh x):
+    // the right-hand forms cancel nothing, so 60 digits hold them; 1 − tanh(120) is 1.2E-104, below 60 and 100 digits (mpmath at 400
+    // digits: -1.1758565396490538302E-104, sandra's triage of nightly 259). 7! needs 4378 digits, past DPS_CAP (2250); 10! 3.2 million.
+    const q = (mp: string, deg = false) => ({ latex: mp, mp, angle: deg ? ("deg" as const) : ("rad" as const), digits: 12 as const });
+    const cases = [
+      q("((mpf('7'))-(POW(mpf('2'),mpf('3'))))+(tanh((mpf('1'))*(FACT(5))))"),
+      q("DIV(mpf('-2'),(exp(mpf('240')))+(mpf('1')))"),
+      q("LOG10(ACOS(tanh(FACT(5))))"),
+      q("LOG10(ATAN(DIV(mpf('1'),sinh(FACT(5)))))"),
+      q("LOG10(ACOS(tanh(FACT(5))))", true),
+      q("LOG10(ATAN(DIV(mpf('1'),sinh(FACT(5)))))", true),
+      q("(mpf('-1'))+(tanh(FACT(7)))"),
+      q("DIV(mpf('-2'),(exp(mpf('10080')))+(mpf('1')))"),
+      q("(mpf('-1'))+(tanh(FACT(10)))"),
+      q("DIV(mpf('1'),(mpf('1'))-(tanh(FACT(10))))"), // finite, (e^(2·10!)+1)/2, but 1 - tanh is 0 at every rung
+      q("(mpf('3'))*(tanh(FACT(10)))"), // 3·(1 − δ) with δ = 2/(e^(2·10!)+1) < 10^-3000000: 3 to every digit a rung holds
+      q("(mpf('3'))*(tanh(mpf('12')))"), // 1 − tanh 12 = 7.6E-11, no saturation at 60 digits: the rungs stay
+      q("(mpf('3'))*((mpf('1'))-(DIV(mpf('2'),(exp(mpf('24')))+(mpf('1')))))"),
+    ];
+    const out = oracleFor(cases, pythonFor(repo, mainCheckout), resolve(repo, "tools/probes/sweep/oracle.py"));
+    const re = (i: number): string => (out[i]!.kind === "value" ? (out[i] as { re: string }).re : `(${out[i]!.kind})`);
+    expect(re(0).slice(0, 23)).toBe("-1.17585653964905383020");
+    expect(re(0).slice(0, 60)).toBe(re(1).slice(0, 60));
+    expect(re(2).slice(0, 15)).toBe("-51.81430783272"); // N62 showed -51.8143078327 (RAD)
+    expect(re(2).slice(0, 60)).toBe(re(3).slice(0, 60));
+    expect(re(4).slice(0, 15)).toBe("-50.05618520031"); // and -50.0561852003 (DEG)
+    expect(re(4).slice(0, 60)).toBe(re(5).slice(0, 60));
+    expect(re(6)).toMatch(/e-4378$/);
+    expect(re(6).slice(0, 60)).toBe(re(7).slice(0, 60));
+    expect(out[8]).toMatchObject({ kind: "skip" });
+    expect(out[8]!.kind === "skip" ? out[8]!.reason : "").toMatch(/tanh saturates.*past the oracle's cap/);
+    expect(out[9]).toMatchObject({ kind: "skip" });
+    expect(out[9]!.kind === "skip" ? out[9]!.reason : "").toMatch(/tanh saturates.*past the oracle's cap/);
+    expect(out[10]).toEqual({ kind: "value", re: "3.0", im: "0.0" });
+    expect(out[11]!.kind).toBe("value");
+    expect(re(11).slice(0, 60)).toBe(re(12).slice(0, 60));
+  }, 60_000);
+  it("G813: skips asinh and arctan on their imaginary-axis cuts within the noise (F487), keeps a value off the cuts", () => {
+    // tan(arcsin 12) and tan(arcsin π) have real part 0 in exact maths (arcsin x = π/2 − i·acosh x for x > 1, and tan(π/2 − iy) = −i·coth y);
+    // mpmath leaves about +4E-64 there at 60 digits, whose sign picks a side of the cut (Im < −1). Off the cuts: the principal
+    // asinh z = ln(z + √(z²+1)) and arctan z = (i/2)·ln((i+z)/(i−z)) by another route (DLMF 4.37.16, 4.37.4 with the principal ln)
+    const z = "mpc(0.5,2)";
+    const iz = "sqrt(mpf('-1'))";
+    const cases = [
+      "asinh(TAN(ASIN(mpf('12'))))",
+      "ATAN(TAN(ASIN(PI)))",
+      `asinh(${z})`,
+      `LN((${z})+(sqrt(((${z})*(${z}))+(mpf('1')))))`,
+      `ATAN(${z})`,
+      `((${iz})/(mpf('2')))*(LN(DIV((${iz})+(${z}),(${iz})-(${z}))))`,
+      "asinh(mpc(0,0.5))", // on the imaginary axis, inside the cuts: a value (i·arcsin ½ = i·π/6)
+    ];
+    const out = oracleFor(cases.map((mp) => ({ latex: mp, mp, angle: "rad" as const, digits: 12 as const })), pythonFor(repo, mainCheckout), resolve(repo, "tools/probes/sweep/oracle.py"));
+    for (const o of out.slice(0, 2)) {
+      expect(o).toMatchObject({ kind: "skip" });
+      expect(o.kind === "skip" ? o.reason : "").toMatch(/on a branch cut within the noise/);
+    }
+    const part = (i: number): string[] => (out[i]!.kind === "value" ? [(out[i] as { re: string }).re.slice(0, 50), (out[i] as { im: string }).im.slice(0, 50)] : [out[i]!.kind]);
+    expect(part(2)).toEqual(part(3));
+    expect(part(4)).toEqual(part(5));
+    expect(out[6]).toMatchObject({ kind: "value", re: "0.0" });
+    expect(part(6)[1]!.slice(0, 20)).toBe("0.523598775598298873"); // π/6
+  }, 60_000);
   it("G162: skips a case past the oracle's digit cap with its reason, never judges it at fewer digits", () => {
     const out = oracleFor([{ latex: "x", mp: "((mpf('1'))-(COS(mpf('1e-2000'))))*(mpf('1e4000'))", angle: "rad", digits: 12 }], pythonFor(repo, mainCheckout), resolve(repo, "tools/probes/sweep/oracle.py"));
     expect(out[0]).toMatchObject({ kind: "skip" });

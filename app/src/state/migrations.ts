@@ -22,6 +22,19 @@ export const MIGRATIONS: Migrations = {
   // 5 → 6 (R782): settings schema 5 holds `barSlot`; nothing to rewrite (a missing one is CAS): the stamp guards the field from
   // builds that would drop it.
   5: {},
+  // 6 → 7 (R966): settings schema 6 holds `look.findFull`, `look.hand` and `uncertainty: "round"`; nothing to rewrite (a
+  // missing one is its default): the stamp guards them from builds that would drop them.
+  6: {},
+  // 7 → 8 (G394): the new key `names`, the name registry (state/names.ts); nothing stored is rewritten. Absent, it is
+  // seeded at the next start from what the old records reach (state/nameStore.ts: a seed needs Giac's free test, so it
+  // runs where the engine is, never in a step); the stamp keeps the old records from builds that know no registry.
+  7: {},
+  // 8 → 9 (R351): the new key `units.letters`, the last unit per letter (units/letters.ts); nothing stored is rewritten (an
+  // older record has no such key, and none is a letter with no unit remembered); the stamp keeps it from builds that know no such key.
+  8: {},
+  // 9 → 10 (R1008): settings schema 7 accepts `barSlot: "units"` (Units, the place); nothing to rewrite: the stamp keeps it from
+  // builds that would read it as CAS and write that back.
+  9: {},
 };
 
 /** Plain text (a library file, G33) written in `from`, brought up to DATA_VERSION by the same steps as the stored `defs`. */

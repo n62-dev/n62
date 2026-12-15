@@ -43,8 +43,10 @@ describe("an older build never overwrites newer data (A50)", () => {
     await kvSet("seed", 0); // opens the database and makes the store
     idb.stores.get("kv")!.set(key, record);
   };
-  /** kvGet's write-back is not awaited: let it land. */
-  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
+  /** kvGet's write-back is not awaited: wait until it lands. It takes several fake-IDB hops (setTimeout 0 each), so a
+   *  fixed 20 ms wait lost the race under a loaded host (run 1668: the raw record still stored). */
+  const landed = (key: string, record: unknown): Promise<void> =>
+    vi.waitFor(() => expect(stored(key)).toEqual(record), { timeout: 5000, interval: 5 });
 
   it("a record stamped DATA_VERSION + 1 survives a save of the same key from today's code", async () => {
     const newer = { "@n62": DATA_VERSION + 1, value: { home: ["from a newer build"] } };
@@ -89,8 +91,7 @@ describe("an older build never overwrites newer data (A50)", () => {
     await seed("defs", SAMPLES["defs"]);
     const read = await kvGet("defs");
     const first = read.kind === "value" ? read.value : undefined;
-    await settle();
-    expect(stored("defs")).toEqual(stamp(first));
+    await landed("defs", stamp(first));
     await kvSet("defs", first);
     expect(await kvGet("defs")).toEqual({ kind: "value", value: first });
     expect(JSON.stringify(first)).toContain("D:=(sin((pi/180)*(1)))");
@@ -163,6 +164,74 @@ describe("the migration steps load only for a record that needs one (R103)", () 
     expect(s.needsSteps("defs", s.stamp([]))).toBe(false);
     expect(s.needsSteps("history", { "@n62": 0, value: {} })).toBe(false);
     expect(s.needsSteps("defs", { "@n62": DATA_VERSION + 1, value: [] })).toBe(false);
+  });
+});
+
+// A203: one connection per tab, not one open per call; forgotten when it fails, closes or another tab wants a schema step.
+describe("one kept connection (A203)", () => {
+  let idb: FakeIdb;
+  beforeEach(() => {
+    idb = fakeIndexedDb();
+    vi.stubGlobal("indexedDB", idb.factory);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+  // a fresh module each: the kept connection is module state
+  const fresh = async (): Promise<typeof import("./storage.ts")> => {
+    vi.resetModules();
+    return await import("./storage.ts");
+  };
+
+  it("10 kvSet then 10 kvGet call indexedDB.open once", async () => {
+    const s = await fresh();
+    for (let i = 0; i < 10; i++) await s.kvSet(`k${i}`, i);
+    for (let i = 0; i < 10; i++) expect(await s.kvGet(`k${i}`)).toEqual({ kind: "value", value: i });
+    expect(idb.opens).toBe(1);
+  });
+
+  it("a failed open is forgotten: the next call opens again, and the one after reuses that", async () => {
+    const s = await fresh();
+    idb.failOpens = 1;
+    expect(await s.kvGet("a")).toEqual({ kind: "failed" });
+    await s.kvSet("a", 1);
+    expect(await s.kvGet("a")).toEqual({ kind: "value", value: 1 });
+    await s.kvSet("b", 2);
+    expect(idb.opens).toBe(2);
+  });
+
+  it("a versionchange closes the kept connection and the next call opens again", async () => {
+    const s = await fresh();
+    await s.kvSet("a", 1);
+    const first = [...idb.live];
+    expect(first).toHaveLength(1);
+    idb.versionChange();
+    expect(idb.live.size).toBe(0); // closed, so another tab's schema step is not blocked
+    await s.kvSet("b", 2);
+    expect(await s.kvGet("a")).toEqual({ kind: "value", value: 1 });
+    expect(idb.opens).toBe(2);
+    expect([...idb.live]).toHaveLength(1);
+  });
+
+  it("a connection the browser dropped (onclose) is forgotten too", async () => {
+    const s = await fresh();
+    await s.kvSet("a", 1);
+    idb.dropConnections();
+    await s.kvSet("a", 2);
+    expect(await s.kvGet("a")).toEqual({ kind: "value", value: 2 });
+    expect(idb.opens).toBe(2);
+  });
+
+  it("the old connection's close does not drop the newer one", async () => {
+    const s = await fresh();
+    await s.kvSet("a", 1);
+    const [old] = [...idb.live] as Array<{ onclose: (() => void) | null }>;
+    idb.versionChange();
+    await s.kvSet("b", 2);
+    old!.onclose?.(); // a late close event of the first connection
+    await s.kvSet("c", 3);
+    expect(idb.opens).toBe(2);
   });
 });
 

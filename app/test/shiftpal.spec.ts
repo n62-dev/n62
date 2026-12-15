@@ -5,7 +5,7 @@
 // Every cell is picked here by key or by tap and evaluated; the entry strings are what MathLive writes (the parser
 // cases of tests/golden/parser.yaml group "palettes" use them). Expected values derived by hand.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, lastResult, open, sheet, sheetKey, tap } from "./helpers.ts";
+import { entryValue, flick, lastResult, open, sheet, sheetKey, tap, unitsKey } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -20,6 +20,12 @@ async function tapCell(page: Page, opener: "d6" | "d9", id: string): Promise<voi
   await tap(page, ["shift", opener]);
   await sheet(page).locator(`[data-id="${id}"]`).tap();
   await expect(sheet(page)).toBeHidden();
+}
+/** R357: after Store ▶, Shift + 9 opens the palette over the store sheet; a Greek cell types its letter into the name (Enter stores it). */
+async function storeCell(page: Page, id: string): Promise<void> {
+  await tap(page, ["shift", "d9"]);
+  await page.getByTestId("store").locator(`[data-grid] [data-id="${id}"]`).tap();
+  await expect(page.getByTestId("store").locator("[data-grid]")).toHaveCount(0); // back on the name, the letter typed
 }
 
 test("Shift + 6: the 4 × 3 grid shows 7 8 9 ÷ / 4 5 6 × / 1 2 3; that key picks its cell; Esc closes; 6 picks AND", async ({ page }) => {
@@ -68,7 +74,7 @@ const BY_KEY: [string, string[], string, string][] = [
 for (const [name, keys, entry, result] of BY_KEY)
   test(`Shift + 6 by key: ${name} = ${result}`, async ({ page }) => {
     await tap(page, keys);
-    expect(await entryValue(page)).toBe(entry);
+    await expect.poll(() => entryValue(page)).toBe(entry); // (R991: before the sheet's view is in, the keys wait for it)
     await tap(page, ["enter"]);
     await expect(lastResult(page)).toHaveAttribute("data-text", result);
   });
@@ -116,18 +122,18 @@ test("Shift + 6 by tap: every cell, between 2 and 3", async ({ page }) => {
   }
 });
 
-test("Shift + 9: the 8 × 3 grid (and the % of R110) has no key labels; digits do nothing; arrows, Enter; the last pick; Esc closes", async ({ page }) => {
+test("Shift + 9: the 8 × 3 grid (and the % of R110) has no key labels (digits in the corners, R972); a digit past 8 and letters do nothing; arrows, Enter; the last pick; Esc closes", async ({ page }) => {
   await tap(page, ["shift", "d9"]);
   await expect(sheet(page).locator('[role="menuitem"]')).toHaveCount(25);
   await expect(page.getByTestId("sheet-title")).toHaveText("Symbols and Greek");
   await expect(sheet(page).getByTestId("cell-key")).toHaveCount(0);
   await expect(active(page)).toHaveAttribute("data-id", "fact");
-  await sheetKey(page, ["d1", "d9", "sin"]); // nothing goes through, nothing is picked
+  await sheetKey(page, ["d9", "d0", "sin"]); // past the row's 8 cells and a letter: nothing goes through, nothing is picked
   await expect(active(page)).toHaveAttribute("data-id", "fact");
   expect(await entryValue(page)).toBe("");
   await sheetKey(page, ["down", "right"]);
   await expect(active(page)).toHaveAttribute("data-id", "beta");
-  await expect(page.getByTestId("sheet-hint")).toHaveText("beta");
+  await expect(page.getByTestId("sheet-hint")).toHaveText("Beta");
   await sheetKey(page, ["enter"]);
   await expect(sheet(page)).toBeHidden();
   expect(await entryValue(page)).toBe("\\beta");
@@ -202,8 +208,7 @@ test("Shift + 9 %: 5% is 0.05; 250 ± 0.4 % in the unit view with a kPa slot is 
   await sheetKey(page, ["enter"]); // Shift + 9 opens on the last pick, %
   await expect(sheet(page)).toBeHidden();
   expect(await entryValue(page)).toBe("250\\pm0.4\\%");
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await tap(page, ["d4", "add"]); // k, Pa
   await flick(page, "enter", "up");
   const result = page.getByTestId("unit-result");
@@ -242,18 +247,18 @@ test("Shift + 9 values: 5! = 120; ∞; 30° is 30 in DEG; sin(30°) = 0.5 in RAD
 
 test("Greek letters are variables, β too (Giac's Beta name is kept free): 3 ▶ β, β × 2 = 6; μ and Ω are names, not units", async ({ page }) => {
   await tap(page, ["d3", "shift", "emark"]);
-  await tapCell(page, "d9", "beta");
+  await storeCell(page, "beta");
   await tap(page, ["enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "3");
   await tapCell(page, "d9", "beta");
   await tap(page, ["mul", "d2", "enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "6");
   await tap(page, ["d4", "shift", "emark"]);
-  await tapCell(page, "d9", "mu");
+  await storeCell(page, "mu");
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(3); // Enter is ignored while a row runs
   await tap(page, ["d5", "shift", "emark"]);
-  await tapCell(page, "d9", "Omega");
+  await storeCell(page, "Omega");
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(4);
   await tapCell(page, "d9", "mu");
@@ -276,7 +281,7 @@ test("& and Å are refused with a message, never read as something else", async 
   await tapCell(page, "d9", "amp");
   await tap(page, ["d2", "enter"]);
   await expect(lastRow(page).getByRole("alert")).toContainText("& has no meaning here yet");
-  await tap(page, ["d5"]);
+  await tap(page, ["esc", "d5"]); // (R899: the refused line stays; Esc clears it)
   await tapCell(page, "d9", "aring");
   // R791: the line draws Å, never the raw \AA in MathLive's red error style; its value stays \AA for the parser
   await expect(page.locator("math-field").first().locator(".ML__error")).toHaveCount(0);

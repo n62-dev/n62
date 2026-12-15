@@ -4,11 +4,10 @@
 // decimal comma the comma is never one (its button is off, a stored comma draws as the thin space).
 // Expected values are derived (1/3 to 12 digits; C(49,6) = 13983816; 123456789 and 1234567.5 as typed).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, entryValue, flick, lastResult, menuItem, open, tap, tapTwice, useClipboardLock } from "./helpers.ts";
+import { COPY, entryValue, flick, lastResult, menuItem, open, tap, tapTwice, unitsKey } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
-useClipboardLock();
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);
 
 test.beforeEach(async ({ page }) => {
@@ -52,11 +51,10 @@ test("Copy gives the plain digits of a grouped result", async ({ page }) => {
 
 const NINE = ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9"];
 const groupsRow = (page: Page) => page.getByTestId("menu").locator('[data-id="groups"]');
-/** Settings › Numbers (Mode's row 6, then section 2), as a user opens it. */
+/** Settings › Numbers (⚙, then row 3; R927: Mode is row 1), as a user opens it. */
 async function numbers(page: Page): Promise<void> {
-  await page.getByTestId("chip-format").tap();
-  await tap(page, ["d6", "d2"]);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings › Numbers");
+  await tap(page, ["help", "d3"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Numbers");
 }
 
 test("Settings › Numbers › Digit groups › ’: 123456789 is drawn 123’456’789; Copy, the entry line and a chip have no groups", async ({ page }) => {
@@ -64,7 +62,9 @@ test("Settings › Numbers › Digit groups › ’: 123456789 is drawn 123’45
   await expect(groupsRow(page).locator(".opt")).toHaveText(["1\u2009234", "1’234", "1,234"]);
   await expect(groupsRow(page).locator('[data-option="thin"]')).toHaveAttribute("aria-pressed", "true");
   await groupsRow(page).locator('[data-option="apos"]').tap();
-  await expect(page.getByTestId("menu")).toBeHidden(); // a button closes the sheet (R86)
+  await expect(groupsRow(page).locator('[data-option="apos"]')).toHaveAttribute("aria-pressed", "true"); // R876: in Settings a button sets it and the sheet stays
+  await tap(page, ["esc", "esc"]);
+  await expect(page.getByTestId("menu")).toBeHidden();
   await tap(page, [...NINE, "enter"]);
   await done(page, 1);
   await expect(lastResult(page)).toHaveAttribute("data-text", "123456789");
@@ -113,8 +113,7 @@ test("CAS draws the separator too, and the comma with the point", async ({ page 
 test("the unit view draws the separator (R120's path); its Copy text has none", async ({ page }) => {
   await page.evaluate(() => (window.n62.session.settings.groupSep = "apos"));
   await tap(page, ["d2", "mul", "shift", "d3", "mul", "d2", "d5"]);
-  await flick(page, "tmpl", "up");
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.querySelector('[data-pad="unit"]') !== null);
+  await unitsKey(page);
   await flick(page, "enter", "up");
   await expect(page.getByTestId("unit-result").locator(".value")).toHaveText("157.079632679");
   await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", "157.079632679");

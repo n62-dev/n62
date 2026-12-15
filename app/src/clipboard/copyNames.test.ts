@@ -3,9 +3,10 @@
 // from standIns.ts, so a new one without its Giac LaTeX below (and so without a drawing tidy pins) fails the first test.
 // GIAC_LATEX is what Giac's latex(2*<name>) printed in the engine of 2026-11-23 (source: running it, key-676333c02248225d);
 // its print of 2*<name> is `2*<name>` for every one (same run). The letters are typedName's (R260), the drawn ones MathLive's.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { convertLatexToMathMl } from "mathlive/ssr";
-import { GREEK_NAMES, LETTER_NAMES, typedName } from "../engine/standIns.ts";
+import { GREEK_NAMES, LETTER_NAMES } from "../engine/standIns.ts";
+import { NameTable, setNames, typedName } from "../engine/nameRegistry.ts";
 import { tidyGiacLatex } from "../render/tidy.ts";
 import { copyExactText, copyFull, copyNames, copyShownText, sessionCsv, sessionText, type CopySource, type NameSeen } from "./text.ts";
 import type { DisplayContext } from "../state/displayMode.ts";
@@ -49,6 +50,23 @@ describe("G784: every stand-in copies as the letter the screen draws", () => {
   it("rainbow (r*a*i_*n*b*o*w) copies as r*a*i*n*b*o*w; a drawn list and the decimal comma too", () => {
     expect(copyFull(row("r*a*i_*n*b*o*w"))).toBe("r*a*i*n*b*o*w");
     expect(copyFull({ ...row("list[beta_,1.5]"), drawn: "{beta_,1.5}" }, { decimalComma: true })).toBe("{β;1,5}");
+  });
+});
+
+describe("G393: a registry pair copies as the name the screen draws, whatever its engine name ends in", () => {
+  afterEach(() => setNames(new NameTable()));
+  it.each(["DeltaT", "DeltaT_"])("ΔT stored as %s", (e) => {
+    setNames(new NameTable([{ display: "ΔT", engine: e }]));
+    const seen: NameSeen = { name: false };
+    expect(copyFull(row(`2*${e}`), {}, seen)).toBe("2*ΔT");
+    expect(seen.name).toBe(true); // Paste refuses a text with a name (G784f1)
+    expect(copyShownText(`2*${e}`)).toBe("2*ΔT");
+    expect(copyExactText(row(`2*${e}`))).toBe("2*ΔT");
+    expect(copyNames(`concat("${e}",${e})`)).toEqual({ text: `concat("${e}",ΔT)`, named: true });
+  });
+  it("a plain pair (rate) and a name with no pair are kept, and not reported", () => {
+    setNames(new NameTable([{ display: "rate", engine: "rate" }]));
+    expect(copyNames("2*rate+Deltax_")).toEqual({ text: "2*rate+Deltax_", named: false });
   });
 });
 

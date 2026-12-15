@@ -20,9 +20,9 @@ const state = (page: Page): Promise<State> =>
 const ready = (page: Page): Promise<unknown> => page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 30_000 });
 
 async function dataSection(page: Page): Promise<void> {
-  await tap(page, ["@mode", "d6"]);
+  await tap(page, ["help"]);
   await page.getByTestId("menu").locator('[data-id="data"]').tap();
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings › Data");
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Data");
 }
 /** Settings › Data › Restore from a file, with the file given to the picker. */
 async function pick(page: Page, file: string | { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
@@ -93,7 +93,7 @@ test("a backup restores into an empty store as the same state, and Undo gives ba
   expect(await focus()).not.toContain("INPUT");
   const menu = other.getByTestId("menu");
   for (const id of ["settings", "history", "defs", "userKeys"]) await expect(menu.locator(`[data-id="${id}"]`)).toBeVisible();
-  await expect(menu.locator('[data-id="history"]')).toContainText("Home 2 · CAS 0 rows");
+  await expect(menu.locator('[data-id="history"]')).toContainText("Home 2 · CAS 0 · Units 0 rows");
   await reloadingTap(other, "restore");
 
   await expect(other.locator('[data-status="done"]')).toHaveCount(2);
@@ -129,7 +129,7 @@ test("a file with a part from a newer version is refused with its message, and n
   const before = await state(page);
 
   await pick(page, { name: "newer.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(b)) });
-  await expect(page.getByTestId("notice")).toHaveText(`Definitions: made by a newer N62 (version ${v + 1}; this one reads up to ${v})`);
+  await expect(page.getByTestId("notice")).toHaveText(`Definitions: made by a newer n62 (version ${v + 1}; this one reads up to ${v})`);
   await expect(page.getByTestId("sheet-title")).toHaveCount(0); // no restore sheet
   expect(await state(page)).toEqual(before);
   expect(await page.evaluate(() => window.n62.session.settings.digits)).toBe(8);

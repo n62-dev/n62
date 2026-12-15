@@ -6,7 +6,7 @@
 import { dataText } from "../i18n/enData.ts";
 import type { Kv } from "./storage.ts";
 
-export const HISTORY_DROP_NOTED = "historyDropNoted";
+const HISTORY_DROP_NOTED = "historyDropNoted";
 
 const asked = new WeakSet<Kv>();
 

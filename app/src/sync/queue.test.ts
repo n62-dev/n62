@@ -326,7 +326,7 @@ describe("the sync queue (G219)", () => {
     expect(lines[0]).toBe(line("u4", 4).replace(/}\n$/, ',"gap":3}'));
     expect(lines.slice(1).every((l) => !("gap" in (JSON.parse(l) as object)))).toBe(true);
     // the .py says it too, as a comment before its next cell
-    expect((dir.files.get(P) ?? "").startsWith(`# N62: gap: 3 earlier cells were dropped\n${cell(4)}`)).toBe(true);
+    expect((dir.files.get(P) ?? "").startsWith(`# n62: gap: 3 earlier cells were dropped\n${cell(4)}`)).toBe(true);
     expect(last()).toEqual({ state: "ok", queued: 0, dropped: 6 });
     // the mark is written once: a later line has none
     await q.add(row(99));

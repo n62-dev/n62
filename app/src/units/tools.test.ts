@@ -16,15 +16,15 @@ function acts(refused?: string): { acts: ToolActs; ran: string[] } {
   const ran: string[] = [];
   return { ran, acts: { end: () => void ran.push("end"), alt: (a) => void ran.push(`alt ${a.text}`), alts: () => void ran.push("alts"), home: () => void ran.push("home"), store: () => void ran.push("store"), storeRefused: () => refused } };
 }
-const ids = ["end", "si", "alts", "unit", "number", "store"];
+const ids = ["end", "si", "alts", "number", "store"];
 
 describe("the unit tools", () => {
-  it("without a result: the end slot runs; the SI form, the alternatives and the number need a result; the unit alone is not built", () => {
+  it("without a result: the end slot runs; the SI form, the alternatives and the number need a result; R507: no row for the unit alone", () => {
     for (const shown of [{ kind: "none" }, { kind: "working" }, { kind: "message", text: "Units don't match" }] as Shown[]) {
       const { acts: a, ran } = acts();
       const t = unitTools(shown, a);
       expect(t.map((x) => x.id)).toEqual(ids);
-      expect(t.map((x) => x.reason)).toEqual([undefined, "needs a result first", "needs a result first", "not built yet", "needs a result first", "needs a result first"]);
+      expect(t.map((x) => x.reason)).toEqual([undefined, "needs a result first", "needs a result first", "needs a result first", "needs a result first"]);
       t[0]?.run?.();
       expect(ran).toEqual(["end"]);
       expect(t.slice(1).every((x) => x.run === undefined)).toBe(true);
@@ -34,7 +34,7 @@ describe("the unit tools", () => {
   it("with a result: the SI form picks the row's SI chip, the alternatives enter the row, the number goes into Home", () => {
     const { acts: a, ran } = acts();
     const t = unitTools(result("m1s-1", [SI, MPH]), a);
-    expect(t.map((x) => x.reason)).toEqual([undefined, undefined, undefined, "not built yet", undefined, undefined]);
+    expect(t.map((x) => x.reason)).toEqual([undefined, undefined, undefined, undefined, undefined]);
     for (const x of t) x.run?.();
     expect(ran).toEqual(["end", "alt m/s", "alts", "home", "store"]);
   });
@@ -51,6 +51,6 @@ describe("the unit tools", () => {
     const { acts: a } = acts();
     expect(unitTools(result("m1s-1", [MPH]), a)[1]?.reason).toBe("the result is in its SI form");
     const pure = unitTools(result("", []), a);
-    expect(pure.map((x) => x.reason)).toEqual([undefined, "needs a result with a unit", "needs a result with a unit", "not built yet", undefined, undefined]);
+    expect(pure.map((x) => x.reason)).toEqual([undefined, "needs a result with a unit", "needs a result with a unit", undefined, undefined]);
   });
 });

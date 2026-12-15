@@ -6,6 +6,7 @@ import type { Json } from "./emit.ts";
 import { GREEK_NAMES, LETTER_NAMES } from "../engine/standIns.ts";
 import { CALL_NAME, isOwnName } from "../engine/ourNames.ts";
 import { parseError } from "../i18n/enParser.ts";
+import type { Names } from "../engine/nameRegistry.ts";
 // G311: the letter tables live in engine/ (the library reader takes their stand-ins as the user's names)
 export { LETTER_NAMES } from "../engine/standIns.ts";
 /**
@@ -25,6 +26,13 @@ export const GREEK: Readonly<Record<string, string>> = Object.fromEntries([
 export const letterName = (v: string): string => LETTER_NAMES[v] ?? v;
 export const CONSTS: Record<string, string> = {
   pi: "Pi", exponentialE: "ExponentialE", imaginaryI: "ImaginaryUnit", infty: "PositiveInfinity",
+};
+/** R550: the constants as the key draws them, by their MathJSON atom: no store target (Giac keeps pi, i, exp(1) and inf). */
+export const CONST_TARGETS: Readonly<Record<string, string>> = { Pi: "π", ImaginaryUnit: "i", ExponentialE: "e", PositiveInfinity: "∞" };
+/** The refusal for a ▶ or := target that is one of those atoms (read from the tree the parser built, not from text). */
+export const refuseConstTarget = (target: Json): Json => {
+  if (typeof target === "string" && Object.hasOwn(CONST_TARGETS, target)) throw parseError("parse.builtInName", { name: CONST_TARGETS[target] as string });
+  return target;
 };
 /** LaTeX function command -> MathJSON head. */
 export const FUNCS: Record<string, string> = {
@@ -80,6 +88,11 @@ export interface ParseOptions {
   /** R258: the stored values `\operatorname{name}` names (latex-to-giac.ts userValuesOf); absent where stored names are
    *  not read (Function, Solve). */
   userValues?: ReadonlySet<string>;
+  /** R630: the stored values that hold a list or matrix (latex-to-giac.ts userArraysOf): a bracket after one gives its element. */
+  userArrays?: ReadonlySet<string>;
+  /** R356: the name registry (engine/nameRegistry.ts), through which a name token (`\operatorname{…}`, its subscript) is read;
+   *  without it a name token not stored is refused, as in Function and Solve (input/parseNames.ts). */
+  registry?: Names;
   /** Not read (R57f1: parsing never depends on the decimal mark); kept for the golden rows' options. */
   decimalComma?: boolean;
   /** The entry's chip table: the values of its \res, \ans and \const chips (input/chips.ts). */
@@ -103,6 +116,18 @@ export interface UnitsInfo {
   /** R271: the result chips read as a σ after ±, in the order written (`pasws<j>` is sigmas[j-1]): the chip's key, and
    *  the index in `slots` of the value's unit slot (null: the value has none). */
   sigmas?: { key: string; slot: number | null }[];
+  /** R365: each typed value ± σ (σ a number or a result chip, R271) in the order read, which is the order of its input
+   *  among the terms (units/build.ts uncertainValues): its place in the parsed LaTeX from the value's first character to
+   *  the σ's last (its % with it, R104; a sign before it not), the prompt id of the unit slot right after it, and `neg`
+   *  when a unary minus went inside it (negateUncertain: -20 ± 0.5 is pasupm(-20,0.5)). The sheet's labels (budget/rows.ts). */
+  typed?: { from: number; to: number; slot?: string; neg?: true }[];
+  /** R346: the free names (a letter, with its subscript, a Greek letter, a name token; never a call's name or a name bound by
+   *  ∫, ∑, ∏, d/dx, lim, → or |ₓ₌ₐ) that appear outside a script (an exponent, a root's index, a log's base, a bound), in
+   *  written order: the engine name, `at` the LaTeX index right after its first such appearance (where the unit view puts its
+   *  slot, unitFormula.ts slotFormula), and the prompt id of the slot read right after a name, if any. */
+  names?: { name: string; at: number; slot?: string }[];
+  /** R346: the whole formula is one name times its slot: that slot's index in `slots` (G387's `lone`). */
+  lone?: number;
 }
 
 /** What the parser found besides the expression. */
@@ -116,4 +141,7 @@ export interface ParseInfo {
   named?: ChipTable;
   /** Units mode only. */
   units?: UnitsInfo;
+  /** R356: the displays read as name tokens that the registry does not hold yet, under their proposed engine names; the
+   *  caller allocates them (input/parseNames.ts withNames) before the Giac text is final. */
+  names?: Record<string, string>;
 }

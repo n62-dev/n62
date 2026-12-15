@@ -1,0 +1,25 @@
+== 23:32:45 <repo>/tools/probes/review-1208/vca-race.mts cold
+cold: the Enter's ΔT is allocated {"pair":{"display":"ΔT","engine":"DeltaT"},"fresh":false}
+== 23:33:33 <repo>/tools/probes/review-1208/vca-race.mts warm
+warm: the Enter's ΔT is allocated {"pair":{"display":"ΔT","engine":"DeltaT"},"fresh":false}
+== 23:33:34 <repo>/tools/probes/review-1208/ca-names-start.mts
+start: rejected (worker stopped (Cancel))
+allocate σmax after the failed start: rejected (worker stopped (Cancel))
+allocate σmax again: rejected (worker stopped (Cancel))
+== 23:33:35 <repo>/tools/probes/review-1208/ca-library-roundtrip.mts
+// rate = 3
+rate:=(3)
+-- worker (no setNames): refused: line 4: DeltaT_ is one of N62's own names
+-- main thread's table (setNames done): exported
+// n62 library 3
+
+// ΔT = 2
+DeltaT_:=(2)
+
+// rate = 3
+rate:=(3)
+-- main thread's table (setNames done): read back: DeltaT_, rate
+== 23:33:36 <repo>/tools/probes/review-1208/ca-worker-names.ts
+allocate ΔT with DeltaT stored: {"pair":{"display":"ΔT","engine":"DeltaT_"},"fresh":true}
+worker (no setNames): isOwnName(DeltaT_) = true  typedName(DeltaT_) = DeltaT_
+main (setNames done): isOwnName(DeltaT_) = false  typedName(DeltaT_) = ΔT

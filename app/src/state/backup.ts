@@ -3,20 +3,25 @@
 // the check a restore runs on it before it writes anything (R38b, r11 section 3.4). Loaded only when the user saves or
 // restores one (never in the start chunk).
 import { isBarSlot } from "../apps/registry.ts";
+import { validAppRow } from "./storedItem.ts";
 import { validDefs } from "../engine/defsCheck.ts";
 import { dataText, enData, type DataKey } from "../i18n/enData.ts";
 import { KeyboardSpecError, keyboard, parseAction } from "../keyboard/keyboard.ts";
 import { USER_LAYERS } from "../keyboard/userKeys.svelte.ts";
 import { defaultLook, validLook } from "../theme/look.ts";
+import { lettersOk, UNIT_LETTERS } from "../units/letters.ts";
 import { recordOk, UNITS_OWN } from "../units/ownRecord.ts";
 import { CELL_KEYS } from "../units/userCells.svelte.ts";
 import { isFmtMode, normalizeCycle } from "./displayMode.ts";
+import { isObject } from "./guards.ts";
 import { migratePresetKeys, PRESETS_KEY, renamedLook, renamedLooks } from "./presetRecord.ts";
 import { DATA_VERSION, kvSet, unstamp, type Migrations } from "./storage.ts";
 import { MIGRATIONS } from "./migrations.ts";
 import { HISTORY_LIMIT } from "./results.ts";
 import { HAPTIC_MS_RANGE, MAX_DIGITS } from "./session.svelte.ts";
 import { kvGetRaw, type RawRecord } from "./storageRaw.ts";
+import { NAMES_KEY, NAMES_SINCE, namesOk, namesRefusal } from "./namesRecord.ts";
+import { PLACES } from "./unitsMove.ts";
 
 /** The keys a backup holds (docs/04 6.2). A new key joins by being added here; the unit test fails until it is here or
  *  in LEFT_OUT. */
@@ -28,30 +33,43 @@ export const BACKUP_KEYS: readonly string[] = [
   "history",
   "defs",
   "userKeys",
+  "userKeysAlpha", // R821: the free keys' third layer, a boolean (keyboard/userKeys.svelte.ts)
   "unitPadCells",
   "taps",
   "presets",
   "app.function",
   "app.solve",
   "units.targets",
+  UNIT_LETTERS, // R351: the last unit per letter (units/letters.ts)
   UNITS_OWN,
   "word",
   "rpn", // R252: the RPN stack (entry/rpnStore.ts)
+  "fmtSay", // R871: Say the format on each Fmt press (state/fmtSay.svelte.ts)
+  NAMES_KEY, // G394: the name registry (state/names.ts); a file without it is seeded at the next start
 ];
+
+/** R964: the parts the user makes. "Restore silently" (sync/backupSync.ts) applies another device's file unasked only
+ *  while it holds each of them as the store does (or the store has none); else it offers the file and names them. A new
+ *  BACKUP_KEYS key joins this list or SILENT_PARTS (backupSync.test.ts fails until it does); `history` is in neither:
+ *  its own rule (sawRows, removedHere). `names` (G394): the registry holds how the user spelled the names they stored. */
+export const MADE_PARTS: readonly string[] = ["app.function", "app.solve", UNITS_OWN, "unitPadCells", "userKeys", "userKeysAlpha", "presets", "defs", "rpn", NAMES_KEY];
+/** R964: the parts "Restore silently" applies whatever this device holds: two devices' open view, kept line, settings and
+ *  counts differ on nearly every start. */
+export const SILENT_PARTS: readonly string[] = ["settings", "taps", "view", "place", "entry", "word", "fmtSay", "units.targets", UNIT_LETTERS];
 
 /** Parts an older app wrote that this one no longer keeps: an old file's part is skipped, never refused (R122;
  *  `units.history`: unit results are Home rows since R63). */
 export const DROPPED: readonly string[] = ["units.history"];
 
 /** Keys of docs/04 6.2 that stay out: `defsStarts` is per install (restored, it could make the engine skip the replay,
- *  G19); `backup.undo` (R38b) is the restore's own safety copy; `tipsSeen` (R15c4) belongs to this install: a restore
- *  on a new one shows the first-start tips once; `backup.last` (R96) is when this install last saved one, and
+ *  G19); `backup.undo` (R38b) is the restore's own safety copy; `tipsSeen` (R15c4) and `hintsSeen` (R882) belong to this install: a restore
+ *  on a new one shows the first-start tips and the one-time hints once; `backup.last` (R96) is when this install last saved one, and
  *  `backup.offered` (R122) when it last offered one as a web download; `uses` (R53) is the results mode's removal-test
  *  count, which judges this install's use (decisions.md P16); `historyDropNoted` (R272) is the note that history drops
  *  rows past 200, said once per install; `sync.queue` (G219) holds the lines this install has not yet written to its
  *  sync folder: restored on another device they would be written there, under that device's name; `sync` (R128) holds this install's sync folder page: "On start", the last other device's
  *  backup read, and the device name its files carry (sync/record.ts). */
-export const LEFT_OUT: readonly string[] = ["defsStarts", "backup.undo", "tipsSeen", "backup.last", "backup.offered", "uses", "bar-uses", "historyDropNoted", "sync.queue", "sync"];
+export const LEFT_OUT: readonly string[] = ["defsStarts", "backup.undo", "tipsSeen", "hintsSeen", "backup.last", "backup.offered", "uses", "bar-uses", "historyDropNoted", "sync.queue", "sync"];
 
 export interface Backup {
   "n62-backup": 1;
@@ -100,7 +118,8 @@ export async function saveBackup(now: Date = new Date()): Promise<string> {
     if (result === "saved") await kvSet("backup.last", now.toISOString()); // Settings › Data's "Last backup" (R96)
     if (result === "offered") await kvSet("backup.offered", now.toISOString()); // "Last backup offered" (R122)
     const notice = { saved: "backup.saved", offered: "backup.offered", cancelled: "backup.cancelled", failed: "backup.failed" } as const;
-    return dataText(notice[result]);
+    // R978: a file over the cap is written all the same, and the notice says no restore reads it
+    return result === "saved" || result === "offered" ? overCap(dataText(notice[result]), byteSize(text)) : dataText(notice[result]);
   } catch {
     return dataText("backup.failed");
   }
@@ -110,8 +129,26 @@ export async function saveBackup(now: Date = new Date()): Promise<string> {
 
 /** The file format this app reads (the envelope's own number; the parts carry their own stamps). */
 export const BACKUP_FORMAT = 1;
-/** A restore refuses a larger file: twice the worst case of r11 section 3.3, so a wrong pick (a video) is never read. */
-export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
+/** A restore refuses a larger file, so a wrong pick (a video) is never read: twice today's worst case, rounded up to
+ *  whole MiB (R364). `node tools/probes/backup-file.mjs --size`: 200 + 200 history rows with every text at its cap,
+ *  `giac`, `ans` and one `reads` entry at FULL_LIMIT each, and 500 definitions at theirs: 4,531,699 B (history
+ *  4,248,797, defs 281,772); 2 × 4,531,699 = 9,063,398 ≤ 9 MiB = 9,437,184. (r11 section 3.3's 1.98 MB knew no
+ *  `giac`, `ans` or `reads`.) A row that reads many stored names (`reads`, up to 40) can pass it: not a row the cap
+ *  is set on. R1007: Units' list, a third 200 rows at the same cap,
+ *  makes the worst case 4,248,797 × 1.5 + 281,772 = 6,654,968 B (derived, not measured): still under the cap, which is 1.4 times it, no longer twice (decisions.md, Needs the user). */
+export const MAX_BACKUP_BYTES = 9 * 1024 * 1024;
+/** A text's size in bytes as UTF-8, as a file holds it. */
+export const byteSize = (text: string): number => new TextEncoder().encode(text).length;
+/** R978: the one size check of a backup this app writes (Save a backup and the sync folder's leave): a file of `bytes`
+ *  over MAX_BACKUP_BYTES is written all the same (never refused at write), and its notice gets its size and the cap in
+ *  words, since no restore, and no start look of the sync folder, reads it back; at the cap or under it the notice is
+ *  as it was. The size in MB is rounded up to a tenth, so it never reads as the cap. */
+export function overCap(notice: string, bytes: number): string {
+  if (bytes <= MAX_BACKUP_BYTES) return notice;
+  return dataText("backup.overCap", { notice, size: (Math.ceil((bytes / (1024 * 1024)) * 10) / 10).toFixed(1), mb: MAX_BACKUP_BYTES / (1024 * 1024) });
+}
+/** The refusal of a file over MAX_BACKUP_BYTES, the cap in MB in its words. */
+export const tooBig = (): string => dataText("refuse.size", { mb: MAX_BACKUP_BYTES / (1024 * 1024) });
 const FORMAT = "n62-backup";
 const STAMP = "@n62";
 /** The envelope's marker and the parts' stamp field before the name N62 (R138): a file that holds them reads the same
@@ -121,7 +158,6 @@ const OLD_STAMP = "@pascaline";
 /** A part's stamp field: the new one, else the old one. */
 const stampField = (rec: Record<string, unknown>): string => (STAMP in rec ? STAMP : OLD_STAMP);
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 /** JSON with sorted keys: two values are the same data whatever order their fields were written in. */
 const canon = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) => (isObject(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
@@ -161,7 +197,7 @@ export const SETTING_RULES: Readonly<Record<string, (x: unknown) => boolean>> = 
   decimalMark: (x) => x === "point" || x === "comma",
   digits: (x) => whole(x, 1, MAX_DIGITS),
   fixDecimals: (x) => whole(x, 0, 12),
-  uncertainty: (x) => x === "sigma" || x === "muted", // R40
+  uncertainty: (x) => x === "sigma" || x === "muted" || x === "round", // R40, R884
   marks: (x) => x === "muted" || x === "colour" || x === "reason", // R124
   groupSep: (x) => x === "thin" || x === "apos" || x === "comma", // R125
   barSlot: isBarSlot, // R782
@@ -202,27 +238,27 @@ export type Validators = Readonly<Record<string, (value: unknown) => boolean>>;
 /**
  * The validators: for each key the check the app runs when it reads that key at start, made strict, so that a row or a
  * field the start would drop is a fault (a restore never loses data silently). Settings: `migrateSettings` keeps every
- * field the part holds. History: `restoreHistory`'s filter (finished rows with their LaTeX, at most HISTORY_LIMIT per
- * view), and no Undo copy (R98: never exported). Definitions: the log's load check (`validDefs`) keeps every entry. Your keys and the unit pad cells: known keys
+ * field the part holds. History: `restoreHistory`'s filter (finished rows with their LaTeX, an app's row whole, R368, at most
+ * HISTORY_LIMIT per view, Units' too: R1007), and no Undo copy (R98: never exported). Definitions: the log's load check (`validDefs`) keeps every entry. Your keys and the unit pad cells: known keys
  * and layers, each slot null or a binding their reader keeps. The taps and the presets: their load check (presets:
  * state/presetRecord.ts; a held setting the app cannot read is left alone when the preset is applied, as there). Keys whose start reads field by
  * field with defaults (the apps, the place) and the units keys are checked by type.
  */
 export const VALIDATORS: Validators = {
   settings: (v) => isObject(v) && Object.entries(SETTING_RULES).every(([k, ok]) => !(k in v) || ok(v[k])),
-  view: (v) => v === "home" || v === "cas",
+  view: (v) => v === "home" || v === "cas" || v === "units", // R1008: the app left in Units stores "units"
   place: isObject,
-  entry: (v) => v === null || (isObject(v) && (v["view"] === "home" || v["view"] === "cas") && typeof v["latex"] === "string"),
+  entry: (v) => v === null || (isObject(v) && (v["view"] === "home" || v["view"] === "cas") && typeof v["latex"] === "string" && (v["units"] === undefined || (isObject(v["units"]) && typeof v["units"]["latex"] === "string"))), // R1008: Units' line beside
   history: (v) =>
     isObject(v) &&
     !("undo" in v) && // R98: a backup never holds the Undo copy of Clear or Delete (makeBackup leaves it out)
-    (["home", "cas"] as const).every((view) => {
-      const xs = v[view];
+    PLACES.every((view) => {
+      const xs = v[view]; // (R1007: Units' list too; a file from before holds its unit rows in Home, the start moves them)
       return (
         xs === undefined ||
         (Array.isArray(xs) &&
           xs.length <= HISTORY_LIMIT &&
-          xs.every((i: unknown) => isObject(i) && (i["status"] === "done" || i["status"] === "error") && typeof i["latex"] === "string"))
+          xs.every((i: unknown) => isObject(i) && (i["status"] === "done" || i["status"] === "error") && typeof i["latex"] === "string" && (i["app"] === undefined || validAppRow(i["app"]) !== undefined)))
       );
     }),
   defs: (v) => Array.isArray(v) && validDefs(v).length === v.length,
@@ -233,6 +269,7 @@ export const VALIDATORS: Validators = {
       USER_LAYERS,
       (b) => text(b["label"]) && actionOk(b["action"]),
     ),
+  userKeysAlpha: bool, // R821
   unitPadCells: (v) =>
     slotsOk(v, CELL_KEYS, ["tap", "up", "down"], (b) => text(b["unit"]) && (b["prefix"] === undefined || text(b["prefix"])) && (b["label"] === undefined || text(b["label"]))),
   taps: (v) => isObject(v) && isCount(v["shift"]) && isCount(v["alpha"]) && typeof v["since"] === "string" && (v["presses"] === undefined || isCount(v["presses"])) && (v["presets"] === undefined || isCount(v["presets"])) && (v["keys"] === undefined || (isObject(v["keys"]) && Object.values(v["keys"]).every(isCount))), // keys: R127, absent before
@@ -240,8 +277,11 @@ export const VALIDATORS: Validators = {
   "app.function": isObject,
   "app.solve": isObject,
   "units.targets": (v) => typeof v === "object" && v !== null,
+  [UNIT_LETTERS]: lettersOk, // R351: an object of slots, as its read keeps them
   [UNITS_OWN]: recordOk, // G234: `{ units: [{ name, factor, of }] }` as strict as the start's read (units/ownRecord.ts)
   rpn: (v) => isObject(v) && Array.isArray(v["levels"]) && v["levels"].every(levelOk), // R252
+  fmtSay: bool, // R871: the switch (fmtSay.svelte.ts reads anything else as off)
+  [NAMES_KEY]: namesOk, // G394: the registry's own check (engine/nameRegistry.ts validate), or null: seed at the next start
   word: (v) => isObject(v) && Object.keys(v).length === 2 && fields(v, { bits: (n) => n === 8 || n === 16 || n === 32 || n === 64, signed: bool }), // R194: both fields, a size of 8, 16, 32 or 64, a boolean sign (the same rule as wordSetting.ts validWord, the start's check; word.test.ts runs both on one table; this file stays off its chunk)
 };
 
@@ -275,7 +315,7 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
     message: dataText(key, { ...vars, ...(part === undefined ? {} : { part: partName(part) }) }),
     ...(part === undefined ? {} : { part }),
   });
-  if (bytes.length > MAX_BACKUP_BYTES) return no("refuse.size");
+  if (bytes.length > MAX_BACKUP_BYTES) return { ok: false, message: tooBig() };
   let source: string;
   try {
     source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
@@ -304,6 +344,9 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
   }
   const up = (k: string, stored: unknown): unknown => unstamp(k, stored, steps).value;
   const values: Record<string, unknown> = {};
+  // G394: the envelope says whether the file was made before the name registry (a part's own stamp does not: a record
+  // read lazily, Solve's or the unit view's, keeps the stamp it was stored with until it is read again)
+  const dataVersion = typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0;
   for (const [key, rec] of Object.entries(parts)) {
     let value: unknown;
     try {
@@ -314,8 +357,11 @@ export function checkBackup(bytes: Uint8Array, validators: Validators = VALIDATO
     } catch {
       return no("refuse.invalid", key); // a migration step that cannot read the value
     }
-    if (!validators[key]?.(value)) return no("refuse.invalid", key);
+    if (!validators[key]?.(value)) return no(key === NAMES_KEY && namesRefusal(value) === "cap" ? "refuse.nameCap" : "refuse.invalid", key);
     values[key] = value;
   }
-  return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion: typeof f["dataVersion"] === "number" ? f["dataVersion"] : 0, parts: values };
+  // G394: a file made before the registry (its envelope's dataVersion) restores its names through the seed: null, seeded
+  // at the next start; a newer file without the part (unticked, or the AI format's keys alone) leaves the registry as it is
+  if (dataVersion < NAMES_SINCE && !(NAMES_KEY in values)) values[NAMES_KEY] = null;
+  return { ok: true, made: typeof f["made"] === "string" ? f["made"] : "", dataVersion, parts: values };
 }

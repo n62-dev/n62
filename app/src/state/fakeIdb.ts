@@ -24,6 +24,14 @@ export interface FakeIdb {
   readonly failGetsOnce: Set<string>;
   readonly failCommits: Set<string>;
   failOpens: number;
+  /** How many times `indexedDB.open` was called (A203: one connection is kept). */
+  opens: number;
+  /** The connections not closed yet. */
+  readonly live: Set<unknown>;
+  /** Another tab asks for a schema step: every live connection gets `onversionchange`, as in a browser (A203). */
+  versionChange(): void;
+  /** The browser drops every live connection (storage cleared, a crash of the backing store): each gets `onclose`. */
+  dropConnections(): void;
   readonly factory: { open(name: string, version: number): FakeRequest<unknown> };
 }
 
@@ -88,10 +96,30 @@ export function fakeIndexedDb(): FakeIdb {
     return tx;
   };
 
-  const db = {
-    objectStoreNames: { contains: (s: string) => stores.has(s) },
-    createObjectStore: (s: string) => void stores.set(s, new Map()),
-    transaction,
+  const live = new Set<unknown>();
+  interface FakeDb {
+    objectStoreNames: { contains(s: string): boolean };
+    createObjectStore(s: string): void;
+    transaction(name: string): ReturnType<typeof transaction>;
+    close(): void;
+    onversionchange: Handler;
+    onclose: Handler;
+  }
+  /** Each open gives its own connection, as a browser does; a closed one refuses a transaction (InvalidStateError). */
+  const connect = (): FakeDb => {
+    const c: FakeDb = {
+      objectStoreNames: { contains: (s: string) => stores.has(s) },
+      createObjectStore: (s: string) => void stores.set(s, new Map()),
+      transaction: (name: string) => {
+        if (!live.has(c)) throw Object.assign(new Error("the connection is closing"), { name: "InvalidStateError" });
+        return transaction(name);
+      },
+      close: () => void live.delete(c),
+      onversionchange: null,
+      onclose: null,
+    };
+    live.add(c);
+    return c;
   };
 
   const fake: FakeIdb = {
@@ -100,9 +128,18 @@ export function fakeIndexedDb(): FakeIdb {
     failGetsOnce,
     failCommits,
     failOpens: 0,
+    opens: 0,
+    live,
+    versionChange: () => void [...live].forEach((c) => (c as FakeDb).onversionchange?.()),
+    dropConnections: () =>
+      void [...live].forEach((c) => {
+        live.delete(c);
+        (c as FakeDb).onclose?.();
+      }),
     factory: {
       open() {
-        const r: FakeRequest<unknown> = { result: db, error: null, onsuccess: null, onerror: null, onupgradeneeded: null };
+        fake.opens++;
+        const r: FakeRequest<unknown> = { result: null, error: null, onsuccess: null, onerror: null, onupgradeneeded: null };
         if (fake.failOpens > 0) {
           fake.failOpens--;
           r.error = new Error("UnknownError (fake open failed)");
@@ -110,6 +147,7 @@ export function fakeIndexedDb(): FakeIdb {
           return r;
         }
         later(() => {
+          r.result = connect();
           if (stores.size === 0) r.onupgradeneeded?.();
           r.onsuccess?.();
         });

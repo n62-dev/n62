@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The tokenizer of the LaTeX parser (parse.ts): LaTeX text to tokens (R72 moved it out of parse.ts).
 import { parseError } from "../i18n/enParser.ts";
+import { groupClose } from "./groupClose.ts";
 
 export type Tok =
   /** gap (F43, R51): spacing (a space or a spacing command) separates this number from a number just before it. */
@@ -37,17 +38,10 @@ const MARK_CMDS: Readonly<Record<string, string>> = { permille: PERMILLE, textpe
  *  skipped: a slot's units live in R24a's model and are never read back from the LaTeX (docs/04 4.3). */
 export const promptId = (t: Tok | undefined): string | undefined => (t?.t === "cmd" ? t.id : undefined);
 
-/** The end of a `{…}` group starting at `j` (braces balanced, `\{` and `\}` skipped), or -1. */
+/** The end of a `{…}` group starting at `j`, after its "}", or -1. */
 export function groupEnd(src: string, j: number): number {
-  if (src[j] !== "{") return -1;
-  let depth = 0;
-  for (let k = j; k < src.length; k++) {
-    const c = src[k];
-    if (c === "\\") k++;
-    else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) return k + 1;
-  }
-  return -1;
+  const k = groupClose(src, j);
+  return k < 0 ? -1 : k + 1;
 }
 
 /** The length of a decimal comma at `j`: 3 for MathLive's "{,}", else 0. Parsing never depends on the decimal mark
@@ -55,15 +49,22 @@ export function groupEnd(src: string, j: number): number {
  *  so an entry stored in one mode means the same after the switch. */
 const commaAt = (src: string, j: number): number => (src.startsWith("{,}", j) ? 3 : 0);
 
-/** LaTeX text to tokens; "3.5" and MathLive's "3{,}5" are the number 3.5 (L6, R57f1). */
-export function tokenize(src: string): Tok[] {
+/** LaTeX text to tokens; "3.5" and MathLive's "3{,}5" are the number 3.5 (L6, R57f1). R365: `spans`, when given, gets
+ *  each token's place in `src`, `[start, end)` (spacing before it not included). */
+export function tokenize(src: string, spans?: [number, number][]): Tok[] {
   const out: Tok[] = [];
   let i = 0;
   const n = src.length;
   const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
   // F43 (R51): spacing was skipped right after the token out[gapAt - 1]
   let gapAt = -1;
-  while (i < n) {
+  // (each pass of the loop reads one token or skips spacing; `continue` runs the mark too)
+  let from = 0;
+  const mark = (): void => {
+    while (spans && spans.length < out.length) spans.push([from, i]);
+    from = i;
+  };
+  for (; i < n; mark()) {
     const c = src[i] as string;
     if (c === " " || c === "\n" || c === "\t") {
       gapAt = out.length;

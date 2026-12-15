@@ -15,7 +15,7 @@ describe("place glyphs", () => {
     const keys = places.map((p) => JSON.stringify(placeGlyph(p)));
     expect(new Set(keys).size).toBe(places.length);
   });
-  it("Home and CAS are in the same table as the apps", () => {
-    expect(Object.keys(HOME_GLYPHS).sort()).toEqual(["cas", "home"]);
+  it("Home, CAS and Units (R1008) are in the same table as the apps", () => {
+    expect(Object.keys(HOME_GLYPHS).sort()).toEqual(["cas", "home", "units"]);
   });
 });

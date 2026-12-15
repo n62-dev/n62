@@ -14,7 +14,7 @@ export const enEngineShown = {
   "error.underflow": "Underflow: the number is too small",
   "error.noValue": "No value found",
   "error.unknownFunction": "Unknown function",
-  "error.notHere": "Not available in N62",
+  "error.notHere": "Not available in n62",
   "error.notSquare": "The matrix is not square",
   "error.lengthsDiffer": "The sizes do not match",
   "error.vectorsOnly": "Dot and cross take two vectors",
@@ -26,12 +26,27 @@ export const enEngineShown = {
 } as const;
 
 /** The worker's table: the app's part and the refusals of (G223) linreg and stats1, (G361) linterp (engine/stats.ts), (G229)
- *  the word operations (engine/wordOps.ts) and (G618) a sum its terms refute (engine/sumcheck.ts). Those are not in en.ts,
+ *  the word operations (engine/wordOps.ts) and (G618) a sum its terms refute (engine/sumcheck.ts), (G809) a matrix with no inverse, (G555) a matrix over a matrix, (G623) an assumption said in words. Those are not in en.ts,
  *  so the start chunk does not carry them (size-check.ts START_PIN_GZIP): their row shows the words the worker sends
  *  (state/jobRun.ts errorText falls back to them, i18n/index.ts hasMessage). */
 export const enEngine = {
   ...enEngineShown,
+  // R630 (engine/listIndex.ts): an index of a list or matrix, `L(4)`, `L(2.5)`
+  "error.indexOutside": "{name} has {size}",
+  "error.indexNotWhole": "An index is a whole number",
+  "index.element": "1 element",
+  "index.elements": "{n} elements",
+  "index.matrix": "{r} and {c}",
+  "index.row": "1 row",
+  "index.rows": "{n} rows",
+  "index.column": "1 column",
+  "index.columns": "{n} columns",
+  "index.theList": "The list",
+  "index.theMatrix": "The matrix",
   "error.sumUnchecked": SUM_UNCHECKED,
+  "error.notInvertible": "The matrix has no inverse", // G809 (engine/converge.ts errorRefusal)
+  "error.rootsLost": "Not every real solution was found", // G527 (engine/rootCount.ts)
+  "error.matrixOverMatrix": "A matrix over a matrix: write A·B⁻¹ or B⁻¹·A, or ./ element by element", // G555 (engine/nonsquare.ts)
   "error.notData": "Needs lists of real numbers",
   "error.listsDiffer": "The lists have different lengths",
   "error.emptyList": "The list is empty",
@@ -46,4 +61,12 @@ export const enEngine = {
   "error.wordSize": "The word size is 8, 16, 32 or 64; signed is 0 or 1",
   "error.wordValue": "The value must be an integer that fits the word",
   "error.wordCount": "The count must be a whole number, 0 or more",
+  // G623 (engine/assumeWords.ts): about(x) and purge(x) of an assumed name, said in words; after the name
+  "assume.integer": "is an integer",
+  "assume.real": "is real",
+  "assume.complex": "is complex",
+  "assume.rational": "is rational",
+  "assume.or": "or",
+  "assume.removed": "Assumption removed:",
+  "assume.noValue": "has no value",
 } as const;

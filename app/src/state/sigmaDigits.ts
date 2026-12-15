@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R327f1: the significant digits the value part of a row's "value ± σ" shows, read from the text alone. Kept out of
-// units/uncertainty.ts (BigInt arithmetic, loaded with the unit view) because the Home row's mark needs it in the start
-// chunk (state/displayMode.ts markFor). Only erasable TypeScript syntax.
+// units/uncertainty.ts (BigInt arithmetic, loaded with the unit view) because the Home row's mark needs it as soon as a row is
+// drawn (state/displayMode.ts markFor, a lazy chunk since R965 that the history's read and each job wait for). Only erasable
+// TypeScript syntax.
 
 /** The power of ten of a decimal text's leading nonzero digit ("10.123" → 1, "0.071" → -2, "1.2E-9" → -9); null for a
  *  text that is no decimal or is 0. */

@@ -29,7 +29,7 @@ export function basisOf(e: BasisCarrier): string | undefined {
 
 /** `basis` with each leaf name replaced by `f` of its leaf id (null keeps the name; a bare `pasl_` is the leaf "",
  *  which no basisLeaves holds, so basisOf refuses it). */
-export function mapLeaves(basis: string, f: (leaf: string) => string | null): string {
+function mapLeaves(basis: string, f: (leaf: string) => string | null): string {
   return mapNames(basis, ({ name }) => (name.startsWith(LEAF_PREFIX) ? f(name.slice(LEAF_PREFIX.length)) : null), "typed");
 }
 

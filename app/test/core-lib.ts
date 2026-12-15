@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { parse } from "yaml";
-import { flick, open, tap } from "./helpers.ts";
+import { flick, noneHeld, open, tap, inUnits } from "./helpers.ts";
 
 export type CoreStep =
   | string
@@ -180,8 +180,10 @@ async function swipeRow(page: Page, name: string, dir: "left" | "right"): Promis
   await finger(page, name, { dx: (dir === "left" ? -0.6 : 0.6) * width, steps: 10, still: STILL_MS });
 }
 
-/** Every row's status is settled (nothing pending). */
+/** Every row's status is settled (nothing pending), and no key waits for a load (R991: an Enter queued behind the sheet's view
+ *  has made no row yet; shell.held). */
 async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(noneHeld, undefined, { timeout: 15_000 });
   await page.waitForFunction(() => !document.querySelector('article.item[data-status="pending"]'), undefined, { timeout: 15_000 });
 }
 
@@ -190,14 +192,10 @@ export async function engineReady(page: Page): Promise<void> {
   await page.evaluate(() => window.n62.entry.ready);
 }
 
-/** R170: the unit view is open and holds the focus, its pad drawn (what a key pressed next needs). */
-async function unitViewUp(page: Page): Promise<void> {
-  await page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-}
-
-/** A fresh page at the app, engine ready. */
+/** A fresh page at the app, engine ready, on Chromium's own clipboard (no stub here: the device run's WebView clipboard is
+ *  the real risk, A281). */
 export async function start(page: Page): Promise<void> {
-  await open(page, "");
+  await open(page, "", { systemClipboard: true });
   await engineReady(page);
 }
 
@@ -231,7 +229,7 @@ export async function replay(page: Page, steps: readonly CoreStep[], hooks: Repl
     } else if ("up" in s) {
       await flick(page, s.up, "up");
       // R170: the flick up on Tmpl opens the unit view; the next key lands there only once it has the focus
-      if (s.up === "tmpl") await unitViewUp(page);
+      if (s.up === "tmpl") await inUnits(page); // (helpers.ts: the view is open and holds the focus, its pad drawn)
     }
     else if ("down" in s) await flick(page, s.down, "down");
     else if ("tap" in s) {
@@ -290,8 +288,13 @@ async function viewSeen(page: Page, view: string): Promise<void> {
     const s = await seen(page, sel);
     if (s !== "") return s;
     return page.evaluate((q) => {
+      // what is drawn in the tab, not its touch box (R708: a transparent ::after past the tab counts in scrollWidth)
       const el = document.querySelector(q) as HTMLElement;
-      return el.scrollWidth > el.clientWidth ? `cut (${el.scrollWidth} > ${el.clientWidth} px)` : "";
+      const box = el.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const c = range.getBoundingClientRect();
+      return c.width > 0 && (c.left < box.left - 0.5 || c.right > box.right + 0.5) ? `cut (${Math.round(c.width)} > ${Math.round(box.width)} px)` : "";
     }, sel);
   };
   await expect.poll(async () => (why = await check()), { message: `view tab ${view} on screen and uncovered`, timeout: 2000 }).toBe("").catch(() => {
@@ -344,7 +347,14 @@ export async function check(page: Page, e: CoreExpect, id = ""): Promise<void> {
     const n = await all.count();
     const got: Required<RowCheck>[] = [];
     for (let i = 0; i < n; i++) got.push(await rowState(all.nth(i)));
-    const want = e.rows;
+    // R1008: a case that ends in Units lists Home's rows, then Units' (c69's `[]`: neither list has one, so a refused unit
+    // request filed as a Home row fails it); the screen shows Units' list, the tail of `rows`
+    const lists = await page.evaluate(() => ({ view: window.n62.session.view, home: window.n62.session.home.length, units: window.n62.session.units.length }));
+    const want = lists.view === "units" ? e.rows.slice(lists.home) : e.rows;
+    if (lists.view === "units") {
+      expect(lists.home + lists.units, `${id} rows in Home's and Units' lists`).toBe(e.rows.length);
+      expect(lists.units, `${id} Units' rows`).toBe(want.length);
+    }
     expect(got.length, "row count").toBe(want.length);
     want.forEach((w, i) => {
       if (w.result !== undefined) expect(got[i]?.result, `row ${i} result`).toBe(w.result);

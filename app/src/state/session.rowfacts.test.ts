@@ -14,6 +14,7 @@ import { fakeKv, type FakeKv } from "./fakeKv.ts";
 import { FULL_LIMIT } from "./results.ts";
 import { MAX_DIGITS, Session, type HistoryItem } from "./session.svelte.ts";
 import { sessionLine } from "./sessionLine.ts";
+import { rowWordTag } from "./wordTag.ts";
 import { restoredItem } from "./storedItem.ts";
 import { wordStore } from "./wordStore.svelte.ts";
 
@@ -127,6 +128,87 @@ describe("the word in force at job time (G211, R194)", () => {
       expect(sessionLine(item, { t: new Date(T0), app: "0" })).toContain(`"digits":12,"word":{"bits":8,"signed":true}`);
     }
     wordStore.set({ bits: 64, signed: false });
+  });
+});
+
+describe("R552: a row whose word op ran in another word keeps readsWord and its word's tag", () => {
+  const engineCalc = (): EngineCalc =>
+    new EngineCalc({
+      ready: () => Promise.resolve({ instantiateMs: 0, initMs: 0, replayMs: 0, readyMs: 0 }),
+      home: (g: string) => Promise.resolve({ ok: true, display: g, path: "exact", approximate: false, exactMs: 0, totalMs: 0, ...safePrecision(g) }),
+      cas: (g: string) => Promise.resolve({ ok: true, text: g, latex: g, facts: { exact: true, reliableDigits: null } }),
+    } as unknown as MathEngine);
+
+  it("shl(1,7) under Word 8 signed has readsWord and the tag 8s once the word is 64 unsigned; 2+3 has neither", async () => {
+    wordStore.set({ bits: 8, signed: true });
+    const s = new Session(engineCalc(), fakeKv());
+    await s.submit("shl(1,7)", "shl(1,7)");
+    await s.submit("2+3", "2+3");
+    await s.submit("bnot(5)", "bnot(5)");
+    await s.submit("x", "bshl(1,2)+myshl(1)"); // other names: not a word op
+    await s.submit("x", '"shl(1,7)"'); // a string: its text reads no word
+    await s.submit("x", "shl (1,7)"); // a space before the bracket is still a call
+    await s.submit("x", "shl(1,7,8,0)"); // names its word and sign: no setting is read
+    await s.submit("x", "shl(1,7,8)"); // names the word, not the sign: the setting's sign is read
+    wordStore.set({ bits: 64, signed: false });
+    const [a, b, c, d, e, f, g, h] = s.home as HistoryItem[] as [HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem];
+    expect(a.readsWord).toBe(true);
+    expect(rowWordTag(a, { bits: 64, signed: false })).toBe("8s");
+    expect(rowWordTag(a, { bits: 8, signed: true })).toBeNull(); // the word in force: no tag
+    expect("readsWord" in b).toBe(false);
+    expect(rowWordTag(b, { bits: 64, signed: false })).toBeNull();
+    expect(c.readsWord).toBe(true);
+    expect("readsWord" in d).toBe(false);
+    expect("readsWord" in e).toBe(false);
+    expect(f.readsWord).toBe(true);
+    expect("readsWord" in g).toBe(false);
+    expect(h.readsWord).toBe(true);
+  });
+
+  it("a row that reads a stored function whose definition calls a word op (programs, or a stored value that does) has readsWord and the tag 8s under 64u (R552f1)", async () => {
+    type Extra = { programs?: string[]; reads?: { name: string; value: string; exact: boolean }[] };
+    const f = "f(x):=shl(x,1)";
+    const extra: Record<string, Extra> = {
+      "f(64)": { programs: [f] },
+      "g(64)": { programs: ["g(x):=f(x)+1", f] }, // reached through another function
+      "h(3)": { programs: ["h(x):=x^2+1"] }, // a function with no word op
+      "a+1": { reads: [{ name: "a", value: "-128", exact: true }] }, // a:=shl(1,7) holds a value, not a call
+      k: { reads: [{ name: "k", value: "(x)->shr(x,1)", exact: true }] }, // a stored value whose text is a call
+    };
+    const calc = new EngineCalc({
+      ready: () => Promise.resolve({ instantiateMs: 0, initMs: 0, replayMs: 0, readyMs: 0 }),
+      home: (g: string) => Promise.resolve({ ok: true, display: g, path: "exact", approximate: false, exactMs: 0, totalMs: 0, ...safePrecision(g), ...extra[g] }),
+    } as unknown as MathEngine);
+    wordStore.set({ bits: 8, signed: true });
+    const s = new Session(calc, fakeKv());
+    for (const g of Object.keys(extra)) await s.submit("x", g);
+    wordStore.set({ bits: 64, signed: false });
+    const [fr, gr, hr, ar, kr] = s.home as [HistoryItem, HistoryItem, HistoryItem, HistoryItem, HistoryItem];
+    expect(fr.readsWord).toBe(true);
+    expect(rowWordTag(fr, { bits: 64, signed: false })).toBe("8s");
+    expect(gr.readsWord).toBe(true);
+    expect("readsWord" in hr).toBe(false);
+    expect("readsWord" in ar).toBe(false);
+    expect(rowWordTag(ar, { bits: 64, signed: false })).toBeNull();
+    expect(kr.readsWord).toBe(true);
+  });
+
+  it("is stored only as true and survives a reload", async () => {
+    wordStore.set({ bits: 16, signed: false });
+    const kv = fakeKv();
+    const a = new Session(engineCalc(), kv);
+    await a.restoreHistory();
+    await a.submit("shr(256,4)", "shr(256,4)");
+    wordStore.set({ bits: 64, signed: false });
+    a.flushHistory();
+    await new Promise((r) => setTimeout(r, 0));
+    const b = new Session(engineCalc(), kv);
+    await b.restoreHistory();
+    expect(b.home[0]?.readsWord).toBe(true);
+    expect(b.home[0]?.word).toEqual({ bits: 16, signed: false });
+    const base = { id: 3, view: "home", latex: "1", status: "done", resultLatex: "1", text: "1", approximate: false, startedAt: 0 } as const;
+    expect("readsWord" in restoredItem({ ...base, readsWord: false } as unknown as HistoryItem, 1)).toBe(false);
+    expect("readsWord" in restoredItem({ ...base, readsWord: "yes" } as unknown as HistoryItem, 1)).toBe(false);
   });
 });
 
@@ -257,7 +339,8 @@ describe("G213f1: Ans's value at Enter and the stored names read, kept on the ro
     await s.submit("\\ans+1", "7+1");
     const [first, second] = s.home as [HistoryItem, HistoryItem];
     expect(first.full).toBeDefined();
-    expect(second.ans).toEqual({ value: first.full, exact: first.fullExact });
+    // G642: with the snapshot's source row and the LaTeX it showed
+    expect(second.ans).toEqual({ value: first.full, exact: first.fullExact, shown: s.display(first, true).latex, fixed: "plain", from: first.uid }); // R963: 7 in the fixed form
     expect(Object.keys(second.chips ?? {})).not.toContain(ANS_KEY);
     expect(first.ans).toBeUndefined();
   });

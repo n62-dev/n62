@@ -3,9 +3,10 @@
 // - the Format key (fmt) cycles its notation: Standard, Scientific, Engineering, Prefixes, Fixed;
 // - the a b/c key (on an empty line) toggles its form: decimal ↔ fraction (as on the G2), a+bi ↔ polar; one cycle per
 //   result type, so the key needs no setting (P12).
-// Plain logic, no Svelte: which modes apply to a result, what comes next, and how a result is drawn in a mode.
-// All number formatting is engine/format.ts (our own formatter), never JS Number.toString.
-import type { ValueFacts } from "../engine/types.ts";
+// Plain logic, no Svelte: how a result and its mark are drawn in a mode. The modes, their checks and the shapes are
+// state/fmtModes.ts (R965: the start reads them; this module, with engine/format.ts, is a lazy chunk, Session's drawCode),
+// re-exported here for the lazy chunks that draw. All number formatting is engine/format.ts (our own formatter), never JS
+// Number.toString.
 import {
   confirmedOptions,
   formatComplex,
@@ -13,9 +14,9 @@ import {
   formatFraction,
   formatPolar,
   isZero,
+  itemsText,
   markOf,
   type ComplexValue,
-  type DecimalValue,
   type FormattedComplex,
   type FormatOptions,
   type MarkInfo,
@@ -23,79 +24,32 @@ import {
 } from "../engine/format.ts";
 import type { NumberFormat } from "../calc/port.ts";
 import { shownDigits } from "./sigmaDigits.ts";
-import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, homeResultToLatex, polarToLatex, type GroupSep, type Mute } from "../render/home.ts";
-
-export type FmtMode = "std" | "sci" | "eng" | "pfx" | "fix" | "frac" | "mixed" | "polar" | "hex" | "bin" | "oct";
-
-/** The modes a cycle can reach, in canonical order. "mixed" is reached by neither key since R10 (the mixed number is a
- *  Tmpl template); it stays so a stored result drawn mixed before keeps its drawing. The bases (R192: hex, bin, oct)
- *  are in no cycle: the Base menu sets them, cycleForms.ts (baseDrawn) draws them. */
-export const FMT_MODES: readonly FmtMode[] = ["std", "sci", "eng", "pfx", "fix", "frac", "mixed", "polar"];
-/** The Format key's modes (the order of its Settings ticks): the notations. */
-export const NOTATION_MODES: readonly FmtMode[] = ["std", "sci", "eng", "pfx", "fix"];
-export const DEFAULT_FMT_CYCLE: readonly FmtMode[] = ["std", "sci", "eng"];
-
-/** The a b/c key's forms: fraction as on the G2 (2.5 ↔ 5/2, no mixed number: owner, 2026-10-13); polar is ours. */
-export type FormMode = "frac" | "polar";
-export const FORM_MODES: readonly FormMode[] = ["frac", "polar"];
-/** A step of the a b/c cycle on an item: a form, or "dec" = the decimal of a CAS result (whose base is exact). */
-export type FormStep = FormMode | "dec";
-export const isFormStep = (x: unknown): x is FormStep => x === "dec" || (FORM_MODES as readonly unknown[]).includes(x);
-
-export const isFmtMode = (x: unknown): x is FmtMode => typeof x === "string" && (FMT_MODES as readonly string[]).includes(x);
-
-/** A rational result as the engine printed it: numerator and denominator (denominator > 0), as decimal strings. */
-export interface Rational {
-  n: string;
-  d: string;
-}
-
-/** r∡θ, computed by the engine (abs and arg) in the angle unit that was set at the time. */
-export interface Polar {
-  r: DecimalValue;
-  theta: DecimalValue;
-  angle: "rad" | "deg";
-  /** G312: the significant digits of r and θ (the fewer of the two) that the value's confirmed digits confirm
-   *  (engine/polarDigits.ts, set where r and θ are computed); null for a value with no count (an exact one). Absent in a
-   *  polar form stored before G312: it is not drawn, and the a b/c key computes it again. */
-  confirmed?: number | null;
-}
-
-/** R57: a result's text (or its LaTeX, `{,}` for the mark) with the decimal comma: every decimal point between digits
- *  becomes the mark and the commas that separated elements become `;`, so `1,5` is never read as two numbers. */
-export function commaResult(s: string, latex: boolean): string {
-  if (s.includes('"')) return s; // a string result is drawn as it is
-  const mark = latex ? "{,}" : ",";
-  return s.replace(/(?<!\\),/g, ";").replace(/(\d)\.(?=\d)/g, `$1${mark}`);
-}
-
-/** What the engine said about how far a result can be trusted (docs/04 2.4); `value` of a scalar is the item's own. */
-export interface ResultFacts extends ValueFacts {
-  /** A numeric list or matrix: its elements, each with its own value and facts. */
-  items?: PrecisionFacts[];
-  shape?: [number, number];
-  /** G109: a list of Giac's list type, drawn with braces. */
-  braces?: true;
-  /** The digits the input asked for (CAS `evalf(e,n)`, decisions M4-6): drawn with these, not the digits setting. */
-  digits?: number;
-}
-
-/** What a history item knows about its number. */
-export interface NumericResult {
-  value?: ComplexValue;
-  /** The facts behind the mark; absent for an item stored before marks existed (it then shows none). */
-  facts?: ResultFacts;
-  /** An inexact chip went into the input: the result is never marked "=" (decisions M4-4). */
-  inexactInput?: boolean;
-  /** The engine called the result approximate; read for a non-number only (a true or false from a float, R18f1). */
-  approximate?: boolean;
-  rational?: Rational;
-  polar?: Polar;
-  /** The mode chosen with the Format key for this result; undefined: the global setting (Home) or exact (CAS). */
-  fmt?: FmtMode;
-  /** R327f1: a unit row's σ (units/types.ts UnitRow.unc): its "value ± σ" is drawn after the number, and counts for the mark. */
-  units?: { unc?: { shown?: unknown; text?: unknown } };
-}
+import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, homeResultToLatex, polarToLatex } from "../render/home.ts";
+import { setDraw } from "./drawFront.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
+import { commaResult, type DisplayContext, type Drawn, type FmtMode, type NumericResult, type Rational } from "./fmtModes.ts";
+export {
+  commaResult,
+  DEFAULT_FMT_CYCLE,
+  FMT_MODES,
+  FORM_MODES,
+  isFmtMode,
+  isFormStep,
+  markText,
+  modeOf,
+  noDigit,
+  normalizeCycle,
+  NOTATION_MODES,
+  type DisplayContext,
+  type Drawn,
+  type FmtMode,
+  type FormMode,
+  type FormStep,
+  type NumericResult,
+  type Polar,
+  type Rational,
+  type ResultFacts,
+} from "./fmtModes.ts";
 
 export interface Facts {
   numeric: boolean;
@@ -115,34 +69,6 @@ export function factsOf(r: NumericResult): Facts {
     rational,
     properFraction: rational && d !== 1n,
   };
-}
-
-/** The Format key's ticked modes, in canonical order, keeping only notations; never empty. */
-export function normalizeCycle(modes: readonly unknown[] | undefined): FmtMode[] {
-  const picked = NOTATION_MODES.filter((m) => modes?.includes(m));
-  return picked.length > 0 ? picked : [...DEFAULT_FMT_CYCLE];
-}
-
-export interface DisplayContext {
-  /** The global Number format setting. */
-  format: NumberFormat;
-  digits: number;
-  fixDecimals: number;
-  angle: "rad" | "deg";
-  /** R57: the decimal comma is on; numbers are drawn `1,5` and list elements are separated by `;`. */
-  decimalComma?: boolean;
-  /** R125: the digit-group separator of a grouped row (absent: the thin space; a comma under the decimal comma draws as
-   *  the thin space, groupSepFor). */
-  groupSep?: GroupSep;
-  /** R40: the muted digits' code (render/uncMute.ts muter), once loaded; absent: every digit drawn plain. */
-  mute?: (r: NumericResult) => Mute | undefined;
-}
-
-/** The mode an item is drawn in: the a b/c form when one is chosen, else the Format key's notation (`dec`: the notation,
- *  or the global format). The one rule the screen and Copy session share. */
-export function modeOf(item: { fmt?: FmtMode; form?: FormStep }, settings: { format: NumberFormat }): FmtMode | undefined {
-  if (item.form === "dec") return item.fmt ?? settings.format;
-  return item.form ?? item.fmt;
 }
 
 const BASE: Record<"std" | "sci" | "eng" | "pfx" | "fix", FormatOptions["format"]> = {
@@ -174,9 +100,18 @@ function polarShown(r: NumericResult, m: FmtMode, ctx: DisplayContext): { value:
 }
 
 /** The mode a result is drawn in, once the global setting stands in for none. */
-function baseMode(mode: FmtMode | undefined, ctx: DisplayContext): "std" | "sci" | "eng" | "pfx" | "fix" {
+function baseMode(mode: FmtMode | undefined, ctx: { format: NumberFormat }): "std" | "sci" | "eng" | "pfx" | "fix" {
   return mode === "fix" || mode === "sci" || mode === "eng" || mode === "std" || mode === "pfx" ? mode : ctx.format;
 }
+
+/** The format a number of `r` is drawn with in `mode`, before only its confirmed digits are kept: the base notation, the
+ *  input's own digits (`evalf(e,n)`) or the setting, FIX's decimals (absent: 4, as an app's Num view draws). markFor's,
+ *  and Copy's count of the digits a warned row draws (G796f1, clipboard/text.ts). */
+export function drawnFormat(r: { facts?: { digits?: number } }, mode: FmtMode | undefined, ctx: DrawnSettings): FormatOptions {
+  return { format: BASE[baseMode(mode, ctx)], digits: r.facts?.digits ?? ctx.digits, fixed: ctx.fixDecimals };
+}
+/** The settings drawnFormat reads (DisplayContext's; an app passes its own, without FIX's decimals). */
+export type DrawnSettings = { format: NumberFormat; digits: number; fixDecimals?: number };
 
 /**
  * A result drawn in `mode` (undefined: the global setting). Undefined when the item has no number.
@@ -190,19 +125,10 @@ export function renderNumeric(
   ctx: DisplayContext,
   grouped = false,
 ): Drawn | undefined {
+  if (r.app) return rows?.rowShown(r.app, ctx.decimalComma === true); // R368f1: an app's row from its parts, in the exports' decimal mark
   const out = renderPoint(r, mode, ctx, grouped);
   if (!out || !ctx.decimalComma) return out;
   return { ...out, text: commaResult(out.text, false), latex: commaResult(out.latex, true), ...(out.wrap ? { wrap: out.wrap.map((p) => commaResult(p, true)) } : {}) };
-}
-
-/** A result as drawn: `wrap` (R158) is set for a plain number (a real with a grouped mantissa of two or more groups): the
- *  one-line `latex` cut at its group gaps into pieces, each unbreakable, so a row too narrow for the number wraps at a gap.
- *  `gap`: the pieces are set apart by the thin space (with the apostrophe or the comma the separator ends each piece). */
-export interface Drawn {
-  text: string;
-  latex: string;
-  wrap?: string[];
-  gap?: true;
 }
 
 /** R158: the pieces of a plain number's one-line `latex` (the sign, the exponent and the separators are its own: one
@@ -214,6 +140,12 @@ function wrapPieces(c: FormattedComplex, latex: string, sep: string | undefined)
   return sep === GROUP_LATEX.thin ? parts : parts.map((p, i) => (i < parts.length - 1 ? p + sep : p));
 }
 
+/** R578: a matrix result drawn as the grid the entry line draws, a pmatrix, each element as Home draws a number (itemsText;
+ *  only called once the text was written, so every element has its value); "" for a result with no shape, which keeps its
+ *  text's drawing. The text, Copy and Ans stay the brackets. */
+const gridLatex = (p: PrecisionFacts & { shape?: [number, number] }, o: FormatOptions, group: string | undefined): string =>
+  (p.shape && itemsText(p, (it) => complexToLatex(formatComplex(it.value as ComplexValue, confirmedOptions(it.value as ComplexValue, it.reliableDigits, o)), group), true)) || "";
+
 function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayContext, grouped: boolean): Drawn | undefined {
   const m = mode ?? ctx.format;
   const digits = r.facts?.digits ?? ctx.digits;
@@ -224,7 +156,9 @@ function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayCo
     // a numeric list or matrix: our formatter draws every element
     const p = precisionOf(r);
     const text = p?.items ? formatConfirmed(p, opts(base)) : null;
-    return text === null || text === undefined ? undefined : { text, latex: homeResultToLatex(text) };
+    // R347: a formula row is drawn as itself, so Session.display adds its unit and key
+    if (isFormulaRow(r)) return { text: r.text ?? "", latex: r.resultLatex ?? "" };
+    return text === null || text === undefined ? undefined : { text, latex: (p && gridLatex(p, opts(base), group)) || homeResultToLatex(text) };
   }
   if ((m === "frac" || m === "mixed") && r.rational) {
     const f = formatFraction(BigInt(r.rational.n), BigInt(r.rational.d), m === "mixed");
@@ -236,13 +170,18 @@ function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayCo
     const p = formatPolar(pol.value, confirmedOptions(pol.value, pol.reliableDigits, opts(ctx.format)));
     return { text: p.text, latex: polarToLatex(p, group) };
   }
-  const c = formatComplex(r.value, confirmedOptions(r.value, r.facts?.reliableDigits ?? null, opts(base)));
-  // R40: only the screen's row mutes the digits past a constant's σ (`grouped`): the text, chips and Copy keep them all
-  const mute = grouped ? ctx.mute?.(r) : undefined;
+  const o = confirmedOptions(r.value, r.facts?.reliableDigits ?? null, opts(base));
+  // R885: a unit row's ± σ draws the value and σ by one rule (render/sigmaForm.ts): never cut above σ, the same form
+  const round = grouped && ctx.round;
+  const ps = ctx.sigma?.(r, o, group, round);
+  const c = ps?.c ?? formatComplex(r.value, o);
+  // R40: only the screen's row mutes the digits past a constant's σ (`grouped`): the text, chips and Copy keep them all;
+  // R884: none past σ's last digit to mute when rounded to it
+  const mute = grouped && !round ? ctx.mute?.(r) : undefined;
   const latex = complexToLatex(c, group, mute);
   // muted digits (R40) draw markup of their own: that row keeps the one line
   const wrap = latex === complexToLatex(c, group) ? wrapPieces(c, latex, group) : undefined;
-  return { text: c.text, latex, ...(wrap ? { wrap } : {}), ...(wrap && group === GROUP_LATEX.thin ? { gap: true as const } : {}) };
+  return { text: c.text, latex, ...(wrap ? { wrap } : {}), ...(wrap && group === GROUP_LATEX.thin ? { gap: true as const } : {}), ...(ps ? { sigma: ps.sigma } : {}) };
 }
 
 /**
@@ -254,8 +193,7 @@ export function markFor(r: NumericResult, mode: FmtMode | undefined, ctx: Displa
   const p = precisionOf(r);
   if (!p) return null;
   const m = mode ?? ctx.format;
-  const base = baseMode(mode, ctx);
-  const o: FormatOptions = { format: BASE[base], digits: r.facts?.digits ?? ctx.digits, fixed: ctx.fixDecimals };
+  const o = drawnFormat(r, mode, ctx);
   let info: MarkInfo | null;
   if ((m === "frac" || m === "mixed") && r.rational && r.value) info = p.exact && !p.warn && !p.inexact ? { mark: "=" } : markOf(p, o);
   else {
@@ -276,10 +214,16 @@ export function withSigmaText(m: MarkInfo | null, reliableDigits: number | null 
   return { mark: "⚠", n: Math.max(0, reliableDigits) };
 }
 
-/** The mark as drawn: `=`, `≈`, `⚠ 7`, or a bare `⚠` for an un-audited or unchecked float (decisions M4-5). */
-export function markText(m: MarkInfo): string {
-  return m.mark === "⚠" && m.n !== undefined && !m.warn ? `⚠ ${m.n}` : m.mark;
-}
-
-/** A result with no confirmed digit (a bare ⚠ with n = 0): it is drawn without its number, in the history and as a chip. */
-export const noDigit = (m: MarkInfo | null): boolean => m?.mark === "⚠" && m.n === 0 && !m.warn;
+const draw = { renderNumeric, markFor };
+setDraw(draw);
+/** R368f1: an app's row drawn from its parts (apps/appRow.ts), loaded by this chunk (a static import put its chunk's name in
+ *  the start chunk's preload lists, +60 B); handed in again once in, so the session draws its rows again. Until then (or
+ *  if it never loads) a row's result is the stored text in the decimal mark and its input the stored request (Session). */
+let rows: typeof import("../apps/appRow.ts") | undefined;
+import("../apps/appRow.ts").then(
+  (m) => {
+    rows = m;
+    setDraw({ ...draw, rowRequest: m.rowRequest });
+  },
+  () => undefined,
+); // R965: the session draws with this once it is in (state/drawFront.ts)

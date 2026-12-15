@@ -46,6 +46,7 @@ export function readViewParts(dir: string, seed: number, count: number): { ok: t
 export function joinViewParts(files: readonly ViewPartFile[]): ViewSweepResult & { secs: number } {
   return {
     failures: files.flatMap((f) => f.failures),
+    skipped: files.flatMap((f) => f.skipped ?? []), // a part written before G812 has none
     compared: files.reduce((s, f) => s + f.compared, 0),
     cases: files.reduce((s, f) => s + f.cases, 0),
     restarts: files.reduce((s, f) => s + f.restarts, 0),

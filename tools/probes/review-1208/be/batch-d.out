@@ -1,0 +1,61 @@
+"sqrt(2/(pi-4))" => {"ok":true,"path":"exact","display":"1.52639974553*i","approximate":false,"exact":"sqrt(2/(pi-4))"}
+   value re 0 im 0.152639974553284823562238815508405457884563e1 (more digits) 73.7 ms
+"ln(2/(1-sqrt(2)))" => {"ok":true,"path":"exact","display":"1.57452076758+3.14159265359*i","approximate":false,"exact":"ln(2/(1-sqrt(2)))"}
+   value re 0.157452076757948833464984144643796887710366e1 (more digits) im 0.314159265358979323846264338327950288419716e1 (more digits) 21.4 ms
+"(1/(pi-4))^(1/3)" => {"ok":true,"path":"exact","display":"0.526104717121+0.911240100156*i","approximate":false,"exact":"(1/(pi-4))^(1/3)"}
+   value re 0.526104717121214340086894729823179537137952e0 (more digits) im 0.911240100155595042155417641870265538948899e0 (more digits) 9.0 ms
+"sqrt((pi-4)^(-3))" => {"ok":true,"path":"exact","display":"1.25736064047*i","approximate":false,"exact":"sqrt((pi-4)^-3)"}
+   value re 0 im 0.125736064047140587146768904258641225299545e1 (more digits) 11.6 ms
+"sqrt(1/(pi-4)^3)" => {"ok":true,"path":"exact","display":"-1.25736064047*i","approximate":false,"exact":"1/sqrt((pi-4)^3)"}
+   value re 0 im -0.125736064047140587146768904258641225299545e1 (more digits) 14.3 ms
+"sqrt(pi/(pi-4))" => {"ok":true,"path":"exact","display":"1.91305838027*i","approximate":false,"exact":"sqrt(pi/(pi-4))"}
+   value re 0 im 0.191305838027110079474030782802045045400423e1 (more digits) 3.4 ms
+"ln(e/(1-sqrt(2)))" => {"ok":true,"path":"exact","display":"1.88137358702+3.14159265359*i","approximate":false,"exact":"ln(exp(1)/(1-sqrt(2)))"}
+   value re 0.188137358701954302523260932497979230902816e1 (more digits) im 0.314159265358979323846264338327950288419716e1 (more digits) 3.4 ms
+"ln((1-sqrt(2))^(-1))" => {"ok":true,"path":"exact","display":"0.88137358702+3.14159265359*i","approximate":false,"exact":"ln((1-sqrt(2))^-1)"}
+   value re 0.881373587019543025232609324979792309028160e0 (more digits) im 0.314159265358979323846264338327950288419716e1 (more digits) 6.1 ms
+"ln((1-sqrt(2))^(-3))" => {"ok":true,"path":"exact","display":"2.64412076106+3.14159265359*i","approximate":false,"exact":"ln((1-sqrt(2))^-3)"}
+   value re 0.264412076105862907569782797493937692708448e1 (more digits) im 0.314159265358979323846264338327950288419716e1 (more digits) 5.9 ms
+"surd(1/(pi-4),3)" => {"ok":true,"path":"exact","display":"-1.05220943424","approximate":false,"exact":"-(-1/(pi-4))^(1/3)"}
+   value re -0.105220943424242868017378945964635907427590e1 (more digits)  3.9 ms
+"(2/(pi-4))^(1/4)" => {"ok":true,"path":"exact","display":"0.873613113893+0.873613113893*i","approximate":false,"exact":"(2/(pi-4))^(1/4)"}
+   value re 0.873613113893343589276647744778267419349243e0 (more digits) im 0.873613113893343589276647744778267419349243e0 (more digits) 4.1 ms
+"sqrt(sqrt(2)/(1-sqrt(2)))" => {"ok":true,"path":"exact","display":"1.84775906502*i","approximate":false,"exact":"sqrt(sqrt(2)/(1-sqrt(2)))"}
+   value re 0 im 0.184775906502257351225636637879357657364483e1 (more digits) 7.1 ms
+"ln(1/(1-sqrt(2))^2)" => {"ok":true,"path":"exact","display":"1.76274717404","approximate":false,"exact":"-ln((1-sqrt(2))^2)"}
+   value re 0.176274717403908605046521864995958461805632e1 (more digits)  3.8 ms
+"sqrt(1/(1-sqrt(2))^3)" => {"ok":true,"path":"exact","display":"-3.75114220097*i","approximate":false,"exact":"1/sqrt((1-sqrt(2))^3)"}
+   value re 0 im -0.375114220096565723942376134354450370525336e1 (more digits) 55.8 ms
+"ln(sqrt(2)-2)" => {"ok":true,"path":"exact","display":"-0.53479999674+3.14159265359*i","approximate":false,"exact":"ln(sqrt(2)-2)"}
+   value re -0.534799996739570370523993264250704024990410e0 (more digits) im 0.314159265358979323846264338327950288419716e1 (more digits) 3.4 ms
+"ln(-1/sqrt(2))" => {"ok":true,"path":"exact","display":"-0.34657359028+3.14159265359*i","approximate":false,"exact":"ln(-1/sqrt(2))"}
+   value re -0.346573590279972654708616060729088284037750e0 (more digits) im 0.314159265358979323846264338327950288419716e1 (more digits) 3.6 ms
+"sqrt(-1/sqrt(3))" => {"ok":true,"path":"exact","display":"0.759835685652*i","approximate":false,"exact":"sqrt(-1/sqrt(3))"}
+   value re 0 im 0.759835685651592547331187750654545335396773e0 (more digits) 4.5 ms
+"(1/(1-sqrt(2)))^(3/2)" => {"ok":true,"path":"exact","display":"-3.75114220097*i","approximate":false,"exact":"sqrt(1/(1-sqrt(2)))/(1-sqrt(2))"}
+   value re 0 im -0.375114220096565723942376134354450370525336e1 (more digits) 5.1 ms
+"log10(1/(1-sqrt(2)))" => {"ok":true,"path":"exact","display":"0.382775685338+1.36437635384*i","approximate":false,"exact":"ln(1/(1-sqrt(2)))/ln(10)"}
+   value re 0.382775685337863078319399524192006113238722e0 (more digits) im 0.136437635384184134748578362543135577021012e1 (more digits) 5.0 ms
+"acosh(1/(1-sqrt(2)))" => {"ok":true,"path":"exact","display":"1.52857091948+3.14159265359*i","approximate":false,"exact":"ln(1/(1-sqrt(2))+sqrt(1/(1-sqrt(2))+1)*sqrt(1/(1-sqrt(2))-1))"}
+   value re 0.152857091948099816127245618479367339328868e1 (more digits) im 0.314159265358979323846264338327950288419716e1 (more digits) 57.0 ms
+"sqrt(2/(pi-4))" => {"ok":true,"text":"sqrt(2/(pi-4))","latex":"\\sqrt{\\frac{2}{(\\pi -4)}}"} 37.2 ms
+"ln(2/(1-sqrt(2)))" => {"ok":true,"text":"ln(2/(1-sqrt(2)))","latex":"\\ln\\left(\\frac{2}{(1-\\sqrt{2})}\\right)"} 5.1 ms
+"(1/(pi-4))^(1/3)" => {"ok":true,"text":"(1/(pi-4))^(1/3)","latex":"\\left(\\frac{1}{\\pi -4}\\right)^{\\frac{1}{3}}"} 2.4 ms
+"sqrt((pi-4)^(-3))" => {"ok":true,"text":"sqrt((pi-4)^-3)","latex":"\\sqrt{\\left(\\pi -4\\right)^{\\mathrm{-3}}}"} 7.0 ms
+"sqrt(1/(pi-4)^3)" => {"ok":true,"text":"1/sqrt((pi-4)^3)","latex":"\\frac{1}{\\sqrt{\\left(\\pi -4\\right)^{3}}}"} 3.7 ms
+"sqrt(pi/(pi-4))" => {"ok":true,"text":"sqrt(pi/(pi-4))","latex":"\\sqrt{\\frac{\\pi }{(\\pi -4)}}"} 1.7 ms
+"ln(e/(1-sqrt(2)))" => {"ok":true,"text":"ln(exp(1)/(1-sqrt(2)))","latex":"\\ln\\left(\\frac{e^{1}}{(1-\\sqrt{2})}\\right)"} 2.7 ms
+"ln((1-sqrt(2))^(-1))" => {"ok":true,"text":"ln((1-sqrt(2))^-1)","latex":"\\ln\\left(\\left(1-\\sqrt{2}\\right)^{\\mathrm{-1}}\\right)"} 7.9 ms
+"ln((1-sqrt(2))^(-3))" => {"ok":true,"text":"ln((1-sqrt(2))^-3)","latex":"\\ln\\left(\\left(1-\\sqrt{2}\\right)^{\\mathrm{-3}}\\right)"} 5.9 ms
+"surd(1/(pi-4),3)" => {"ok":true,"text":"-(-1/(pi-4))^(1/3)","latex":"-\\left(-\\frac{1}{\\pi -4}\\right)^{\\frac{1}{3}}"} 3.4 ms
+"(2/(pi-4))^(1/4)" => {"ok":true,"text":"(2/(pi-4))^(1/4)","latex":"\\left(\\frac{2}{(\\pi -4)}\\right)^{\\frac{1}{4}}"} 1.2 ms
+"sqrt(sqrt(2)/(1-sqrt(2)))" => {"ok":true,"text":"sqrt(sqrt(2)/(1-sqrt(2)))","latex":"\\sqrt{\\frac{\\sqrt{2}}{(1-\\sqrt{2})}}"} 3.6 ms
+"ln(1/(1-sqrt(2))^2)" => {"ok":true,"text":"-ln((1-sqrt(2))^2)","latex":"-\\ln\\left(\\left(1-\\sqrt{2}\\right)^{2}\\right)"} 2.8 ms
+"sqrt(1/(1-sqrt(2))^3)" => {"ok":true,"text":"1/sqrt((1-sqrt(2))^3)","latex":"\\frac{1}{\\sqrt{\\left(1-\\sqrt{2}\\right)^{3}}}"} 1.7 ms
+"ln(sqrt(2)-2)" => {"ok":true,"text":"ln(sqrt(2)-2)","latex":"\\ln\\left(\\sqrt{2}-2\\right)"} 1.5 ms
+"ln(-1/sqrt(2))" => {"ok":true,"text":"ln(-1/sqrt(2))","latex":"\\ln\\left(-\\frac{1}{\\sqrt{2}}\\right)"} 1.5 ms
+"sqrt(-1/sqrt(3))" => {"ok":true,"text":"sqrt(-1/sqrt(3))","latex":"\\sqrt{-\\frac{1}{\\sqrt{3}}}"} 5.8 ms
+"(1/(1-sqrt(2)))^(3/2)" => {"ok":true,"text":"sqrt(1/(1-sqrt(2)))/(1-sqrt(2))","latex":"\\frac{\\sqrt{\\frac{1}{1-\\sqrt{2}}}}{(1-\\sqrt{2})}"} 1.2 ms
+"log10(1/(1-sqrt(2)))" => {"ok":true,"text":"ln(1/(1-sqrt(2)))/ln(10)","latex":"\\frac{\\ln\\left(\\frac{1}{1-\\sqrt{2}}\\right)}{\\ln\\left(10\\right)}"} 1.7 ms
+"acosh(1/(1-sqrt(2)))" => {"ok":true,"text":"ln(1/(1-sqrt(2))+sqrt(1/(1-sqrt(2))+1)*sqrt(1/(1-sqrt(2))-1))","latex":"\\ln\\left(\\frac{1}{1-\\sqrt{2}}+\\sqrt{\\frac{1}{1-\\sqrt{2}}+1} \\sqrt{\\frac{1}{1-\\sqrt{2}}-1}\\right)"} 7.4 ms
+# exit 0 22:37:12

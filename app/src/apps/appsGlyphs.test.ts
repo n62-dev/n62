@@ -19,7 +19,7 @@ describe("R84 glyphs in the apps list", () => {
     const s = new AppShell({} as Calc, kv, line, () => settings);
     s.toggleApps();
     const items = s.sheet?.level.items ?? [];
-    expect(items.map((i) => i.id)).toEqual(["home", "cas", "function", "solve"]);
+    expect(items.map((i) => i.id)).toEqual(["home", "cas", "function", "solve", "units"]); // R1008: Units at 5
     for (const i of items) expect(i.glyph).toEqual(placeGlyph(i.id as "home"));
   });
 
@@ -30,6 +30,19 @@ describe("R84 glyphs in the apps list", () => {
     s.toggleApps();
     expect(s.pick(2)).toBe(true);
     expect(seen).toEqual(["cas"]);
+  });
+
+  it("R1029: Units (5) is the m/s place; the Apps sheet goes there and leaves slot 2, the Slot 2 one puts it there too", () => {
+    expect(placeGlyph("units")).toEqual({ text: "m/s" });
+    for (const slot of [false, true]) {
+      const s = new AppShell({} as Calc, kv, line, () => settings);
+      const seen: string[] = [];
+      s.goTo = (v) => seen.push(v);
+      s.setBarSlot = (p) => seen.push(`slot:${p}`);
+      s.toggleApps(slot);
+      expect(s.pick(5)).toBe(true);
+      expect(seen).toEqual(slot ? ["slot:units", "units"] : ["units"]);
+    }
   });
 
   it("other lists have no glyph", () => {

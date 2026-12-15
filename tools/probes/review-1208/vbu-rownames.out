@@ -1,0 +1,5 @@
+T_{1}+1 -> [{"display":"T_1","engine":"T_1"}]
+2\cdot\operatorname{rate} -> [{"display":"rate","engine":"rate"}]
+\operatorname{\Delta T}\cdot 3 -> [{"display":"ΔT","engine":"DeltaT"}]
+x^2+1 -> []
+rownames exit 0

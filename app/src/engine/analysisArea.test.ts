@@ -52,4 +52,28 @@ describe.skipIf(!giacAvailable())("Area refuses only where Home refuses (G70)", 
     expect(r.value!.display).toBe("-1");
     expect(r.info).toContain("divergence check did not finish");
   });
+
+  it("1/x on 0..1 with the exact integral and the check interrupted (a loaded machine) is refused with Home's words", async () => {
+    // run 2184: under load Giac's exact integral (pasex, EXACT_INT_S) and the divergence check timed out, so the refusal
+    // came from Romberg's own branch, written in lower case ("the integral does not converge"), not Home's text. The
+    // interrupts stand in for the load.
+    const { giac: real, bridge } = await loadNodeGiac();
+    let checking = false;
+    const wrapped = {
+      ...real,
+      eval: (t: string) => {
+        // the exact integral, then both steps of the divergence check (converge.ts: the limit at the pole, ∫|f| near it)
+        if (/^(pasex:=int\(|int\(abs\()/.test(t) || /\blimit\(/.test(t)) {
+          checking = true;
+          return "GIAC_ERROR: interrupted";
+        }
+        return real.eval(t);
+      },
+    } as typeof real;
+    const r = new EngineHost(wrapped, bridge).analyze({ kind: "area", f: "1/x", a: "0", b: "1" }, defaultHomeSettings);
+    expect(checking).toBe(true);
+    expect(r.ok).toBe(false);
+    expect(r.error).toBe("no-root");
+    expect(r.info).toBe(enEngine["error.integralDiverges"]);
+  });
 });

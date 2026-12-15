@@ -58,10 +58,10 @@ describe("G341: our names are ours (static)", () => {
     // `giac` is also the insert of an item without one (tools/find-index/generate.mjs opInsert): `pasmedian` there typed a
     // name the parser now refuses; the item names Giac's `median`, which the parser renames (ourNames.ts CALL_NAME)
     const url = new URL("../../../find/functions.yaml", import.meta.url);
-    const items = (parse(readFileSync(url, "utf8")) as { functions: { id: string; giac: string; insert?: string; names?: string[] }[] }).functions;
+    const items = (parse(readFileSync(url, "utf8")) as { functions: { id: string; giac?: string; insert?: string; names?: string[] }[] }).functions;
     expect(items.length).toBeGreaterThan(30);
     const ops = (insert = ""): string[] => [...insert.matchAll(/\\operatorname\{([^}]*)\}/g)].map((m) => m[1]!);
-    const typedNames = items.flatMap((f) => [f.id.replace(/^\w+:/, ""), f.giac, ...(f.names ?? []), ...ops(f.insert)]);
+    const typedNames = items.flatMap((f) => [f.id.replace(/^\w+:/, ""), ...(f.giac === undefined ? [] : [f.giac]), ...(f.names ?? []), ...ops(f.insert)]);
     expect(typedNames.filter(isOurName)).toEqual([]);
   });
 

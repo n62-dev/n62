@@ -22,6 +22,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { gzipSync } from "node:zlib";
 import { latexName, unitItems, uniq } from "./units-items.mjs";
+import { leafLabels } from "./leaf-labels.mjs";
 import { insertLinks, messages, whereMap } from "./where.mjs";
 import { REPO, SOURCES, fail, member, notes, problems, qalcXml, tarball } from "./state.mjs";
 
@@ -140,7 +141,10 @@ for (const f of readdirSync(join(REPO, "tests/golden")).filter((x) => x.endsWith
   for (const m of readFileSync(join(REPO, "tests/golden", f), "utf8").matchAll(/\bid: "([^"]+)"/g)) goldenIds.add(m[1]);
 }
 for (const f of curated) {
-  if (!f.id || !f.giac || !f.title || !f.desc) fail(`find/functions.yaml: ${f.id ?? "?"} needs id, giac, title, desc`);
+  // G504: a template that becomes no single call names its whole Giac text (`becomes`) instead of `giac`
+  const tmplText = f.id?.startsWith("tmpl:") && f.becomes && f.insert && !f.giac;
+  if (!f.id || !(f.giac || tmplText) || !f.title || !f.desc) fail(`find/functions.yaml: ${f.id ?? "?"} needs id, giac (or a tmpl: insert with becomes), title, desc`);
+  if (f.giac && f.becomes) fail(`find/functions.yaml ${f.id}: giac or becomes, not both`);
   if (!f.golden || !goldenIds.has(f.golden)) fail(`find/functions.yaml ${f.id}: golden case "${f.golden}" not found in tests/golden/`);
   // G231: one example per tier-0 function, checked on the engine by app/src/find/examples.test.ts
   if (!f.example?.input || !f.example.expect || f.example.mark === undefined) fail(`find/functions.yaml ${f.id}: needs example: { input, expect, mark }`);
@@ -196,9 +200,10 @@ for (const it of items) {
 if (new Set(items.map((i) => i.id)).size !== items.length) fail("duplicate ids");
 
 // field order of the schema (docs/04 3.3)
-const ORDER = ["id", "kind", "names", "title", "desc", "syntax", "example", "exampleResult", "exampleMark", "exampleAngle", "value", "unc", "unit", "dim", "basis", "basisLeaves", "si", "ratio", "tier", "insert", "where"];
+const ORDER = ["id", "kind", "names", "title", "desc", "syntax", "example", "exampleResult", "exampleMark", "exampleAngle", "value", "unc", "unit", "ownUnit", "dim", "basis", "basisLeaves", "si", "ratio", "tier", "insert", "where"];
 items = items.map((it) => Object.fromEntries(ORDER.filter((k) => it[k] !== undefined).map((k) => [k, it[k]])));
 
+const leafJson = JSON.stringify(leafLabels(items, fail));
 if (problems.length) {
   console.error(`find-index: ${problems.length} problem(s):\n  ${problems.join("\n  ")}`);
   process.exit(1);
@@ -206,6 +211,8 @@ if (problems.length) {
 const json = JSON.stringify(items);
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, json);
+// R506: the label of each basis leaf, beside the index (the uncertainty sheet reads it without loading the index)
+writeFileSync(join(dirname(OUT), "leaf-labels.json"), leafJson);
 const count = (k) => items.filter((i) => i.kind === k).length;
 const gz = gzipSync(Buffer.from(json), { level: 9 }).length;
 console.log(`find-index: ${items.length} items (fn ${count("fn")} [tier 0: ${items.filter((i) => i.kind === "fn" && i.tier === 0).length}], tmpl ${count("tmpl")}, ` +

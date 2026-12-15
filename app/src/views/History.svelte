@@ -7,12 +7,13 @@
   import { mathlive } from "../render/mathlive.svelte.ts";
   import { MAX_DRAWN_LATEX } from "../render/longResult.ts";
   import { typedName } from "../render/home.ts";
-  import { markText, noDigit as hasNoDigit } from "../state/displayMode.ts";
+  import { spokenAns } from "../entry/macros.ts";
+  import { markText, noDigit as hasNoDigit } from "../state/fmtModes.ts";
   import { drawnInput, rowTap, type PickPart } from "../state/pickRows.ts";
   import { edgeFade } from "./edgeFade.ts";
   import { rowHold, rowSwipe } from "./rowGestures.ts";
   import type { MarkInfo } from "../engine/format.ts";
-  import type { Drawn } from "../state/displayMode.ts";
+  import type { Drawn } from "../state/fmtModes.ts";
   import type { AngleUnit } from "../calc/port.ts";
   import type { HistoryItem, MarkStyle, UsedValue } from "../state/session.svelte.ts";
 
@@ -25,6 +26,9 @@
     reason = () => null,
     marks = "reason",
     angle = "rad",
+    wordTag = () => null,
+    units = false,
+    decimalComma = false,
     onrecall,
     oninsert,
     onpick,
@@ -63,6 +67,12 @@
     marks?: MarkStyle;
     /** R265: the angle mode on show: a row that reads the angle and ran in the other carries its mode as a small tag. */
     angle?: AngleUnit;
+    /** R552: the tag ("8s", "64u") of a row whose word op ran in another word than the one in force, else null (Session.wordTag). */
+    wordTag?: (item: HistoryItem) => string | null;
+    /** R1008f1: the rows are Units' own list, so a dropped unit's note does not name Home. */
+    units?: boolean;
+    /** The decimal mark setting (R57): "Ans, 12345" reads a comma group in point mode (R836). */
+    decimalComma?: boolean;
     /** A second tap on the picked row's entry puts it back on the line, with the values of its chips (R147). */
     onrecall: (item: HistoryItem) => void;
     /** L5: a second tap on the picked row's result puts it on the entry line at the cursor, as a chip (docs/04 2.8, R147). */
@@ -74,9 +84,9 @@
     oncancel: () => void;
     /** R276: a hold (500 ms) on a finished row's input (`latex`: as drawn) or result copies that part (docs/04 2.6). */
     onhold?: (item: HistoryItem, part: "input" | "result", latex: string) => void;
-    /** R276: a swipe left or right slid the row out: delete it (R98's path, so the Undo note row comes); false: nothing
-     *  was deleted, the row comes back. */
-    onswipe?: (item: HistoryItem) => Promise<boolean>;
+    /** R276: a swipe left or right slid the row out, or R834's ✕ was tapped: delete it (R98's path, so the Undo note row comes);
+     *  false: nothing was deleted, the row comes back. Without it a row has no ✕. */
+    onswipe?: (item: HistoryItem, x?: boolean) => Promise<boolean>;
     /** R98: what the last Clear history or Delete took, while Undo can bring it back: one note row, a tap on it undoes. */
     undo?: "clear" | "delete" | null;
     onundo?: () => void;
@@ -84,9 +94,9 @@
 
   // R276: a hold on the input or the result copies it (apps/longpress.ts swallows the click after the lift, so a hold
   // never picks); a swipe deletes the row (rowSwipe.ts, which swallows a drag's click too). Both come lazily (rowGestures.ts).
-  /** The input's hold: a finished row's (a running one has nothing to copy yet). */
-  const holdInput = (item: HistoryItem): (() => void) | undefined =>
-    onhold && item.status !== "pending" ? () => onhold(item, "input", drawn(item)) : undefined;
+  /** The hold of a part: a finished row's (a running one has nothing to copy yet; a result's button exists only on a finished row). */
+  const hold = (item: HistoryItem, of: "input" | "result", latex: string): (() => void) | undefined =>
+    onhold && item.status !== "pending" ? () => onhold(item, of, latex) : undefined;
   // R832: the whole row takes the tap and reads where it landed (its `.in`, its `.result`, else the row): the first tap lights that
   // part, the next acts on it, moves the light or drops the pick (rowTap). A scroll drag never reaches here: the browser cancels the
   // pointer and sends no click. A hold on the rest of the row picks nothing (rowSwipe.ts swallows its click).
@@ -97,18 +107,40 @@
       return;
     }
     if (target.closest("button.cancel")) return; // Cancel keeps its own tap (D3)
-    const tapped: PickPart = target.closest(".in") ? "input" : target.closest("button.result") ? "result" : "row";
+    if (item.app) return oninsert(item); // R368: an app's row is never picked: a tap puts its answer on the line, as To Home does
+    // R859: the parts are the row's lines, full width: the input's line (its box's height) is the input, the result's line or lines
+    // (the mark included) the result; the padding between and around the lines, the extra lines and an error's message are the row
+    // (a keyboard click on a button, with no point, is that button's part). R1032: a line is its content box, as a scroller's
+    // padding for its ink reaches over the next line (a tap there is not that line's)
+    const row = e.currentTarget as Element;
+    const key = e.detail === 0;
+    const box = row.getBoundingClientRect();
+    if (!key && (e.clientY < box.top || e.clientY > box.bottom)) return;
+    const onLine = (sel: string): boolean => {
+      const el = row.querySelector(sel);
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return e.clientY >= r.top + parseFloat(s.paddingTop) && e.clientY <= r.bottom - parseFloat(s.paddingBottom);
+    };
+    const tapped: PickPart = (key && target.closest(".in")) || onLine(".in") ? "input" : target.closest(".result") || onLine(".out:has(.result)") ? "result" : "row";
     const next = rowTap(selected, part, at, tapped);
-    if (next === "act") {
-      sigmaOpen = null;
-      (tapped === "input" ? onrecall : oninsert)(item);
-    } else if (next === "drop") {
-      sigmaOpen = null; // R40: the tap that drops the pick hides the σ line
-      onpick(null);
-    } else {
+    if (next === "pick") {
       if (at !== selected) sigmaOpen = sigma(item) ? item.id : null; // R40: the picking tap shows the σ line (a move of the light keeps it as it is)
       onpick(at, tapped);
+      return;
     }
+    sigmaOpen = null; // R40: the tap that acts or drops the pick hides the σ line
+    if (next === "act") (tapped === "input" ? onrecall : oninsert)(item);
+    else onpick(null);
+  }
+  /** A press on a row's button keeps the entry line's focus. */
+  const noFocus = (e: Event): void => e.preventDefault();
+  /** R834: a tap on a row's ✕ deletes it as a swipe does (R98's path: the Undo note row comes); it never reaches the row's own tap (no
+   *  pick, no copy). the second argument says it is the ✕, which App counts as `row.x` (R70). */
+  function removeRow(e: MouseEvent, item: HistoryItem): void {
+    e.stopPropagation();
+    void onswipe?.(item, true);
   }
   /** R147: a tap on the history outside every row (its empty part) drops the pick. */
   function tapHistory(e: MouseEvent): void {
@@ -122,15 +154,16 @@
 
   /** R63: a unit row draws its request with the units in it (the line itself, recalled, has none: Home has no units). */
   const drawn = (item: HistoryItem): string => drawnInput(item, input);
+  /** R836: the input read aloud: where it holds the value Ans had, "Ans, 5" (the name and the value); else its LaTeX, as Math reads it. */
+  const spokenIn = (item: HistoryItem): string => spokenAns(drawn(item), (v) => t("history.ansValue").replace("{value}", v), decimalComma);
   // F28: the stored values a CAS result read, in one muted line: at most three names, then "+n". When all come from
   // one view it is said once at the end; otherwise after each name. Each name as typed (R260: β, not beta_).
   const USES_SHOWN = 3;
-  const viewText = (v: UsedValue["view"]): string => t(v === "home" ? "history.usesHome" : "history.usesCas");
+  const viewText = (v: UsedValue["view"]): string => t(v === "home" ? "history.usesHome" : v === "units" ? "history.usesUnits" : "history.usesCas");
   function usesLine(uses: UsedValue[]): string {
-    const shown = uses.slice(0, USES_SHOWN);
     const once = uses.every((u) => u.view === uses[0]?.view);
-    const names = shown.map((u) => `${typedName(u.name)} = ${u.preview}${once ? "" : ` (${viewText(u.view)})`}`).join(", ");
-    const more = uses.length > shown.length ? ` +${uses.length - shown.length}` : "";
+    const names = uses.slice(0, USES_SHOWN).map((u) => `${typedName(u.name)} = ${u.preview}${once ? "" : ` (${viewText(u.view)})`}`).join(", ");
+    const more = uses.length > USES_SHOWN ? ` +${uses.length - USES_SHOWN}` : "";
     return `${names}${more}${once ? ` · ${viewText(uses[0]!.view)}` : ""}`;
   }
 
@@ -219,14 +252,19 @@
     {@const r = reason(item)}
     {@const at = k + items.length - shown.length}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (R40: the σ line is a touch extra; a picked row's why-line, R36, serves the keys) -->
-    <article class="item" data-status={item.status}
+    <article class="item" data-status={item.status} data-count={item.app && (item.app.kind === "solve" ? "solve-row" : "plot-row")}
       use:rowSwipe={{ enabled: onswipe !== undefined && item.status !== "pending", onswipe: () => onswipe?.(item) ?? false }}
       onclick={(e) => tapRowBody(e, item, at)}
       oncontextmenu={(e) => e.preventDefault()}
+      data-alt={at % 2 === 1 ? "true" : undefined}
       data-selected={at === selected ? "true" : undefined}
       data-part={at === selected ? part : undefined}>
-      <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={holdInput(item)} onpointerdown={(e) => e.preventDefault()}>
-        <Math latex={drawn(item)} />
+      {#if onswipe && item.status !== "pending"}
+        <!-- R834: the visible delete (the blind use ☰ Delete, R830: aria-hidden, out of the focus order); a swipe or hold that starts here is the row's; R368: its tap counts as a button, never as the app row's (screen:solve-row) -->
+        <button type="button" class="rowx" data-count="button" aria-hidden="true" tabindex="-1" onpointerdown={noFocus} onclick={(e) => removeRow(e, item)}>✕</button>
+      {/if}
+      <button type="button" class="in" title={t("history.recall")} use:edgeFade use:rowHold={hold(item, "input", drawn(item))} onpointerdown={noFocus}>
+        <Math latex={drawn(item)} label={spokenIn(item)} products />
       </button>
       <div class="out" data-testid="result" use:edgeFade={item.status}>
         {#if item.status === "pending"}
@@ -244,43 +282,34 @@
           {@const m = mark(item)}
           {@const noDigit = hasNoDigit(m)}
           {#if item.readsAngle && item.angle && item.angle !== angle}<span class="angle" data-testid="row-angle">{item.angle.toUpperCase()}</span>{/if}
+          {@const wt = wordTag(item)}
+          {#if wt}<span class="angle" data-testid="row-word">{wt}</span>{/if}
           {#if m}<span class="mark" data-mark={m.mark} data-testid="mark" title={t(`mark.${m.mark === "=" ? "exact" : m.mark === "≈" ? "approx" : "warn"}`)}>{noDigit ? t("mark.noDigit") : markText(m)}</span>{/if}
-          {#if d.wrap && !noDigit && d.latex.length <= MAX_DRAWN_LATEX}
-            <!-- R158: a plain number: its groups, each unbreakable, wrap at a gap when the row is too narrow for the whole; the mark stays beside the first line -->
-            <button type="button" class="result wrapped" data-text={d.text} title={t("history.insert")}
-              use:rowHold={onhold && (() => onhold(item, "result", d.latex))} onpointerdown={(e) => e.preventDefault()}>
-              <Math latex={d.latex} pieces={d.wrap} gap={d.gap === true} size={d.text.length} />
-            </button>
-          {:else}
-            <button type="button" class="result" data-text={d.latex.length > MAX_DRAWN_LATEX ? "" : d.text} title={t("history.insert")}
-              use:rowHold={onhold && (() => onhold(item, "result", d.latex))} onpointerdown={(e) => e.preventDefault()}>
-              {#if !noDigit}<Math latex={d.latex} size={d.text.length} />{/if}
-            </button>
-          {/if}
+          <!-- R158: a plain number: its groups, each unbreakable, wrap at a gap when the row is too narrow for the whole; the mark stays beside the first line -->
+          {@const wrapped = !!d.wrap && !noDigit && d.latex.length <= MAX_DRAWN_LATEX}
+          <button type="button" class="result" class:wrapped data-text={d.latex.length > MAX_DRAWN_LATEX ? "" : d.text} title={t("history.insert")}
+            use:rowHold={hold(item, "result", d.latex)} onpointerdown={noFocus}>
+            {#if !noDigit}<Math latex={d.latex} pieces={wrapped ? d.wrap : undefined} gap={wrapped && d.gap === true} size={d.text.length} />{/if}
+          </button>
         {/if}
       </div>
       {#if r !== null}<div class="reason" data-testid="mark-reason" data-open={reasonOpen === item.id}>{r || "\u00a0"}</div>{/if}
-      {#if sigmaOpen === item.id && sigma(item)}<div class="uses" data-testid="sigma">{sigma(item)}</div>{/if}
-      {#if item.status === "done" && item.uses?.length}
-        <div class="uses" data-testid="uses">{usesLine(item.uses)}</div>
-      {/if}
-      {#if item.settingReset}
-        <div class="uses" data-testid="setting-reset">{t("history.settingReset")}</div>
-      {/if}
-      {#if item.status === "done" && typeof item.units?.names === "string"}
-        <div class="uses" data-testid="unit-names">{item.units.names}</div>
-      {/if}
-      {#if item.unitDropped}
-        <div class="uses" data-testid="unit-dropped">{t("history.unitDropped")}</div>
-      {/if}
-      {#if item.typedIn}
-        <div class="uses" data-testid="row-angle-note">{t("history.angleNote", { now: (item.angle ?? angle).toUpperCase(), was: item.typedIn.toUpperCase() })}</div>
-      {/if}
+      <!-- the muted lines under a row, in this order: its σ (R40), the stored values it read, a reset setting, the unit's names, a dropped unit, the angle note -->
+      {#each [
+        [sigmaOpen === item.id && sigma(item), "sigma"],
+        [item.status === "done" && !!item.uses?.length && usesLine(item.uses!), "uses"],
+        [item.settingReset && t("history.settingReset"), "setting-reset"],
+        [item.status === "done" && typeof item.units?.names === "string" && item.units.names, "unit-names"],
+        [item.unitDropped && t(units ? "history.unitDroppedUnits" : "history.unitDropped"), "unit-dropped"],
+        [item.typedIn && t("history.angleNote", { now: (item.angle ?? angle).toUpperCase(), was: item.typedIn.toUpperCase() }), "row-angle-note"],
+      ] as [line, id] (id)}
+        {#if line}<div class="uses" data-testid={id}>{line}</div>{/if}
+      {/each}
     </article>
     {/if}
   {/each}
   {#if undo}
-    <button type="button" class="undone" data-testid="undo-note" onpointerdown={(e) => e.preventDefault()} onclick={onundo}>
+    <button type="button" class="undone" data-testid="undo-note" onpointerdown={noFocus} onclick={onundo}>
       {t(undo === "clear" ? "history.cleared" : "history.deleted")}
     </button>
   {/if}
@@ -291,23 +320,21 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: var(--sp-2) var(--sp-3);
+    /* R742: the rows carry the space between them as their own padding (--row-pad above and below, so the pitch is the
+       10 px gap's of before); the history's 8 px above and below gives back the first and last row's, so no row moves */
+    --row-pad: calc(var(--sp-25) / 2);
+    padding: calc(var(--sp-2) - var(--row-pad)) var(--sp-3);
     display: flex;
     flex-direction: column;
-    /* docs/05 3.5 (R12b): a thin divider in the middle of the space between entries; the rows keep their heights. The
-       8 px more space docs/05 3.5 asks for is S25 part 3's (on a phone it moves the first of three rows under the
-       status line) */
-    --between: var(--sp-25);
-    gap: var(--between);
   }
   .earlier {
     min-height: var(--stroke-thin);
   }
   /* R860: an empty view: the mark's room, then the hint, centred in the space (above an Undo note: it stays the last row).
-     The room is the space left, up to the mark and its gap to the hint (--sp-4 in all, the history's gap included), so
+     The room is the space left, up to the mark and its gap to the hint (--sp-4), so
      the mark is never cropped; the hint never shrinks. Under 40 px the mark is left out */
   .empty {
-    flex: 0 1 calc(var(--mark-h) + var(--sp-4) - var(--between));
+    flex: 0 1 calc(var(--mark-h) + var(--sp-4));
     min-height: 0;
     margin-top: auto;
     container-type: size;
@@ -359,33 +386,59 @@
   .item {
     position: relative;
   }
-  .item + .item::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(var(--between) / -2);
-    border-top: var(--stroke-thin) solid var(--line);
-    pointer-events: none;
+  /* docs/05 3.5 (R742): the rows run to the history's edges and every second one, counted from the oldest, is --row-alt (a new
+     row recolours none; a delete recolours the rows after it), so the eye follows an input to its result across a wide row */
+  .item {
+    margin-inline: calc(-1 * var(--sp-3));
+    padding: var(--row-pad) var(--sp-3);
   }
-  .item[data-selected="true"] {
-    border-radius: var(--radius);
+  .item[data-alt="true"] {
+    background: var(--row-alt);
+  }
+  /* the picked row (R832's whole-row pick): --pick with a --focus edge inside it and a bar at its start, no radius (a full band) */
+  .item[data-selected="true"]:not([data-part="input"], [data-part="result"]) {
     background: var(--pick);
     outline: var(--stroke) solid var(--focus);
+    outline-offset: calc(-1 * var(--stroke));
+    box-shadow: inset var(--sp-15) 0 0 var(--focus);
   }
   /* R832: a tap on the input or the result lights that half alone: the whole row's ground and outline move to its box (inside it, so the
-     data-cut fade, which masks to the box, never cuts the line) */
-  .item[data-selected="true"][data-part="input"],
-  .item[data-selected="true"][data-part="result"] {
-    background: none;
-    outline: none;
-  }
+     data-cut fade, which masks to the box, never cuts the line); the row keeps its zebra ground */
   .item[data-part="input"] .in,
   .item[data-part="result"] .result {
     border-radius: var(--radius);
     background: var(--pick);
     outline: var(--stroke) solid var(--focus);
     outline-offset: calc(-1 * var(--stroke));
+  }
+  /* R834 (owner, 2026-11-20): the ✕ at the row's top right, almost not seen: a 12 px glyph in --text-dead at 60 %, full while the row is
+     hovered, and in --muted at full when it is picked. Its box is 28 px (docs/05 3.2's floor) from the row's top right corner, over the padding (--sp-3 across, --row-pad
+     down) and 28 - --sp-3 into the line, which a long input leaves free (the .in beside it) and a result never reaches (it is on the second line) */
+  .rowx {
+    all: unset;
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--rowx);
+    line-height: var(--rowx);
+    text-align: center;
+    font-size: var(--fs-caption);
+    color: var(--text-dead);
+    opacity: 0.6;
+    cursor: pointer;
+  }
+  /* the picked row's ground (--pick) is not one --text-dead is held 3:1 on: --muted is (style.test.ts) */
+  .item[data-selected="true"] .rowx {
+    color: var(--muted);
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .rowx:hover {
+      opacity: 1;
+    }
+  }
+  .rowx + .in {
+    max-width: calc(100% - var(--rowx) + var(--sp-3));
   }
   .in {
     all: unset;
@@ -394,8 +447,7 @@
     color: var(--muted);
     align-self: flex-start;
     max-width: 100%;
-    overflow-x: auto;
-    touch-action: pan-y; /* (a scroller: its sideways scroll by touch is the swipe's, rowSwipe.ts) */
+    touch-action: pan-y; /* (as a scroller, its sideways scroll by touch is the swipe's, rowSwipe.ts) */
   }
   .out {
     align-self: flex-end;
@@ -404,8 +456,23 @@
     gap: var(--sp-25);
     align-items: baseline;
     max-width: 100%;
-    overflow-x: auto;
     touch-action: pan-y;
+  }
+  /* R1032: only a line wider than its room scrolls (data-scroll, edgeFade.ts); one that fits is not clipped. The scroller's
+     padding holds its ink (rowInk.ts); the negative margin takes back at most the row's own padding, so the line never
+     owns a part of the row above, and the rest of the ink grows the row; 0% (a zero min() takes as a length) until the
+     gesture chunk has measured it */
+  .in:global([data-scroll]),
+  .out:global([data-scroll]) {
+    box-sizing: border-box;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: var(--ink-up, 0%) var(--ink-down, 0%);
+    margin-block: calc(-1 * min(var(--ink-up, 0%), var(--row-pad))) calc(-1 * min(var(--ink-down, 0%), var(--row-pad)));
+  }
+  .in:global([data-scroll][data-bar]),
+  .out:global([data-scroll][data-bar]) {
+    margin-bottom: 0;
   }
   /* a long input or result scrolls sideways; the edge with more behind it fades (edgeFade.ts), never cut without a sign */
   .in:global([data-cut="end"]),
@@ -471,6 +538,11 @@
     white-space: normal;
   }
   .history[data-marks="muted"] .mark {
+    color: var(--muted);
+  }
+  /* R368: an app's row (a Solve answer) is a muted note: smaller, muted, its marks inside its answers */
+  .item[data-count] {
+    font-size: var(--fs-note);
     color: var(--muted);
   }
   .note,

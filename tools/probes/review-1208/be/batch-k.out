@@ -1,0 +1,52 @@
+"limit((sinh(x+1)-sinh(1))/x,x,0)" => {"ok":true,"path":"exact","display":"1.54308063482","approximate":false,"exact":"(exp(1)^2+1)/(2*exp(1))"}
+   value re 0.154308063481524377847790562075706168260152e1 (more digits)  80.2 ms
+"limit((cosh(x)-cosh(1))/(x-1),x,1)" => {"ok":true,"path":"exact","display":"1.17520119364","approximate":false,"exact":"(exp(1)^2-1)/(2*exp(1))"}
+   value re 0.117520119364380145688238185059560081515571e1 (more digits)  7.5 ms
+"limit((tanh(x)-tanh(2))/(x-2),x,2)" => {"ok":true,"path":"exact","display":"0.0706508248532","approximate":false,"exact":"4*exp(4)/(exp(4)^2+2*exp(4)+1)"}
+   value re 0.706508248531644656862476558610547923121272e-1 (more digits)  10.7 ms
+"simplify(cos(sqrt(pi))^2+sin(sqrt(pi))^2)" => {"ok":true,"path":"exact","display":"1","approximate":false,"exact":"1"}
+   value re 0.1e1  45.5 ms
+"simplify(sqrt(pi+1)*sqrt(pi+1))" => {"ok":true,"path":"exact","display":"4.14159265359","approximate":false,"exact":"pi+1"}
+   value re 0.414159265358979323846264338327950288419716e1 (more digits)  1.8 ms
+"simplify((pi^(1/3))^3)" => {"ok":true,"path":"exact","display":"3.14159265359","approximate":false,"exact":"pi"}
+   value re 0.314159265358979323846264338327950288419716e1 (more digits)  1.2 ms
+"simplify(sin(sqrt(pi+1))-sin(sqrt(1+pi)))" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  1.7 ms
+"simplify(exp(sqrt(2*pi))*exp(-sqrt(2*pi)))" => {"ok":true,"path":"exact","display":"1","approximate":false,"exact":"1"}
+   value re 0.1e1  7.9 ms
+"simplify(cos(sqrt(e)))" => {"ok":true,"path":"exact","display":"-0.077846103947","approximate":false,"exact":"cos(exp(1/2))"}
+   value re -0.778461039470278750170907536412566590347875e-1 (more digits)  3.3 ms
+"simplify(ln(sqrt(pi)))" => {"ok":true,"path":"exact","display":"0.572364942925","approximate":false,"exact":"ln(pi)/2"}
+   value re 0.572364942924700087071713675676529355823647e0 (more digits)  4.8 ms
+"int(exp(1/x)/x^2,x,1,2)" => {"ok":true,"path":"exact","display":"1.06956055776","approximate":false,"exact":"exp(1)-exp(1/2)"}
+   value re 0.106956055775891708851163668353849892610347e1 (more digits)  41.3 ms
+"int(sin(1/x)/x^2,x,1,2)" => {"ok":true,"path":"exact","display":"0.337280256022","approximate":false,"exact":"-cos(1)+cos(1/2)"}
+   value re 0.337280256022232998715344975160853048259334e0 (more digits)  55.4 ms
+"int(exp(x/(x+1))/(x+1)^2,x,0,1)" => {"ok":true,"path":"exact","display":"0.6487212707","approximate":false,"exact":"exp(1/2)-1"}
+   value re 0.648721270700128146848650787814163571653776e0 (more digits)  22.8 ms
+"int(cos(2/(2*x-1))/(2*x-1)^2,x,1,2)" => {"ok":true,"path":"exact","display":"0.072731905939","approximate":false,"exact":"1/4*sin(2)-1/4*sin(2/3)"}
+   value re 0.727319059389861719115333509262187630941985e-1 (more digits)  56.2 ms
+"int(exp(1/x)/x,x,1,2)" => {"ok":true,"path":"exact","display":"1.44089791149","approximate":false,"exact":"Ei(1)-Ei(1/2)"}
+   value re 0.144089791149276317554599712166883190373565e1 (more digits)  30.0 ms
+"int(exp(1/x)*x,x,1,2)" => {"ok":true,"path":"exact","display":"2.94833093939","approximate":false,"exact":"-1/2*(2*exp(1)-Ei(1))+1/2*(6*exp(1/2)-Ei(1/2))"}
+   value re 0.294833093938772079295866345292424416907190e1 (more digits)  33.2 ms
+"int(sin(x/(x+1)),x,0,1)" => {"ok":true,"path":"exact","display":"0.299327943675","approximate":false,"exact":"2*sin(1/2)-cos(1)*Ci(-1)+cos(1)*Ci(-1/2)+sin(1)*Si(-1)-sin(1)*Si(-1/2)"}
+   value re 0.299327943675027365915926075090999403296566e0 (more digits)  46.9 ms
+"limit((sinh(x+1)-sinh(1))/x,x,0)" => {"ok":true,"text":"(exp(1)^2+1)/(2*exp(1))","latex":"\\frac{(\\left(e^{1}\\right)^{2}+1)}{2 e^{1}}"} 72.6 ms
+"limit((cosh(x)-cosh(1))/(x-1),x,1)" => {"ok":true,"text":"(exp(1)^2-1)/(2*exp(1))","latex":"\\frac{(\\left(e^{1}\\right)^{2}-1)}{2 e^{1}}"} 10.0 ms
+"limit((tanh(x)-tanh(2))/(x-2),x,2)" => {"ok":true,"text":"4*exp(4)/(exp(4)^2+2*exp(4)+1)","latex":"\\frac{4 e^{4}}{(\\left(e^{4}\\right)^{2}+2 e^{4}+1)}"} 11.3 ms
+"simplify(cos(sqrt(pi))^2+sin(sqrt(pi))^2)" => {"ok":true,"text":"1","latex":"1"} 36.4 ms
+"simplify(sqrt(pi+1)*sqrt(pi+1))" => {"ok":true,"text":"pi+1","latex":"\\pi +1"} 2.1 ms
+"simplify((pi^(1/3))^3)" => {"ok":true,"text":"pi","latex":"\\pi "} 1.4 ms
+"simplify(sin(sqrt(pi+1))-sin(sqrt(1+pi)))" => {"ok":true,"text":"0","latex":"0"} 1.4 ms
+"simplify(exp(sqrt(2*pi))*exp(-sqrt(2*pi)))" => {"ok":true,"text":"1","latex":"1"} 5.1 ms
+"simplify(cos(sqrt(e)))" => {"ok":true,"text":"cos(exp(1/2))","latex":"\\cos\\left(e^{\\frac{1}{2}}\\right)"} 4.0 ms
+"simplify(ln(sqrt(pi)))" => {"ok":true,"text":"ln(pi)/2","latex":"\\frac{\\ln\\left(\\pi \\right)}{2}"} 3.0 ms
+"int(exp(1/x)/x^2,x,1,2)" => {"ok":true,"text":"exp(1)-exp(1/2)","latex":"e^{1}-e^{\\frac{1}{2}}"} 23.7 ms
+"int(sin(1/x)/x^2,x,1,2)" => {"ok":true,"text":"-cos(1)+cos(1/2)","latex":"-\\cos\\left(1\\right)+\\cos\\left(\\frac{1}{2}\\right)"} 42.6 ms
+"int(exp(x/(x+1))/(x+1)^2,x,0,1)" => {"ok":true,"text":"exp(1/2)-1","latex":"e^{\\frac{1}{2}}-1"} 15.5 ms
+"int(cos(2/(2*x-1))/(2*x-1)^2,x,1,2)" => {"ok":true,"text":"1/4*sin(2)-1/4*sin(2/3)","latex":"\\frac{1}{4} \\cdot \\sin\\left(2\\right)-\\frac{1}{4} \\cdot \\sin\\left(\\frac{2}{3}\\right)"} 58.3 ms
+"int(exp(1/x)/x,x,1,2)" => {"ok":true,"text":"Ei(1)-Ei(1/2)","latex":"\\mathrm{Ei}\\left(1\\right)-\\mathrm{Ei}\\left(\\frac{1}{2}\\right)"} 35.0 ms
+"int(exp(1/x)*x,x,1,2)" => {"ok":true,"text":"-1/2*(2*exp(1)-Ei(1))+1/2*(6*exp(1/2)-Ei(1/2))","latex":"-\\frac{1}{2} \\cdot (2 e^{1}-\\mathrm{Ei}\\left(1\\right))+\\frac{1}{2} \\cdot (6 e^{\\frac{1}{2}}-\\mathrm{Ei}\\left(\\frac{1}{2}\\right))"} 30.8 ms
+"int(sin(x/(x+1)),x,0,1)" => {"ok":true,"text":"2*sin(1/2)-cos(1)*Ci(-1)+cos(1)*Ci(-1/2)+sin(1)*Si(-1)-sin(1)*Si(-1/2)","latex":"2 \\sin\\left(\\frac{1}{2}\\right)-\\cos\\left(1\\right) \\mathrm{Ci}\\left(\\mathrm{-1}\\right)+\\cos\\left(1\\right) \\mathrm{Ci}\\left(\\frac{\\mathrm{-1}}{2}\\right)+\\sin\\left(1\\right) \\mathrm{Si}\\left(\\mathrm{-1}\\right)-\\sin\\left(1\\right) \\mathrm{Si}\\left(\\frac{\\mathrm{-1}}{2}\\right)"} 32.6 ms
+# exit 0 23:19:18

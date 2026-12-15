@@ -2,10 +2,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // tools/docs-check.mjs: the docs' own gate (S7, the docs diet). Run from anywhere in the repo:
 //
-//   node tools/docs-check.mjs
+//   node tools/docs-check.mjs [--budgets warn]
+//
+// --budgets warn (A287; the pipeline's runs, pre-flight and queue): an over-budget shared file (brief, backlog, decisions, docs/04,
+// the research notes' total) prints `warning: budget: …` and does not fail; the Opus pass's merge, `npm run gate` and hands-on commits
+// run without it, so the budgets bind there. Links, ids, the index, markers, line baselines and the 6 kB package limit fail either way.
 //
 // 1. Links: every relative Markdown link in every Markdown file of the repo resolves to a file or directory
 //    (anchors are not checked), and every `docs/….md` path a live doc or a tracked source file (G145) names exists.
+//    Headings (S99f1): a package file's first line (not a sofia one) has the form scripts/pipeline.test.sh reads: agent, ID, branch.
 // 2. Budgets: the whole brief (40 kB; owner, 2026-10-19, raised 2026-11-10), backlog.md, decisions.md, docs/04 and every package file in docs/shifts/packages/ stay within their size.
 // 3. Ids (A22): no two package files share the id of their heading, no two backlog bug lines (`- **F<n>.**`) share one.
 // 4. Live research notes (A22): docs/research/*.md (not the archive) hold at most 150 kB together, and each opens with a
@@ -35,6 +40,15 @@ const PACKAGE_LIMIT = 6 * kB;
 const PACKAGES = "docs/shifts/packages";
 
 const failures = [];
+const budgetArg = process.argv.indexOf("--budgets");
+const budgetMode = budgetArg < 0 ? "fail" : process.argv[budgetArg + 1];
+if (budgetMode !== "fail" && budgetMode !== "warn") {
+  console.error(`docs-check: --budgets takes warn or fail, not ${budgetMode ?? "nothing"}`);
+  process.exit(2);
+}
+/** A shared file's budget (A287): a failure, or with --budgets warn a warning. */
+const sharedBudget = (line) => (budgetMode === "warn" ? budgetWarnings : failures).push(line);
+const budgetWarnings = [];
 const read = (f) => readFileSync(join(repo, f), "utf8");
 const lsMd = (args) =>
   execFileSync("git", ["ls-files", ...args, "*.md"], { cwd: repo, encoding: "utf8" })
@@ -91,7 +105,7 @@ for (const b of BUDGETS) {
   const note = "";
   const bytes = Buffer.byteLength(text, "utf8");
   sizes.push(`${b.file.replace(/^docs\//, "")} ${(bytes / kB).toFixed(1)}/${b.limit / kB} kB${note}`);
-  if (bytes > b.limit) failures.push(`budget: ${b.file}${note} is ${(bytes / kB).toFixed(1)} kB, over ${b.limit / kB} kB`);
+  if (bytes > b.limit) sharedBudget(`budget: ${b.file}${note} is ${(bytes / kB).toFixed(1)} kB, over ${b.limit / kB} kB`);
 }
 const pkgDir = join(repo, PACKAGES);
 const pkgFiles = existsSync(pkgDir) ? readdirSync(pkgDir).filter((n) => n.endsWith(".md")).sort() : [];
@@ -103,7 +117,14 @@ for (const n of pkgFiles) {
 }
 sizes.push(`${pkgFiles.length} package files ≤ ${(largest / kB).toFixed(1)}/${PACKAGE_LIMIT / kB} kB`);
 
-// 3. Ids.
+// 3. Headings (S99f1) and ids. HEADING is pipeline.test.sh's `re` (its test reads the phase-1 worktree only, so a branch's
+// heading is checked here); docs-check.test.mjs holds the two equal.
+const HEADING = /^### (ron|gorge|annabell|sandra), ([A-Z][0-9]+[a-z0-9]*)( \([^)]*\))?:.*branch `([^`]+)`/;
+for (const n of pkgFiles) {
+  const first = read(`${PACKAGES}/${n}`).split("\n")[0];
+  if (!first.startsWith("### sofia, ") && !HEADING.test(first))
+    failures.push(`heading: ${PACKAGES}/${n}: not "### <agent>, <ID>: … branch \`<name>\`": ${first}`);
+}
 const seen = new Map();
 const dupe = (kind, id, where) => {
   const key = `${kind}:${id}`;
@@ -129,10 +150,11 @@ for (const f of notes) {
     failures.push(`research: ${f} has no status line (open, decided or reference) in its first lines`);
 }
 sizes.push(`${notes.length} research notes ${(notesBytes / kB).toFixed(1)}/${NOTES_LIMIT / kB} kB`);
-if (notesBytes > NOTES_LIMIT) failures.push(`budget: docs/research is ${(notesBytes / kB).toFixed(1)} kB, over ${NOTES_LIMIT / kB} kB`);
+if (notesBytes > NOTES_LIMIT) sharedBudget(`budget: docs/research is ${(notesBytes / kB).toFixed(1)} kB, over ${NOTES_LIMIT / kB} kB`);
 
 // 5. Source size.
 const LINE_MAX = 800;
+const LINE_WIDTH = 200; // A289: a line counts ceil(length / 200) lines, at least 1: joining lines cannot pass the rule
 const baseline = new Map();
 if (existsSync(join(repo, "tools/line-baseline.yaml"))) {
   for (const l of read("tools/line-baseline.yaml").split("\n")) {
@@ -146,10 +168,13 @@ const sources = execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8" 
   .filter((f) => SOURCE.test(f) && !/(^|\/)(node_modules|_gen)\//.test(f) && !/^(docs|spike)\//.test(f) && existsSync(join(repo, f)));
 let big = 0;
 for (const f of sources) {
-  const n = read(f).split("\n").length - (read(f).endsWith("\n") ? 1 : 0);
+  const rows = read(f).split("\n");
+  if (rows[rows.length - 1] === "") rows.pop();
+  const n = rows.length;
+  const counted = rows.reduce((sum, row) => sum + Math.max(1, Math.ceil(row.length / LINE_WIDTH)), 0);
   const line = baseline.get(f) ?? LINE_MAX;
-  if (n > LINE_MAX) big++;
-  if (n > line) failures.push(`lines: ${f} has ${n} lines, over its line ${line}${baseline.has(f) ? " in tools/line-baseline.yaml (a split lowers it; raising it needs a reason in the diff)" : " (no source file passes 800 unless tools/line-baseline.yaml lists it with a reason)"}`);
+  if (counted > LINE_MAX) big++;
+  if (counted > line) failures.push(`lines: ${f} has ${n} lines, ${counted} counted, over its line ${line}${baseline.has(f) ? " in tools/line-baseline.yaml (a split lowers it; raising it needs a reason in the diff)" : " (no source file passes 800 unless tools/line-baseline.yaml lists it with a reason)"}`);
 }
 sizes.push(`${big} source files over ${LINE_MAX} lines`);
 
@@ -188,6 +213,7 @@ for (const f of execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8",
 }
 
 for (const w of warnings) console.log(`warning (untracked, not counted): ${w}`);
+for (const w of budgetWarnings) console.log(`warning: ${w}`);
 for (const f of failures) console.log(f);
 console.log(`docs ${failures.length === 0 ? "ok" : `FAILED (${failures.length})`}: ${links} links and paths; ${sizes.join(", ")}`);
 process.exit(failures.length === 0 ? 0 : 1);

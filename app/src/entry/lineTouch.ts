@@ -2,7 +2,7 @@
 // R277 (owner, 2026-11-10): the entry line under a finger or a pen. A sideways drag scrolls the line and leaves the caret
 // and the selection as they were; a tap puts the caret at the touch point, settled to the next stop (R47); a hold
 // (HOLD_MS, within the slop) selects the term under the finger (term.ts), and the keys act on it as on any selection
-// (R17). A vertical move is R53's swipe (keyboard/foldSwipe.ts, on the line's box): it changes nothing here. A mouse
+// (R17); it copies the line, or the selection it had, as a hold on a history row's input copies that (R903, R276). A vertical move is R53's swipe (keyboard/foldSwipe.ts, on the line's box): it changes nothing here. A mouse
 // keeps MathLive's own click and drag selection. Capture listeners on the field's host (the page element it is in) run
 // before MathLive's own (the element's capture listener, which on a touch's lift put the caret a second time: R42, and
 // those in its shadow root) and after R53's on the line's box; they end the touch pointerdown there (no app listener
@@ -10,7 +10,7 @@
 // `getElementInfo`); the scroll is field.ts's `scrollLine`, our one write into MathLive's shadow DOM (decisions.md
 // "R277's line scroll"). Loaded with MathLive.
 import type { MathfieldElement } from "mathlive";
-import { PLACEHOLDER, atomAfter, depthAt, latexAt } from "./boxes.ts";
+import { PLACEHOLDER, atomAfter, latexAt } from "./boxes.ts";
 import { settle } from "./stops.ts";
 import { termAt } from "./term.ts";
 
@@ -25,12 +25,13 @@ export function dragOf(dx: number, dy: number): "scroll" | "none" | undefined {
 }
 
 /** `y` moved into the band of the line's own atoms: MathLive reads a point more than 8 px above or below it as the
- *  line's start or end, and the field's box is taller than a line of plain digits. */
+ *  line's start or end, and the field's box is taller than a line of plain digits. Every atom counts, a box's too (R974,
+ *  F517): ∑'s and ∏'s limits are drawn below and above their sign's own bounds, and a tap there was moved into the line. */
 function inBand(mf: MathfieldElement, y: number): number {
   let top = Infinity;
   let bottom = -Infinity;
   for (let o = 1; o <= mf.lastOffset; o++) {
-    const b = depthAt(mf, o) === 0 ? mf.getElementInfo(o)?.bounds : undefined;
+    const b = mf.getElementInfo(o)?.bounds;
     if (!b) continue;
     top = Math.min(top, b.top);
     bottom = Math.max(bottom, b.bottom);
@@ -67,16 +68,22 @@ function tap(mf: MathfieldElement, x: number, y: number): void {
   focus(mf);
 }
 
-/** A hold: the term under the finger selected; on empty space or an operator the line stays as it was. */
-function hold(mf: MathfieldElement, x: number, y: number): void {
-  const r = termAt(mf, x, inBand(mf, y));
-  if (!r) return;
-  mf.selection = { ranges: [r] };
-  focus(mf);
+/** A hold: the term under the finger selected; on empty space or an operator the line stays as it was. R903: it copies
+ *  (`copy`, the latex) the selection the line had before it, which it keeps, else the whole line. */
+function hold(mf: MathfieldElement, x: number, y: number, copy: (latex: string) => void): void {
+  const had = mf.selectionIsCollapsed ? "" : mf.getValue(mf.selection, "latex");
+  const line = had || mf.value;
+  const r = had ? undefined : termAt(mf, x, inBand(mf, y));
+  if (r) {
+    mf.selection = { ranges: [r] };
+    focus(mf);
+  }
+  if (line) copy(line);
 }
 
-/** Listen on `host`, the element the field is in; `scroll(dx)` moves the line's content by dx px (field.ts's scrollLine). */
-export function lineTouch(mf: MathfieldElement, host: HTMLElement, scroll: (dx: number) => void): void {
+/** Listen on `host`, the element the field is in; `scroll(dx)` moves the line's content by dx px (field.ts's scrollLine);
+ *  `copy(latex)` copies what a hold takes (R903). */
+export function lineTouch(mf: MathfieldElement, host: HTMLElement, scroll: (dx: number) => void, copy: (latex: string) => void): void {
   let t: { id: number; x0: number; y0: number; x: number; mode: "wait" | "scroll" | "none" | "held"; timer: ReturnType<typeof setTimeout> } | undefined;
   const end = (): void => {
     if (t) clearTimeout(t.timer);
@@ -100,7 +107,7 @@ export function lineTouch(mf: MathfieldElement, host: HTMLElement, scroll: (dx: 
       const timer = setTimeout(() => {
         if (t?.id !== id || t.mode !== "wait") return;
         t.mode = "held";
-        hold(mf, x, y);
+        hold(mf, x, y, copy);
       }, HOLD_MS);
       t = { id, x0: x, y0: y, x, mode: "wait", timer };
     },

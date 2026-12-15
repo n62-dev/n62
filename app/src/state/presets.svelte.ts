@@ -10,8 +10,9 @@ import { unitCells, type StoredCells, type UnitCells } from "../units/userCells.
 import { GROUP_FIELDS, migratePresetKeys, nameKey, PRESET_GROUPS, PRESETS_KEY, readPresets, type GroupValues, type Preset, type PresetGroup, type StoredPresets } from "./presetRecord.ts";
 import type { Look } from "../theme/look.ts";
 import type { Session, Settings } from "./session.svelte.ts";
-import { DATA_VERSION, idbKv, readFailed, unstamp, type Migrations } from "./storage.ts";
+import { DATA_VERSION, idbKv, readFailed, unstamp, USER_KEYS, type Migrations } from "./storage.ts";
 import type { RawRecord } from "./storageRaw.ts";
+import { isObject } from "./guards.ts";
 
 export { PRESET_GROUPS, PRESETS_KEY, type GroupValues, type Preset, type PresetGroup, type StoredPresets };
 
@@ -60,20 +61,17 @@ export interface PresetEnv {
 const applyLook = (look: Look): Promise<void> => import("../theme/lookApply.ts").then((m) => m.applyLook(look));
 
 // The start chunk's modules export to this chunk only what they already export to others (each new export costs the
-// start chunk bytes): the free keys' ids come from the spec as in backup.ts, the stored keys' names are written out.
+// start chunk bytes): the free keys' ids come from the spec as in backup.ts.
 /** keyboard/userKeys.svelte.ts USER_KEY_IDS. */
 const USER_KEY_IDS: readonly string[] = keyboard.keys.filter((k) => k.user).map((k) => k.id);
-/** state/storage.ts USER_KEYS. */
-const USER_KEYS = "userKeys";
-/** For presets.test.ts, which checks them against the originals. */
-export const START_COPIES = { USER_KEY_IDS, USER_KEYS };
+/** For presets.test.ts, which checks it against the original. */
+export const START_COPIES = { USER_KEY_IDS };
 
 /** JSON with sorted keys: two values are the same data whatever order their fields were written in. */
 const canon = (v: unknown): string =>
   JSON.stringify(v, (_k, x: unknown) =>
     typeof x === "object" && x !== null && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x,
   );
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Where each settings group's fields live in `Settings`: at the top, in `look`, or in `haptics`. */
 const PLACE: Partial<Record<PresetGroup, "top" | "look" | "haptics">> = { mode: "top", numbers: "top", look: "look", vibration: "haptics" };
@@ -164,7 +162,7 @@ export class Presets {
 
   /** The current setup's values of each group. */
   private current(g: PresetGroup): GroupValues {
-    if (g === "keys") return { userKeys: freeKeys(this.env.userKeys), unitPadCells: this.env.cells.snapshot() };
+    if (g === "keys") return { userKeys: freeKeys(this.env.userKeys), unitPadCells: this.env.cells.snapshot(), alphaLayer: this.env.userKeys.alphaLayer };
     return settingsGroup($state.snapshot(this.env.session.settings) as Settings, g);
   }
 
@@ -233,6 +231,7 @@ export class Presets {
     if (keys && isObject(keys["userKeys"]))
       userKeys.write(Object.fromEntries(Object.entries(keys["userKeys"]).filter(([id, v]) => USER_KEY_IDS.includes(id) && isObject(v))) as StoredUserKeys);
     if (keys && isObject(keys["unitPadCells"])) cells.replace(keys["unitPadCells"] as StoredCells);
+    if (keys && typeof keys["alphaLayer"] === "boolean") userKeys.setAlphaLayer(keys["alphaLayer"]); // R821 (a preset from before it leaves the switch)
     session.taps.tap("presets");
     this.active = id;
     if (!this.refused) this.save();

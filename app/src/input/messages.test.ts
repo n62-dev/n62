@@ -27,7 +27,8 @@ describe("parser messages are in the table", () => {
     expect(n).toBeGreaterThan(60);
   });
   it("every table key is used", () => {
-    const all = sources.map((s) => s.src).join("\n");
+    // G393: the name registry's refusals are parser messages (R356 throws them at Enter)
+    const all = [...sources.map((s) => s.src), readFileSync(new URL("../engine/nameRegistry.ts", dir), "utf8")].join("\n");
     for (const k of Object.keys(enParser)) expect(all.includes(`"${k}"`), k).toBe(true);
   });
 });

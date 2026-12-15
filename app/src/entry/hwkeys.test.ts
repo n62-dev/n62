@@ -10,7 +10,8 @@ import { makeIndex } from "../find/testIndex.ts";
 import type { IndexItem } from "../find/types.ts";
 import { FUNCS } from "../input/parseTables.ts";
 import { keyboard, type ActionBody } from "../keyboard/keyboard.ts";
-import { controlKey, hardwareKey, keypadKeyOf, undoKey, unitViewKey, type HwTarget } from "./hwkeys.ts";
+import { desk } from "../input/deskMode.svelte.ts";
+import { controlKey, hardwareKey, keypadKeyOf, unitViewKey, type HwTarget } from "./hwkeys.ts";
 
 // R198: the Find index arrives when the test says so (the app fetches it, finder.ts loadIndex)
 const index = vi.hoisted(() => {
@@ -39,56 +40,6 @@ describe("controlKey", () => {
     expect(k("Escape")).toEqual(["esc", "primary"]);
     expect(k("Home")).toBeUndefined();
     expect(k("a")).toBeUndefined();
-  });
-});
-
-describe("undoKey (R119): Ctrl+Z is the Undo key, Ctrl+Y and Ctrl+Shift+Z the Redo key", () => {
-  const u = (key: string, m: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean } = { ctrl: true }) =>
-    undoKey({ key, ctrlKey: m.ctrl ?? false, metaKey: m.meta ?? false, altKey: m.alt ?? false, shiftKey: m.shift ?? false });
-  it("maps the three combinations (and Cmd for Ctrl) to the Undo and Redo keys (R146: Redo is a key of its own)", () => {
-    expect(u("z")).toBe("undo");
-    expect(u("Z", { ctrl: true, shift: true })).toBe("redo");
-    expect(u("y")).toBe("redo");
-    expect(u("z", { meta: true })).toBe("undo");
-  });
-  it("leaves every other combination alone", () => {
-    expect(u("z", {})).toBeUndefined();
-    expect(u("z", { ctrl: true, alt: true })).toBeUndefined();
-    expect(u("Y", { ctrl: true, shift: true })).toBeUndefined();
-    expect(u("a")).toBeUndefined();
-    expect(u("c")).toBeUndefined();
-  });
-  it("reads a real KeyboardEvent, whose key and modifiers are getters on its prototype (a spread copies none of them)", () => {
-    class Ev {
-      readonly #k: string;
-      readonly #shift: boolean;
-      constructor(k: string, shift = false) {
-        this.#k = k;
-        this.#shift = shift;
-      }
-      get key(): string {
-        return this.#k;
-      }
-      get code(): string {
-        return `Key${this.#k.toUpperCase()}`;
-      }
-      get ctrlKey(): boolean {
-        return true;
-      }
-      get metaKey(): boolean {
-        return false;
-      }
-      get altKey(): boolean {
-        return false;
-      }
-      get shiftKey(): boolean {
-        return this.#shift;
-      }
-    }
-    expect(undoKey(new Ev("z"))).toBe("undo");
-    expect(undoKey(new Ev("Z", true))).toBe("redo");
-    expect(undoKey(new Ev("y"))).toBe("redo");
-    expect(undoKey(new Ev("c"))).toBeUndefined();
   });
 });
 
@@ -238,7 +189,13 @@ describe("R131: % and the desktop keys", () => {
     expect(run(ev("M", "KeyM", { alt: true, shift: true })).got).toEqual(["help:primary"]);
   });
   it("a plain Enter and Escape stay with the controller's own listener", () => {
+    desk.mode = "keys";
     expect(run(ev("Enter", "Enter"), ev("Escape", "Escape"))).toEqual({ handled: [false, false], got: [] });
+    desk.mode = "type";
+  });
+  it("R1014: in type mode (where nothing tells the pointer) Escape is taken: the Esc key, its last step keys mode", () => {
+    expect(run(ev("Escape", "Escape"))).toEqual({ handled: [true], got: ["esc:primary"] });
+    expect(countsOf(ev("Escape", "Escape"))).toEqual(["esc:hw"]);
   });
   it("{ and [ are the list braces and the matrix (Shift + 8, Shift + 5); the unit view's characters stay R24c's", () => {
     expect(run(ev("{"), ev("[")).got).toEqual(["d8:shift", "d5:shift"]);
@@ -251,7 +208,7 @@ describe("R131: % and the desktop keys", () => {
     expect(r.got).toEqual(["action apps", "action switch", "action symb", "action plot", "action num", "action fold"]);
   });
   it("Ctrl+C, Ctrl+V, Ctrl+A and an unmapped Alt chord stay with the field and the browser", () => {
-    expect(run(ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("z", "KeyZ", { alt: true }), ev("F5", "F5"))).toEqual({
+    expect(run(ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("z", "KeyZ", { alt: true }), ev("F6", "F6"))).toEqual({
       handled: [false, false, false, false, false],
       got: [],
     });
@@ -294,14 +251,46 @@ describe("R131: % and the desktop keys", () => {
     expect(run(ev("{", "Digit7", { ctrl: true, alt: true, altGraph: true })).got).toEqual(["d8:shift"]);
   });
 
+  // R922 (F373): under a sheet the line takes nothing that follows the focus; the keys still go to the shell (the sheet's)
+  describe("R922: under a sheet", () => {
+    const under = (sheet: object | null, ...evs: KeyboardEvent[]): { handled: boolean[]; got: string[] } => {
+      const { t, got } = target();
+      const s: HwTarget = { ...t, shell: { app: null, view: "home", sheet } };
+      return { handled: evs.map((e) => hardwareKey(e, s)), got };
+    };
+    it("< > !, a character outside ASCII (µ) and a ) that would leave its pair are dead presses, handled", () => {
+      expect(under({}, ev("!"), ev("<"), ev(">"), ev("µ"), ev(")"), ev("}"), ev("]"))).toEqual({ handled: Array(7).fill(true), got: Array(7).fill("dead") });
+    });
+    it("Select all, cut and a word delete (Ctrl or Cmd) are dead presses; copy, paste (field.ts) and the browser's chords stay theirs", () => {
+      const r = under({}, ev("a", "KeyA", { ctrl: true }), ev("x", "KeyX", { meta: true }), ev("Backspace", "Backspace", { ctrl: true }), ev("c", "KeyC", { ctrl: true }), ev("v", "KeyV", { ctrl: true }), ev("r", "KeyR", { ctrl: true }), ev("F6", "F6"));
+      expect(r).toEqual({ handled: [true, true, true, false, false, false, false], got: ["dead", "dead", "dead"] });
+    });
+    it("R357: a Greek letter (α, π) goes to the sheet as a letter (a name field takes or refuses it; any other sheet: dead), µ does not", () => {
+      expect(under({}, ev("α"), ev("π"), ev("µ"))).toEqual({ handled: [true, true, true], got: ["letter α", "letter π", "dead"] });
+    });
+    it("the keys still go to the shell, whose sheet takes them: a digit, a letter, |, (, Ctrl+Z, Alt+F", () => {
+      expect(under({}, ev("7"), ev("k"), ev("|"), ev("("), ev("z", "KeyZ", { ctrl: true }), ev("f", "KeyF", { alt: true })).got).toEqual([
+        "d7:primary",
+        "letter k",
+        "neg:shift",
+        "paren:primary",
+        "undo:primary",
+        "math:primary",
+      ]);
+    });
+    it("with no sheet each channel is as before: ! the symbol, µ and Ctrl+A MathLive's", () => {
+      expect(under(null, ev("!"), ev("µ"), ev("a", "KeyA", { ctrl: true }))).toEqual({ handled: [true, false, false], got: ["symbol !"] });
+    });
+  });
+
   // R303 (fh-2): the unit view's capture listener (units/open.ts) stopped every chord and letter
   describe("R303: unitViewKey, the unit view's hardware keys", () => {
     /** What ran, and whether the view stopped each event (left to the browser and MathLive when not). */
     const view = (sheet: boolean, ...evs: KeyboardEvent[]): { got: string[]; stopped: boolean[] } => {
-      const { t, got } = target();
+      const { t, got } = target(); // R512: a dead press goes through the target's onDead (counted), as on the entry line
       const stopped = evs.map((e) => {
         let stop = false;
-        unitViewKey({ ...(e as object), getModifierState: e.getModifierState, preventDefault: () => void (stop = true), stopPropagation: () => {} } as unknown as KeyboardEvent, t, sheet, () => void got.push("dead"));
+        unitViewKey({ ...(e as object), getModifierState: e.getModifierState, preventDefault: () => void (stop = true), stopPropagation: () => {} } as unknown as KeyboardEvent, t, sheet, () => {});
         return stop;
       });
       return { got, stopped };
@@ -318,12 +307,63 @@ describe("R131: % and the desktop keys", () => {
       for (const sheet of [false, true])
         expect(view(sheet, ev("4"), ev("Backspace"), ev("ArrowLeft"), ev("Enter"), ev("Escape")).got).toEqual(["d4:primary", "bksp:primary", "left:primary", "enter:primary", "esc:primary"]);
     });
-    it("Ctrl+C, Ctrl+A, Tab and a bare modifier are left alone; a typed { or | is dead (the entry line's only)", () => {
-      const r = view(false, ev("c", "KeyC", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("Tab"), ev("Shift"), ev("{"), ev("|"));
+    it("R1017f1: F1 presses Help, the view's own (R870), as on the line; F2 to F5 are dead, and F1 under a sheet", () => {
+      for (const mode of ["keys", "type"] as const) {
+        desk.mode = mode;
+        expect(view(false, ev("F1", "F1"))).toEqual({ got: ["help:shift"], stopped: [true] });
+        expect(view(false, ev("F2", "F2"), ev("F3", "F3"), ev("F4", "F4"), ev("F5", "F5")).got).toEqual(["dead", "dead", "dead", "dead"]);
+        expect(view(true, ev("F1", "F1")).got).toEqual(["dead"]);
+      }
+      desk.mode = "type";
+    });
+    it("Ctrl+C, Ctrl+A, Shift+Tab and a bare modifier are left alone; a typed { or | is dead (the entry line's only)", () => {
+      const r = view(false, ev("c", "KeyC", { ctrl: true }), ev("a", "KeyA", { ctrl: true }), ev("Tab", "Tab", { shift: true }), ev("Shift"), ev("{"), ev("|"));
       expect(r.stopped).toEqual([false, false, false, false, true, true]);
       expect(r.got).toEqual(["dead", "dead"]);
     });
-  });});
+    it("R1017: Tab switches the mode as on the line; in keys mode a place presses its cell, Esc keeps the view's step, F5 is dead", () => {
+      const r = view(false, ev("Tab", "Tab"), ev("u", "KeyU"), ev("Escape", "Escape"), ev("F5", "F5"), ev("Tab", "Tab"));
+      expect(r.stopped).toEqual([true, true, true, true, true]);
+      expect(r.got).toEqual(["action fold", "div:undefined", "esc:primary", "dead", "action fold"]); // (Tab: onDesk with no key)
+      expect(desk.mode).toBe("type");
+    });
+  });
+
+  // R995: the number pad's decimal key sends `,` on a continental layout (de, fr, it, es, Nordic); by its code it is the
+  // decimal-mark key (the keypad's . key) whatever character it sends, on the line and in the unit view
+  describe("R995: the number pad's decimal key", () => {
+    const pad = (key: string, m: Mods = {}) => ev(key, "NumpadDecimal", m);
+    const lineUnder = (comma: boolean, ...evs: KeyboardEvent[]): { handled: boolean[]; got: string[] } => {
+      const { t, got } = target();
+      const s: HwTarget = { ...t, decimalComma: comma };
+      return { handled: evs.map((e) => hardwareKey(e, s)), got };
+    };
+    const viewUnder = (comma: boolean, ...evs: KeyboardEvent[]): string[] => {
+      const { t, got } = target();
+      const s: HwTarget = { ...t, decimalComma: comma };
+      for (const e of evs) unitViewKey({ ...(e as object), getModifierState: e.getModifierState, preventDefault: () => {}, stopPropagation: () => {} } as unknown as KeyboardEvent, s, false, () => {});
+      return got;
+    };
+    it("its `,` and its `.` press the . key (the decimal mark), under the point and under the comma setting", () => {
+      for (const comma of [false, true]) expect(lineUnder(comma, pad(","), pad("."))).toEqual({ handled: [true, true], got: ["dot:primary", "dot:primary"] });
+    });
+    it("in the unit view's field too (keypadKeyOf's path)", () => {
+      for (const comma of [false, true]) expect(viewUnder(comma, pad(","), pad("."))).toEqual(["dot:primary", "dot:primary"]);
+    });
+    it("controls: the main row's , is the comma key under the point setting; with the comma setting , and . type the mark (R57)", () => {
+      expect(lineUnder(false, ev(",", "Comma"), ev(".", "Period")).got).toEqual(["comma:primary", "dot:primary"]);
+      expect(lineUnder(true, ev(",", "Comma"), ev(".", "Period"), ev(";", "Semicolon", { shift: true })).got).toEqual(["dot:primary", "dot:primary", "add:alpha"]);
+      expect(viewUnder(false, ev(",", "Comma"))).toEqual(["comma:primary"]);
+    });
+    it("controls: with Num Lock off the key is Delete (Del) as before; a Ctrl or Meta chord on it stays the browser's", () => {
+      expect(lineUnder(false, pad("Delete")).got).toEqual(["bksp:shift"]);
+      expect(lineUnder(false, pad(",", { ctrl: true }), pad(".", { meta: true }), pad(",", { ctrl: true, shift: true }))).toEqual({ handled: [false, false, false], got: [] });
+    });
+    it("Alt alone on it types, as a Mac's Option punctuation does (R131f1): the decimal key is the mark there too", () => {
+      expect(lineUnder(false, pad(",", { alt: true })).got).toEqual(["dot:primary"]);
+    });
+  });
+});
 
 // R198: a function name typed on a hardware keyboard, then `(`, becomes the function (the owner, 2026-11-12; it reverses
 // R31's "letters stay letters" for this path only). The line before the cursor is a fake field of one-character atoms.

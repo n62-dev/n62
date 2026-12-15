@@ -6,14 +6,8 @@
 // Home, CAS and Apps stay places: they close the view. Expected values: derived (2π·25 = 157.0796326794896…, from the
 // oracle value of tasks.yaml t04, 2π·0.025 = 0.1570796326794896…; at 6 significant digits 157.080).
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { backOnView, flick, open, recordVibrations, tap, vibrations, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 /** The view's slot as text: `k:m`, `h`, `` (empty). */
 const slotText = (page: Page, id: string): Promise<string> =>
   page.evaluate((id) => {
@@ -23,9 +17,6 @@ const slotText = (page: Page, id: string): Promise<string> =>
 const active = (page: Page): Promise<number | undefined> => page.evaluate(() => window.n62.unitView?.view.active);
 const viewOpen = (page: Page): Promise<boolean> => page.evaluate(() => window.n62.unitView !== undefined && document.querySelector('[data-testid="unit-field"]') !== null);
 const depth = (page: Page): Promise<number> => page.evaluate(() => window.n62.shell.sheet?.depth ?? 0);
-/** The sheet is closed and the focus is on the unit view's element (the hardware keys reach it at once). */
-const backOnView = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.shell.sheet === null && window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element);
 
 /** 3 ÷ 2 on the line, the unit view on it: u1 = km, u2 = h (the active slot). */
 async function kmPerH(page: Page): Promise<void> {
@@ -46,7 +37,9 @@ async function sameView(page: Page): Promise<void> {
   expect(await slotText(page, "u1")).toBe("k:m");
   expect(await slotText(page, "u2")).toBe("h");
   expect(await active(page)).toBe(1);
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft"); // R808: h is one factor: the first ← moves the caret before it,
+  expect(await active(page)).toBe(1);
+  await page.keyboard.press("ArrowLeft"); // the second crosses to u1
   await expect.poll(() => active(page)).toBe(0);
 }
 
@@ -55,25 +48,26 @@ for (const width of [412, 360]) {
     test.use({ viewport: { width, height: 860 } });
     test.beforeEach(async ({ page }) => open(page));
 
-    test("the ⚙ key (R863) opens Settings over the view; Esc twice comes back to it, slots and focus as they were", async ({ page }) => {
+    test("the ⚙ key (R863) opens Settings over the view; Esc comes back to it, slots and focus as they were", async ({ page }) => {
       await kmPerH(page);
       await tap(page, ["help"]);
       await expect(page.getByTestId("menu")).toBeVisible();
-      expect(await depth(page)).toBe(2); // Mode › Settings
+      expect(await depth(page)).toBe(1); // the Settings root (R927)
       expect(await viewOpen(page)).toBe(true);
-      await tap(page, ["esc", "esc"]);
+      await tap(page, ["esc"]);
       await sameView(page);
     });
 
-    test("Mode from Alt + Shift + O and from the bar's chip opens over the view; Esc comes back to it", async ({ page }) => {
+    test("Mode from Alt + Shift + O and from the bar's chip opens over the view; Esc twice (Settings › Mode, R927) comes back to it", async ({ page }) => {
       await kmPerH(page);
       await page.keyboard.press("Alt+Shift+O");
       await expect(page.getByTestId("menu")).toBeVisible();
       expect(await viewOpen(page)).toBe(true);
       await tap(page, ["esc"]);
       await sameView(page);
-      await page.keyboard.press("ArrowRight"); // u2 active again
+      await page.keyboard.press("ArrowRight"); // u2 active again, its caret at the start (R808)
       await expect.poll(() => active(page)).toBe(1);
+      await page.keyboard.press("ArrowRight"); // past h: the caret at the end, as kmPerH left it
       await tap(page, ["@mode"]);
       await expect(page.getByTestId("menu")).toBeVisible();
       await tap(page, ["esc"]);
@@ -91,10 +85,10 @@ for (const width of [412, 360]) {
       await tap(page, ["up"]);
       await expect.poll(hl).toBe(first);
       await tap(page, ["d4"]); // Settings' row 4 opens its level (no k into a slot)
-      await expect.poll(() => depth(page)).toBe(3);
+      await expect.poll(() => depth(page)).toBe(2);
       expect(await slotText(page, "u1")).toBe("k:m");
       expect(await slotText(page, "u2")).toBe("h");
-      await tap(page, ["esc", "esc", "esc"]);
+      await tap(page, ["esc", "esc"]);
       await sameView(page);
     });
 
@@ -105,28 +99,29 @@ for (const width of [412, 360]) {
       expect(await slotText(page, "u1")).toBe("");
       await tap(page, ["help"]);
       await expect(page.getByTestId("menu")).toBeVisible();
-      await tap(page, ["esc", "esc"]);
+      await tap(page, ["esc"]);
       await backOnView(page);
       await tap(page, ["d9"]);
       expect(await slotText(page, "u1")).toBe("k:m");
     });
 
-    test("Shift + the ⚙ key (Help, R863) does not open Settings over the view and leaves it as it was", async ({ page }) => {
+    test("Shift + the ⚙ key (Help, R863) does not open Settings: R870's help of the active slot, and Esc leaves the view as it was", async ({ page }) => {
       await kmPerH(page);
       await tap(page, ["shift", "help"]);
-      await page.waitForTimeout(300); // (a sheet would be up by now)
-      await expect(page.getByTestId("menu")).toBeHidden();
+      await expect(page.getByTestId("menu").getByTestId("sheet-title")).toHaveText("Help: h"); // (u2, the active slot; not Settings)
       expect(await page.evaluate(() => window.n62.session.shift)).toBe(false);
+      await tap(page, ["esc"]);
       await sameView(page);
     });
 
     test("control: Home, CAS, Apps and the place switch still close the view", async ({ page }) => {
-      // Apps (Alt + A), CAS (slot 2) from Home, Home from CAS, Alt + H (the switch); the pills by a touch tap (R838f1)
-      const steps: [() => Promise<unknown>, "home" | "cas"][] = [
-        [() => page.keyboard.press("Alt+A"), "home"],
+      // Apps (Alt + A), CAS (slot 2) from Units, Home, Alt + H (the switch); the pills by a touch tap (R838f1). R1008: the view
+      // stands in Units, so Apps leaves it there and the switch from Units goes to Home
+      const steps: [() => Promise<unknown>, "home" | "cas" | "units"][] = [
+        [() => page.keyboard.press("Alt+A"), "units"],
         [() => page.getByTestId("tab-slot").tap(), "cas"],
         [() => page.getByTestId("tab-home").tap(), "home"],
-        [() => page.keyboard.press("Alt+H"), "cas"],
+        [() => page.keyboard.press("Alt+H"), "home"],
       ];
       for (const [go, to] of steps) {
         await page.evaluate(() => window.n62.entry.clear());
@@ -232,10 +227,10 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
       const units = calc.units.bind(calc);
       const w = window as unknown as { unitCalls: number };
       w.unitCalls = 0;
-      calc.units = (...a) => {
+      calc.units = ((...a: Parameters<typeof units>) => {
         w.unitCalls++;
         return units(...a);
-      };
+      }) as typeof calc.units; // (G387: Calc.units is overloaded)
     });
     return plain;
   }
@@ -246,13 +241,13 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
     const plain = await twoPi(page);
     await page.keyboard.press("Alt+Shift+O"); // Mode
     await expect(page.getByTestId("menu")).toBeVisible();
-    await tap(page, ["d3", "d2"]); // › Significant digits › 6: the pick closes the sheet
+    await tap(page, ["d4", "d2"]); // › Significant digits › 6: the pick closes the sheet
     await backOnView(page);
     // the digits are in the engine's answer (its facts, σ's text, the Home row), so the result is asked for again, once
     await expect.poll(plain).toMatch(/^157\.080?$/);
     await expect.poll(() => dataText(page)).toMatch(/^157\.080?$/);
     await expect(page.getByTestId("unit-unit")).toHaveText("mm");
-    expect(await page.evaluate(() => window.n62.session.home.at(-1)?.text)).toMatch(/^157\.080?$/); // the visit's Home row
+    expect(await page.evaluate(() => window.n62.session.units.at(-1)?.text)).toMatch(/^157\.080?$/); // the visit's Home row
     expect(await calls(page)).toBe(1);
   });
 
@@ -261,7 +256,7 @@ test.describe("a setting changed over the unit view redraws its result (R838)", 
     await page.keyboard.press("Alt+Shift+O"); // Mode
     await expect(page.getByTestId("menu")).toBeVisible();
     await page.evaluate(() => window.n62.session.setDecimalMark("comma")); // (Settings › Numbers › Decimal mark, while the sheet is open)
-    await tap(page, ["esc"]);
+    await tap(page, ["esc"]); // (Settings › Mode, R927; R704: Esc closes it)
     await backOnView(page);
     await expect.poll(plain).toBe("157,079632679");
     await expect.poll(() => dataText(page)).toBe("157,079632679");

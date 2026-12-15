@@ -4,12 +4,11 @@
 // chips (find/finder.ts putOnLine, as a pick puts them). Expected values are derived: G·5.972ᴇ24 = 3.98589196ᴇ14
 // with σ = 1.5ᴇ-15·5.972ᴇ24 = 8.958ᴇ9, so five digits hold (host.test.ts G26); μ₀·ε₀·c² = 1 exactly, σ 0 (G81).
 import { expect, test, type Page } from "@playwright/test";
-import { COPY, lastResult, open, tap, tapTwice, useClipboardLock } from "./helpers.ts";
+import { COPY, lastResult, open, tap, tapTwice } from "./helpers.ts";
 import type * as Finder from "../src/find/finder.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
-useClipboardLock();
 
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);
 const lastMark = (page: Page) => page.getByTestId("mark").last();
@@ -57,7 +56,7 @@ test("G × 5.972ᴇ24: the digits past uncDigits are muted, the mark is ≈, Cop
   });
   expect(await color('[data-testid="result"] .result .unc')).toBe(mutedColor);
   await tap(page, COPY);
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 3.985 891 96E14");
+  await expect(page.getByTestId("notice")).toHaveText("Copied: 398 589 196 000 000");
   await expect.poll(async () => digitsOf(await page.evaluate(() => navigator.clipboard.readText()))).toMatch(/^398589196/);
   await page.evaluate(() => window.n62.session.setDigits(30));
   await gTimesEarth(page, 2);
@@ -99,7 +98,7 @@ test("only exact constants (c): no muted digit; μ₀ × ε₀ × c² from chips
     await expect(lastResult(page)).toHaveAttribute("data-text", "1");
     await expect(lastMark(page)).toHaveAttribute("data-mark", "≈");
     await expect(muted(page)).toHaveCount(0);
-    expect(await page.evaluate(() => window.n62.session.home.at(-1)?.facts?.uncDigits)).toBeUndefined();
+    expect(await page.evaluate(() => window.n62.session.units.at(-1)?.facts?.uncDigits)).toBeUndefined();
   };
   await muEpsC2();
   // our leaf names are ours (family 9): a user's variable of the same name changes neither the value nor σ
@@ -118,22 +117,22 @@ test("a tap on the row shows its σ line, a second hides it; with Muted digits a
   await lastMark(page).tap();
   await expect(sigma).toHaveCount(0);
   // Settings › Numbers › Uncertainty (row 4): a digit steps the value row to Muted digits
-  await tap(page, ["@mode", "d6", "d2", "d4"]);
-  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"]').getByTestId("sheet-value")).toHaveText("Muted digits");
+  await tap(page, ["help", "d3", "d4"]);
+  await expect(page.getByTestId("menu").locator('[data-id="uncertainty"] [data-option="muted"]')).toHaveAttribute("aria-pressed", "true"); // Muted digits
   await tap(page, ["esc", "esc", "esc"]);
   await expect(page.getByTestId("menu")).toHaveCount(0);
   await lastMark(page).tap();
   await expect(muted(page)).toHaveCount(1); // the digits stay muted
   await expect(sigma).toHaveCount(0);
   // a preset holds it (Numbers): saved with Muted digits, applied after a change back
-  await tap(page, ["@mode", "d5"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="save"]').tap();
+  await tap(page, ["@mode", "d1"]);
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="save"]').tap();
   await expect(page.getByTestId("entry-label")).toHaveText("Preset name");
   await tap(page, ["emark", "enter"]); // the name "p" (the ᴇ key's Alpha letter, locked in lower case, R776)
   await expect(page.getByTestId("notice")).toHaveText("Saved p");
   await page.evaluate(() => (window.n62.session.settings.uncertainty = "sigma"));
-  await tap(page, ["@mode", "d5"]);
-  await page.getByTestId("menu").locator('[role="menuitem"][data-id="p1"]').tap();
+  await tap(page, ["@mode", "d1"]);
+  await page.getByTestId("menu").locator('[role^="menuitem"][data-id="p1"]').tap();
   await expect.poll(() => page.evaluate(() => window.n62.session.settings.uncertainty)).toBe("muted");
   await page.waitForTimeout(800); // the store write is debounced
   await page.reload();
@@ -171,7 +170,8 @@ test("R40f1: at phone width (400 px) the why-line wraps, so the σ part is not c
   const fit = await why.evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
   expect(fit.sw).toBeLessThanOrEqual(fit.cw);
   expect(await keysTop()).toBe(before); // the keys do not move
-  const bar = await page.getByTestId("row-actions").boundingBox();
+  await expect(page.getByTestId("row-actions")).toHaveCount(0); // R940: no buttons; the why line alone
+  const line = await page.locator(".entry").boundingBox();
   const wb = await why.boundingBox();
-  expect(wb!.y + wb!.height).toBeLessThanOrEqual(bar!.y + 1); // the why-line sits above the bar, no overlap
+  expect(wb!.y + wb!.height).toBeLessThanOrEqual(line!.y + line!.height + 1); // the why-line ends at the entry line's bottom edge
 });

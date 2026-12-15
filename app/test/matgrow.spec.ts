@@ -165,6 +165,29 @@ test.describe("Shift + 5 (fake engine)", () => {
     expect(await entryValue(page)).toBe(M22);
   });
 
+  // R982 (F526): a comma in a cell, outside any bracket, is ▶ to the next cell, growing as ▶ grows; never a `1,2` cell
+  test("a comma goes to the next cell: 1 , 2 is a 1×2, and 1 , 2 ▼ 3 , 4 the 2×2", async ({ page }) => {
+    await tap(page, ["shift", "d5", "d1", "comma", "d2"]);
+    expect(await entryValue(page)).toBe("\\begin{pmatrix}1 & 2\\end{pmatrix}");
+    await tap(page, ["down", "d3", "comma", "d4"]);
+    expect(await entryValue(page)).toBe(M22);
+  });
+
+  test("a hardware , goes to the next cell as the key does; [1,2 typed is a 1×2", async ({ page }) => {
+    await tap(page, ["shift", "d5", "d1"]);
+    await page.keyboard.type(",2");
+    expect(await entryValue(page)).toBe("\\begin{pmatrix}1 & 2\\end{pmatrix}");
+    await tap(page, ["esc"]);
+    await page.evaluate(() => window.n62.entry.focus());
+    await page.keyboard.type("[1,2");
+    expect(await entryValue(page)).toBe("\\begin{pmatrix}1 & 2\\end{pmatrix}");
+  });
+
+  test("a comma inside a bracket in a cell stays a comma: par(1,2)", async ({ page }) => {
+    await tap(page, ["shift", "d5", "shift", "paren", "d1", "comma", "d2"]);
+    expect(await entryValue(page)).toBe("\\begin{pmatrix}\\operatorname{par}\\left(1,2\\right)\\end{pmatrix}");
+  });
+
   test("a matrix typed before it or text after it does not stop it growing", async ({ page }) => {
     await tap(page, ["shift", "d5", "d1", "right", "right", "add", "d2"]);
     await page.evaluate(() => {
@@ -219,6 +242,20 @@ for (const [id, keys, filled] of [
   });
 }
 
+// R982: in a Tmpl matrix a comma walks the cells in reading order, from a row's last cell to the next row's first; it adds nothing
+test("Tmpl's matrix22: 1 , 2 , 3 , 4 by the key and by a hardware , fill it in reading order", async ({ page }) => {
+  await open(page);
+  for (const hw of [false, true]) {
+    await tap(page, ["esc", "tmpl"]);
+    await sheet(page).locator('[data-id="matrix22"]').tap();
+    if (hw) {
+      await page.evaluate(() => window.n62.entry.focus());
+      await page.keyboard.type("1,2,3,4");
+    } else await tap(page, ["d1", "comma", "d2", "comma", "d3", "comma", "d4"]);
+    expect(await entryValue(page)).toBe(M22);
+  }
+});
+
 test.describe("Shift + 5 (real engine)", () => {
   test.beforeEach(async ({ page }) => {
     await open(page, "");
@@ -235,6 +272,25 @@ test.describe("Shift + 5 (real engine)", () => {
     await at(page, 4); // the top-right cell
     await tap(page, ["d2", "enter"]);
     await expect(lastResult(page)).toHaveAttribute("data-text", "[[1,2],[3,4]]");
+  });
+
+  test("1 , 2 is [[1,2]]", async ({ page }) => {
+    await tap(page, ["shift", "d5", "d1", "comma", "d2", "enter"]);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "[[1,2]]");
+  });
+
+  // R982 with the decimal comma (R57): the , key types ; there and a hardware , the decimal mark; ; is the one that moves
+  test("decimal comma: 1,5 ; 2 by the keys and by a hardware keyboard is [[1.5,2]]", async ({ page }) => {
+    await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
+    const want = "\\begin{pmatrix}1{,}5 & 2\\end{pmatrix}";
+    await tap(page, ["shift", "d5", "d1", "dot", "d5", "comma", "d2"]);
+    expect(await entryValue(page)).toBe(want);
+    await tap(page, ["esc", "shift", "d5"]);
+    await page.evaluate(() => window.n62.entry.focus());
+    await page.keyboard.type("1,5;2");
+    expect(await entryValue(page)).toBe(want);
+    await tap(page, ["enter"]);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "[[1,5;2]]");
   });
 
   test("a chip in a cell survives the growth: Ans ▶ 2 is [[7,2]]", async ({ page }) => {

@@ -2,12 +2,13 @@
 import { describe, expect, it } from "vitest";
 import { tipsDue, TIPS_SEEN } from "./tips.ts";
 
-describe("the first-start tips flag (R15c4)", () => {
-  it("is due when nothing is stored, and not when the flag is there", async () => {
+describe("the tips' record in the start chunk (R15c4, R706)", () => {
+  it("is due when nothing is stored, or a list of some cards; not when `true` (all seven) is", async () => {
     expect(await tipsDue("", async () => ({ kind: "none" }))).toBe(true);
+    expect(await tipsDue("", async () => ({ kind: "value", value: ["place", "menu"] }))).toBe(true);
     expect(await tipsDue("", async () => ({ kind: "value", value: true }))).toBe(false);
   });
-  it("is not due when the store could not be read: the flag may be in it", async () => {
+  it("is not due when the store could not be read: the record may be in it", async () => {
     expect(await tipsDue("", async () => ({ kind: "failed" }))).toBe(false);
   });
   it("reads its own key", async () => {

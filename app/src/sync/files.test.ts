@@ -16,7 +16,7 @@ import { runPython } from "../../scripts/pydiff.ts";
 import { venvPython } from "../../scripts/pyunits-check.ts";
 
 const APP = "0.1.0";
-const HEAD = "# N62 0.1.0 · Copy as Python · preview: the form of this file can change";
+const HEAD = "# n62 0.1.0 · Copy as Python · preview: the form of this file can change";
 const re = (s: string): ComplexValue => ({ re: decimalFromString(s) ?? ZERO_VALUE, im: ZERO_VALUE });
 /** A done exact Home row: its input, Giac's exact text and its decimal. */
 const done = (latex: string, exact: string, dec: string, o: Partial<HistoryItem> = {}): HistoryItem => ({
@@ -109,10 +109,10 @@ describe("filesFor: the .py text", () => {
       at(10, 0),
     );
     expect(each.map((f) => f[1]?.text)).toEqual([
-      `${HEAD}\n# %%\nfrom sympy import Rational\n_1_${P1} = Rational(1, 3)  # N62: = 1/3\n`,
-      `# %%\n_2_${P1} = _1_${P1}*3  # N62: = 1\n`,
-      `# %%\nfrom sympy import sqrt\n_3_${P1} = sqrt(2)  # N62: ≈ 1.41421356237\n`,
-      `# %%\n_4_${P1} = Rational(1, 2)  # N62: = 1/2\n`,
+      `${HEAD}\n# %%\nfrom sympy import Rational\n_1_${P1} = Rational(1, 3)  # n62: = 1/3\n`,
+      `# %%\n_2_${P1} = _1_${P1}*3  # n62: = 1\n`,
+      `# %%\nfrom sympy import sqrt\n_3_${P1} = sqrt(2)  # n62: ≈ 1.41421356237\n`,
+      `# %%\n_4_${P1} = Rational(1, 2)  # n62: = 1/2\n`,
     ]);
   });
 
@@ -127,9 +127,9 @@ describe("filesFor: the .py text", () => {
       at(10, 0),
     );
     expect(each.map((f) => f[1]?.text)).toEqual([
-      `${HEAD}\n# %%\na = 5  # N62: stored, = 5\n_1_${P1} = a + 1  # N62: = 6\n`,
-      `# %%\n_2_${P1} = a*2  # N62: = 10\n`,
-      `# %%\na = 9  # N62: stored, = 9\n_3_${P1} = a + 1  # N62: = 10\n`,
+      `${HEAD}\n# %%\na = 5  # n62: stored, = 5\n_1_${P1} = a + 1  # n62: = 6\n`,
+      `# %%\n_2_${P1} = a*2  # n62: = 10\n`,
+      `# %%\na = 9  # n62: stored, = 9\n_3_${P1} = a + 1  # n62: = 10\n`,
     ]);
   });
 
@@ -137,8 +137,8 @@ describe("filesFor: the .py text", () => {
     const one = run([done("a+\\frac{1}{3}", "16/3", "5.33333333333", { reads: [{ name: "a", value: "5", exact: true }] })], syncFilesState(APP, START1), at(10, 0));
     const two = run([done("a+\\frac{1}{3}", "16/3", "5.33333333333", { reads: [{ name: "a", value: "5", exact: true }] })], syncFilesState(APP, START2), at(15, 0), "tab-1a2b", one.out);
     expect(two.out.get("n62-tab-1a2b-2026-11-08.py")).toBe(
-      [HEAD, "# %%", "from sympy import Rational", "a = 5  # N62: stored, = 5", `_1_${P1} = a + Rational(1, 3)  # N62: = 16/3`]
-        .concat([HEAD, "# %%", "from sympy import Rational", "a = 5  # N62: stored, = 5", `_1_${P2} = a + Rational(1, 3)  # N62: = 16/3`])
+      [HEAD, "# %%", "from sympy import Rational", "a = 5  # n62: stored, = 5", `_1_${P1} = a + Rational(1, 3)  # n62: = 16/3`]
+        .concat([HEAD, "# %%", "from sympy import Rational", "a = 5  # n62: stored, = 5", `_1_${P2} = a + Rational(1, 3)  # n62: = 16/3`])
         .join("\n") + "\n",
     );
   });
@@ -146,7 +146,7 @@ describe("filesFor: the .py text", () => {
   it("a row not translated keeps its comment cell", () => {
     const err: HistoryItem = { ...done("\\frac{1}{0}", "", "0"), status: "error", text: "Division by 0" };
     const { each } = run([err], syncFilesState(APP, START1), at(10, 0));
-    expect(each[0]?.[1]?.text).toBe(`${HEAD}\n# %%\n# N62 NOT TRANSLATED (N62 gave no result): \\frac{1}{0}\n# N62: Division by 0\n`);
+    expect(each[0]?.[1]?.text).toBe(`${HEAD}\n# %%\n# n62 NOT TRANSLATED (n62 gave no result): \\frac{1}{0}\n# n62: Division by 0\n`);
   });
 });
 
@@ -186,10 +186,10 @@ describe("filesFor: a Python name is bound once per file", () => {
     const two = run(proc("\\frac{1}{7}", "0.142857142857", "7", "1"), syncFilesState(APP, START2), at(15, 0), "tab-1a2b", one.out);
     const py = two.out.get("n62-tab-1a2b-2026-11-08.py") as string;
     expect(bindings(py)).toEqual({ twice: [], unbound: [] });
-    expect(py).toContain(`\n_3_${P1} = Rational(1, 3)  # N62: = 1/3\n`);
-    expect(py).toContain(`\n_5_${P1} = _3_${P1}*3  # N62: = 1\n`);
-    expect(py).toContain(`\n_3_${P2} = Rational(1, 7)  # N62: = 1/7\n`);
-    expect(py).toContain(`\n_5_${P2} = _3_${P2}*7  # N62: = 1\n`);
+    expect(py).toContain(`\n_3_${P1} = Rational(1, 3)  # n62: = 1/3\n`);
+    expect(py).toContain(`\n_5_${P1} = _3_${P1}*3  # n62: = 1\n`);
+    expect(py).toContain(`\n_3_${P2} = Rational(1, 7)  # n62: = 1/7\n`);
+    expect(py).toContain(`\n_5_${P2} = _3_${P2}*7  # n62: = 1\n`);
     expect(P1).not.toBe(P2);
   });
 
@@ -215,9 +215,9 @@ describe("filesFor: unit rows in the .py (G216f1)", () => {
   it("a Home row, 5 kg → lb, 20 °C → °F: Copy's imports, the registry and Q_ once; a second process binds its own; it runs", () => {
     const one = run([done("\\frac{1}{3}", "1/3", "0.333333333333"), KG_LB, C_F], syncFilesState(APP, START1), at(10, 0));
     expect(one.each.map((f) => f[1]?.text)).toEqual([
-      `${HEAD}\n# %%\nfrom sympy import Rational\n_1_${P1} = Rational(1, 3)  # N62: = 1/3\n`,
-      `# %%\nfrom pint import UnitRegistry\nureg = UnitRegistry()\n_2_${P1} = (5*ureg.kg).to('lb')  # N62: = 500000000/45359237 lb\n`,
-      `# %%\nQ_ = ureg.Quantity\n_3_${P1} = Q_(20, 'degC').to('degF')  # N62: = 68 °F\n`,
+      `${HEAD}\n# %%\nfrom sympy import Rational\n_1_${P1} = Rational(1, 3)  # n62: = 1/3\n`,
+      `# %%\nfrom pint import UnitRegistry\nureg = UnitRegistry()\n_2_${P1} = (5*ureg.kg).to('lb')  # n62: = 500000000/45359237 lb\n`,
+      `# %%\nQ_ = ureg.Quantity\n_3_${P1} = Q_(20, 'degC').to('degF')  # n62: = 68 °F\n`,
     ]);
     const two = run([C_F, KG_LB], syncFilesState(APP, START2), at(15, 0), "tab-1a2b", one.out);
     const py = two.out.get("n62-tab-1a2b-2026-11-08.py") as string;
@@ -242,7 +242,7 @@ describe("filesFor: unit rows in the .py (G216f1)", () => {
   it("a Fraction and a unit in one cell: Python's import, then sympy's, then pint's", () => {
     const row = unitDone("2.5", { u1: { tokens: [{ unit: "kg" }] } }, "kg", "kg1", "5/2", "2.5");
     const { each } = run([done("\\sqrt{2}", "sqrt(2)", "1.41421356237", { facts: { exact: false, reliableDigits: null, digits: 12 } }), row], syncFilesState(APP, START1), at(10, 0));
-    expect(each[1]?.[1]?.text).toBe(`# %%\nfrom fractions import Fraction\nfrom pint import UnitRegistry\nureg = UnitRegistry()\n_2_${P1} = Fraction('2.5')*ureg.kg  # N62: = 5/2 kg\n`);
+    expect(each[1]?.[1]?.text).toBe(`# %%\nfrom fractions import Fraction\nfrom pint import UnitRegistry\nureg = UnitRegistry()\n_2_${P1} = Fraction('2.5')*ureg.kg  # n62: = 5/2 kg\n`);
   });
 });
 
@@ -277,8 +277,8 @@ describe("through the sync queue (G219f1): a crash between the append and the de
     const py = dir.files.get("n62-tab-1a2b-2026-11-08.py") as string;
     expect(bindings(py)).toEqual({ twice: [], unbound: [] });
     expect(py).toBe(each.map((f) => f[1]?.text).join(""));
-    expect(py.split("\n").filter((l) => l.startsWith("a = a + 1"))).toEqual(["a = a + 1  # N62: = 6"]);
-    expect(py).toContain(`\n_5_${P1} = a*2  # N62: = 12\n`);
+    expect(py.split("\n").filter((l) => l.startsWith("a = a + 1"))).toEqual(["a = a + 1  # n62: = 6"]);
+    expect(py).toContain(`\n_5_${P1} = a*2  # n62: = 12\n`);
     const ids = (dir.files.get("n62-tab-1a2b-2026-11-08.jsonl") as string).split("\n").filter((l) => l !== "").map((l) => (JSON.parse(l) as { id: string }).id);
     expect(ids).toEqual(["r-1", "r-2", "r-3", "r-4", "r-5"]);
   });

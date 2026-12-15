@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A8: the release workflow stays small and pinned, and the signing key reaches one step only, after the golden gate.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -89,7 +89,7 @@ describe(".github/workflows/release.yml", () => {
     expect(steps[golden]?.run).toMatch(/grep -qx 'GOLDEN GATE PASSED'/);
   });
 
-  it("the README's Why trust it is checked in the golden step, after npm ci and before the gate (A93)", () => {
+  it("the trust counts of tests/golden/README.md are checked in the golden step, after npm ci and before the gate (A93)", () => {
     const run = steps[at(/npm run golden/)]?.run ?? "";
     expect(run.indexOf("npm ci")).toBeGreaterThan(-1);
     expect(run.indexOf("npm run trust:check")).toBeGreaterThan(run.indexOf("npm ci"));
@@ -155,6 +155,15 @@ describe(".github/workflows/release.yml", () => {
       rmSync(dir, { recursive: true, force: true });
       expect(r.status).toBe(code);
     }
+  });
+
+  it("the notes of app/package.json's version exist, so a tag on this tree passes that step (A292)", () => {
+    const v = (JSON.parse(readFileSync(join(repo, "app/package.json"), "utf8")) as { version: string }).version;
+    const notes = join(repo, `docs/release-notes/${v}.md`);
+    expect(existsSync(notes), `docs/release-notes/${v}.md is missing (docs/release.md section 1)`).toBe(true);
+    const text = readFileSync(notes, "utf8");
+    expect(Buffer.byteLength(text, "utf8")).toBeLessThanOrEqual(3000);
+    for (const part of ["Known limits", "What comes next"]) expect(text).toContain(part);
   });
 
   it("the publish step puts the notes file first in $notes, above the hashes (A90)", () => {

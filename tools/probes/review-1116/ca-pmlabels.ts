@@ -4,8 +4,9 @@
 // Same comparison as that test: count, order and value of each typed input.
 //   env -C <review>/app npx tsx <this file>
 import { latexToGiacInfo } from "../../../app/src/input/latex-to-giac.ts";
-import { slotFormula } from "../../../app/src/input/unitFormula.ts";
+import { filledLatex, slotFormula } from "../../../app/src/input/unitFormula.ts";
 import { typedInputs } from "../../../app/src/budget/rows.ts";
+import type { HistoryItem } from "../../../app/src/state/session.svelte.ts";
 
 const lines = [
   "\\left(-20\\pm0.5\\right)\\times\\left(3\\pm0.1\\right)", // control: rows.test.ts:184
@@ -47,7 +48,9 @@ for (const line of lines) {
     .filter((m) => m[3] === undefined || m[3].startsWith("pasws"))
     .map((m) => Number(m[1]!.replace(/[()]/g, "")));
   const all = (giac.match(/pasupm\(/g) ?? []).length;
-  const labels = typedInputs(line, false);
+  // R365: the labels take a unit row (the parser's spans of the line, the units from its drawn input)
+  const item = { latex: line, chips: { "res:4": { value: "7", exact: true } }, units: { input: filledLatex(slotFormula(line), () => false) } };
+  const labels = typedInputs(item as unknown as HistoryItem, false) ?? [];
   const vals = labels.map((l) => Number(l.split(" ± ")[0]!.replace("−", "-").replace("ᴇ", "e")));
   const same = JSON.stringify(vals) === JSON.stringify(typed) && all === typed.length;
   console.log(`${same ? "same" : "DIFF"}  ${line}\n      giac ${giac}\n      parser ${JSON.stringify(typed)} (pasupm calls ${all})  labels ${JSON.stringify(labels)}`);

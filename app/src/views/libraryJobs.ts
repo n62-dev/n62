@@ -72,7 +72,7 @@ export function formatExample(format: string = aiFormat()): string {
 }
 
 /** A notice that names lines and reasons (a refusal, what an export left out) stays up long enough to be read. */
-export const LONG_NOTICE_MS = 9000;
+const LONG_NOTICE_MS = 9000;
 
 /** A notice with the guard line after it. */
 const guarded = (text: string): string => dataText("library.then", { first: text, then: dataText("library.guard") });
@@ -129,7 +129,7 @@ export async function importInput(host: LibraryHost, input: Uint8Array | string,
 }
 
 /** The sheet of a clash: the list (a line of its own), Replace and import, Cancel. */
-export function clashItems(host: LibraryHost, input: Uint8Array | string, notice: string): MenuItem[] {
+function clashItems(host: LibraryHost, input: Uint8Array | string, notice: string): MenuItem[] {
   return [
     { id: "clash", label: notice, keep: true },
     { id: "replace", label: dataText("library.replace"), run: () => void importInput(host, input, true) },

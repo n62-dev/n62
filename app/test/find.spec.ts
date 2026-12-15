@@ -7,7 +7,7 @@ import { closeSheet, entryValue, flick, open, tap } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const rows = (page: Page) => find(page).getByRole("menuitem");
-const active = (page: Page) => find(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => find(page).locator('[role^="menuitem"][data-active="true"]');
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
@@ -76,10 +76,10 @@ test.describe("by keys", () => {
   });
 
   test("R889: Alpha armed types the key's letter (Vars, Alpha, 7 is q), once; the x key types x", async ({ page }) => {
-    await tap(page, ["vars", "alpha", "d7"]);
-    await expect(find(page).getByTestId("sheet-filter")).toHaveText("q");
+    await tap(page, ["vars", "alpha", "d7"]); // (R357: Vars is a name field, so the letter is in the case Alpha types it on the line: Q in Home)
+    await expect(find(page).getByTestId("sheet-filter")).toHaveText("Q");
     await tap(page, ["d7"]); // Alpha is used up: the digit after a letter types itself
-    await expect(find(page).getByTestId("sheet-filter")).toHaveText("q7");
+    await expect(find(page).getByTestId("sheet-filter")).toHaveText("Q7");
     await closeSheet(page);
     await tap(page, ["math", "x"]);
     await expect(find(page).getByTestId("sheet-filter")).toHaveText("x");
@@ -142,7 +142,7 @@ test.describe("by touch", () => {
     await page.locator('[data-key="math"]').tap();
     await rows(page).nth(8).tap(); // Constants
     await expect(find(page).getByTestId("sheet-title")).toHaveText("Find › Constants");
-    await find(page).getByRole("button", { name: "Back" }).tap();
+    await find(page).getByRole("button", { name: "Back", exact: true }).tap();
     await expect(rows(page)).toHaveCount(12);
     await find(page).getByRole("button", { name: "Close" }).tap();
     await expect(find(page)).toBeHidden();

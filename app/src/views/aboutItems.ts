@@ -10,10 +10,13 @@ import type { SettingsEnv } from "./yourKeys.ts";
 import { trustText } from "./trustText.ts";
 import { desktopHelpText } from "../keyboard/desktopHelp.ts";
 import type { DesktopMap } from "../keyboard/desktopKeys.ts";
+import { loadDesktopKeys } from "./desktopKeysLoad.ts";
+import { clearHints } from "../state/hints.ts";
+import { hw } from "../input/hwSeen.svelte.ts";
 
 /** R131: the desktop key map, from hwkeys.ts's chunk (loaded with MathLive at start, so in by the time Settings opens). */
 let desktopMap: DesktopMap | undefined;
-const desktopLoad = (): Promise<void> => import("../entry/hwkeys.ts").then((m) => void (desktopMap = m.desktop));
+const desktopLoad = (): Promise<void> => loadDesktopKeys().then((m) => void (desktopMap = m));
 
 export const REPO_URL = "https://github.com/n62-dev/n62";
 const LICENCE = "GPL-3.0-or-later";
@@ -78,13 +81,13 @@ function aboutRows(d: AboutData): MenuItem[] {
   ];
 }
 
-/** The rows of the Help and about section: "Show the first-start tips" (R15c4; only where the app gives it) above About and
- *  Parts; Why trust it (R174) after About; then the desktop keys (R131), a text built from the spec. */
+/** The rows of the Help and about section: "Show tips and hints again" (R15c4: the cards; R882: every one-time hint once more; only where the app gives it) above About and
+ *  Parts; Testing (R174, R1018) after About; then the desktop keys (R131), a text built from the spec. */
 export function helpItems(env: SettingsEnv = {}): MenuItem[] {
   const tips = env.tips;
   if (!desktopMap) void desktopLoad();
   return [
-    ...(tips ? [{ id: "tips", label: t("tips.row"), run: () => tips() }] : []),
+    ...(tips ? [{ id: "tips", label: t("tips.row"), run: () => (clearHints(), tips()) }] : []),
     { id: "report", label: t("report.row"), run: () => env.data?.((c) => c.reportProblem()) },
     { id: "about", label: t("title"), hint: t("hint"), submenu: lazy(t("aboutTitle"), aboutRows) },
     {
@@ -100,7 +103,9 @@ export function helpItems(env: SettingsEnv = {}): MenuItem[] {
       label: t("keys"),
       hint: t("keys.hint"),
       get submenu() {
-        return { ...textLevel(t("keys"), desktopMap ? desktopHelpText(desktopMap) : t("loading")), loading: () => (desktopMap ? null : desktopLoad()) };
+        // R1016: where a keyboard is (hw.keys: keys mode's start, or a key pressed), the drawing opens over the list too
+        const onOpen = (): void => void (hw.keys && window.dispatchEvent(new Event("n62keys")));
+        return { ...textLevel(t("keys"), desktopMap ? desktopHelpText(desktopMap) : t("loading")), loading: () => (desktopMap ? null : desktopLoad()), onOpen };
       },
     },
   ];

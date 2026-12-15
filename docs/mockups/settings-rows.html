@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings row patterns</title>
+<!-- sandra s6, 2026-11-22: HUNT A (menu ambiguity), the owner's points 6 and 7. Drawn in N62 Dark's tokens (app/src/style.css:137,
+     the sheet's rules in app/src/views/Sheet.svelte:506-660). A mock-up, not the app: tap the crumbs, the switches and the buttons. -->
+<style>
+  :root {
+    --bg: #092726; --panel: #0e2f2e; --line: #335b59; --text: #ebf6f6; --muted: #abccca; --dead: #749392;
+    --shift: #ffa800; --pick: #134948; --focus: #529997; --key-on: #529997; --on-key-on: #000; --error: #ff8e7f;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #051615; color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1320px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 30px 0 6px; }
+  p, li { color: var(--muted); max-width: 900px; }
+  p b, li b { color: var(--text); font-weight: 600; }
+  .cols { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .col { flex: 0 1 380px; width: 100%; }
+  .cap { font-size: 13px; color: var(--muted); margin: 6px 2px 0; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 1px 7px; border-radius: 9px; margin-bottom: 6px; }
+  .tag.now { background: #4a2a24; color: var(--error); }
+  .tag.new { background: #173f3e; color: #8fe0dd; }
+
+  /* the sheet, as Sheet.svelte draws it */
+  .sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 6px 6px; }
+  .head { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 2px 4px 2px 8px; color: var(--muted); font-size: 14px; }
+  .head .title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; }
+  .head .x, .head .back { font-size: 22px; color: var(--text); padding: 2px 8px; cursor: pointer; }
+  .crumb { all: unset; cursor: pointer; color: var(--text); padding: 10px 3px; border-radius: 6px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+  .crumb:hover { background: var(--pick); }
+  .crumb.here { color: var(--muted); text-decoration: none; cursor: default; }
+  .sep { color: var(--dead); padding: 0 1px; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 8px; font-size: 18px; cursor: pointer; position: relative; }
+  .row.active { background: var(--pick); box-shadow: inset 3px 0 0 var(--focus); }
+  .row .n { color: var(--shift); font-size: 14px; min-width: 1ch; }
+  .row.active .n { color: var(--text); }
+  .row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .row .hint { font-size: 13px; line-height: 16px; color: var(--muted); }
+  .row .val { color: var(--shift); font-size: .94em; white-space: nowrap; }
+  .row .val.info { color: var(--muted); }
+  .row .more { color: var(--muted); font-size: 20px; }
+  .row .step { width: 44px; height: 44px; margin: 0 -8px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: var(--muted); }
+  .row .tick { color: var(--shift); min-width: 1ch; }
+  .row.act .label { color: var(--text); }
+  .row.danger .label { color: var(--error); }
+  .row.armed { background: #3b1f1b; }
+  .row .ask { font-size: 13px; color: var(--error); }
+  .dots { display: flex; gap: 2px; margin-top: 2px; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { all: unset; min-width: 44px; height: 40px; padding: 0 9px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--muted); cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { color: var(--text); font-weight: 700; background: rgba(255,255,255,.05); }
+  /* the switch: both states drawn */
+  .sw { all: unset; flex: none; width: 40px; height: 24px; border-radius: 12px; background: #1d3f3e; box-shadow: inset 0 0 0 1px var(--line); position: relative; cursor: pointer; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: left .12s; }
+  .sw[aria-checked="true"] { background: var(--key-on); box-shadow: none; }
+  .sw[aria-checked="true"]::after { left: 19px; background: #fff; }
+  .box { flex: none; width: 20px; height: 20px; border-radius: 4px; border: 2px solid var(--muted); display: flex; align-items: center; justify-content: center; font-size: 14px; color: #000; }
+  .box.on { background: var(--shift); border-color: var(--shift); }
+  .pin { position: absolute; right: -9px; top: -7px; width: 18px; height: 18px; border-radius: 50%; background: var(--error); color: #000; font: 700 11px/18px system-ui; text-align: center; }
+
+  .tw { overflow-x: auto; max-width: 100%; }
+  table { border-collapse: collapse; width: 100%; max-width: 1100px; font-size: 14px; margin-top: 8px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 9px; border-bottom: 1px solid #1d3b3a; }
+  th { color: var(--muted); font-weight: 600; }
+  td code { color: #8fe0dd; font-size: 13px; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; margin-top: 10px; }
+  .legend .card { background: #0b2221; border: 1px solid #1d3b3a; border-radius: 10px; padding: 10px 12px 12px; }
+  .legend .row .val { margin-left: 6px; }
+  .legend h3 { margin: 0 0 4px; font-size: 15px; }
+  .legend p { margin: 0 0 8px; font-size: 13px; }
+  @media (max-width: 420px) { .row { font-size: 16px; gap: 8px; padding: 0 8px; } .seg button { padding: 0 6px; min-width: 36px; font-size: 13px; } .col { flex-basis: 100%; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Settings rows: one pattern per kind of row</h1>
+<p>The owner's list of 2026-11-22, points 6 and 7 (sandra's hunt A; the owner's yes the same day). Left: what the app drew at <code>d4fe4c06</code>. Right: what R857 and R875–R878 build. <b>The rule: a row does one kind of thing, its right end says which, and a tap anywhere on it does that thing.</b> The keys stay as they are (◀ ▶ still step a value in place, Enter opens).</p>
+
+<h2>1. Appearance, today and proposed</h2>
+<div class="cols">
+  <div class="col">
+    <span class="tag now">TODAY</span>
+    <div class="sheet">
+      <div class="head"><span class="back">‹</span><span class="title">Mode › Settings › Appearance</span><span class="x">×</span></div>
+      <div class="row active"><span class="n">1</span><span class="text"><span class="label">Theme</span><span class="dots"><i style="background:#092726"></i><i style="background:#194241"></i><i style="background:#529997"></i><i style="background:#ffa800"></i><i style="background:#6ae5e2"></i></span></span><span class="step">◀</span><span class="val" style="color:var(--text)">N62</span><span class="step">▶</span><span class="more">›</span><span class="pin">A</span></div>
+      <div class="row"><span class="n">2</span><span class="text"><span class="label">Brightness</span></span><span class="step">◀</span><span class="val">System</span><span class="step">▶</span><span class="pin">B</span></div>
+      <div class="row"><span class="n">3</span><span class="text"><span class="label">High contrast</span><span class="hint">Text at 7:1, outlined keys</span></span><span class="tick"></span><span class="pin">C</span></div>
+      <div class="row"><span class="n">4</span><span class="text"><span class="label">Plain keys</span><span class="hint">No colour coding</span></span><span class="tick"></span></div>
+      <div class="row"><span class="n">5</span><span class="text"><span class="label">Key shadows</span><span class="hint">A dark line under each key</span></span><span class="tick">✓</span></div>
+      <div class="row"><span class="n">6</span><span class="text"><span class="label">Key pop-ups</span><span class="hint">A bubble over the key you press or flick</span></span><span class="tick">✓</span></div>
+    </div>
+    <p class="cap"><b>A</b> ◀ ▶ step the theme, the rest of the row opens the list, and the list's › sits right after ▶ (the owner's "&gt; &gt;"). <b>B</b> looks the same as A, but a tap on its name <i>steps</i> it (System → Light; <code>sheet.svelte.ts:526</code>): two look-alike rows, two meanings. <b>C</b> a switch that is off draws nothing at its end, so it reads as an action or a heading. The title path is plain text (<code>Sheet.svelte:215</code>): a tap on "Mode" does nothing.</p>
+  </div>
+  <div class="col">
+    <span class="tag new">PROPOSED</span>
+    <div class="sheet" id="appearance">
+      <div class="head"><span class="back">‹</span><span class="title"><button class="crumb" data-go="Mode">Mode</button><span class="sep">›</span><button class="crumb" data-go="Settings">Settings</button><span class="sep">›</span><span class="crumb here">Appearance</span></span><span class="x">×</span></div>
+      <div class="row active"><span class="n">1</span><span class="text"><span class="label">Theme</span><span class="dots"><i style="background:#092726"></i><i style="background:#194241"></i><i style="background:#529997"></i><i style="background:#ffa800"></i><i style="background:#6ae5e2"></i></span></span><span class="val" style="color:var(--text)">N62</span><span class="more">›</span></div>
+      <div class="row"><span class="n">2</span><span class="text"><span class="label">Brightness</span></span><span class="seg" data-seg><button aria-pressed="true">System</button><button aria-pressed="false">Light</button><button aria-pressed="false">Dark</button></span></div>
+      <div class="row" data-switch><span class="n">3</span><span class="text"><span class="label">High contrast</span><span class="hint">Text at 7:1, outlined keys</span></span><button class="sw" role="switch" aria-checked="false"></button></div>
+      <div class="row" data-switch><span class="n">4</span><span class="text"><span class="label">Plain keys</span><span class="hint">No colour coding</span></span><button class="sw" role="switch" aria-checked="false"></button></div>
+      <div class="row" data-switch><span class="n">5</span><span class="text"><span class="label">Key shadows</span><span class="hint">A dark line under each key</span></span><button class="sw" role="switch" aria-checked="true"></button></div>
+      <div class="row" data-switch><span class="n">6</span><span class="text"><span class="label">Key pop-ups</span><span class="hint">A bubble over the key you press or flick</span></span><button class="sw" role="switch" aria-checked="true"></button></div>
+    </div>
+    <p class="cap" id="crumbsay">Theme is a <b>go-to row</b>: value then ›, the whole row opens the list (dots and the current theme ticked; a pick keeps the sheet open as today). Brightness has three short values, so it is a <b>choice row</b> (one tap, as Angle and Format in Mode; in Settings the sheet stays open). The switches draw both states. <b>Point 6:</b> the earlier crumbs in the title are buttons; tap "Mode" or "Settings" to jump back there.</p>
+  </div>
+</div>
+
+<h2>2. The patterns (the whole set)</h2>
+<div class="legend">
+  <div class="card"><h3>Go-to row</h3><p>Opens a page or a list. Label, an optional summary value, then <b>›</b> at the end. The whole row opens it. Never ◀ ▶ in the same row. Keys: Enter or ▶ opens; on a row that also has a value (Theme, Digits, Preset) ◀ ▶ still step it in place, as today.</p>
+    <div class="sheet"><div class="row"><span class="n">1</span><span class="text"><span class="label">Appearance</span></span><span class="val info">N62 · System</span><span class="more">›</span></div></div></div>
+  <div class="card"><h3>Choice row</h3><p>Two to four short values, each a button; a tap sets it (stays in Settings, closes in Mode, as today). The row's name steps forward (today's rule).</p>
+    <div class="sheet"><div class="row"><span class="n">1</span><span class="text"><span class="label">Decimal mark</span></span><span class="seg" data-seg><button aria-pressed="true">Point</button><button aria-pressed="false">Comma</button></span></div></div></div>
+  <div class="card"><h3>Step row</h3><p>A number in order with many values. ◀ value ▶ and nothing after ▶. A tap on the name steps up (today's rule).</p>
+    <div class="sheet"><div class="row"><span class="n">1</span><span class="text"><span class="label">Decimals in Fixed</span></span><span class="step">◀</span><span class="val">4</span><span class="step">▶</span></div></div></div>
+  <div class="card"><h3>Switch row</h3><p>On or off, drawn as a switch in both states; the whole row toggles. Several ticks in one list (Fmt key cycle) are boxes, empty or ticked. A plain ✓ stays only for "the current one" in a list of choices (Theme, Digits, a key's slot).</p>
+    <div class="sheet"><div class="row" data-switch><span class="n">1</span><span class="text"><span class="label">Key click</span></span><button class="sw" role="switch" aria-checked="false"></button></div><div class="row"><span class="n">2</span><span class="text"><span class="label">Engineering</span></span><span class="box on">✓</span></div></div></div>
+  <div class="card"><h3>Action row</h3><p>A verb, no end mark. A bulk reset (all your keys, all unit pad cells, a counter) asks once: the first tap arms it in the error colour, the second runs (R281's armed rule; R857). Clearing one slot does not ask.</p>
+    <div class="sheet"><div class="row act"><span class="n">1</span><span class="text"><span class="label">Save a backup</span></span></div><div class="row danger" data-arm><span class="n">2</span><span class="text"><span class="label">Reset all your keys</span><span class="ask" hidden>Tap again to clear all 18 slots</span></span></div></div></div>
+  <div class="card"><h3>Info row</h3><p>A value to read, in the muted colour (orange means "you can change this"); a tap does nothing.</p>
+    <div class="sheet"><div class="row"><span class="n">1</span><span class="text"><span class="label">Key presses</span></span><span class="val info">99</span></div></div></div>
+</div>
+
+<h2>3. Mode, today and proposed</h2>
+<div class="cols">
+  <div class="col">
+    <span class="tag now">TODAY</span>
+    <div class="sheet">
+      <div class="head"><span class="title">Mode</span><span class="x">×</span></div>
+      <div class="row"><span class="n">1</span><span class="text"><span class="label">Angle</span></span><span class="seg"><button aria-pressed="true">RAD</button><button>DEG</button></span></div>
+      <div class="row"><span class="n">2</span><span class="text"><span class="label">Number format</span></span><span class="seg"><button aria-pressed="true">STD</button><button>SCI</button><button>ENG</button><button>PFX</button></span></div>
+      <div class="row"><span class="n">3</span><span class="text"><span class="label">Significant digits</span></span><span class="step">◀</span><span class="val">12</span><span class="step">▶</span><span class="more">›</span><span class="pin">A</span></div>
+      <div class="row"><span class="n">4</span><span class="text"><span class="label">Entry</span></span><span class="seg"><button aria-pressed="true">Textbook</button><button>One line</button></span></div>
+      <div class="row"><span class="n">5</span><span class="text"><span class="label">Preset</span></span><span class="step">◀</span><span class="val">None</span><span class="step">▶</span><span class="more">›</span><span class="pin">A</span></div>
+      <div class="row"><span class="n">6</span><span class="text"><span class="label">Settings</span></span><span class="more">›</span></div>
+    </div>
+  </div>
+  <div class="col">
+    <span class="tag new">PROPOSED</span>
+    <div class="sheet">
+      <div class="head"><span class="title">Mode</span><span class="x">×</span></div>
+      <div class="row"><span class="n">1</span><span class="text"><span class="label">Angle</span></span><span class="seg" data-seg><button aria-pressed="true">RAD</button><button aria-pressed="false">DEG</button></span></div>
+      <div class="row"><span class="n">2</span><span class="text"><span class="label">Number format</span></span><span class="seg" data-seg><button aria-pressed="true">STD</button><button aria-pressed="false">SCI</button><button aria-pressed="false">ENG</button><button aria-pressed="false">PFX</button></span></div>
+      <div class="row"><span class="n">3</span><span class="text"><span class="label">Significant digits</span></span><span class="val">12</span><span class="more">›</span></div>
+      <div class="row"><span class="n">4</span><span class="text"><span class="label">Entry</span></span><span class="seg" data-seg><button aria-pressed="true">Textbook</button><button aria-pressed="false">One line</button></span></div>
+      <div class="row"><span class="n">5</span><span class="text"><span class="label">Preset</span></span><span class="val">None</span><span class="more">›</span></div>
+      <div class="row"><span class="n">6</span><span class="text"><span class="label">Settings</span></span><span class="more">›</span></div>
+    </div>
+    <p class="cap">Digits and Preset become go-to rows like Theme: a tap opens their list (it does so today too); touch loses only the ±1 step, the keys keep it. The orange value stays: it is a setting you change on the next page.</p>
+  </div>
+</div>
+
+<h2>4. Every row the patterns change</h2>
+<div class="tw"><table>
+<tr><th>Where</th><th>Row</th><th>Today</th><th>Becomes</th><th>Package</th></tr>
+<tr><td>Mode</td><td>Significant digits</td><td>◀ 12 ▶ › (steps + list)</td><td>go-to row, value 12 ›</td><td>R876</td></tr>
+<tr><td>Mode</td><td>Preset</td><td>◀ None ▶ › (steps + list)</td><td>go-to row</td><td>R876</td></tr>
+<tr><td>Appearance</td><td>Theme</td><td>dots, ◀ N62 ▶ ›</td><td>go-to row, dots kept</td><td>R876</td></tr>
+<tr><td>Appearance</td><td>Brightness</td><td>◀ System ▶, name tap steps</td><td>choice row System | Light | Dark</td><td>R876</td></tr>
+<tr><td>Appearance</td><td>High contrast, Plain keys, Key shadows, Key pop-ups</td><td>✓ or nothing</td><td>switch row</td><td>R877</td></tr>
+<tr><td>Numbers</td><td>Decimal mark</td><td>◀ Point ▶</td><td>choice row Point | Comma</td><td>R876</td></tr>
+<tr><td>Numbers</td><td>Uncertainty</td><td>◀ Muted digits, σ on tap ▶ (two long values)</td><td>choice row Muted | σ on tap</td><td>R876</td></tr>
+<tr><td>Numbers</td><td>Fmt key cycle › (5 ticks)</td><td>✓ or nothing</td><td>its rows become boxes (several on)</td><td>R877</td></tr>
+<tr><td>Numbers › Word</td><td>Signed</td><td>✓ or nothing</td><td>switch row</td><td>R877</td></tr>
+<tr><td>Key vibration</td><td>Key vibration, Key click</td><td>✓ or nothing</td><td>switch row</td><td>R877</td></tr>
+<tr><td>Your keys</td><td>Reset all your keys</td><td>one tap clears all 18 slots, no question (<code>yourKeys.ts:84</code>); a slot's "Empty this slot" stays one tap</td><td>action row, error colour, asks once</td><td>R857</td></tr>
+<tr><td>Your keys › Unit pad cells</td><td>Reset the unit pad cells</td><td>one tap (<code>yourKeys.ts:130</code>)</td><td>asks once</td><td>R857</td></tr>
+<tr><td>Your keys › a slot</td><td>Find…</td><td>"…", opens Find</td><td>Find ›</td><td>R878</td></tr>
+<tr><td>Data</td><td>"Kept, but the browser may delete it…"</td><td>a row like the actions above it</td><td>info row (muted, no tap)</td><td>R877</td></tr>
+<tr><td>Counters</td><td>Key presses, Shift / Alpha taps, Presets switched, since</td><td>value in orange, like a setting</td><td>info rows</td><td>R877</td></tr>
+<tr><td>Counters (3 levels)</td><td>Reset the counter</td><td>one tap, no question (<code>modeSheet.ts:465,507,533</code>)</td><td>action row, asks once</td><td>R857</td></tr>
+<tr><td>Every app ☰</td><td>Mode</td><td>no ›, opens the Mode sheet</td><td>Mode ›</td><td>R878</td></tr>
+<tr><td>Symb ☰ (Function, Solve)</td><td>"Root, extremum … in Plot"</td><td>"…", switches view</td><td>"Root, extremum in Plot ›"</td><td>R878</td></tr>
+<tr><td>Every sheet title</td><td>the path "Mode › Settings › …"</td><td>text only</td><td>earlier crumbs are buttons (point 6)</td><td>R875</td></tr>
+</table></div>
+<p>Not changed: Angle, Format, Entry, Marks, Digit groups, Word size (already choice rows); Decimals in Fixed, Strength, Length (step rows); every section row and the Data, Help and Counters go-to rows (already value ›). Your keys' 18 slot rows go with R849.</p>
+</main>
+<script>
+  for (const s of document.querySelectorAll("[data-seg]")) s.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of s.querySelectorAll("button")) x.setAttribute("aria-pressed", String(x === b)); });
+  for (const r of document.querySelectorAll("[data-switch]")) r.addEventListener("click", () => { const w = r.querySelector(".sw"); w.setAttribute("aria-checked", String(w.getAttribute("aria-checked") !== "true")); });
+  for (const r of document.querySelectorAll("[data-arm]")) r.addEventListener("click", () => { const armed = r.classList.toggle("armed"); r.querySelector(".ask").hidden = !armed; });
+  const say = document.getElementById("crumbsay"), first = say.innerHTML;
+  for (const c of document.querySelectorAll(".crumb[data-go]")) c.addEventListener("click", () => { say.innerHTML = `<b>Tap on "${c.dataset.go}":</b> the sheet goes back to ${c.dataset.go}, its row Appearance${c.dataset.go === "Mode" ? "'s parent, Settings," : ""} highlighted (as ◀ or Esc would, ${c.dataset.go === "Mode" ? "twice" : "once"}). <a href="#" style="color:#8fe0dd">back</a>`; say.querySelector("a").onclick = (e) => { e.preventDefault(); say.innerHTML = first; }; });
+</script>
+</body>
+</html>

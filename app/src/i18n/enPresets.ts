@@ -13,7 +13,7 @@ export const enPresets = {
   "loading": "Loading the presets…",
   "units": "Your units",
   "units.loading": "Loading…",
-  "newer": "Saved by a newer N62: kept as it is",
+  "newer": "Saved by a newer n62: kept as it is",
   "unreadable": "Could not be read: kept as it is",
   "name": "Preset name",
   /** R776: shown for as long as a name prompt is open (Save, Rename, Device name). */
@@ -26,7 +26,7 @@ export const enPresets = {
   "fault.taken": "There is already a preset named {name}",
   "fault.noGroups": "A preset holds at least one group",
   "fault.unknown": "That preset is gone",
-  "fault.newer": "Saved by a newer N62: not changed",
+  "fault.newer": "Saved by a newer n62: not changed",
   "fault.unreadable": "Could not be read: not changed",
   "group.mode": "Mode",
   "group.numbers": "Numbers",

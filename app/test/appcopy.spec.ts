@@ -3,13 +3,9 @@
 // copy is the full value (every confirmed digit), the Menu has "as shown", and what was copied pastes back as the same
 // value. From keys (Copy) and from touch (a long press). Expected values: oracle = mpmath 1.3.0 at 40 digits.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { entryValue, menuItem, open, setClipboard, systemPaste, tap, useClipboardLock } from "./helpers.ts";
+import { entryValue, menuItem, open, setClipboard, systemPaste, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
-// The system clipboard is one for the whole browser: these tests run one after another.
-test.describe.configure({ mode: "serial" });
-
-useClipboardLock(); // R74f1: first hook, so the lock is held before the page opens
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -120,6 +116,32 @@ test("Function: a long press on a readout value copies it in full; Menu → Copy
   await tap(page, ["@menu"]);
   await page.getByRole("menuitem", { name: /^\d Copy as shown$/ }).click();
   await expect.poll(() => clipboard(page)).toBe("1.41421356237");
+});
+
+// R897: a hold on a Function Num cell copies it as the Solve Num value and the Plot readout do: the value in full, the x.
+/** Function: F1 = x², the Num view at the start 0, the step 0.1 (function.spec.ts); the cells of the row x = 0.3. */
+async function numRow(page: Page): Promise<Locator> {
+  await tap(page, ["@symb"]);
+  await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+  await tap(page, ["x", "pow", "d2", "enter", "@num"]);
+  const cells = page.locator('[data-testid="num-table"] tr:has(td[data-x="0.3"]) td');
+  await expect(cells.nth(1)).toHaveText("0.09");
+  await setClipboard(page, "");
+  return cells;
+}
+
+test("Function Num: a long press on a value cell copies its value", async ({ page }) => {
+  const cells = await numRow(page);
+  await longPress(page, cells.nth(1));
+  await expect(page.getByTestId("notice")).toHaveText("Copied");
+  await expect.poll(() => clipboard(page)).toBe("0.09");
+});
+
+test("Function Num: a long press on an x cell copies its x", async ({ page }) => {
+  const cells = await numRow(page);
+  await longPress(page, cells.nth(0));
+  await expect(page.getByTestId("notice")).toHaveText("Copied");
+  await expect.poll(() => clipboard(page)).toBe("0.3");
 });
 
 // R278f1: the Paste key is gone and a long press on the line is R277's hold, so ☰ → Paste is the way in for a number from

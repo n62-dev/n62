@@ -50,7 +50,7 @@ const STOPS: [string, [number, string][]][] = [
   ["2\\imaginaryI", [[0, "72\\imaginaryI"], [1, "27\\imaginaryI"], [4, "2\\imaginaryI7"]]],
   ["\\exponentialE^{2}", [[0, "7\\exponentialE^2"], [3, "\\exponentialE7^2"], [4, "\\exponentialE^{72}"], [5, "\\exponentialE^{27}"], [6, "\\exponentialE^27"]]],
   // a name one level down (in a numerator)
-  ["\\frac{\\operatorname{EQ}\\left(1,2\\right)}{3}", [[0, "7\\frac{\\operatorname{EQ}\\left(1,2\\right)}{3}"], [1, "\\frac{7\\operatorname{EQ}\\left(1,2\\right)}{3}"], [6, "\\frac{\\operatorname{EQ}\\left(71,2\\right)}{3}"], [7, "\\frac{\\operatorname{EQ}\\left(17,2\\right)}{3}"], [8, "\\frac{\\operatorname{EQ}\\left(1,72\\right)}{3}"], [9, "\\frac{\\operatorname{EQ}\\left(1,27\\right)}{3}"], [10, "\\frac{\\operatorname{EQ}\\left(1,2\\right)7}{3}"], [11, "\\frac{\\operatorname{EQ}\\left(1,2\\right)}{73}"], [12, "\\frac{\\operatorname{EQ}\\left(1,2\\right)}{37}"], [13, "\\frac{\\operatorname{EQ}\\left(1,2\\right)}{3}7"]]],
+  ["\\frac{\\operatorname{EQ}\\left(1,2\\right)}{3}", [[0, "7\\times\\frac{\\operatorname{EQ}\\left(1,2\\right)}{3}"], [1, "\\frac{7\\operatorname{EQ}\\left(1,2\\right)}{3}"], [6, "\\frac{\\operatorname{EQ}\\left(71,2\\right)}{3}"], [7, "\\frac{\\operatorname{EQ}\\left(17,2\\right)}{3}"], [8, "\\frac{\\operatorname{EQ}\\left(1,72\\right)}{3}"], [9, "\\frac{\\operatorname{EQ}\\left(1,27\\right)}{3}"], [10, "\\frac{\\operatorname{EQ}\\left(1,2\\right)7}{3}"], [11, "\\frac{\\operatorname{EQ}\\left(1,2\\right)}{73}"], [12, "\\frac{\\operatorname{EQ}\\left(1,2\\right)}{37}"], [13, "\\frac{\\operatorname{EQ}\\left(1,2\\right)}{3}7"]]],
 ];
 
 /** The offsets ▶ (`dir` 1) or ◀ (-1) visits from one end of `line` to the other, by the key path (`entry.run`). */

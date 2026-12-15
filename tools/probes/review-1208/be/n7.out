@@ -1,0 +1,41 @@
+"geometric_icdf(1/2,1-10^-20)" => {"ok":true,"path":"exact","display":"67","approximate":false,"exact":"67"}
+   value re 0.67e2  43.9 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"67","fullLength":2,"exactLength":2}
+"geometric_icdf(1/2,1-10^-15)" => {"ok":true,"path":"exact","display":"50","approximate":false,"exact":"50"}
+   value re 0.5e2  3.4 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"50","fullLength":2,"exactLength":2}
+"geometric_icdf(1/2,10^-30)" => {"ok":true,"path":"exact","display":"1","approximate":false,"exact":"1"}
+   value re 0.1e1  2.5 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"1","fullLength":1,"exactLength":1}
+"geometric_icdf(1/3,1/3)" => {"ok":true,"path":"exact","display":"1","approximate":false,"exact":"1"}
+   value re 0.1e1  1.3 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"1","fullLength":1,"exactLength":1}
+"geometric_icdf(1/2,3/4)" => {"ok":true,"path":"exact","display":"2","approximate":false,"exact":"2"}
+   value re 0.2e1  1.4 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"2","fullLength":1,"exactLength":1}
+"geometric_icdf(10^-20,1/2)" => {"ok":true,"path":"exact","display":"6.9314718056E19","approximate":false,"exact":"69314718055994530942"}
+   value re 0.69314718055994530942e20  3.0 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"69314718055994530942","fullLength":20,"exactLength":20}
+"negbinomial_icdf(3,1/2,1-10^-20)" => {"ok":true,"path":"exact","display":"76","approximate":false,"exact":"76"}
+   value re 0.76e2  2.2 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"76","fullLength":2,"exactLength":2}
+"negbinomial_icdf(3,1/2,1/8)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  0.9 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"negbinomial_icdf(3,1/2,10^-30)" => {"ok":true,"path":"exact","display":"0","approximate":false,"exact":"0"}
+   value re 0  3.1 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"0","fullLength":1,"exactLength":1}
+"geometric_cdf(1/2,67)" => {"ok":true,"path":"exact-big","display":"1","approximate":false,"exact":"147573952589676412927/147573952589676412928"}
+   value re 0.9999999999999999999932237364219655972874e0 (more digits)  3.3 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"147573952589676412927/147573952589676412928","fullLength":43,"exactLength":43}
+"geometric_icdf(1/2,1-10^-20)" => 67
+"geometric_icdf(1/2,1-10^-15)" => 50
+"geometric_icdf(1/2,10^-30)" => 1
+"geometric_icdf(1/3,1/3)" => 1
+"geometric_icdf(1/2,3/4)" => 2
+"geometric_icdf(10^-20,1/2)" => 69314718055994530942
+"negbinomial_icdf(3,1/2,1-10^-20)" => 76
+"negbinomial_icdf(3,1/2,1/8)" => 0
+"negbinomial_icdf(3,1/2,10^-30)" => 0
+"geometric_cdf(1/2,67)" => 147573952589676412927/147573952589676412928
+# exit 0 22:37:31

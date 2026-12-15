@@ -274,6 +274,34 @@ export function parsePrinted(text: string): PrintedNode | null {
   return out && text.slice(i).trim() === "" ? out : null;
 }
 
+/** R947f2: the elements of Giac's printed list or matrix (`list[a,b]`, `[[a,b],[c,d]]`, `matrix[list[a,b],list[c,d]]`), flat
+ *  and in order, each as its raw text (a string with its quotes); the type prefixes are read off at any depth outside strings.
+ *  Null when the text does not parse or its count is not `n`. */
+export function leafTexts(text: string | undefined, n: number): string[] | null {
+  if (text === undefined) return null;
+  const cuts = new Map<number, [number, string]>();
+  walk(text, 0, (k, _d, ch) => {
+    if (ch !== "l" && ch !== "m") return;
+    const len = text.startsWith(LIST_TYPE, k) ? LIST_TYPE.length - 1 : text.startsWith(MATRIX_TYPE, k) ? MATRIX_TYPE.length - 1 : 0;
+    const before = text.charAt(k - 1);
+    if (len > 0 && !isNameChar(before) && before !== ".") cuts.set(k, [len, ""]);
+  }, "printed");
+  const tree = parsePrinted(withCuts(text, cuts));
+  if (!tree?.items) return null;
+  const out: string[] = [];
+  const collect = (node: PrintedNode): void => (node.items ? node.items.forEach(collect) : void out.push(node.raw));
+  tree.items.forEach(collect);
+  return out.length === n ? out : null;
+}
+
+/** R947f2: an element's text as an exact number: an integer or a fraction `n/d` (d not 0), else null. */
+export function exactRational(text: string): { n: bigint; d: bigint } | null {
+  const m = /^(-?\d+)(?:\/(\d+))?$/.exec(text.trim());
+  if (!m) return null;
+  const d = m[2] === undefined ? 1n : BigInt(m[2]);
+  return d === 0n ? null : { n: BigInt(m[1]!), d };
+}
+
 // --- names ----------------------------------------------------------------------------------------------------------
 
 /** G53: Giac's language keywords that functionsIn finds in a printed program (`if (`, `while (`): like a built-in, none
@@ -589,6 +617,16 @@ export function isError(out: string): boolean {
   return out.startsWith("GIAC_ERROR");
 }
 
+/** G840: Giac prints an integer past its print limit (a million digits), alone or as a fraction's part, as this word. */
+export function tooLargeToPrint(out: string): boolean {
+  return out.includes("Integer_too_large_for_display");
+}
+
+/** Giac prints a string result in double quotes; latex() returns one. */
+export function unquote(s: string): string {
+  return s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s;
+}
+
 /** The error is an interrupt: the time or step budget ran out. */
 export function isTimeout(out: string): boolean {
   return isError(out) && /interrupt/i.test(out);
@@ -631,6 +669,45 @@ export function outerGroups(s: string, q: Quoting): { open: number; close: numbe
     if (close < 0) break;
     out.push({ open, close, caller: trailingName(s.slice(0, open)) });
   }
+  return out;
+}
+
+/** G832: every `[` of `s` (at any depth, outside strings) that indexes nothing, so it opens a vector or matrix literal
+ *  (`[1,2]`, `inv([[…]])`, both of `[[1,2]][0]`'s inner brackets), with where it closes. A `[` right after a name or
+ *  number, `]`, `)` or a string's end (spaces between allowed) indexes: `a[1]`, `a [1]`, `f(x)[0]`, `"a]"[0]`; but
+ *  the one of the whole name `list[` opens a list literal (G832f1: the parser writes typed braces so), not `mylist[0]`.
+ *  Stops at one that does not close. */
+export function vectorLiterals(s: string, q: Quoting): { open: number; close: number }[] {
+  return squareBrackets(s, q).flatMap(({ open, close, literal }) => (literal ? [{ open, close }] : []));
+}
+
+/** G832f1: the vector, matrix and list literals of `s` (vectorLiterals) that stand inside no other literal and no index
+ *  (`a[[0,1]]`'s `[0,1]` indexes), each with where it starts (`list[`'s `l`, else its `[`) and where it closes. */
+export function outerLiterals(s: string, q: Quoting): { start: number; close: number }[] {
+  const out: { start: number; close: number }[] = [];
+  let end = -1; // where the last bracket kept or passed over closes
+  for (const { open, close, literal } of squareBrackets(s, q)) {
+    if (open < end) continue;
+    end = close;
+    if (literal) out.push({ start: isNameChar(s.charAt(open - 1)) ? open + 1 - LIST_TYPE.length : open, close });
+  }
+  return out;
+}
+
+/** Every `[` of `s` (outside strings, at any depth) with where it closes and whether it opens a literal (vectorLiterals);
+ *  stops at one that does not close. */
+function squareBrackets(s: string, q: Quoting): { open: number; close: number; literal: boolean }[] {
+  const out: { open: number; close: number; literal: boolean }[] = [];
+  walk(s, 0, (k, _d, ch) => {
+    if (ch !== "[") return false;
+    const close = closing(s, k, q);
+    if (close < 0) return true;
+    const last = s.slice(0, k).trimEnd().slice(-1);
+    const at = k + 1 - LIST_TYPE.length;
+    const list = at >= 0 && s.startsWith(LIST_TYPE, at) && !isNameChar(s.charAt(at - 1)) && s.charAt(at - 1) !== ".";
+    out.push({ open: k, close, literal: list || !(isNameChar(last) || last === "]" || last === ")" || last === '"') });
+    return false;
+  }, q);
   return out;
 }
 

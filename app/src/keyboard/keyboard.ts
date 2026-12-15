@@ -2,6 +2,7 @@
 // Keyboard model: types, validation and lookup for spec/keyboard.yaml (turned into JSON at build time).
 import raw from "../../../spec/keyboard.yaml";
 import type { Chip } from "../input/chips.ts";
+import { isObject } from "../state/guards.ts";
 
 export type Special =
   | "shift" | "alpha" | "enter" | "clear" | "esc" | "settings" | "mode" | "fmt" | "tmpl"
@@ -28,18 +29,27 @@ export type Special =
   | "help"
   /** Shift + 4 (R187): the matrix sheet, the matrix functions as rows 1 to 8 (views/matrixSheet.ts). */
   | "matrix"
+  /** Shift + 7 (R330): the list sheet, the list functions as rows 1 to 7, then the stored lists (views/listSheet.ts). */
+  | "lists"
   /** Shift + 1 (R327): the uncertainty sheet of the picked or last result with σ, or the unit view's (views/uncSheet.ts). */
   | "uncertainty"
   /** Shift + Deselect (R723; Shift + Vars from R329): Paste's own path, the clipboard as one number onto the entry line; it opens no sheet. */
   | "paste"
+  /** Shift + Enter, ≈ (R576): the line's decimal. Home and CAS: a line with text is wrapped whole in approx(…) and entered; an empty line in a
+   *  view with a result is approx(Ans), entered; a selection, an empty line with no result and an app's line get approx(□) / approx(selection)
+   *  at the cursor, not entered. */
+  | "approxLine"
   /** Shift + Select (R723): what a hold on the picked row's result copies, else the last finished row's; it opens no sheet. */
   | "copy"
+  /** Shift + Fmt (R871): Settings › Numbers › Fmt key cycle, its ticks and Say the format; a dead press in an app. */
+  | "fmtSettings"
   /** A key whose function we don't have yet (it keeps its alpha letter): does nothing. */
   | "none";
-/** The specials that open a sheet (a list or a grid) instead of acting (R143: their legend carries the mark ▾; opens.ts). */
-export const OPENS_SHEET: readonly Special[] = ["settings", "mode", "apps", "menu", "tmpl", "relations", "symbols", "chars", "find", "vars", "memory", "base", "help", "matrix", "uncertainty"];
+/** The specials that open a sheet (a list or a grid) instead of acting (R143: their legend carries the mark ▾; opens.ts). The
+ *  first three come with the Mode sheet's code (route.ts SHEET_KEYS). */
+export const OPENS_SHEET: readonly Special[] = ["settings", "mode", "fmtSettings", "apps", "menu", "tmpl", "relations", "symbols", "chars", "find", "vars", "memory", "base", "help", "matrix", "lists", "uncertainty"];
 export const SPECIALS: readonly Special[] = [
-  "shift", "alpha", "enter", "clear", "esc", "symb", "plot", "num", "fmt", "home", "cas", "switch", "slot", "units", "selectGrow", "selectShrink", "paste", "copy", "none", ...OPENS_SHEET,
+  "shift", "alpha", "enter", "clear", "esc", "symb", "plot", "num", "fmt", "home", "cas", "switch", "slot", "units", "selectGrow", "selectShrink", "paste", "copy", "approxLine", "none", ...OPENS_SHEET,
 ];
 
 /** The first of the maths rows (3–9): a pick sheet is drawn over them, never over the top cluster (rows 0–2), whose
@@ -52,12 +62,13 @@ export type Action = ActionBody & {
 };
 
 export type ActionBody =
-  /** Type characters as a physical keyboard would (smart fences, auto-subscript rules apply). */
-  | { kind: "type"; text: string }
+  /** Type characters as a physical keyboard would (smart fences, auto-subscript rules apply). `word` (R358, also on a cmd):
+   *  the Alpha lock's run it was pressed in (Session.wordRun): its letters make one name, ⌫ takes the last (entry/alphaWord.ts). */
+  | { kind: "type"; text: string; word?: number }
   /** Insert a LaTeX template; #? marks a placeholder, #@ the selection or what is before the cursor. */
-  | { kind: "insert"; latex: string; sample?: readonly [string, string]; chip?: ConstChip; units?: true; call?: TypedCall; infix?: true }
+  | { kind: "insert"; latex: string; sample?: readonly [string, string]; chip?: ConstChip; units?: true; call?: TypedCall; infix?: true; opens?: true; typed?: true }
   /** A MathLive editing command. */
-  | { kind: "cmd"; name: string }
+  | { kind: "cmd"; name: string; word?: number }
   /** Handled by the app (shift, alpha, enter, clear, esc, Home/CAS, settings, mode, apps and their views, menu). */
   | { kind: "special"; name: Special };
 
@@ -147,14 +158,20 @@ export interface Keyboard {
   readonly symbols: Palette;
   /** Shift + Vars, Chars (R725); as `relations`. */
   readonly chars: Palette;
+  /** R781f1: the runs (`runs:`, keys read in order), their ids left to right; Hand = Left keeps that order (handPlace). */
+  readonly runs: readonly (readonly string[])[];
 }
 
 export class KeyboardSpecError extends Error {}
 
+/** R864: the checks that only a wrong spec fails (a key's place, its pairs of label and action, a palette cell's): run by the tests and the
+ *  dev server, which load the whole spec/keyboard.yaml; the built app's copy (shipped.ts) is that same file, so it leaves them out (the
+ *  start chunk's bytes). What reads a value (str, int) and parseAction (a user's stored key, userKeys.svelte.ts) always check. */
+const SPEC = !import.meta.env.PROD;
+
 const LAYERS: readonly Layer[] = ["primary", "shift", "alpha"];
 
 type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function str(o: Obj, k: string, where: string): string {
   const v = o[k];
@@ -169,16 +186,16 @@ function int(o: Obj, k: string, where: string): number {
 
 /** An action in the yaml form of spec/keyboard.yaml (`{ insert: … }`, `{ special: … }`, …); throws KeyboardSpecError. */
 export function parseAction(v: unknown, where: string): Action {
-  const { line, ...rest } = isObj(v) ? v : ({} as Obj);
-  const body = parseBody(isObj(v) ? rest : v, where);
+  const { line, ...rest } = isObject(v) ? v : ({} as Obj);
+  const body = parseBody(isObject(v) ? rest : v, where);
   if (line === undefined) return body;
   const lineBody = parseBody(line, `${where} line`);
   return { ...body, line: lineBody };
 }
 
 function parseBody(v: unknown, where: string): ActionBody {
-  if (!isObj(v)) throw new KeyboardSpecError(`${where}: not a mapping`);
-  const names = Object.keys(v).filter((k) => k !== "sample" && k !== "chip" && k !== "units" && k !== "infix");
+  if (!isObject(v)) throw new KeyboardSpecError(`${where}: not a mapping`);
+  const names = Object.keys(v).filter((k) => k !== "sample" && k !== "chip" && k !== "units" && k !== "infix" && k !== "opens");
   if (names.length !== 1) throw new KeyboardSpecError(`${where}: an action has exactly one of type/insert/cmd/special`);
   const name = names[0] as string;
   switch (name) {
@@ -196,7 +213,7 @@ function parseBody(v: unknown, where: string): ActionBody {
       const sample = v["sample"];
       const c = v["chip"];
       if (c !== undefined) {
-        if (!isObj(c) || typeof c["key"] !== "string" || typeof c["value"] !== "string" || typeof c["exact"] !== "boolean" || (c["unc"] !== undefined && typeof c["unc"] !== "string"))
+        if (!isObject(c) || typeof c["key"] !== "string" || typeof c["value"] !== "string" || typeof c["exact"] !== "boolean" || (c["unc"] !== undefined && typeof c["unc"] !== "string"))
           throw new KeyboardSpecError(`${where}: bad chip`);
         const { key, ...chip } = c as unknown as { key: string } & Chip;
         return { kind: "insert", latex, chip: { key, chip } };
@@ -206,6 +223,8 @@ function parseBody(v: unknown, where: string): ActionBody {
         ...(v["units"] === true ? { units: true as const } : {}),
         // R585: `infix: true` = after a value the key takes it in as its call's first argument (∥: 5 ∥ 20 is par(5, 20))
         ...(v["infix"] === true ? { infix: true as const } : {}),
+        // R912: `opens: true` = the app opens a sheet after the insert (Store ▶'s "Store in", R281): its legend carries ▾ (opens.ts)
+        ...(v["opens"] === true ? { opens: true as const } : {}),
       };
       if (sample === undefined) return { kind: "insert", latex, ...units };
       if (!Array.isArray(sample) || sample.length !== 2 || sample.some((s) => typeof s !== "string"))
@@ -218,57 +237,59 @@ function parseBody(v: unknown, where: string): ActionBody {
 }
 
 /** Validate the parsed YAML and build the lookup tables. Throws KeyboardSpecError with the position of the problem. */
-export function loadKeyboard(doc: unknown): Keyboard {
-  if (!isObj(doc) || doc["schema"] !== 1) throw new KeyboardSpecError("keyboard.yaml: schema must be 1");
+export function loadKeyboard(input: unknown): Keyboard {
+  if (SPEC && (!isObject(input) || input["schema"] !== 1)) throw new KeyboardSpecError("keyboard.yaml: schema must be 1");
+  const doc = input as Obj;
   // the built app's copy has no `source` and no `sample` (src/keyboard/shipped.ts); tests load the whole file
   const shipped = doc["shipped"] === true;
   const columns = int(doc, "columns", "keyboard.yaml");
   const rowColumns = new Map<number, number>();
   const rc = doc["row_columns"];
   if (rc !== undefined) {
-    if (!isObj(rc)) throw new KeyboardSpecError("keyboard.yaml: 'row_columns' must be a mapping");
-    for (const [r, n] of Object.entries(rc)) {
-      if (!/^\d+$/.test(r) || typeof n !== "number" || !Number.isInteger(n) || n < 1)
+    if (SPEC && !isObject(rc)) throw new KeyboardSpecError("keyboard.yaml: 'row_columns' must be a mapping");
+    for (const [r, n] of Object.entries(rc as Obj)) {
+      if (SPEC && (!/^\d+$/.test(r) || typeof n !== "number" || !Number.isInteger(n) || n < 1))
         throw new KeyboardSpecError(`keyboard.yaml: row_columns ${r} must be a positive integer`);
-      rowColumns.set(Number(r), n);
+      rowColumns.set(Number(r), n as number);
     }
   }
   const cellsOf = (row: number): number => rowColumns.get(row) ?? columns;
   const list = doc["keys"];
-  if (!Array.isArray(list)) throw new KeyboardSpecError("keyboard.yaml: 'keys' must be a list");
+  if (SPEC && !Array.isArray(list)) throw new KeyboardSpecError("keyboard.yaml: 'keys' must be a list");
   const keys: Key[] = [];
   const byId = new Map<string, Key>();
   const cells = new Set<string>();
-  for (const item of list) {
-    if (!isObj(item)) throw new KeyboardSpecError("keyboard.yaml: a key must be a mapping");
+  for (const item of list as Obj[]) {
+    if (SPEC && !isObject(item)) throw new KeyboardSpecError("keyboard.yaml: a key must be a mapping");
     const id = str(item, "id", "key");
     const where = `key '${id}'`;
-    if (byId.has(id)) throw new KeyboardSpecError(`${where}: duplicate id`);
+    if (SPEC && byId.has(id)) throw new KeyboardSpecError(`${where}: duplicate id`);
     const row = int(item, "row", where);
     const col = int(item, "col", where);
     const span = item["span"] === undefined ? 1 : int(item, "span", where);
-    if (span < 1) throw new KeyboardSpecError(`${where}: span must be at least 1`);
-    if (col + span > cellsOf(row)) throw new KeyboardSpecError(`${where}: col ${col} is outside ${cellsOf(row)} columns`);
-    for (let c = col; c < col + span; c++) {
-      if (cells.has(`${row},${c}`)) throw new KeyboardSpecError(`${where}: position ${row},${c} is taken`);
-      cells.add(`${row},${c}`);
+    if (SPEC) {
+      if (span < 1) throw new KeyboardSpecError(`${where}: span must be at least 1`);
+      if (col + span > cellsOf(row)) throw new KeyboardSpecError(`${where}: col ${col} is outside ${cellsOf(row)} columns`);
+      for (let c = col; c < col + span; c++) {
+        if (cells.has(`${row},${c}`)) throw new KeyboardSpecError(`${where}: position ${row},${c} is taken`);
+        cells.add(`${row},${c}`);
+      }
     }
     const cls = str(item, "cls", where) as KeyClass;
     const source = shipped ? undefined : (str(item, "source", where) as Source);
-    const labelRaw = item["label"];
-    if (!isObj(labelRaw)) throw new KeyboardSpecError(`${where}: label not a mapping`);
+    const labelRaw = item["label"] as Obj;
+    if (SPEC && !isObject(labelRaw)) throw new KeyboardSpecError(`${where}: label not a mapping`);
     const label: Partial<Record<Layer, string>> = {};
     const actions: Partial<Record<Layer, Action>> = {};
     for (const layer of LAYERS) {
-      const l = labelRaw[layer];
-      if (l !== undefined) label[layer] = String(l);
       const a = item[layer];
-      if (a !== undefined) actions[layer] = parseAction(a, `${where} ${layer}`);
+      const typed = a === undefined ? undefined : (actions[layer] = parseAction(a, `${where} ${layer}`));
+      // (shipped.ts left out a label that is the character its layer types)
+      const l = labelRaw[layer] ?? (shipped && typed?.kind === "type" ? typed.text : undefined);
+      if (l !== undefined) label[layer] = String(l);
     }
-    const typed = actions.alpha;
-    if (shipped && typed?.kind === "type" && label.alpha === undefined) label.alpha = typed.text; // (shipped.ts left it out)
-    if (!label.primary || !actions.primary) throw new KeyboardSpecError(`${where}: needs a primary label and action`);
-    for (const layer of ["shift", "alpha"] as const) {
+    if (SPEC && (!label.primary || !actions.primary)) throw new KeyboardSpecError(`${where}: needs a primary label and action`);
+    if (SPEC) for (const layer of ["shift", "alpha"] as const) {
       const a = actions[layer];
       // a layer made dead on purpose (`special: none`) has no legend; alpha then does not fall back to the primary
       if (a?.kind === "special" && a.name === "none" && label[layer] === undefined) continue;
@@ -276,7 +297,7 @@ export function loadKeyboard(doc: unknown): Keyboard {
         throw new KeyboardSpecError(`${where}: ${layer} needs both a label and an action`);
     }
     const user = item["user"] === true;
-    if (user && row >= MATHS_ROW) throw new KeyboardSpecError(`${where}: a user key sits in the top cluster`);
+    if (SPEC && user && row >= MATHS_ROW) throw new KeyboardSpecError(`${where}: a user key sits in the top cluster`);
     const key: Key = { id, row, col, span, cls, label, actions, ...(source ? { source } : {}), ...(user ? { user: true as const } : {}) };
     keys.push(key);
     byId.set(id, key);
@@ -284,54 +305,77 @@ export function loadKeyboard(doc: unknown): Keyboard {
   const rows = keys.reduce((m, k) => Math.max(m, k.row + 1), 0);
   const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
   const units = [columns, ...rowColumns.values()].reduce((a, b) => (a * b) / gcd(a, b), 1);
+  if (SPEC) checkRuns(doc["runs"], byId);
   const pal = (k: keyof typeof PALETTES): Palette => loadPalette(doc[PALETTES[k]], PALETTES[k], byId, shipped);
-  return { columns, rowColumns, units, rows, keys, byId, palette: pal("palette"), relations: pal("relations"), symbols: pal("symbols"), chars: pal("chars") };
+  return { columns, rowColumns, units, rows, keys, byId, palette: pal("palette"), relations: pal("relations"), symbols: pal("symbols"), chars: pal("chars"), runs: (doc["runs"] ?? []) as string[][] };
+}
+
+/** R781f1: `runs:`'s checks (tests and dev; the built app's copy is the checked spec): lists of two keys or more, side by side in
+ *  one row, each key in at most one run. */
+function checkRuns(input: unknown, byId: ReadonlyMap<string, Key>): void {
+  if (input !== undefined && !Array.isArray(input)) throw new KeyboardSpecError("keyboard.yaml: 'runs' must be a list");
+  const seen = new Set<string>();
+  for (const ids of (input ?? []) as unknown[]) {
+    const where = `run ${JSON.stringify(ids)}`;
+    if (!Array.isArray(ids) || ids.length < 2) throw new KeyboardSpecError(`${where}: a run is a list of two keys or more`);
+    let prev: Key | undefined;
+    for (const id of ids) {
+      const k = byId.get(String(id));
+      if (!k) throw new KeyboardSpecError(`${where}: no key '${String(id)}'`);
+      if (prev && (k.row !== prev.row || k.col !== prev.col + prev.span)) throw new KeyboardSpecError(`${where}: '${k.id}' is not right of '${prev.id}' in its row`);
+      if (seen.has(k.id)) throw new KeyboardSpecError(`${where}: '${k.id}' is in two runs`);
+      seen.add(k.id);
+      prev = k;
+    }
+  }
 }
 
 /** A palette section (`templates:`, `relations:`, `symbols:`): a grid of cells, each the template of a key or its own
  *  insert action with a sample. */
 export function loadPalette(v: unknown, section: string, byId: ReadonlyMap<string, Key>, shipped: boolean): Palette {
   if (v === undefined) return { columns: 1, items: [] };
-  if (!isObj(v)) throw new KeyboardSpecError(`${section}: must be a mapping`);
-  const columns = int(v, "columns", section);
-  const list = v["items"];
-  if (!Array.isArray(list)) throw new KeyboardSpecError(`${section}: 'items' must be a list`);
+  if (SPEC && !isObject(v)) throw new KeyboardSpecError(`${section}: must be a mapping`);
+  const columns = int(v as Obj, "columns", section);
+  const list = (v as Obj)["items"];
+  if (SPEC && !Array.isArray(list)) throw new KeyboardSpecError(`${section}: 'items' must be a list`);
   const picks = new Set<string>();
   const items: PaletteItem[] = [];
   const ids = new Set<string>();
   const cells = new Set<string>();
-  for (const it of list) {
-    if (!isObj(it)) throw new KeyboardSpecError(`${section}: an item must be a mapping`);
+  for (const it of list as Obj[]) {
+    if (SPEC && !isObject(it)) throw new KeyboardSpecError(`${section}: an item must be a mapping`);
     const id = str(it, "id", section);
     const where = `${section} '${id}'`;
-    if (ids.has(id)) throw new KeyboardSpecError(`${where}: duplicate id`);
-    ids.add(id);
     const row = int(it, "row", where);
     const col = int(it, "col", where);
-    if (col >= columns) throw new KeyboardSpecError(`${where}: col ${col} is outside ${columns} columns`);
-    if (cells.has(`${row},${col}`)) throw new KeyboardSpecError(`${where}: position ${row},${col} is taken`);
-    cells.add(`${row},${col}`);
+    if (SPEC) {
+      if (ids.has(id)) throw new KeyboardSpecError(`${where}: duplicate id`);
+      ids.add(id);
+      if (col >= columns) throw new KeyboardSpecError(`${where}: col ${col} is outside ${columns} columns`);
+      if (cells.has(`${row},${col}`)) throw new KeyboardSpecError(`${where}: position ${row},${col} is taken`);
+      cells.add(`${row},${col}`);
+    }
     const check = it["check"] === true;
     const refused = it["refused"] === true;
     let pick: string | undefined;
     if (it["pick"] !== undefined) {
       pick = str(it, "pick", where);
-      if (!byId.has(pick)) throw new KeyboardSpecError(`${where}: pick '${pick}' is not a key`);
-      if (picks.has(pick)) throw new KeyboardSpecError(`${where}: pick '${pick}' picks two cells`);
+      if (SPEC && !byId.has(pick)) throw new KeyboardSpecError(`${where}: pick '${pick}' is not a key`);
+      if (SPEC && picks.has(pick)) throw new KeyboardSpecError(`${where}: pick '${pick}' picks two cells`);
       picks.add(pick);
     }
     const extra = { check, refused, ...(pick ? { pick } : {}) };
     if (it["key"] !== undefined) {
-      if (it["insert"] !== undefined) throw new KeyboardSpecError(`${where}: either 'key' or 'insert', not both`);
+      if (SPEC && it["insert"] !== undefined) throw new KeyboardSpecError(`${where}: either 'key' or 'insert', not both`);
       const keyId = str(it, "key", where);
       const layer = str(it, "layer", where) as Layer;
-      if (!LAYERS.includes(layer)) throw new KeyboardSpecError(`${where}: unknown layer '${layer}'`);
+      if (SPEC && !LAYERS.includes(layer)) throw new KeyboardSpecError(`${where}: unknown layer '${layer}'`);
       const action = byId.get(keyId)?.actions[layer];
-      if (action?.kind !== "insert") throw new KeyboardSpecError(`${where}: key '${keyId}' has no template in its ${layer} layer`);
+      if (SPEC && action?.kind !== "insert") throw new KeyboardSpecError(`${where}: key '${keyId}' has no template in its ${layer} layer`);
       items.push({ id, row, col, key: keyId, layer, action: action as InsertAction, ...extra });
     } else {
       const action = parseAction({ insert: it["insert"], sample: it["sample"] }, where);
-      if (action.kind !== "insert" || (!action.sample && !shipped)) throw new KeyboardSpecError(`${where}: needs 'insert' and 'sample'`);
+      if (SPEC && (action.kind !== "insert" || (!action.sample && !shipped))) throw new KeyboardSpecError(`${where}: needs 'insert' and 'sample'`);
       items.push({ id, row, col, action: action as InsertAction, ...extra });
     }
   }
@@ -348,6 +392,15 @@ export function cellsIn(kb: Keyboard, row: number): number {
 export function gridPlace(kb: Keyboard, key: Key): { start: number; span: number } {
   const unit = kb.units / cellsIn(kb, key.row);
   return { start: key.col * unit + 1, span: key.span * unit };
+}
+
+/** R781f1: a run key's grid place under Hand = Left, in the keypad's right-to-left grid (Keypad.svelte): its run takes the mirrored
+ *  cells and keeps its order inside them. Undefined for a key in no run, which the right-to-left grid mirrors by itself. */
+export function handPlace(kb: Keyboard, key: Key): { start: number; span: number } | undefined {
+  const run = kb.runs.find((r) => r.includes(key.id));
+  const [a, b] = [kb.byId.get(run?.[0] ?? ""), kb.byId.get(run?.[run.length - 1] ?? "")];
+  // counted from the right edge, the key's cell in its run is where its mirror stands counted from the left: a + b − col
+  return a && b ? gridPlace(kb, { ...key, col: a.col + b.col + b.span - key.col - key.span }) : undefined;
 }
 
 /** The shipped layout. */
@@ -393,6 +446,9 @@ export function labelFor(key: Key, shift: boolean, alpha: boolean, cas = false):
 
 /** MathLive's decimal comma: a comma in its own group, so it never reads as a list comma (R57). */
 export const DECIMAL_COMMA = "{,}";
+
+/** Store ▶'s LaTeX (Shift + ᴇ, spec/keyboard.yaml): the one definition (R967); an insert of it types no cell, it would store (R281). */
+export const STORE_ARROW = "\\blacktriangleright";
 
 /**
  * R57: the keypad with the decimal comma. The `.` key shows and types the comma (`{,}`), the `,` key shows and types

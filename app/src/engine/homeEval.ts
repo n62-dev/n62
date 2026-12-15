@@ -13,34 +13,44 @@
 //
 // Runs synchronously next to the engine (inside the Giac worker, or in Node for tests). Only
 // erasable TypeScript syntax, so Node runs this file directly.
-import { valueFactsOf, type StoredRead, type StoredUse, type UncTerm, type ValueFacts } from "./types.ts";
-import type { GiacValue } from "./bridge.ts";
-import { errorRefusal, floatBounds, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, type Refusal } from "./converge.ts";
+import { noValueOf, type GiacValue } from "./bridge.ts";
+import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, singularCheck, unplacedSingularities, type Refusal } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
-import { giacRefusesOurs, icdfAtEnd, icdfCalls, icdfEndCalls } from "./icdf.ts";
+import { giacCutsOurs, giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
+import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
+import { icdfForms } from "./icdfForms.ts";
+import { indexRefusal } from "./listIndex.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
 import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
 import { listAsArguments } from "./listargs.ts";
 import { backInDegrees, needsDegrees } from "./degrees.ts";
 import { floatBasePowers, principalPowers } from "./powers.ts";
 import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
-import { decimalFromString, formatConfirmed, isZero, ZERO_VALUE, type ComplexValue, type DecimalValue, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
-import { decimalFromRational } from "./rational.ts";
-import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, notBuiltin, floatsShown, heavySplit, REGROUP_MAX, shapeOfValue, endsEarly, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
-import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, whenCalls, wordsOf } from "./giacPrint.ts";
+import { decimalFromString, formatConfirmed, isZero, ZERO_VALUE, type PrecisionFacts, type PrecisionWarn, type PrecisionWhy } from "./format.ts";
+import { askedDigits, DOUBLE_DIGITS, exactFacts, floatFacts, floatPathFacts, integratedFacts, hasFloat, isAudited, doubleFormsIn, unauditedIn, numericDisagrees, floatsShown, heavySplit, shapeOfValue, valuePrecision, whyOf, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
+import { notBuiltin } from "./names.ts";
+import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, tooLargeToPrint, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
 import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals.ts";
 import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matrixType.ts";
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
 import { complexSafe, readsReplaced } from "./complex.ts";
-import { decidedAtDouble, decideTwice, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
-import { PLAIN_FORM, type InputForm, type StoreRefusal } from "./stores.ts";
+import { floatPivotsHold } from "./floatPivots.ts";
+import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
+import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { ESERIES_CUT } from "./eseries.ts";
 import { STATS_DEFINITIONS } from "./stats.ts";
 import { WORD_DEFINITIONS } from "./wordOps.ts";
 import { defaultHomeSettings } from "./homeDefaults.ts";
-import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT } from "./ourNames.ts";
+import { EQ_DIFF, EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
+import { countFacts } from "./counts.ts";
+import { solveLostRoots } from "./rootCount.ts";
+import { decidesOnHugeAngle, hugeAnswer, NO_DIGIT, reachesHugeAngle, withoutHugeFloats } from "./hugeAngle.ts";
+import { assumeAnswer } from "./assumeWords.ts";
+import { budgetCommand, regrouped } from "./regrouped.ts";
+import { zeroIntegral } from "./zeroIntegral.ts";
+import { build, provedByNormal, provedRational, undecidedResult, type Built, type HomePath, type HomeResult } from "./homeResult.ts";
 
 export type { Giac };
 
@@ -83,60 +93,9 @@ export const HOME_DEADLINE_MS = 2000;
 // app's start (calc/engine.ts, calc/fake.ts) reads them without this module's imports (engine/angles.ts and the rest).
 export { defaultHomeSettings, HOME_BUDGET_STEPS, safePrecision } from "./homeDefaults.ts";
 
-/** `numeric`: a value from a numeric method (Solve, Function analysis) at work precision, rounded for display. */
-export type HomePath = "exact" | "exact-big" | "float-big" | "float-timeout" | "float-error" | "numeric";
-
-export interface HomeResult {
-  ok: boolean;
-  /** Canonical text: STD at `digits` (format.ts), Giac's text for non-numbers, the error text when !ok. */
-  display: string;
-  /** The numeric value, for re-formatting in STD/SCI/ENG without the engine (format.ts). Absent for non-numbers. */
-  value?: ComplexValue;
-  /** Exact Giac result when the exact path finished (may be long). */
-  exact?: string;
-  /** `exact` is a plain integer or p/q (`3`, `-7/3`, at most 200 digits each), the value of a real result with
-   *  `facts.exact`: the Format key's fraction modes read it (G76: the engine says so, the port no longer reads the text). */
-  rational?: true;
-  path: HomePath;
-  /** True when the shown value comes from floating point, not from the exact result. */
-  approximate: boolean;
-  exactMs: number;
-  totalMs: number;
-  /** Set when !ok: "syntax" (Giac could not parse the input), "engine", or a refusal of a number for something that does
-   *  not exist (G39, converge.ts: a divergent integral or series, no limit), or "timeout" when Home's own steps ran past
-   *  HOME_DEADLINE_MS (G58); the UI shows `error.<code>`. */
-  error?: "syntax" | "engine" | "timeout" | Refusal | StoreRefusal;
-  /** How far the value can be trusted (G76): `exact` with the format decides "=" (docs/04 section 2.4, 8.2). */
-  facts: ValueFacts;
-  /** G274: two or more uncertain inputs: each one's share of σ² (not in `facts`, which the start reads). */
-  uncTerms?: UncTerm[];
-  /** The text to copy and the `\res` chip value: the exact text or P digits (docs/04 section 2.6, 3.6). */
-  full: string;
-  /** What a stateful input defined, for the live Find items (docs/04 section 3.4). */
-  defined?: { name: string; kind: "var" | "fn" };
-  /** Elements of a numeric list or matrix (rows flattened, with `shape`). */
-  items?: HomeResult[];
-  /** [rows, columns] of `items` for a matrix; absent for a list. */
-  shape?: [number, number];
-  /** G109: a value of Giac's list type (a solve result too), shown with braces (`{1,16}`); `exact` and `full` keep
-   *  Giac's `list[…]`, which Giac reads back (Ans, chips), and the copy writes it with braces (state/results.ts homeItem). */
-  braces?: true;
-  /** The digits the input asked for (`evalf(e,n)`, decisions M4-6): the result is shown with them, not the setting. */
-  digits?: number;
-  /** Giac `latex()` of a result that is not a number (raw; the view tidies it up and draws it, as in CAS). R18f3. */
-  latex?: string;
-  /** G67: the input changed one of Giac's settings (`approx_mode:=1`), which the engine put back: the result line says
-   *  it was not kept. */
-  settingReset?: true;
-  /** G213f1: each stored name the input read, with its value before the input ran; [] for none. Set on a result only. */
-  reads?: StoredRead[];
-  /** G212: the stored variables the input read, as CasResult's `uses` (EngineHost.usesOf); absent when there is none. */
-  uses?: StoredUse[];
-  /** G392: the stored variables the input reached (through a function too) whose entry holds a unit (DefEntry.unit):
-   *  Home has no units, so the row says it was dropped. Absent when there is none. Set on a result only. */
-  unitNames?: string[];
-}
-
+// G372: the result type and its building from element facts live in homeResult.ts; their importers read them here.
+export type { HomePath, HomeResult } from "./homeResult.ts";
+export { resultFromFacts } from "./homeResult.ts";
 export { precisionFacts } from "./precisionFacts.ts";
 
 /** Giac's text of an exact real rational (`-7/3`, `3`) when each part has at most 200 digits (longer ones are not
@@ -146,10 +105,6 @@ function plainRational(text: string): boolean {
   return parts.length <= 2 && parts.every((p) => p.length >= 1 && p.length <= 200 && [...p].every((c) => c >= "0" && c <= "9"));
 }
 
-/** Giac prints a string result in double quotes; latex() returns one. */
-export function unquote(s: string): string {
-  return s.length >= 2 && s.startsWith('"') && s.endsWith('"') ? s.slice(1, -1) : s;
-}
 
 
 /**
@@ -241,12 +196,6 @@ export function decideFloatTest(giac: Giac, input: string, digits: number): { wa
   return unaudited ? { warn: "unaudited" } : {};
 }
 
-/** The two sides of the test form in `input` (`(a_-b_))(A,B)`), the test helpers left out. */
-export function testSides(input: string): string {
-  const k = input.indexOf("(a_-b_))(");
-  return k < 0 ? input : input.slice(k + 9);
-}
-
 /** The `why` of a symbolic result's `warn`: the unaudited functions of the test sides (R18f2), or that nothing was
  *  compared ("unchecked"); undefined when there is nothing to say. */
 export function symbolicWhy(warn: PrecisionWarn | undefined, sides: string): PrecisionWhy | undefined {
@@ -288,7 +237,7 @@ export function homeSetupCommands(s: HomeSettings): string[] {
     // How often control_c() looks at the clock: every 10th check (engine/giac/patches/README.md, patch 0002).
     "ckevery 10",
     // G82: the budget that decides, in checks (patch 0004).
-    `ckbudget ${Math.max(1, Math.trunc(s.budgetSteps))}`,
+    budgetCommand(s.budgetSteps),
   ];
 }
 
@@ -347,140 +296,19 @@ export function onceUndecided(giac: Giac, form: InputForm, body: string, out: st
   return restsOnDecision(body, "typed", out, decidingStored(giac));
 }
 
+/** G404 fix round 2: a numeric result's confirmed digits up to `P` (`text`, as its copy) and that number as Giac reads it
+ *  back (`float`, floatsAsEvalf): what an approx keeps whose bare value only the climb reaches (approx(ln(1-tanh(50))),
+ *  whose float at P is -infinity). Null for a result with no value (a list, Giac's text). */
+export function confirmedFloat(r: HomeResult, P: number): { text: string; float: string } | null {
+  const text = r.value ? formatConfirmed({ ...r.facts, value: r.value }, { format: "STD", digits: P }) : null;
+  return text === null ? null : { text, float: floatsAsEvalf(text) };
+}
+
 /** Longest exact text kept as `full` (docs/04 section 2.8: ≤ 2 kB). */
 export const FULL_EXACT_MAX = 2048;
 
-/**
- * `regroup` on the stored answer `name` (x*x -> x^2), kept only when it merges equal factors, i.e. has
- * fewer "*" than `text`. Otherwise regroup would just reorder (factor's (x-1)*(x+1) -> (x+1)*(x-1))
- * and `text` and the stored answer stay as they were. Not on a text over REGROUP_MAX (G58: regroup can run for ever).
- * A text holding `==` is an equality test the rule left as typed (input/emit.ts equalityTest): regroup evaluates it as
- * Giac's structural `==`, so `cos(pi/7)-cos(2*pi/7)+cos(3*pi/7)==1/2` (true) became 0 and `x*x==x^2` became 1 (F35,
- * R18f3). It is left alone. (`<>` comes back from regroup untouched, probe 2026-10-15.)
- */
-export function regrouped(giac: Giac, name: string, text: string): string {
-  if (text.includes("==") || text.length > REGROUP_MAX) return text;
-  const out = giac.eval(`regroup(${name})`);
-  if (isError(out) || out === "undef" || out.split("*").length >= text.split("*").length) return text;
-  giac.eval(`${name}:=regroup(${name})`);
-  return out;
-}
-
-/** The precision fields of a result built from its element facts (docs/04 section 8.2). */
-interface Built {
-  display: string;
-  value?: ComplexValue;
-  items?: HomeResult[];
-  shape?: [number, number];
-  braces?: true;
-  facts: ValueFacts;
-  /** The value as a decimal with every confirmed digit up to P (copy, chips). */
-  decimal: string;
-}
-
-function element(f: ElementFacts, digits: number, P: number, path: HomePath, approximate: boolean): HomeResult {
-  const facts = valueFactsOf(f);
-  const p = { ...facts, value: f.value };
-  const display = formatConfirmed(p, { format: "STD", digits })!;
-  return {
-    ok: true,
-    display,
-    value: f.value,
-    facts,
-    full: formatConfirmed(p, { format: "STD", digits: P })!,
-    path,
-    approximate,
-    exactMs: 0,
-    totalMs: 0,
-  };
-}
-
-/** A numeric HomeResult from element facts (CAS numeric results use it too). */
-export function resultFromFacts(facts: ElementFacts[], shape: Shape, digits: number, path: HomePath, approximate: boolean, ms = 0): HomeResult {
-  const { decimal, ...b } = build(facts, shape, digits, path, approximate);
-  return { ok: true, ...b, full: decimal, path, approximate, exactMs: 0, totalMs: ms };
-}
-
-function build(facts: ElementFacts[], shape: Shape, digits: number, path: HomePath, approximate: boolean): Built {
-  const P = valuePrecision(digits);
-  const els = facts.map((f) => element(f, digits, P, path, approximate));
-  if (shape.kind === "scalar") {
-    const e = els[0]!;
-    return {
-      display: e.display,
-      value: e.value!,
-      facts: e.facts,
-      decimal: e.full,
-    };
-  }
-  const shp: [number, number] | undefined = shape.kind === "matrix" ? [shape.rows, shape.cols] : undefined;
-  const counted = els.reduce<number | null>((n, { facts: { reliableDigits: d } }) => (d === null ? n : n === null ? d : Math.min(n, d)), null);
-  const reliable = els.some(({ facts: f }) => !f.exact && f.reliableDigits === null) ? null : counted; // G172: an element with no count, no count
-  const warn = els.find((e) => e.facts.warn)?.facts.warn;
-  // G109: Giac's list type shows with braces; its full text keeps Giac's `list[…]`, which Giac reads back
-  const braces = shape.kind === "list" && shape.braces === true;
-  const fmt = (key: "display" | "full") =>
-    shp
-      ? `[${Array.from({ length: shp[0] }, (_, r) => `[${els.slice(r * shp[1], (r + 1) * shp[1]).map((e) => e[key]).join(",")}]`).join(",")}]`
-      : braces && key === "display"
-        ? `{${els.map((e) => e[key]).join(",")}}`
-        : `${braces ? LIST_TYPE : "["}${els.map((e) => e[key]).join(",")}]`;
-  return {
-    display: fmt("display"),
-    items: els,
-    ...(shp ? { shape: shp } : {}),
-    ...(braces ? { braces } : {}),
-    facts: { exact: els.every((e) => e.facts.exact), reliableDigits: reliable, ...(warn ? { warn } : {}) },
-    decimal: fmt("full"),
-  };
-}
-
-/**
- * An exact non-rational scalar whose value printed as a short decimal (`8^(1/3)` → 2.000…): Giac may prove it rational
- * with `simplify`. Then it is exact (and Ans becomes the rational). Only tried when the digits look like it, so it
- * costs nothing for ordinary irrational results.
- */
-function provedRational(giac: Giac, name: string, f: ElementFacts, digits: number): { facts: ElementFacts; text: string } | null {
-  if (f.exact) return null;
-  const printedShort = !f.value.re.sticky && !f.value.im.sticky && f.value.re.digits.length <= digits && f.value.im.digits.length <= digits;
-  // G103: or its confirmed digits end early (bridge-3 can print such a value one unit off in its last place)
-  const r = f.reliableDigits;
-  if (!printedShort && !(r !== null && endsEarly(f.value.re, r) && endsEarly(f.value.im, r))) return null;
-  let parts: { re: DecimalValue; im: DecimalValue } | null = null;
-  {
-    // G103 (F73): simplify's value through bridge-3, by its kind: an integer or a rational from its num/den, a complex
-    // or symbolic value by the kinds of its re() and im(); a float is none (595872309788 printed without a point)
-    const value = (t: string, p: readonly number[]): GiacValue => giac.value(t, p);
-    const rational = (v: GiacValue): DecimalValue | null => {
-      if ((v.kind !== "integer" && v.kind !== "rational") || v.num === undefined || v.den === undefined || BigInt(v.den) === 0n) return null;
-      // a fraction's sign may sit in its denominator (1/-2)
-      const sign = BigInt(v.den) < 0n ? -1n : 1n;
-      return decimalFromRational(sign * BigInt(v.num), sign * BigInt(v.den));
-    };
-    const v = value(`simplify(${name})`, []);
-    const whole = rational(v);
-    if (whole) parts = { re: whole, im: ZERO_VALUE };
-    // G60: a value that reads as 0 is proved only by simplify's own 0 (its re() and im() of a symbolic took 0.3 s on
-    // DEG exp(cosh(asin(pi))), an underflow, once asin(pi) had a value)
-    else if ((v.kind === "complex" || v.kind === "symbolic") && !(isZero(f.value.re) && isZero(f.value.im))) {
-      const re = rational(value(`re(simplify(${name}))`, []));
-      const im = re && rational(value(`im(simplify(${name}))`, []));
-      if (re && im) parts = { re, im };
-    }
-  }
-  if (!parts) return null;
-  // the stored value's print is the exact text (Ans is now the rational)
-  const text = giac.eval(`${name}:=simplify(${name})`);
-  return { facts: { value: parts, exact: true, reliableDigits: null, big: false }, text };
-}
-
-/** G38: a result whose decision did not hold at a higher precision: ⚠ without a count, elements too, with the why
- *  "decided at limited precision" (docs/04 2.4 rule 2); G171: one whose check could not run, with its own why. */
-function undecidedResult(r: HomeResult, why: PrecisionWhy = { decided: true }): HomeResult {
-  const el = (e: HomeResult): HomeResult => ({ ...e, facts: { ...e.facts, exact: false, reliableDigits: null, warn: "unchecked" }, approximate: true });
-  const top = el(r);
-  return { ...top, ...(r.items ? { items: r.items.map(el) } : {}), facts: { ...top.facts, why: { ...(r.facts.why ?? {}), ...why } } };
-}
+// G575: regrouped() (regroup, and normal for a constant) lives in regrouped.ts; its importers read it here.
+export { regrouped };
 
 /** `form` (G100, stores.ts): how the input stores, from Giac's tree, which the host reads; an input that stores nothing
  *  by default (the Num table's cells, tests). `undefStands` (G168f1, the Num table alone): Giac's undef is no lost answer, a cell shows NaN (G2 items 19, 22). */
@@ -500,7 +328,6 @@ export function homeEval(
   // Other stateful inputs (f(x):=…, purge, assume, =>) must not run twice, nor a call to a stored function that
   // stores (inc(x):={c:=c+1;c}), assigned or not.
   const once = form.once || (!asg && form.stores);
-  const exactBody = toExactLiterals(body);
   const test = input.includes(EQ_INEXACT_FLAG);
   if (test) giac.eval(`purge(${EQ_INEXACT_FLAG},${EQ_DIFF})`);
   // G38 (docs/04 2.4 rule 2): the exact evaluation runs at Digits = P, since Giac decides signs, comparisons and
@@ -509,26 +336,40 @@ export function homeEval(
   // G97: whether the run printed Giac's warning for a power of a list that is not a square matrix (read at once: the
   // Digits reset after it is an eval of its own).
   let ambiguous: boolean | undefined;
+  let rounded = false; // G806: the run's rank or det decided a pivot within the rounding (patch 0071's warning), read at once too
   // G103: through bridge-3: the value's kind, num/den and elements come with the print (a print cut at 2 kB is read
   // whole for the text; the value keeps num/den, the elements and at[]).
   let value: GiacValue = { kind: "error", text: "GIAC_ERROR: not run" };
   // An input of audited functions alone (elementary ones, whose evalf is MPFR's and quick) asks for its value's digits
   // at P and P + 20 in the same call (exactFacts reads them); any other input asks when they are needed.
-  const at = isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
+  // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
+  const userFn = ((builtin) => (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(giac));
+  // G847: icdf(law(args),p) as law_icdf(args,p), a user function that reaches a polished call as its program (icdfForms.ts)
+  const { text: exactBody, hidden: icdfHidden } = icdfForms(giac, toExactLiterals(body), userFn, once, form.noValue, fnBody.isProgram);
+  // G814 (F145, F462): an angle past the cap, typed or through a name or Ans (G814f2), a purge's value too (G814f1)
+  const huge = !(form.noValue && form.defined) && reachesHugeAngle(giac, exactBody, P, userFn);
+  const at = !huge && isAudited(exactBody, "typed") && complexSafe(exactBody, "typed") === exactBody ? [P, P + 20] : [];
   // G130 (F125): Giac's matrix type becomes plain rows in Ans (matrixType.ts), in the run's Digits
   const exactRun = (e = exactBody): string =>
     withDigits(giac, P, s.digits, () => {
       const first = giac.value(`${ans}:=(${e})`, at, true); // G187: with its tree (powerPastRange)
       ambiguous = giac.ambiguousPower?.();
+      rounded = giac.roundedPivot?.() ?? false;
       const v = plainRows(giac, ans, first, at);
       value = v;
       return v.cut ? giac.eval(ans) : v.text;
     });
-  let exactOut = exactRun();
+  // G814: a decision Giac would take on it inside its exact run (floor(cos(e^(10!))*10): 8 s) is not run, refused below
+  const hugeDecides = huge && decidesOnHugeAngle(giac, exactBody, "", P, userFn);
+  let exactOut = hugeDecides ? value.text : exactRun(huge ? withoutHugeFloats(giac, exactBody, P, userFn) : exactBody); // G814f1: no float of it
   // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate, and
-  // decided by its own digits (R18f2): run once more with the verdict set.
-  const inexactTest = test && giac.eval(EQ_INEXACT_FLAG) === "1";
-  const decided = inexactTest && !once ? decideFloatTest(giac, exactBody, s.digits) : null;
+  // decided by its own digits (R18f2): run once more with the verdict set. G846: one over a polished inverse function is
+  // decided on its polished values (icdfDecide.ts), run polished with that verdict; a tie is refused below.
+  const giacInexact = test && giac.eval(EQ_INEXACT_FLAG) === "1";
+  const icdfTest = test && !once ? icdfTestVerdict(giac, exactBody, s.digits) : null;
+  if (typeof icdfTest === "number") exactOut = polishedTest(giac, exactBody, s.digits, icdfTest, exactRun);
+  const inexactTest = icdfTest !== null || giacInexact;
+  const decided = inexactTest && !once && icdfTest === null ? decideFloatTest(giac, exactBody, s.digits) : null;
   if (decided) {
     exactOut = exactRun();
     giac.eval(`purge(${EQ_VERDICT})`);
@@ -539,12 +380,19 @@ export function homeEval(
   // float result, whose value check runs it at two precisions anyway. An exact == or ≠ test is a decision too.
   // G48: an input that runs once and rests on a decision is ⚠ (it cannot be decided again).
   let undecided = once && !inexactTest && onceUndecided(giac, form, exactBody, exactOut);
+  if (rounded && hasFloat(exactOut)) undecided = true; // G806: det(exp(approx(M))) is 0 for e^19.31: no digit to confirm
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused (any value would be a guess).
-  let refusedCut: boolean | "branch" = false;
+  // G847f1: a test over a user function that hides a polished call (icdfHidden) compares Giac's cut, which no run at any
+  // precision separates (its 0 for 1.49E-7 showed true): refused as G846's tie, unless icdfTestVerdict decided it
+  let refusedCut: boolean | "branch" = icdfTest === "tie" || (test && icdfHidden && icdfTest === null);
   let decidedBelow = false; // G358: decided with the value not asked at P (`at`), so not from its climb: ⚠ when it climbs
-  if (!once && !inexactTest && !isError(exactOut) && !hasFloat(exactOut) && restsOnDecision(exactBody, "typed", exactOut, notBuiltin(giac), nonRealArg(giac, P))) {
+  // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), float result too
+  const icdfDecided = once || inexactTest || isError(exactOut) ? null : icdfDecides(giac, exactBody, s.digits);
+  if (icdfDecided === "tie") refusedCut = true;
+  if (!refusedCut && !once && !inexactTest && !isError(exactOut) && !hasFloat(exactOut) && restsOnDecision(exactBody, "typed", exactOut, notBuiltin(giac), nonRealArg(giac, P))) {
     decidedBelow = value.at?.[String(P)] === undefined;
-    const d = decideTwice(giac, exactBody, exactOut, s.digits, s.digits, value.at?.[String(P)] === null);
+    // G814: a decision on an angle past the cap is a guess at every level, and asking one is deaf: refused, as G156's literal
+    const d: Decision = huge && decidesOnHugeAngle(giac, exactBody, exactOut, P, userFn) ? { undecided: true, refused: true } : decideTwice(giac, exactBody, exactOut, s.digits, s.digits, value.at?.[String(P)] === null);
     if ("undecided" in d) undecided = true;
     if ("undecided" in d && d.refused) refusedCut = d.branch ? "branch" : true;
     if (!("undecided" in d) && d.from !== undefined) {
@@ -564,9 +412,6 @@ export function homeEval(
   }
   const W = Math.max(s.workDigits, s.digits + 10);
   const late = (): boolean => now() - t0 > HOME_DEADLINE_MS;
-  // G78: a function of the user's (a program may change globals) stops the walk for an infinity; ours do not.
-  const builtin = notBuiltin(giac);
-  const userFn = (name: string): boolean => builtin(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name);
   const defined = form.defined;
   const store = () => {
     if (asg) giac.eval(`${asg.name}:=${ans}`);
@@ -602,9 +447,13 @@ export function homeEval(
     return stop ? { ...r, error: "timeout" } : r;
   };
   const refuse = (code: Refusal, path: HomePath): HomeResult => ({ ...failed(enEngine[`error.${code}`], path), error: code, approximate: false });
+  // R630: an index of a list or matrix that is no whole number (Giac truncates it) or outside (its raw error): our words, before any store
+  const badIndex = indexRefusal(giac, exactBody, fnBody.isList ?? (() => false));
+  if (badIndex) return { ...failed(badIndex.text, "exact"), error: badIndex.code, approximate: false };
 
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
-    const f = floatPathFacts(giac, ans, text, once, W, s.digits);
+    // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count
+    const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits));
     // G78 (F50): undef or an infinity where a number was asked for (no free name) is refused with its reason.
     const lost = "error" in f && !once ? lostFloat(giac, exactBody, f.error) : null;
     if ("error" in f && lost) return refuse(lost, path);
@@ -614,6 +463,7 @@ export function homeEval(
     if (refused === "unchecked") unverified = true;
     else if (refused) return refuse(refused, path);
     store();
+    if (f.undecided) undecided = true;
     const b = build(f.facts, f.shape, s.digits, path, true);
     return fromBuilt(b, path, true, exact, b.decimal, whyOf(f.facts, once ? null : asg ? asg.rhs : input));
   };
@@ -629,15 +479,76 @@ export function homeEval(
     return fromBuilt(b, path, true, exact, b.decimal, why);
   };
 
-  // The input as one number through the polish (icdf.ts); null when it runs once or cannot be polished.
-  const polishedResult = (): HomeResult | null => {
-    const facts = once ? null : floatFacts(giac, ans, exactBody, { kind: "scalar" }, s.digits, s.digits, exactBody);
+  // The input through the polish (icdf.ts), as one number unless `shape` says more; null when it runs once or cannot be polished.
+  const polishedFacts = (shape: Shape = { kind: "scalar" }): ElementFacts[] | null => (once ? null : floatFacts(giac, ans, exactBody, shape, s.digits, s.digits, exactBody, icdfHidden));
+  const polishedResult = (facts = polishedFacts(), shape: Shape = { kind: "scalar" }): HomeResult | null => {
     if (!facts) return null;
     store();
-    const b = build(facts, { kind: "scalar" }, s.digits, "exact", true);
+    const b = build(facts, shape, s.digits, "exact", true);
     return fromBuilt(b, "exact", true, undefined, b.decimal, whyOf(facts, exactBody));
   };
 
+  // G841: a definite integral whose integrand simplifies to 0, the numeric integral 0 within its bound at P and P + 20: = 0
+  const zeroResult = (): HomeResult | null => {
+    if (once || !zeroIntegral(giac, exactBody, P, s.digits)) return null;
+    giac.eval(`${ans}:=0`);
+    store();
+    const b = build([{ value: { re: ZERO_VALUE, im: ZERO_VALUE }, exact: true, reliableDigits: null, big: false }], { kind: "scalar" }, s.digits, "exact", false);
+    return fromBuilt(b, "exact", false, "0", "0");
+  };
+
+  const symbolic = (forced?: "unaudited" | "pastCap", asked = true): HomeResult => {
+    // G78: Giac's text with no free name where a number was asked for (asin(acos(π²)), sinh(6020³)), or undef through ∞.
+    // G168: a polish that could not replace Giac's undef is a lost answer too, ⚠ or not (only an infinity stays Giac's word).
+    const lost = once || !asked || forced === "pastCap" || (forced && (undefStands || exactOut.trim() !== "undef")) || inexactTest ? null : lostNumber(giac, ans, exactBody, exactOut, late, exactMs, userFn, undefStands);
+    if (lost) return refuse(lost, "exact");
+    // Not a number (symbolic, a set, a nested list…): show Giac's text. This build does not apply the
+    // "regroup" autosimplify at the top level (x*x stays x*x), so collect equal factors here.
+    // G38: a float in a non-number prints with the precision it was computed at (P). Ans keeps the P result; the text
+    // shown prints its floats at the display digits (floatsAtDigits), never by running the input again, which would
+    // redo its decisions at the display digits; so it holds for an input that cannot run twice and for a test too.
+    const atN = hasFloat(exactOut) ? floatsShown(giac, exactOut, s.digits, "pasfl") : null;
+    const slot = atN === null ? ans : "pasfl";
+    const base = atN ?? exactOut;
+    const shown = base.includes("*") ? regrouped(giac, slot, base, s.budgetSteps) : base;
+    // An open test shows its decimals as typed, not as the exact rationals the engine read (G14).
+    const text = /==|<>/.test(shown) ? restoreLiterals(shown, body) : shown;
+    store();
+    // G46: in DEG drawn as a DEG engine prints it (degrees.ts); exact and full keep the radian text for Ans and chips.
+    const deg = s.angle === "deg" && needsDegrees(text) ? backInDegrees(giac, text) : null;
+    // Drawn from Giac's latex() as in CAS (owner, 2026-10-15): cos(pi/7) and pi come out as textbook maths.
+    const tex = deg !== null ? giac.eval(`latex(quote(${deg}))`) : latexShown(giac, slot, text);
+    if (atN !== null) giac.eval("purge(pasfl)");
+    // G109: Giac's list type at any depth (a solve result too, `[list[1,2],3]`) shows with braces, as CAS does
+    // (host.ts); Giac draws a list of rows as a matrix, so that one is drawn from the text shown
+    // G173 (F93): Giac's `?:` as when(c,a,b), which the entry line reads; `exact` and `full` keep Giac's print for Ans
+    const plainShown = deg ?? dropAngleFactor(text, "printed");
+    const shownText = whenCalls(plainShown);
+    const display = shownText.includes(LIST_TYPE) ? bracesOf(shownText) : shownText;
+    const listed = display !== shownText;
+    const rows = listed && text.trimStart().startsWith(LIST_TYPE) && tex.includes("\\begin{array}");
+    const latex = isError(tex) || rows ? {} : { latex: unquote(tex) };
+    // A float in a non-number (x-0.54764225985): nobody checked its digits, so ⚠ without a count (G27, docs/04 2.4).
+    // G559: Giac's text at P is read (atN): printed at the display digits a float can lose its point (1.0*i prints i).
+    const unchecked = atN !== null || hasFloat(text) || forced !== undefined;
+    const warn = decided?.warn ?? (forced === "pastCap" ? "unchecked" : forced) ?? (unchecked ? "unchecked" : undefined);
+    const why = forced === "pastCap" ? { pastCap: true as const } : symbolicWhy(warn, testSides(exactBody));
+    return done({ ok: true, display, ...noValueOf(value), ...(listed ? { braces: true as const } : {}), exact: text, ...(deg !== null || listed || shownText !== plainShown ? { full: text } : {}), ...latex, path: "exact", approximate: inexactTest || unchecked, facts: { exact: false, reliableDigits: null, ...(warn ? { warn } : {}), ...(why ? { why } : {}) } });
+  };
+  // G623 (F437): about(x) or purge(x) of an assumed name: its assumption in words, Ans the name, never Giac's assume vector
+  const said = asg ? null : assumeAnswer(giac, ans, input, exactOut);
+  if (said) return done({ ok: true, display: said.text, exact: said.name, full: said.name, latex: said.latex, path: "exact", approximate: false, facts: { exact: false, reliableDigits: null } });
+  // G814: Giac kept the call (cos(2*pi*10^2000) is 1) or its exact run failed (3^(10!) past powLimit): ⚠ with no digit at
+  // once, Ans and the copy keep the exact text; with a free name Giac's text, no value asked (`asked`: no lostNumber)
+  const hugeOut = huge ? hugeAnswer(giac, ans, exactOut, value, exactBody, Boolean(asg), P, userFn) : null;
+  if (hugeDecides || (hugeOut && refusedCut)) return refuse("undecided", "exact");
+  if (hugeOut === "text") return symbolic(undefined, false);
+  const kept = isError(exactOut) || exactOut.length > FULL_EXACT_MAX ? body : exactOut;
+  if (hugeOut) {
+    undecided = false; // no digit is the whole answer, never G48's wrap (abs(-2)+cos(e^(10!))=>g drew NO_DIGIT's 0 as a value)
+    store();
+    return fromBuilt(build([NO_DIGIT], { kind: "scalar" }, s.digits, "exact", true), "exact", true, isError(exactOut) ? undefined : exactOut, kept);
+  }
   // G58: past the deadline after the exact steps: refused, not checked for as long again.
   if (late()) return { ...failed(enEngine["error.timeout"], "exact"), error: "timeout" };
   // G111 (F98), R80f1: Giac reads one list argument of LambertW, a distribution and others as their argument list
@@ -650,12 +561,27 @@ export function homeEval(
   const badShape = shapeRefusal(square); // G225: or dot, cross of vectors of different lengths
   if (badShape) return refuse(badShape, "exact");
   if (square === "unchecked") unsquared = { ...(once ? { once: true } : {}), squareUnchecked: true };
-  if (isTimeout(exactOut)) return viaFloat("float-timeout");
+  // G835: Giac's own gamma or beta inverse that did not return: the polish never calls it.
+  if (isTimeout(exactOut)) return (giacCutsOurs(exactBody) ? polishedResult() : null) ?? zeroResult() ?? viaFloat("float-timeout");
   const noLimit = errorRefusal(exactBody, exactOut); // G305 (F182): one-sided limits that differ: no limit, never the float's one side
-  if (noLimit) return refuse(noLimit, "exact");
+  if (noLimit) return refuse(noLimit === "notInvertible" ? invertRefusal(giac, exactBody, Math.trunc(s.digits), once, form.targets) : noLimit, "exact"); // G809 (F498): no inverse, never the double's
   // G221 (F195): Giac refuses a ν that is no integer (student_cdf(2.5,1)): the polish computes it, or the float path answers as before.
   const polished = isError(exactOut) && giacRefusesOurs(exactBody) ? polishedResult() : null;
   if (polished) return polished;
+  // G621 (F435): Giac's "Unable to handle singularities" of a definite integral is its numeric integration of the typed
+  // integrand (G90's route, ⚠), after G39's check, so a real pole inside [a, b] stays refused.
+  if (!once && unplacedSingularities(exactBody, exactOut)) {
+    const refused = singularCheck(giac, exactBody, Math.trunc(s.digits));
+    if (refused && refused !== "unchecked") return refuse(refused, "exact");
+    if (refused === "unchecked") unverified = true; // the check did not finish: ⚠ and the why line say so (as G39's)
+    const facts = floatFacts(giac, ans, floatBounds(exactBody), { kind: "scalar" }, s.digits, s.digits, exactBody);
+    if (facts) {
+      const f = integratedFacts(facts);
+      store();
+      const b = build(f, { kind: "scalar" }, s.digits, "exact", true);
+      return fromBuilt(b, "exact", true, undefined, b.decimal, whyOf(f, exactBody));
+    }
+  }
   if (isError(exactOut)) return viaFloat("float-error", undefined, floatBasePowers(giac, body, exactOut)); // G576: a power past powLimit, from its base's float
   // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
   if (unaskedPoly(giac, ans, exactBody, exactOut, userFn)) return refuse("listPlusNumber", "exact");
@@ -673,6 +599,8 @@ export function homeEval(
   if (pastRange) return refuse(pastRange, "exact");
   // G57: after G39's refusals, whose message says more (Giac's bounded_function of limit(sin(x),x,inf) decides too).
   if (refusedCut) return refuse("undecided", "exact");
+  // G527 (rule C): a polynomial equation shown with fewer real solutions than realroot counts, after the decisions, before the mark
+  if (!asg && !once && solveLostRoots(giac, body, ans)) return refuse("rootsLost", "exact");
   // G325f1, G325f2: asin, acos or acosh of a non-real argument whose exact text is past the cap, or under evalf each call the argument's float contradicts
   const asFloats = once || undecided ? null : (pastCapFloats(giac, body, exactOut, P) ?? contradictedFloats(giac, body, exactOut, P, s.digits));
   if (asFloats !== null && !floatsBesideName(exactOut)) return viaFloat("float-big", undefined, asFloats);
@@ -694,58 +622,37 @@ export function homeEval(
   }
 
   const shape = shapeOfValue(value);
-  const symbolic = (forced?: "unaudited"): HomeResult => {
-    // G78: Giac's text with no free name where a number was asked for (asin(acos(π²)), sinh(6020³)), or undef through ∞.
-    // G168: a polish that could not replace Giac's undef is a lost answer too, ⚠ or not (only an infinity stays Giac's word).
-    const lost = once || (forced && (undefStands || exactOut.trim() !== "undef")) || inexactTest ? null : lostNumber(giac, ans, exactBody, exactOut, late, exactMs, userFn, undefStands);
-    if (lost) return refuse(lost, "exact");
-    // Not a number (symbolic, a set, a nested list…): show Giac's text. This build does not apply the
-    // "regroup" autosimplify at the top level (x*x stays x*x), so collect equal factors here.
-    // G38: a float in a non-number prints with the precision it was computed at (P). Ans keeps the P result; the text
-    // shown prints its floats at the display digits (floatsAtDigits), never by running the input again, which would
-    // redo its decisions at the display digits; so it holds for an input that cannot run twice and for a test too.
-    const atN = hasFloat(exactOut) ? floatsShown(giac, exactOut, s.digits, "pasfl") : null;
-    const slot = atN === null ? ans : "pasfl";
-    const base = atN ?? exactOut;
-    const shown = base.includes("*") ? regrouped(giac, slot, base) : base;
-    // An open test shows its decimals as typed, not as the exact rationals the engine read (G14).
-    const text = /==|<>/.test(shown) ? restoreLiterals(shown, body) : shown;
-    store();
-    // G46: in DEG drawn as a DEG engine prints it (degrees.ts); exact and full keep the radian text for Ans and chips.
-    const deg = s.angle === "deg" && needsDegrees(text) ? backInDegrees(giac, text) : null;
-    // Drawn from Giac's latex() as in CAS (owner, 2026-10-15): cos(pi/7) and pi come out as textbook maths.
-    const tex = deg !== null ? giac.eval(`latex(quote(${deg}))`) : latexShown(giac, slot, text);
-    if (atN !== null) giac.eval("purge(pasfl)");
-    // G109: Giac's list type at any depth (a solve result too, `[list[1,2],3]`) shows with braces, as CAS does
-    // (host.ts); Giac draws a list of rows as a matrix, so that one is drawn from the text shown
-    // G173 (F93): Giac's `?:` as when(c,a,b), which the entry line reads; `exact` and `full` keep Giac's print for Ans
-    const plainShown = deg ?? dropAngleFactor(text, "printed");
-    const shownText = whenCalls(plainShown);
-    const display = shownText.includes(LIST_TYPE) ? bracesOf(shownText) : shownText;
-    const listed = display !== shownText;
-    const rows = listed && text.trimStart().startsWith(LIST_TYPE) && tex.includes("\\begin{array}");
-    const latex = isError(tex) || rows ? {} : { latex: unquote(tex) };
-    // A float in a non-number (x-0.54764225985): nobody checked its digits, so ⚠ without a count (G27, docs/04 2.4).
-    const unchecked = hasFloat(text) || forced !== undefined;
-    const warn = decided?.warn ?? forced ?? (unchecked ? "unchecked" : undefined);
-    const why = symbolicWhy(warn, testSides(exactBody));
-    return done({ ok: true, display, ...(listed ? { braces: true as const } : {}), exact: text, ...(deg !== null || listed || shownText !== plainShown ? { full: text } : {}), ...latex, path: "exact", approximate: inexactTest || unchecked, facts: { exact: false, reliableDigits: null, ...(warn ? { warn } : {}), ...(why ? { why } : {}) } });
-  };
-  // G44f1: Giac's inverse distribution function gives ±infinity for some p inside (0, 1) (fisher_icdf(3,4,1-10^-20)):
-  // the polish computes the value; when it cannot, Giac's infinity is shown with ⚠. At p = 0 or 1 it is exact.
-  // G44f2: and undef (normald_icdf(10^-30) from about the third call on one engine): polished from the centre, and
-  // never an unmarked undef when the polish refuses.
-  if (/^([+-]?infinity|undef)$/.test(exactOut.trim()) && icdfEndCalls(exactBody).length) {
-    const atEnd = polishedResult();
-    if (atEnd) return atEnd;
-    giac.eval(`${ans}:=${exactOut}`);
-    // Exact only when the polish itself gives the end of the support (p = 0 or 1); a polish refused, or one that
-    // converged at P but not at P + 20, leaves Giac's infinity unaudited.
-    return !once && icdfAtEnd(giac, exactBody, s.digits) ? symbolic() : symbolic("unaudited");
+  // G44f1, G44f2, G828, G835: an inverse distribution function Giac gives as ±infinity, undef or a cut-off 0 or 1, by
+  // icdf.ts icdfAnswer (as CAS): the polished value, an infinity exact at the end of the support, else ⚠ (an undef the
+  // polish could not replace is lost).
+  const icdf = icdfAnswer(giac, exactBody, () => giac.value(ans, [], true), test ? null : exactOut, s.digits, once, (stored) => {
+    if (stored !== undefined) giac.eval(`${ans}:=${stored}`);
+    return polishedFacts(shape ?? undefined);
+  }, icdfDecided === "holds");
+  if (icdf === "undecided") return refuse("undecided", "exact");
+  if (icdf !== null && typeof icdf === "object" && "facts" in icdf) return polishedResult(icdf.facts, shape ?? undefined)!;
+  if (icdf !== null && typeof icdf === "object") {
+    value = giac.value(`${ans}:=${icdf.exact}`, []);
+    exactOut = value.text;
+    return symbolic(undefined, false);
+  }
+  if (icdf !== null || (icdfHidden && !test && !hasFloat(exactOut))) {
+    giac.eval(`${ans}:=${exactOut}`); // G847: a polished call a user function hides is ⚠, never =
+    return icdf === "end" ? symbolic() : symbolic("unaudited");
   }
 
   // G148: approx or evalf of a finite value past MPFR's range (Giac's ±infinity, or a float 0) is refused as the bare value.
   const range = once || late() ? null : approxRange(giac, exactBody, exactOut, P, late, userFn);
+  // G404: the bare value of an approx, finite higher up the climb or past its reach (approx(ln(1-tanh(50)))), as typed
+  if (range && typeof range === "object") {
+    const asked = askedDigits(input);
+    const r = homeEval(giac, asg ? `${asg.name}:=${range.bare}` : range.bare, asked === null ? s : { ...s, digits: asked }, now, asg ? { ...form, assignment: { name: asg.name, rhs: range.bare } } : form, fnBody, undefStands, logged);
+    // fix round 2: Ans and the name keep the number approx asks for, its confirmed digits (confirmedFloat), not the bare text
+    const kept = r.ok ? confirmedFloat(r, valuePrecision(asked ?? s.digits)) : null;
+    if (kept) giac.eval(`${ans}:=${kept.float}${asg ? `;${asg.name}:=${ans}` : ""}`);
+    const { exact: _x, rational: _q, ...rest } = r;
+    return { ...(kept ? { ...rest, full: kept.text } : r), approximate: true, ...(asked !== null && r.ok ? { digits: asked } : {}) };
+  }
   if (range) return refuse(range, "exact");
   // A list holding an open == or ≠ test (R18f3): its numeric value would be Giac's structural verdict, 0 or 1.
   if (!shape || /==|<>/.test(exactOut)) return symbolic();
@@ -769,7 +676,7 @@ export function homeEval(
     // asks for, checked at that precision, as in CAS (decisions M4-6; owner, 2026-10-13).
     const asked = askedDigits(input);
     const digits = asked ?? s.digits;
-    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody);
+    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody, icdfHidden); // G847: a hidden polished call, ⚠ with no count
     if (!facts) return symbolic();
     store();
     const b = build(facts, shape, digits, "exact", true);
@@ -788,6 +695,7 @@ export function homeEval(
   // G358 (G123): MPFR's infinity at P is an overflow only when it is infinite at every level of the check's climb
   const climbed = facts || once || shape.kind !== "scalar" || late() ? null : climbedFacts(giac, ans, exactOut, value, s.digits, s.maxExactDigits, late, underflowAt);
   if (climbed === "timeout" || climbed === "overflow") return climbed === "overflow" ? refuse(climbed, "exact") : { ...failed(enEngine["error.timeout"], "exact"), error: "timeout" };
+  if (climbed === "pastReach") return symbolic("pastCap"); // G404: 1/(1-tanh(5000)): ⚠ with the cap's words (F155), no overflow
   if (Array.isArray(climbed) && decidedBelow) undecided = true;
   facts ??= climbed;
   if (!facts) {
@@ -805,7 +713,7 @@ export function homeEval(
   // G58: not for a text whose re and im already were unsafe (heavySplit): Giac's simplify of it loops as they do. G363: nor
   // past the cap (pastCap), where a short print is digits lost, no sign of a rational: (1+sin(1)^20000)^(csc(1)^20000) printed 1 and simplify took 0.9 s.
   if (shape.kind === "scalar" && !facts[0]!.exact && !facts[0]!.pastCap && !heavySplit(exactOut)) {
-    const proved = provedRational(giac, ans, facts[0]!, valuePrecision(s.digits));
+    const proved = provedRational(giac, ans, facts[0]!, valuePrecision(s.digits)) ?? provedByNormal(giac, ans, facts[0]!, exactOut);
     if (proved) {
       facts = [proved.facts];
       exactText = proved.text;
@@ -827,12 +735,18 @@ export function homeEval(
   if (differ) facts = facts.map((f) => (f.exact ? f : { ...f, reliableDigits: null, warn: "unchecked" as const }));
   // G71 (N7): Giac's two-argument round and trunc work in a double: an integer or decimal they print is not exact.
   if (!differ && doubleFormsIn(exactBody, "typed").length) facts = facts.map((f) => ({ ...f, warn: "unaudited" as const }));
+  // G405: size, dim or nops of a list Giac computed with floats takes the list's mark (counts.ts)
+  if (!once && !differ) facts = countFacts(giac, exactBody, P, s.digits, facts);
   const b = build(facts, shape, s.digits, "exact", differ);
   store();
   // G103: an integer past Giac's print limit prints as Integer_too_large_for_display: no exact text, its digits are full.
-  const printed = !(shape.kind === "scalar" && value.kind === "integer" && value.num === undefined);
+  // G840: so does a fraction with such a numerator or denominator; it is big too, so Ans continues as a float. The bridge
+  // decides (a part without num/den); Giac's word only parts the print limit from bridge-3's cut, which leaves num/den out
+  // past 2048 digits (api.cc CUT), far below it: (8/7)^40000, parts of 36,000 digits, prints whole and stays exact.
+  const hugePart = value.num === undefined || value.den === undefined;
+  const printed = !(shape.kind === "scalar" && (value.kind === "integer" ? value.num === undefined : value.kind === "rational" && hugePart && tooLargeToPrint(exactText)));
   const full = printed && exactText.length <= FULL_EXACT_MAX ? exactText : b.decimal;
-  const big = shape.kind === "scalar" && facts[0]!.big;
+  const big = shape.kind === "scalar" && (facts[0]!.big || !printed);
   // G44f1: an erf Giac computed itself (a non-real argument) leaves the value unaudited.
   // G182: an input that runs once cannot be compared again: a past-the-cap term keeps its once beside pastCap
   const why0 = differ ? { differ: true } : facts.some((f) => f.warn) ? whyOf(facts, exactBody) : undefined;
@@ -840,7 +754,8 @@ export function homeEval(
   const shownExact = printed ? exactText : undefined;
   if (!big) return fromBuilt(b, "exact", differ, shownExact, full, why);
   if (s.guardMode === "reeval-float") return viaFloat("float-big", shownExact);
-  // Shown from the exact value (already computed); Ans continues as a float.
+  // Shown from the exact value (already computed); Ans continues as a float. G840: a fraction past the print limit is
+  // read from its digits at P and P + 20 (exactFacts), approximate.
   giac.eval(`${ans}:=evalf(${ans},${W})`);
-  return fromBuilt(b, "exact-big", false, shownExact, full, why);
+  return fromBuilt(b, "exact-big", !facts[0]!.exact, shownExact, full, why);
 }

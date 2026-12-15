@@ -8,7 +8,7 @@ import { latexToGiac } from "../input/latex-to-giac.ts";
 import { parse } from "yaml";
 import { shippedKeyboard, shippedPalettes } from "./shipped.ts";
 import { en } from "../i18n/en.ts";
-import { actionFor, cellsIn, gridPlace, type Key, type PaletteItem, KeyboardSpecError, keyboard, labelFor, loadKeyboard, loadPalette, MATHS_ROW, templates, withDecimalMark, DECIMAL_COMMA } from "./keyboard.ts";
+import { actionFor, cellsIn, gridPlace, type Key, type PaletteItem, KeyboardSpecError, keyboard, labelFor, loadKeyboard, loadPalette, MATHS_ROW, OPENS_SHEET, templates, withDecimalMark, DECIMAL_COMMA } from "./keyboard.ts";
 
 const spec = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../spec/keyboard.yaml"), "utf8");
 
@@ -81,10 +81,9 @@ describe("keyboard spec", () => {
         const odd = a.kind === "special" && ((a.name === "copy" && at !== "select.shift") || (a.name === "paste" && at !== "deselect.shift") || a.name === "mode" || a.name === "menu");
         expect(odd, at).toBe(false);
       }
-    // R322: Mode left Fmt's Shift cell (R85); Shift + Fmt is RESERVED: no action, no legend; the tap stays Fmt
-    expect(actionFor(k("fmt"), true, false)).toBeUndefined();
-    expect(k("fmt").actions.shift).toBeUndefined();
-    expect(k("fmt").label).toEqual({ primary: "$key.fmt" });
+    // R322: Mode left Fmt's Shift cell (R85); R871 filled it: the Fmt key cycle's page; the tap stays Fmt
+    expect(actionFor(k("fmt"), true, false)).toEqual({ kind: "special", name: "fmtSettings" });
+    expect(k("fmt").label).toEqual({ primary: "$key.fmt", shift: "$key.fmtSettings" });
     expect(k("fmt").actions.primary).toEqual({ kind: "special", name: "fmt" });
     // Shift + Vars is Chars (R725; R723 had reserved it when Paste moved to Shift + Deselect)
     expect(k("vars").actions.shift).toEqual({ kind: "special", name: "chars" });
@@ -97,6 +96,14 @@ describe("keyboard spec", () => {
     expect(k("d4").actions.shift).toEqual({ kind: "special", name: "matrix" });
     expect(k("d4").label.shift).toBe("$key.matrix");
     expect(k("d4").actions.primary).toEqual({ kind: "type", text: "4" });
+    // R330 (docs/04 5.1): Shift + 7 is the list sheet (a reserved cell filled); 7's tap and Alpha + 7 keep their jobs
+    expect(k("d7").actions.shift).toEqual({ kind: "special", name: "lists" });
+    expect(k("d7").label.shift).toBe("$key.list");
+    expect(OPENS_SHEET).toContain("lists");
+    expect(k("d7").actions.primary).toEqual({ kind: "type", text: "7" });
+    expect(k("d7").actions.alpha).toEqual({ kind: "type", text: "Q" });
+    // the controls: Shift + a b/c stays reserved, Shift + Fmt keeps its page
+    expect(k("frac").actions.shift).toBeUndefined();
     // the cluster keeps no alpha letters, so no key in it draws the letter line (vertical space, docs/03 rule 9)
     for (const key of keyboard.keys.filter((x) => x.row < MATHS_ROW)) expect(key.label.alpha ?? key.actions.alpha, key.id).toBeUndefined();
     // Esc keeps its G2 cell (r1c5), as does the pad; every other key of the cluster is our choice (☰, Select and Deselect are
@@ -133,7 +140,7 @@ describe("keyboard spec", () => {
     expect(at("log", "shift")).toMatchObject({ latex: "10^{#0}" });
     expect(at("div", "shift")).toMatchObject({ latex: "#@^{-1}" });
     expect(at("dot", "shift")).toEqual({ kind: "type", text: "=" });
-    expect(at("enter", "shift")).toMatchObject({ latex: "\\operatorname{approx}\\left(#0\\right)" });
+    expect(at("enter", "shift")).toEqual({ kind: "special", name: "approxLine" }); // R576: the whole line, entered
     expect(at("pow", "shift")).toMatchObject({ latex: "\\sqrt[#?]{#0}" });
     expect(at("sq", "shift")).toMatchObject({ latex: "\\sqrt{#0}" });
     expect(at("neg", "primary")).toEqual({ kind: "type", text: "-" });
@@ -356,6 +363,9 @@ describe("keyboard spec", () => {
     const k = loadKeyboard(slim);
     const plain = (a: unknown) => JSON.parse(JSON.stringify(a, (key, v: unknown) => (["sample", "source", "check"].includes(key) ? undefined : v)));
     expect(plain(k.keys)).toEqual(plain(keyboard.keys));
+    // R864: a label that is the character its layer types (7 and Q on d7, y on x, = on .) is left out, and loads back (d7 keeps its Shift legend, R330)
+    const slimKey = (id: string): unknown => (slim as { keys: { id: string; label: unknown }[] }).keys.find((x) => x.id === id)?.label;
+    expect([slimKey("d7"), slimKey("x"), slimKey("dot"), slimKey("space")]).toEqual([{ shift: "$key.list" }, {}, {}, { primary: "␣" }]);
     expect(JSON.stringify(slim)).not.toMatch(/"desc"/);
     // R18, R91: the palettes (Tmpl, Shift + 6, Shift + 9) are not in the start chunk's copy; their own chunk's copy loads to the same cells
     expect(JSON.stringify(slim)).not.toMatch(/"(templates|relations|symbols)":/);

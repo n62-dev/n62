@@ -1,0 +1,64 @@
+"Zeta(1+10^-20)" => {"ok":true,"path":"exact","display":"1E20","approximate":false,"exact":"Zeta(100000000000000000001/100000000000000000000)"}
+   value re 0.100000000000000000000577215664901532860607e21 (more digits)  55.2 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"Zeta(100000000000000000001/100000000000000000000)","fullLength":49,"exactLength":49}
+"Zeta(-2+10^-20)" => {"ok":true,"path":"exact","display":"-3.04484570584E-22","approximate":false,"exact":"Zeta(-199999999999999999999/100000000000000000000)"}
+   value re -0.304484570583932707805803480520919026249516e-21 (more digits)  23.9 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"Zeta(-199999999999999999999/100000000000000000000)","fullLength":50,"exactLength":50}
+"Psi(10^-20)" => {"ok":true,"path":"exact","display":"-1E20","approximate":true,"exact":"Psi(1/100000000000000000000)"}
+   value re -0.1e21  8.0 ms
+   facts {"facts":{"exact":false,"reliableDigits":12,"warn":"unaudited","why":{"once":true}},"full":"-1E20","fullLength":5,"exactLength":28}
+"Ci(10^-20)" => {"ok":false,"path":"exact","display":"Overflow: the number is too large","approximate":false,"error":"overflow"}
+   facts {"facts":{"exact":false,"reliableDigits":null},"full":"Overflow: the number is too large","fullLength":33}
+"Ei(10^-20)" => {"ok":false,"path":"exact","display":"Overflow: the number is too large","approximate":false,"error":"overflow"}
+   facts {"facts":{"exact":false,"reliableDigits":null},"full":"Overflow: the number is too large","fullLength":33}
+"Si(10^-20)" => {"ok":true,"path":"exact","display":"1E-20","approximate":false,"exact":"Si(1/100000000000000000000)"}
+   value re 0.1e-19  11.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"Si(1/100000000000000000000)","fullLength":27,"exactLength":27}
+"Gamma(10^-20)" => {"ok":true,"path":"exact","display":"1E20","approximate":false,"exact":"Gamma(1/100000000000000000000)"}
+   value re 0.999999999999999999994227843350984671394033e20 (more digits)  3.6 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"Gamma(1/100000000000000000000)","fullLength":30,"exactLength":30}
+"Gamma(-2+10^-20)" => {"ok":true,"path":"exact","display":"3.1426661341E13","approximate":true,"exact":"Gamma(-199999999999999999999/100000000000000000000)"}
+   value re 0.31426661340966e14  5.0 ms
+   facts {"facts":{"exact":false,"reliableDigits":12,"warn":"unaudited","why":{"once":true}},"full":"3.1426661341E13","fullLength":15,"exactLength":51}
+"LambertW(-10^-20)" => {"ok":true,"path":"exact","display":"-1E-20","approximate":false,"exact":"LambertW(-1/100000000000000000000)"}
+   value re -0.100000000000000000001000000000000000000015e-19 (more digits)  6.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"LambertW(-1/100000000000000000000)","fullLength":34,"exactLength":34}
+"LambertW(10^100)" => {"ok":true,"path":"exact","display":"224.843106445","approximate":false,"exact":"LambertW(10000000000000000000000000000000000000000000000000000000000000000000000"}
+   value re 0.224843106445118501539373134337955675410840e3 (more digits)  3.3 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"LambertW(100000000000000000000000000000000000000000000000000","fullLength":111,"exactLength":111}
+"LambertW(-1/e+10^-20)" => {"ok":true,"path":"exact","display":"-0.999999999767","approximate":false,"exact":"LambertW(1/100000000000000000000-1/exp(1))"}
+   value re -0.999999999766835601858409458518103397571304e0 (more digits)  5.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"LambertW(1/100000000000000000000-1/exp(1))","fullLength":42,"exactLength":42}
+"Beta(10^-20,1)" => {"ok":true,"path":"exact","display":"1E20","approximate":false,"exact":"100000000000000000000"}
+   value re 0.1e21  9.5 ms
+   facts {"facts":{"exact":true,"reliableDigits":null},"rational":true,"full":"100000000000000000000","fullLength":21,"exactLength":21}
+"erf(5)" => {"ok":true,"path":"exact","display":"0.999999999998","approximate":false,"exact":"erf(5)"}
+   value re 0.999999999998462540205571965149811656514616e0 (more digits)  25.9 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"erf(5)","fullLength":6,"exactLength":6}
+"erfc(-5)" => {"ok":true,"path":"exact","display":"2","approximate":false,"exact":"1-erf(-5)"}
+   value re 0.199999999999846254020557196514981165651461e1 (more digits)  12.5 ms
+   facts {"facts":{"exact":false,"reliableDigits":38},"full":"1-erf(-5)","fullLength":9,"exactLength":9}
+"Zeta(2+10^-20)-pi^2/6" => {"ok":true,"path":"exact","display":"-9.37548254316E-21","approximate":false,"exact":"Zeta(200000000000000000001/100000000000000000000)-pi^2/6"}
+   value re -0.937548254315843753692627693396370472780855e-20 (more digits)  5.0 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"Zeta(200000000000000000001/100000000000000000000)-pi^2/6","fullLength":56,"exactLength":56}
+"Psi(1+10^-20)+euler_gamma" => {"ok":false,"path":"exact","display":"Underflow: the number is too small","approximate":false,"error":"underflow"}
+   facts {"facts":{"exact":false,"reliableDigits":null},"full":"Underflow: the number is too small","fullLength":34}
+"lgamma(10^-20)" => {"ok":true,"path":"exact","display":"46.0517018599","approximate":false,"exact":"ln(Gamma(1/100000000000000000000))"}
+   value re 0.460517018598809136803540569370382688234160e2 (more digits)  2.1 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"ln(Gamma(1/100000000000000000000))","fullLength":34,"exactLength":34}
+"Gamma(171.5)" => {"ok":true,"path":"exact","display":"9.48336756682E307","approximate":false,"exact":"16014629878804775102182599533153929139559914834994729674152633555674299018193057"}
+   value re 0.948336756682479933625340546920495158937563e308 (more digits)  4.7 ms
+   facts {"facts":{"exact":false,"reliableDigits":40},"full":"160146298788047751021825995331539291395599148349947296741526","fullLength":422,"exactLength":422}
+"Gamma(1/3)^3" => {"ok":true,"path":"exact","display":"19.2259694526","approximate":false,"exact":"Gamma(1/3)^3"}
+   value re 0.192259694525956936913847828533586962157940e2 (more digits)  4.4 ms
+   facts {"facts":{"exact":false,"reliableDigits":39},"full":"Gamma(1/3)^3","fullLength":12,"exactLength":12}
+"LambertW(-1/e+10^-16)" => {"ok":true,"path":"exact","display":"-0.999999976684","approximate":false,"exact":"LambertW(1/10000000000000000-1/exp(1))"}
+   value re -0.999999976683560365247544593669897445487112e0 (more digits)  2.4 ms
+   facts {"facts":{"exact":false,"reliableDigits":31},"full":"LambertW(1/10000000000000000-1/exp(1))","fullLength":38,"exactLength":38}
+"LambertW(-1/e+10^-14)" => {"ok":true,"path":"exact","display":"-0.999999766836","approximate":false,"exact":"LambertW(1/100000000000000-1/exp(1))"}
+   value re -0.999999766835619962164499426402158914840601e0 (more digits)  2.1 ms
+   facts {"facts":{"exact":false,"reliableDigits":33},"full":"LambertW(1/100000000000000-1/exp(1))","fullLength":36,"exactLength":36}
+"LambertW(-1/e+10^-15)" => {"ok":true,"path":"exact","display":"-0.999999926267","approximate":false,"exact":"LambertW(1/1000000000000000-1/exp(1))"}
+   value re -0.999999926266945067481447951489038789309730e0 (more digits)  1.8 ms
+   facts {"facts":{"exact":false,"reliableDigits":32},"full":"LambertW(1/1000000000000000-1/exp(1))","fullLength":37,"exactLength":37}
+# exit 0 22:37:15

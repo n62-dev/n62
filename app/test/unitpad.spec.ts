@@ -7,16 +7,9 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { flick, open, recordVibrations, tap, vibrations } from "./helpers.ts";
+import { deadTap, flick, open, recordVibrations, tap, tapCounts, vibrations, inUnits, unitsKey } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
-/** The view is up once its pad is on the keys and its field has the focus (it loads with its first open). */
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const shown = (page: Page) => page.getByTestId("unit-view");
 const reading = (page: Page) => page.getByTestId("unit-reading");
 const activeId = (page: Page): Promise<string | undefined> => page.evaluate(() => window.n62.unitView?.view.activeId);
@@ -71,7 +64,7 @@ test.describe("the unit view from the keys", () => {
   test("◀ ▶ move between slots and stop at the ends; Esc leaves and the line keeps its slots", async ({ page }) => {
     await tap(page, ["d1", "add", "d2"]);
     await tap(page, ["shift", "tmpl"]); // the G2 way: Shift, then the key
-    await up(page);
+    await inUnits(page);
     await tap(page, ["d9"]);
     await tap(page, ["right"]);
     expect(await activeId(page)).toBe("u2");
@@ -81,19 +74,24 @@ test.describe("the unit view from the keys", () => {
     expect(await activeId(page)).toBe("end");
     await tap(page, ["right"]); // nothing after the end slot
     expect(await activeId(page)).toBe("end");
-    await tap(page, ["left", "left"]);
+    await tap(page, ["left", "left"]); // (R808: the empty end slot crosses at once, then ◀ walks u2's s)
+    expect(await activeId(page)).toBe("u2");
+    await tap(page, ["left"]); // the start of u2: crosses
     expect(await activeId(page)).toBe("u1");
     await tap(page, ["esc"]); // (the end slot is empty: the line keeps the slots without it)
     await expect(shown(page)).toBeHidden();
     await expect(page.locator('[data-key="d9"][data-pad]')).toHaveCount(0); // the keypad is the keypad again
     expect(await page.evaluate(() => window.n62.entry.value)).toBe("1+2");
-    await tap(page, ["d3"]);
-    expect(await page.evaluate(() => window.n62.entry.value)).toBe("1+23");
-    await tap(page, ["bksp"]);
-    await unitsKey(page);
+    await unitsKey(page); // the unchanged line: its slots are back (docs/04 4.3 "The way back")
     await expect(shown(page)).toBeVisible();
     expect(meant(await tokens(page, "u1"))).toBe("m");
     expect(meant(await tokens(page, "u2"))).toBe("s");
+    await tap(page, ["esc"]);
+    await expect(shown(page)).toBeHidden();
+    await tap(page, ["d3", "bksp"]); // R1009: an edit keeps the units with their numbers
+    expect(await page.evaluate(() => window.n62.entry.value)).toBe("1+2");
+    await unitsKey(page);
+    expect(meant(await tokens(page, "u1"))).toBe("m");
   });
 
   test("a refused press shows its message and leaves the slot; a prefix alone cannot be left", async ({ page }) => {
@@ -112,7 +110,7 @@ test.describe("the unit view from the keys", () => {
     await expect(shown(page)).toBeVisible();
     expect(await page.evaluate(() => window.n62.unitView?.view.formula.latex)).toBe("1\\placeholder[u1]{}"); // R349: no end slot until → Check
     await tap(page, ["esc"]);
-    await tap(page, ["d5", "mul", "d3", "enter"]);
+    await page.evaluate(() => window.n62.session.submit("5\\times3")); // (R1009: a row with no view: its input is the line)
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
     await tap(page, ["up"]); // picks the row
     await unitsKey(page);
@@ -145,7 +143,7 @@ test.describe("the unit view from the keys", () => {
     await tap(page, ["d7", "d2"]);
     await page.evaluate(() => window.n62.entry.focus());
     await page.keyboard.press("Alt+U"); // the units key (spec/keyboard.yaml desktop: tmpl shift)
-    await up(page);
+    await inUnits(page);
     await page.keyboard.press("Alt+F");
     const find = page.getByTestId("find");
     await expect(find).toBeVisible();
@@ -331,9 +329,10 @@ test("⌫ on an empty slot steps back to the slot before (as ⌫ at the start of
   await tap(page, ["d4", "d9", "enter"]);
   expect(await activeId(page)).toBe("u2");
   /** The pulses `keys` give: one per key down, two more for a dead one; a key drawn dead gives only the two (R777). */
-  const pulses = async (keys: string[]): Promise<number> => {
+  const pulses = async (keys: string[], dead = false): Promise<number> => {
     const before = (await vibrations(page)).length;
-    await tap(page, keys);
+    if (dead) await deadTap(page, keys[0] as string);
+    else await tap(page, keys);
     await page.waitForTimeout(150);
     return (await vibrations(page)).length - before;
   };
@@ -341,14 +340,13 @@ test("⌫ on an empty slot steps back to the slot before (as ⌫ at the start of
   expect(await activeId(page)).toBe("u1");
   expect(meant(await tokens(page, "u1")), "the slot before keeps its tokens").toBe("k:m");
   expect(await pulses(["bksp"])).toBe(1);
-  expect(meant(await tokens(page, "u1")), "the next ⌫ removes its last token").toBe("");
-  await tap(page, ["bksp"]); // the armed k
+  expect(meant(await tokens(page, "u1")), "the next ⌫ removes its last factor, k m whole (R808)").toBe("");
   expect(await page.evaluate(() => window.n62.unitView?.view.model("u1")?.empty)).toBe(true);
   expect(await pulses(["bksp"]), "⌫ on the first slot, empty: dead").toBe(3);
   expect(await activeId(page)).toBe("u1");
   await tap(page, ["d9", "enter"]);
   await tap(page, ["shift"]);
-  expect(await pulses(["bksp"]), "Shift + ⌫ (Del): a slot has nothing after its last token").toBe(2);
+  expect(await pulses(["bksp"], true), "Shift + ⌫ (Del): a slot has nothing after its last token").toBe(2);
   expect(await activeId(page)).toBe("u2");
   await expect(shown(page)).toBeVisible();
 });
@@ -384,6 +382,65 @@ test("the probe's 50 units replayed on the pad, each within the probe's count an
   }
   expect(wrong, "units that did not mean what the probe means within its count").toEqual([]);
   expect(replayed, "units of the probe's 50 on the pad and replayed").toBeGreaterThanOrEqual(44);
+});
+
+// A302: the walk-throughs of Units, way 1 (docs/archive/units-place.md section 3), as the probe lists them
+// (--walks): each replayed on the engine, its result as listed, and the app's own press counter (R70) at the probe's count.
+type Walk = { id: string; name: string; setup?: string[]; after?: string; keys: string[]; count: number; expect: { text?: string; unit?: string; home?: string } };
+const WALKS = JSON.parse(
+  execFileSync(process.execPath, [fileURLToPath(new URL("../../tools/probes/unit-presses.mjs", import.meta.url)), "--walks"], { encoding: "utf8" }),
+) as Walk[];
+
+/** A walk's steps: a probe step, `{tap check}` / `{tap name:V}` (the screen), `{boxes}` or `{result}` (no press: the boxes
+ *  are up, the result is shown). Every Enter and every stored name waits until no row runs. */
+async function walk(page: Page, steps: readonly string[]): Promise<void> {
+  for (const s of steps) {
+    if (s === "{boxes}") {
+      await expect.poll(() => page.evaluate(() => window.n62.unitView !== undefined)).toBe(true);
+      await expect(page.locator(".ML__prompt").first()).toBeAttached();
+    } else if (s === "{result}") await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", /./);
+    else if (s === "{tap check}") await page.getByTestId("unit-check").tap();
+    else if (s.startsWith("{tap name:")) await page.getByTestId("store").locator(`[data-id="${s.slice(5, -1)}"]`).tap();
+    else await step(page, s);
+    if (s === "enter" || s.startsWith("{tap name:")) await page.waitForFunction(() => !window.n62.session.busy, undefined, { timeout: 15_000 });
+  }
+}
+
+/** The walk's result: the unit view's, or (d) the number on Home's line. */
+async function arrived(page: Page, w: Walk): Promise<void> {
+  if (w.expect.home !== undefined) {
+    await expect.poll(() => page.evaluate(() => window.n62.session.view)).toBe("home");
+    await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toContain(w.expect.home);
+    return;
+  }
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", w.expect.text ?? "");
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", w.expect.unit ?? "");
+}
+
+test.describe("the walk-throughs of Units, way 1, on the engine (A302)", () => {
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  });
+
+  test("the probe lists the four walk-throughs and the chain", () => {
+    expect(WALKS.map((w) => w.id)).toEqual(["a", "b", "c", "d", "chain"]);
+  });
+
+  for (const w of WALKS) {
+    test(`${w.id}: ${w.name}, in the probe's ${w.count} presses`, async ({ page }) => {
+      const before = WALKS.find((x) => x.id === w.after);
+      if (before) {
+        await walk(page, [...(before.setup ?? []), ...before.keys]);
+        await arrived(page, before);
+      }
+      await walk(page, w.setup ?? []);
+      const at = (await tapCounts(page)).presses;
+      await walk(page, w.keys);
+      await arrived(page, w);
+      expect((await tapCounts(page)).presses - at, `${w.id}: presses the app counted`).toBe(w.count);
+    });
+  }
 });
 
 test.describe("on the engine (check 2026-10-19, Part 2 point 5)", () => {
@@ -435,6 +492,19 @@ test.describe("on the engine (check 2026-10-19, Part 2 point 5)", () => {
     await expect(result(page)).toContainText("±");
     await expect(page.getByTestId("unit-warn")).toHaveText("⚠");
     await expect(page.getByTestId("unit-why")).toHaveText("first order does not hold here");
+  });
+
+  // R796 (the owner's K2): Alpha then the mol cell is the candela, so all seven SI base units are on the pad
+  test("1, the units key, Alpha, mol cell: the slot holds cd, the reading names the candela, Enter gives 1 cd", async ({ page }) => {
+    await tap(page, ["d1"]);
+    await unitsKey(page);
+    await expect(page.locator('[data-key="emark"][data-pad="unit"]')).toContainText("cd"); // its letter-line legend
+    await tap(page, ["alpha", "emark"]);
+    expect(meant(await tokens(page, "u1"))).toBe("cd");
+    await expect(reading(page)).toHaveText("candela");
+    await tap(page, ["enter"]); // R349: the last slot, so Enter evaluates
+    await expect(result(page)).toHaveAttribute("data-text", "1");
+    await expect(result(page)).toHaveAttribute("data-unit", "cd");
   });
 
   test("kg·m²/s³ → W on an empty line is 1 W; without an end slot the typed unit is kept", async ({ page }) => {

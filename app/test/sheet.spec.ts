@@ -29,7 +29,7 @@ async function list(page: Page, title: string, items: (string | Spec)[]): Promis
   await expect(sheet(page)).toBeVisible();
 }
 const ran = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { ran: string[] }).ran);
-const active = (page: Page) => sheet(page).locator('[role="menuitem"][data-active="true"]');
+const active = (page: Page) => sheet(page).locator('[role^="menuitem"][data-active="true"]');
 const title = (page: Page) => page.getByTestId("sheet-title");
 const FIVE = ["one", "two", "three", "four", "five"];
 const TWELVE = Array.from({ length: 12 }, (_, i) => `item ${i + 1}`);
@@ -179,7 +179,7 @@ test("disabled rows stay in place with their number and say why; picking one doe
   await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
   await tap(page, ["@plot", "@menu"]); // no function defined
   const rows = sheet(page).getByRole("menuitem");
-  await expect(rows).toHaveCount(10); // R145: Settings is the ⚙ in the title row, not a row; R785: To Home is off, Mode is the tenth row
+  await expect(rows).toHaveCount(10); // R145: Settings is the Settings › button in the title row, not a row; R785: To Home is off, Mode is the tenth row
   await expect(rows.first()).toBeDisabled();
   // neighbouring rows share their reason, said once under the last of them (R21a, R7 open point 5): the five from Root to
   // Signed area "Define a function first"; Copy, As shown and To Home (R785: always the ninth row) "No result yet"
@@ -188,7 +188,7 @@ test("disabled rows stay in place with their number and say why; picking one doe
   await expect(rows.nth(8).locator(".reason")).toHaveText("No result yet");
   await expect(rows.nth(6).locator(".reason")).toHaveCount(0);
   await expect(rows.nth(7).locator(".reason")).toHaveCount(0);
-  await expect(sheet(page).getByRole("menuitem", { name: "6 Default window" })).toBeEnabled();
+  await expect(sheet(page).getByRole("menuitem", { name: /^6 Window/ })).toBeEnabled();
   await expect(active(page)).toHaveAttribute("data-id", "default"); // the highlight starts on the first live row
   await tap(page, ["d1"]);
   await expect(sheet(page)).toBeVisible();
@@ -198,7 +198,7 @@ test("touch: a tap on a row picks it, ‹ goes back, a tap beside the sheet clos
   await list(page, "Test", ["plain", { label: "more", sub: { title: "More", items: ["x", "y"] } }]);
   await sheet(page).getByRole("menuitem", { name: "2 more" }).click();
   await expect(title(page)).toHaveText("Test › More");
-  await sheet(page).getByRole("button", { name: "Back" }).click();
+  await sheet(page).getByRole("button", { name: "Back", exact: true }).click();
   await expect(title(page)).toHaveText("Test");
   await sheet(page).getByRole("menuitem", { name: "2 more" }).click();
   await sheet(page).getByRole("menuitem", { name: "2 y" }).click();

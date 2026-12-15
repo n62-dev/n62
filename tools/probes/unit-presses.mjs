@@ -15,6 +15,8 @@
 //   node tools/probes/unit-presses.mjs --read BTU lbm  what qalc's own parser reads for each text, and nothing else
 //   node tools/probes/unit-presses.mjs --json [--taps] the 50 units' press sequences, counts and meanings as JSON, and
 //                                                      nothing else (app/test/unitpad.spec.ts replays them)
+//   node tools/probes/unit-presses.mjs --walks [--taps] the walk-throughs of Units (way 1) as JSON, and nothing else
+//                                                      (app/test/unitpad.spec.ts replays them)
 //   QALC_OUT=<dir with qalc.mjs> node tools/probes/unit-presses.mjs   (default: engine/qalc/_out/dev of this checkout
 //                                                                    or of the main checkout; skipped if none)
 //   (--pad, the default since R24c, is still accepted.)
@@ -195,6 +197,33 @@ if (args.has('--json')) {
   console.log(JSON.stringify(rows.map(({ u, presses, meant, missing }) => ({ u, presses, count: presses.length, meant, missing }))));
   process.exit(0);
 }
+// ---- The walk-throughs of Units, way 1 (A302; docs/archive/units-place.md section 3): the formula is typed with the maths
+// keys, Enter lays out the boxes, Enter walks them and on the last calculates. `keys` are the presses counted; `setup` is
+// not counted; `after` starts where that walk ends. `{boxes}` and `{result}` are no press: the replay waits there for the
+// boxes, or for the result (Store ▶ before it is a dead press). `{tap x}` is a tap on the screen (check: → Check; name:V: the store sheet's cell). --walks prints them as JSON, and nothing else
+// (app/test/unitpad.spec.ts replays them on the engine).
+const unitsKey = FLICKS ? ['↑tmpl'] : ['shift', 'tmpl']; // Shift + Tmpl, or one flick up on Tmpl
+const byU = new Map([...UNITS, ...EXTRA].map((x) => [x.u, x]));
+const P = (u) => typePad(byU.get(u).parts).presses;
+const num = (s) => [...s].map((c) => (c === '.' ? 'dot' : 'd' + c));
+const toUnits = ['@place', 'd5']; // the Apps sheet, row 5
+const force = [...num('1200'), 'mul', ...num('2.5'), 'enter', '{boxes}', ...P('kg'), 'enter', ...P('m/s²'), 'enter'];
+const WALKS = [
+  { id: 'a', name: 'F = m·a: 1200 × 2.5, kg, m/s² → 3000 N', setup: toUnits, keys: force, expect: { text: '3000', unit: 'N' } },
+  { id: 'b', name: 'Home shows 72: 72 km/h in m/s → 20 m/s', setup: [...num('72'), 'enter'],
+    keys: [...unitsKey, '{boxes}', ...P('km/h'), '{tap check}', ...P('m/s'), 'enter'], expect: { text: '20', unit: 'm/s' } },
+  { id: 'c', name: 'stored v = 30 km/h: v × 2.5 h → 75 km',
+    setup: [...toUnits, ...num('30'), 'enter', '{boxes}', ...P('km/h'), 'enter', '{result}', 'shift', 'emark', '{tap name:V}'],
+    keys: ['vars', 'enter', 'mul', ...num('2.5'), 'enter', '{boxes}', ...P('h'), 'enter'], expect: { text: '75', unit: 'km' } },
+  { id: 'd', name: 'the 3000 N result into Home (after a)', after: 'a', keys: ['@menu', 'd4'], expect: { home: '3000' } },
+  { id: 'chain', name: 'after a: clear (Esc Esc), ÷ Ans 0.5 m² → 6000 Pa (shown 6 kPa)', after: 'a',
+    keys: ['esc', 'esc', 'div', ...num('0.5'), 'enter', '{boxes}', ...P('m²'), 'enter'], expect: { text: '6', unit: 'kPa' } },
+];
+const walkPresses = (w) => w.keys.filter((k) => k !== '{boxes}' && k !== '{result}');
+if (args.has('--walks')) {
+  console.log(JSON.stringify(WALKS.map((w) => ({ ...w, count: walkPresses(w).length }))));
+  process.exit(0);
+}
 const counts = rows.map((r) => r.presses.length);
 const isCompound = (u) => /[/·²³⁻]/.test(u);
 const single = rows.filter((r) => !isCompound(r.u)).map((r) => r.presses.length);
@@ -245,12 +274,12 @@ const missing = new Set([...rows, ...extra].flatMap((r) => r.missing));
 console.log(`\n${PAD ? 'not on the pad (Math: Find on units)' : 'symbols the layout cannot type'}: ${missing.size ? [...missing].join(' ') : 'none'}`);
 if (rows.some((r) => r.missing.length)) console.log('  (some are in the 50: their counts above are too low)');
 
+console.log('\nwalk-throughs in Units, way 1 (A302; docs/archive/units-place.md section 3)');
+for (const w of WALKS) console.log(`  ${String(walkPresses(w).length).padStart(2)}  ${w.name.padEnd(62)} ${walkPresses(w).join(' ')}`);
+
 // ---- Whole tasks (cursor and slot moves counted). The units key is Shift + Tmpl, or one flick up on Tmpl.
-const unitsKey = FLICKS ? ['↑tmpl'] : ['shift', 'tmpl'];
 const pi = FLICKS ? ['↑d3'] : ['shift', 'd3'];
 const t = (name, budget, seq) => console.log(`  ${String(seq.length).padStart(2)}  ${name}${budget ? `  (tasks.yaml plan: ${budget})` : ''}`);
-const byU = new Map([...UNITS, ...EXTRA].map((x) => [x.u, x]));
-const P = (u) => typePad(byU.get(u).parts).presses;
 // On the pad, Enter goes to the next slot and evaluates in the end slot; a flick up on Enter evaluates from any slot.
 const next = PAD ? ['enter'] : ['right'];
 const evalNow = PAD ? (FLICKS ? ['↑enter'] : ['shift', 'enter']) : ['enter'];

@@ -1,3 +1,4 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # G64: the failures the CAS check-back (app/scripts/casback.ts, seed 20261024) finds today. id = the question, check = its kind, package = the open backlog id.
+# G798: the laws (check: law; id = "<law> d<digits>: <left LaTeX>"), the hand matrices and 6 of the seed's law matrices and the integer set; none fails today.
 known: []

@@ -12,10 +12,13 @@ class Lazy {
   mod = $state<typeof MathLive | undefined>(undefined);
   /** The options for `convertLatexToMarkup` (render/macros.ts), set before `mod`; undefined until then. */
   options: typeof renderOptions | undefined;
+  /** R354: a row's input with the dot at its products of names (input/products.ts), loaded with the options; undefined until then. */
+  declare products?: typeof import("../input/products.ts").drawLatex; // (declare: no field in the start chunk)
   /** R263: a failed load is tried again by the next call. */
   private readonly loadMod = lazyOnce(() =>
     Promise.all([import("mathlive"), import("./macros.ts")]).then(([m, r]) => {
       this.options = r.renderOptions;
+      this.products = r.drawLatex;
       this.mod = m;
       return m;
     }),

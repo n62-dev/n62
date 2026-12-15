@@ -3,16 +3,10 @@
 // on Home's line at its cursor as Find puts it there (R61's chip), and the unit view comes back on the new line with the
 // slots it had; the Tools rows run the view's own places, or say why they cannot yet.
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, open, tap } from "./helpers.ts";
+import { entryValue, flick, open, tap, inUnits, unitsKey } from "./helpers.ts";
 
-const up = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => window.n62.unitView !== undefined && document.activeElement === window.n62.unitView.element && document.querySelector('[data-pad="unit"]') !== null);
-const unitsKey = async (page: Page): Promise<void> => {
-  await flick(page, "tmpl", "up");
-  await up(page);
-};
 const find = (page: Page) => page.getByTestId("find");
-const row = (page: Page, id: string) => find(page).locator(`[role="menuitem"][data-id="${id}"]`);
+const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
 const result = (page: Page) => page.getByTestId("unit-result");
 const slot = (page: Page, id: string): Promise<string> =>
   page.evaluate((id) => (window.n62.unitView?.view.model(id)?.slot.tokens ?? []).map((t) => `${t.prefix ?? ""}${t.unit}`).join(" "), id);
@@ -41,7 +35,7 @@ test.describe("the units menu's Constants and Tools (R92)", () => {
     await row(page, "const:g_0").tap();
     await expect(find(page)).toBeHidden();
     await page.waitForFunction(() => /\\const\{g_0\}/.test(window.n62.unitView?.view.line ?? ""));
-    await up(page);
+    await inUnits(page);
     expect(await entryValue(page)).toMatch(/^5.*\\const\{g_0\}/); // the chip after Home's cursor
     expect(await slot(page, "u1")).toBe("kg"); // the slot went with the line
     expect(await page.evaluate(() => window.n62.unitView?.view.ids)).toEqual(["u1"]); // a chip adds no slot (R349: no end slot)
@@ -56,7 +50,7 @@ test.describe("the units menu's Constants and Tools (R92)", () => {
     await tap(page, ["d6"]); // g
     await menu(page, "ucat:const", "uconst:Math", "math:pi");
     await page.waitForFunction(() => /\\pi/.test(window.n62.unitView?.view.line ?? ""));
-    await up(page);
+    await inUnits(page);
     expect(await entryValue(page)).toMatch(/^2.*\\pi$/);
     expect(await slot(page, "u1")).toBe("g");
   });
@@ -67,6 +61,9 @@ test.describe("the units menu's Constants and Tools (R92)", () => {
     await tap(page, ["d4", "d9"]); // k, m
     await menu(page, "ucat:tools");
     await expect(row(page, "utool:si")).toHaveAttribute("aria-disabled", "true");
+    // R507: UPART is not offered, so no row for the unit alone
+    await expect(row(page, "utool:unit")).toHaveCount(0);
+    await expect(find(page)).not.toContainText("The unit alone");
     await expect(find(page)).toContainText("needs a result first");
     await row(page, "utool:end").tap();
     await expect(find(page)).toBeHidden();

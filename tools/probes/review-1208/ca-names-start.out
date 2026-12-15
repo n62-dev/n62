@@ -1,0 +1,3 @@
+start: rejected (worker stopped (Cancel))
+allocate σmax after the failed start: rejected (worker stopped (Cancel))
+allocate σmax again: rejected (worker stopped (Cancel))

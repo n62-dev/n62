@@ -20,15 +20,15 @@ test("L3: alpha twice locks capitals, alpha again unlocks; shift alpha alpha loc
   await tap(page, ["alpha", "alpha"]);
   await expect(alpha).toHaveAttribute("data-locked", "true");
   await tap(page, ["sin", "cos", "tan"]);
-  expect(await entryValue(page)).toBe("GHI");
+  expect(await entryValue(page)).toBe("\\operatorname{GHI}"); // R358: one name
   await tap(page, ["alpha"]);
   await expect(alpha).not.toHaveAttribute("data-locked", "true");
   await tap(page, ["d7"]);
-  expect(await entryValue(page)).toBe("GHI7");
+  expect(await entryValue(page)).toBe("\\operatorname{GHI}7");
   await tap(page, ["esc", "shift", "alpha", "alpha", "sin", "cos", "shift", "tan"]);
-  expect(await entryValue(page)).toBe("ghI");
+  expect(await entryValue(page)).toBe("\\operatorname{ghI}"); // (Shift flips one letter inside the word)
   await tap(page, ["alpha", "alpha", "d7"]); // unlock, then a one-shot alpha
-  expect(await entryValue(page)).toBe("ghIQ");
+  expect(await entryValue(page)).toBe("\\operatorname{ghI}Q");
 });
 
 test("alpha: one-shot alpha types the capital of the key, shift alpha its lower case", async ({ page }) => {
@@ -47,6 +47,33 @@ test("L4: in one-line mode xʸ and a typed ^ are a literal caret; 2^10 gives 102
   expect(await entryValue(page)).toBe('3\\char"5E 2+1');
   await tap(page, ["enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "10");
+});
+
+// R986 (hunt 2026-12-07, verified by sofia): x² and xʸ after a base that ends in a power bracket that base, as x⁻¹ does and as
+// textbook entry reads the same keys; a typed ^ stays as typed (right-associative). Values derived: ((2²)²)² = 256, (2³)² = 64.
+test("R986: one-line x² and xʸ after a power bracket its base; x⁻¹, a typed ^ and textbook entry unchanged", async ({ page }) => {
+  const result = async (keys: string[], text: string): Promise<void> => {
+    await tap(page, [...keys, "enter"]);
+    await expect(lastResult(page)).toHaveAttribute("data-text", text);
+  };
+  await page.evaluate(() => window.n62.session.setEntry("line"));
+  await tap(page, ["d2", "sq", "sq", "sq"]);
+  expect(await entryValue(page)).toBe('\\left(\\left(2\\char"5E 2\\right)\\char"5E 2\\right)\\char"5E 2');
+  await result([], "256");
+  await result(["d2", "pow", "d3", "sq"], "64");
+  await tap(page, ["d2", "pow", "d3", "pow"]);
+  expect(await entryValue(page)).toBe('\\left(2\\char"5E 3\\right)\\char"5E ');
+  await result(["d2"], "64");
+  await result(["d3", "add", "d2", "pow", "d2", "sq"], "19"); // 3 + (2²)²: the base is the power's term, not the line
+  await result(["d2", "pow", "neg", "d1", "sq"], "0.25"); // (2⁻¹)²: a signed exponent goes with its power
+  await result(["d2", "pow", "d3", "shift", "div"], "0.125"); // control: x⁻¹ as before, (2³)⁻¹
+  await result(["d3", "sq"], "9"); // control: a base with no power stays bare
+  await page.locator("math-field").first().focus();
+  await page.keyboard.type("2^3^2"); // control: a typed ^ is the caret as typed, 2^(3²)
+  expect(await entryValue(page)).toBe('2\\char"5E 3\\char"5E 2');
+  await result([], "512");
+  await page.evaluate(() => window.n62.session.setEntry("textbook")); // control: textbook entry, ((2²)²)² as before
+  await result(["d2", "sq", "sq", "sq"], "256");
 });
 
 test("L5: tapping a result puts it on the entry line, in Home and CAS", async ({ page }) => {

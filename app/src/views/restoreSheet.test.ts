@@ -36,7 +36,7 @@ describe("the restore sheet", () => {
     expect(ids(items)).toEqual(["made", "settings", "history", "defs", "userKeys", "restore", "cancel"]);
     expect(items[0]?.label).toBe(`Made ${shownTime("2026-10-20T02:00:00Z")} by version ${DATA_VERSION}`);
     for (const k of ["settings", "history", "defs", "userKeys"]) expect(byId(items, k).selected, k).toBe(true);
-    expect(byId(items, "history").value).toBe("Home 2 · CAS 1 rows");
+    expect(byId(items, "history").value).toBe("Home 2 · CAS 1 · Units 0 rows");
     expect(byId(items, "defs").value).toBe("1 definitions");
     expect(byId(items, "settings").value).toBe("RAD · 9 digits · SCI");
     expect(byId(items, "userKeys").value).toBe("2 slots: U1, U2 ⇧");
@@ -79,7 +79,7 @@ describe("the restore sheet", () => {
     const showMenu = vi.fn();
     const bad = { ...file, parts: { ...file.parts, defs: { "@n62": DATA_VERSION + 1, value: [] } } };
     await offerRestore(new File([JSON.stringify(bad)], "b.json"), { showMenu } as unknown as AppShell, (m) => said.push(m));
-    expect(said).toEqual([`Definitions: made by a newer N62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})`]);
+    expect(said).toEqual([`Definitions: made by a newer n62 (version ${DATA_VERSION + 1}; this one reads up to ${DATA_VERSION})`]);
     expect(showMenu).not.toHaveBeenCalled();
     await offerRestore(new File([JSON.stringify(file)], "b.json"), { showMenu } as unknown as AppShell, (m) => said.push(m));
     expect(showMenu).toHaveBeenCalledWith(dataText("restore.title"), expect.any(Array), { remember: false });

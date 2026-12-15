@@ -48,6 +48,13 @@ for (const view of ["home", "cas"] as const) {
       expect(run(g)).toMatchObject({ ok: false, error: "builtInName" });
     });
 
+    it("R550: 3 ▶ π, i, e or ∞ never reach Giac: the parser refuses, no GIAC_ERROR text, nothing stored", () => {
+      for (const c of ["\\pi", "\\imaginaryI", "\\exponentialE", "\\infty"]) {
+        expect(() => latexToGiac(`3\\blacktriangleright${c}`, { userValues: new Set() }), c).toThrow(/is a built-in name: store into another name$/);
+      }
+      expect(run("2*pi")).toMatchObject({ ok: true });
+    });
+
     it("rate:=5 stores 5", () => {
       const r = run("rate:=5");
       expect(r).toMatchObject({ ok: true, text: "5" });

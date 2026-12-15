@@ -69,7 +69,15 @@ describe("the view sweep's engine runs in a worker thread (G188)", () => {
     });
     expect(out.status, out.stderr).toBe(0);
     expect(out.stdout).toMatch(/^FINDING (rad|deg) .* \[crash\]: RuntimeError: memory access out of bounds/m);
-    expect(out.stdout).toMatch(/^VIEWSWEEP NIGHTLY: \d+ findings; \d+ expressions \(seed 7\), \d+ comparisons, total [\d.]+ s; [1-9]\d* engine restarts/m);
+    expect(out.stdout).toMatch(/^VIEWSWEEP NIGHTLY: \d+ failures \(\d+ not in the known files\); \d+ runs \(comparisons\) of \d+ expressions \(seed 7\), total [\d.]+ s; [1-9]\d* engine restarts/m);
+    // G805: the line `scripts/pipeline.sh nightly` reads (pipeline-lib.sh nightly_counts): runs, known, new, seed; every crash is new here
+    const file = resolve(scratch, "viewsweep-nightly.out");
+    writeFileSync(file, out.stdout);
+    const counts = spawnSync("bash", ["-c", 'source scripts/pipeline-lib.sh && nightly_counts "$1"', "_", file], { cwd: resolve(here, "../.."), encoding: "utf8" });
+    expect(counts.status, counts.stderr).toBe(0);
+    const findings = out.stdout.split("\n").filter((l) => l.startsWith("FINDING ")).length;
+    const runs = /; (\d+) runs \(comparisons\)/.exec(out.stdout)?.[1];
+    expect(counts.stdout.trim()).toBe(`${runs} 0 ${findings} 7`);
   }, 130_000);
 });
 
@@ -90,7 +98,7 @@ describe("viewsweep-known.yaml (G188)", () => {
 describe("the nightly view sweep in pieces (G188)", () => {
   it("--join reads every part of a seed and count, names a missing one, and sums the pieces", () => {
     const dir = resolve(scratch, "parts");
-    const base = { seed: 20752, count: 300, of: 2, compared: 10, cases: 3, restarts: 1, maxHeap: 2 ** 27, calls: 5000, secs: 60 };
+    const base = { seed: 20752, count: 300, of: 2, skipped: [], compared: 10, cases: 3, restarts: 1, maxHeap: 2 ** 27, calls: 5000, secs: 60 };
     const crash = { id: "rad home 1 x", check: "crash", detail: "RuntimeError: memory access out of bounds" };
     writeViewPart(dir, { ...base, part: 2, failures: [crash] } satisfies ViewPartFile);
     expect(readViewParts(dir, 20752, 300)).toEqual({ ok: false, message: `seed 20752, count 300: parts 1/2 missing in ${dir}` });
@@ -98,7 +106,7 @@ describe("the nightly view sweep in pieces (G188)", () => {
     const got = readViewParts(dir, 20752, 300);
     expect(got.ok).toBe(true);
     if (!got.ok) return;
-    expect(joinViewParts(got.files)).toEqual({ failures: [crash], compared: 20, cases: 6, restarts: 2, maxHeap: 2 ** 27, calls: 10000, secs: 120 });
+    expect(joinViewParts(got.files)).toEqual({ failures: [crash], skipped: [], compared: 20, cases: 6, restarts: 2, maxHeap: 2 ** 27, calls: 10000, secs: 120 });
     expect(readViewParts(dir, 20752, 600)).toMatchObject({ ok: false });
   });
 });

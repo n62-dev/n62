@@ -197,6 +197,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // and convert -log(0) to int (int(+inf)): mpfr_init2 got INT_MAX bits and aborted (proot([1,0,10^400,1]) trapped the engine)
   ["0050-proot-huge-coefficients.patch", "giac-2.1.0/src/vecteur.cc", /double eps1=1\/\(evalf_double\(maxv,1,contextptr\)\._DOUBLE_val\);\s*if \(debug_infolevel\)\s*CERR << "proot coefficients ratio /, "gen bestg=accurate_evalf(gen(best),90);"],
   ["0050-proot-huge-coefficients.patch", "giac-2.1.0/src/vecteur.cc", /double eps1=1\/\(evalf_double\(maxvt,1,contextptr\)\._DOUBLE_val\);\s*if \(debug_infolevel\)\s*CERR << "proot after shift: coefficients ratio /, "gen shift(-v[1]/v[0]/int(v.size()+1));"],
+  // G405, patch 0050: protect_sort drops a root == to the one before, and == of two reals is an absolute 1e-12, so two roots
+  // realroot isolated apart (1 -+ 5.7735E-16 of x^3-3*x+2-10^-30) were one
+  ["0050-proot-huge-coefficients.patch", "giac-2.1.0/src/solve.cc", /if \(res\.empty\(\) \|\| \*it!=res\.back\(\)\)/, "vecteur protect_sort(const vecteur & res,GIAC_CONTEXT){"],
+  // G870, patch 0050: in_solve's general branch isolates a polynomial's roots by realroot to epsilon (1e-12) at any Digits
+  ["0050-proot-huge-coefficients.patch", "giac-2.1.0/src/solve.cc", /newv=gen2vecteur\(_realroot\(gen\(makevecteur\(w_orig,epsilon\(contextptr\),at_evalf\),_SEQ__VECT\),contextptr\)\);/, "gen w_orig;"],
   // G360, patch 0051: in_limit has no rule for iPart (no series rule, not in sign_floor_ceil_round_tab), so it substitutes the point
   ["0051-limit-ipart-as-trunc.patch", "giac-2.1.0/src/series.cc", /direction=-1;\s*vecteur vsign\(loptab\(e,sign_floor_ceil_round_tab\)\);/, "static gen in_limit(const gen & e0,const identificateur & x,const gen & lim_point,int direction,GIAC_CONTEXT){"],
   // G378, patch 0052: sym2rxrootnum takes arg(num) from evalf(num), so on the cut (a negative real num) the sign of a rounding
@@ -245,18 +250,161 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G551, patch 0062: bitand, bitor and bitxor set the _INT_ beside a _ZINT with mpz_set_ui, which reads a negative int as 2^32+v
   // (bitand(-2,2^64-1) = 4294967294, bitor(-1,2^31) = 4294967295); the canary is giac_bitand's _INT___ZINT case
   ["0062-bitops-signed-small-integer.patch", "giac-2.1.0/src/misc.cc", /case _INT___ZINT:\s*e = new ref_mpz_t;\s*mpz_set_ui\(e->z,a\.val\);\s*mpz_and\(e->z,e->z,\*b\._ZINTptr\);/, "gen giac_bitand(const gen & a,const gen & b){"],
+  // G791 (F476), patch 0072: giac_hamdist sets the _INT_ beside a _ZINT with mpz_set_ui (hamdist(-1,2^40) = 33) and counts integers of
+  // opposite signs (mpz_hamdist's largest bit count: hamdist(-2^40,2^40) = 4294967295; hamdist(-1,2) = 30); the canary is the _INT___ZINT case
+  ["0072-hamdist-signed-opposite-signs.patch", "giac-2.1.0/src/misc.cc", /case _INT___ZINT:\s*mpz_set_ui\(e->z,a\.val\);\s*t=mpz_hamdist\(e->z,\*b\._ZINTptr\);/, "gen giac_hamdist(const gen & a,const gen & b){"],
   // G554 (F305), patch 0063: numeric_matrix_exp's loop reads linfnorm(term)._DOUBLE_val, a double from an MPFR norm above Digits 14,
   // so exp of a float matrix was the identity (exp(evalf([[1,2],[3,4]])) at Digits 40)
   ["0063-matrix-exp-working-precision.patch", "giac-2.1.0/src/usual.cc", /for \(double j=2;j<max_numexp && linfnorm\(eee,contextptr\)\._DOUBLE_val>eps;\+\+j\)\{/, "static gen numeric_matrix_exp(const gen & e,double eps,GIAC_CONTEXT){"],
   // G790 (F475), patch 0064: mmult_atranb's sparse loop skips a left entry with is_zero(acur,context0), an absolute 1e-12 at any Digits
   // (and matrix_density counts zeros the same way), so a left factor of floats below 1e-12 gave the zero matrix at Digits 40
   ["0064-mmult-tiny-float-factor.patch", "giac-2.1.0/src/vecteur.cc", /const gen & acur=\*it;\s*if \(is_zero\(acur,context0\)\)\{\s*int p=1;\s*\+\+it;\s*for \(; \(it!=itend\) && is_zero\(\*it,context0\);/, "double a_density=matrix_density(a),b_density=matrix_density(btran);"],
+  // G622 (F436), patch 0068: linear_combination, the row operation of mrref at Digits > 14, keeps a cancelled MPFR entry (trim tests
+  // doubles only) and rref_reduce's pivot test is is_exactly_zero, so the cancelled pivot of a singular float matrix was a pivot
+  // (rank(evalf([[1,2,3],[4,5,6],[7,8,9]])) = 0 at Digits 15, rref the identity, ker [])
+  ["0068-float-rref-cancelled-pivot.patch", "giac-2.1.0/src/vecteur.cc", /if \(is_one\(c\)\)\{\s*for \(;jt1!=it1end;\+\+jt1,\+\+it2\)\{\s*\*jt1=trim\(c1\*\(\*jt1\)\+c2\*\(\*it2\),c1,eps\);/, "void linear_combination(const gen & c1,const vecteur & v1,const gen & c2,const vecteur & v2,const gen & c,const gen & cinv,vecteur & v,double eps,int cstart){"],
+  // ... is_blockmatrix (under det and inv) splits at entries is_zero takes for 0, 1e-12 at any scale (det(evalf([[10^-13,2*10^-13],[3*10^-13,4*10^-13]])) = 1e-13)
+  ["0068-float-rref-cancelled-pivot.patch", "giac-2.1.0/src/vecteur.cc", /if \(is_zero\(ai\[j\]\) && is_zero\(\(\*a\[j\]\._VECTptr\)\[i\]\)\)/, "bool is_blockmatrix(const matrice & a,vector<int> & p){"],
+  // ... and mrref's det-only path, after that split, returns the first block's det alone when is_zero takes it for 0 (F479:
+  // det(evalf([[2*10^-13,0],[0,3*10^-13]])) = 2e-13)
+  ["0068-float-rref-cancelled-pivot.patch", "giac-2.1.0/src/vecteur.cc", /det=mdet\(a1,contextptr\);\s*if \(is_zero\(det\)\)\s*return 1;/, "if (rref_or_det_or_lu==-1){ /* det only */"],
+  // ... and _rank counts the rows of mrref's result that are not is_zero (pivots below 1e-12: rank(evalf([[1,1],[1,1+10^-20]])) = 0 at Digits 40)
+  ["0068-float-rref-cancelled-pivot.patch", "giac-2.1.0/src/misc.cc", /mr=mrref\(mr,contextptr\);\s*int r=int\(mr\.size\(\)\);\s*for \(;r;--r\)\{\s*if \(!is_zero\(mr\[r-1\]\)\)/, "gen _rank(const gen & args,GIAC_CONTEXT){"],
   // G793, G793f1, patch 0065: _lcm returns lcm(a,b) = normal(a/gcd(a,b))*b as it comes, the sign of the product, for integers and
   // fractions of integers alike (lcm(-4,6) = -12, lcm(-4) = -4, lcm(1/2,-1/3) = -1, lcm(-1/2) = -1/2)
   ["0065-lcm-integers-positive.patch", "giac-2.1.0/src/usual.cc", /if \(args\.type!=_VECT\)\s*return args;[\s\S]{0,300}?return apply\(\*it,\*\(it\+1\),lcm\);\s*gen res\(\*it\);\s*for \(\+\+it;it!=itend;\+\+it\)\s*res=lcm\(res,\*it\);\s*return res;/, "gen _lcm(const gen & args,GIAC_CONTEXT){"],
   // G792, patch 0066: sin (and cos, sinh, cosh) send a float matrix to analytic_apply, which diagonalises in doubles over the complex
   // eigenvalues and leaves imaginary noise (sin(evalf([[0,1],[-1,0]])) = [[2.998e-15*i,1.17520119364],…] at Digits 12)
   ["0066-matrix-trig-series.patch", "giac-2.1.0/src/usual.cc", /if \(is_squarematrix\(e\)\)\s*return analytic_apply\(at_sin,\*e\._VECTptr,contextptr\);/, "gen sin(const gen & e0,GIAC_CONTEXT){"],
+  // G803 (F240), patch 0067: _convert sets the list's subtype from the last argument's val with no test that it is an _INT_, so a
+  // fraction, a float or a name gave a subtype from its pointer's bits (convert(129,2,1/2) = [129,1/2], pnt[…] or gr2d(logo(…)))
+  ["0067-convert-subtype-integer.patch", "giac-2.1.0/src/prog.cc", /default:\s*return gensizeerr\(contextptr\);\s*\}\s*\}\s*#endif\s*g\.subtype=v\.back\(\)\.val;/, "case _SET__VECT:"],
+  // G802 (F481), patch 0069: rdiv (and sym_add, sym_sub, _division) takes accurate_evalf's result as converted when it is_approx, one
+  // float entry for a vector, while exp(1) stays symbolic: [0.1,exp(1)]/2 at Digits 40 called rdiv with the same vector until the stack overflowed
+  ["0069-vector-mpfr-arith-recursion.patch", "giac-2.1.0/src/gen.cc", /gen a2=accurate_evalf\(a,mpfr_get_prec\(b\._REALptr->inf\)\);\s*if \(a2\.is_approx\(\)\)\s*return rdiv\(a2,b,contextptr\);/, "if (a==b && a.type!=_REAL && b.type!=_REAL)"],
+  // G804 (F486), patch 0070: sym_add (and sym_sub, sym_mult, rdiv, _division) takes an operand accurate_evalf leaves symbolic (pi/10^11)
+  // at has_evalf's Digits, the default's under vector arithmetic's context0: [[pi]]/10^11+evalf([[30000000]]) = [[30000000.0]] at Digits 30
+  ["0070-vector-entry-mpfr-precision.patch", "giac-2.1.0/src/gen.cc", /b2=accurate_evalf\(b,mpfr_get_prec\(a\._REALptr->inf\)\);\s*if \(b2\.is_approx\(\)\)\s*return a\+b2;/, "gen sym_add(const gen & a,const gen & b,GIAC_CONTEXT){"],
+  // ... and Eta (under Zeta) sums its series with the terms of 16 digits at any precision (Zeta(1/2+i) right to about 20 digits at Digits 40)
+  ["0070-vector-entry-mpfr-precision.patch", "giac-2.1.0/src/usual.cc", /int ndigits=16; \/\/ FIXME\? use decimal_digits;\s*double n=/, "gen Eta(const gen & s,int ndiff,GIAC_CONTEXT){"],
+  // G806 (F486), patch 0071: rref_reduce's det of a matrix with a column of zeros is the exact integer 0, for a float matrix too, so a
+  // column the rounding took for 0 read as exact (det(exp(approx([[9.81,2,10!],[pi,7,pi],[0.3,pi,2.5]]))) = 0 at any Digits)
+  ["0071-float-pivot-rounding-decision.patch", "giac-2.1.0/src/vecteur.cc", /status=3;\s*if \(rref_or_det_or_lu==1\)\{\s*det=0;\s*return 1;/, "else { // if pivot is 0 increment either the line or the col"],
+  // G808 (F497), patch 0073: symb_abs (real mode) returns exp(z) for abs(exp(z)) whenever z holds no literal i (!has_i), so
+  // abs(exp(asin(pi))) was exp(asin(pi)), a complex number (right exp(pi/2)); the canary is that test in symb_abs
+  ["0073-abs-exp-real-argument.patch", "giac-2.1.0/src/gen.cc", /if \(!has_i\(s\)\)\{\s*if \(u==at_exp \|\| \( \(u==at_sqrt && is_positive\(f,contextptr\)\)/, "static gen symb_abs(const symbolic & s,GIAC_CONTEXT){"],
+  // G811 (F480), patch 0074: exp (and sin, cos, sinh, cosh) send an exact matrix to analytic_apply, which finds eigenvalues it
+  // cannot find exactly in doubles at any Digits (exp(10^-14*[[pi,1/5,2000],[1/1000,pi,1],[981/100,1/10,7]])[2][1] = 5.3e-17 at Digits 30)
+  ["0074-exact-matrix-function-series.patch", "giac-2.1.0/src/usual.cc", /if \(is_fully_numeric\(e\)\)\s*return numeric_matrix_exp\(e,epsilon\(contextptr\),contextptr\);\s*return analytic_apply\(at_exp,\*e\._VECTptr,contextptr\);/, "// check for numeric entries -> numeric exp"],
+  // G817 (F499), patch 0075 (after 0018): pow takes (a^b)^c as a^(b*c) for any base with no literal i, a complex b or c too
+  // ((1904^asin(pi))^(57/5) = 1904^(57/5*asin(pi)), im(b*ln(a)) = -13.68: another branch; G817f1: (1904^asin(pi))^(i/2) =
+  // 1904^(i/2*asin(pi))); the canary is 0018's cause
+  ["0075-pow-of-pow-complex-exponent.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // G622f2 (nightly 259 C2), patch 0076: minv takes mrref's result whatever its pivots, so a float matrix singular but for its rounding
+  // was inverted through a pivot that is rounding alone (inv(evalf(A)^2), row 3 of A = row 1 + row 2, entries of 1e27 to 1e37), and the
+  // double path's zero pivot gave infinity entries (inv(evalf([[1,2],[2,4]])) at Digits 12); the canary is minv's unchecked return
+  ["0076-float-pivot-lost-not-invertible.patch", "giac-2.1.0/src/vecteur.cc", /2\*256,0,convert_internal,algorithm,0,\s*contextptr\);\s*if \(!ok\)\s*return false;\s*if \(debug_infolevel\)\s*CERR << CLOCK\(\)\*1e-6 << " remove identity"/, "CERR << CLOCK()*1e-6 << \" identity added\""],
+  // G816 (nightly 259 C6), patch 0077: analytic_apply diagonalises with egv under no budget of its own; egv of exp of an exact
+  // singular 3x3 (10^-13*[[exp(1),602/10^17,2],[3/10,pi,7],[exp(1)+3/10,602/10^17+pi,9]]) for sin ran past Giac's 600 s clock;
+  // the canary is analytic_apply's unbounded egv call
+  ["0077-exact-matrix-analytic-step-budget.patch", "giac-2.1.0/src/vecteur.cc", /complex_mode\(true,contextptr\);\s*withsqrt\(true,contextptr\);\s*if \(!egv\(m,p,d,contextptr,true,false,false\)\)/, "matrice analytic_apply(const gen &ux,const gen & x,const matrice & m,GIAC_CONTEXT){"],
+  // G819 (casback nightly 268, 269), patch 0078: simplify's root substitution takes any identifier of a root's base as its variable, pi
+  // too: pi -> pi^2, sqrt(pi) -> pi, and the evaluation made cos(sqrt(pi)) the constant cos(pi) (simplify(tan(sqrt(pi))) = 0)
+  ["0078-simplify-root-of-pi.patch", "giac-2.1.0/src/subst.cc", /if \(var\.type==_IDNT && is_linear_wrt\(vbase,var,a,b,contextptr\) && !is_zero\(a=ratnormal\(a,contextptr\)\)\)\{/, "// first check for a fractional power -> substitution"],
+  // G560 (F321), patch 0079: algnum_convert's loop over the selected factor's coefficients is `for (int i=…)`, which hides the variable
+  // index i, so vars.begin()+i read past the end of vars (simplify((sqrt(2)+i)^(1/3)) trapped the engine)
+  ["0079-algnum-convert-factor-coefficient-index.patch", "giac-2.1.0/src/sym2poly.cc", /\/\/ code not tested, needs an example\s*for \(int i=0;i<curP\.size\(\);\+\+i\)\{\s*fxnd\(curP\[i\],ggn,ggd\);/, "// replace syst.back() using curP"],
+  // G560 (F321), patch 0080: gen::re (and im, conj) of an _EXT takes the coefficients' parts with the generator kept, right only for a
+  // real generator (re(%%{[1,0]:[1,0,1]%%}) was itself, im 0); the canary is gen::re's _EXT case
+  ["0080-re-im-algebraic-complex-generator.patch", "giac-2.1.0/src/gen.cc", /case _EXT:\s*return algebraic_EXTension\(_EXTptr->re\(contextptr\),\*\(_EXTptr\+1\)\);/, "gen gen::re(GIAC_CONTEXT) const {"],
+  // G613 (F428), patch 0081: linear_integrate_nostep's substitution t = f(x) for f linear over linear puts the remainder it cannot
+  // integrate (tmprem, in t) back with no factor f'(x) (int(tan(1/x),x) = integrate(-tan(1/x)/((1/x)^2),x)); the canary is that return
+  ["0081-int-mobius-substitution-remainder-factor.patch", "giac-2.1.0/src/intg.cc", /e=linear_integrate_nostep\(e,gen_x,tmprem,intmode,contextptr\);\s*remains_to_integrate=remains_to_integrate\+complex_subst\(tmprem,gen_x,f,contextptr\);\s*return complex_subst\(e,gen_x,f,contextptr\);/, "// let f=x, gen_x=(B*x-b)/(-A*x+a)"],
+  // G614 (F426), patch 0082: in_sumab's residue path takes singular(g,x), which honours an assumption on the index (singular(1/k^2,k)
+  // is [] after assume(k>0)), so the pole at 0 was lost and g(0) = 1/0 made sum(1/k^2,k,1,inf) infinity; the canary is that call on x
+  ["0082-sum-residue-assumed-index.patch", "giac-2.1.0/src/intgab.cc", /vecteur v=singular\(g,x,contextptr\);\s*if \(is_undef\(v\)\)\s*return false;\s*gen g2=g\*cst_pi\*symb_cos\(cst_pi\*x\)\/symb_sin\(cst_pi\*x\);/, "// find the value of int(cos(pi*x)/sin(pi*x)*g,circle(0,R))"],
+  // G619 (F432, F433), patch 0083: sumab_int turns do_lnabs off for every sum (the integrator then dropped the atan of a complex pair
+  // of roots: sum(1/(k*(4*k+1)),k,1,inf) = 2-3*ln(2)), and in_sumab_int's integer branch has no test for an infinite value at 0
+  // (sum(1/(k*(k+3)),k,1,inf) = infinity); sumab_ps's local name, assumed with sto, is purged before return true only
+  // A negative real ratio keeps do_lnabs too (-1 after a fractional shift: sum((-1)^k/(2*k+1),k,0,inf) = pi/4); golden g619f1-keep-sum-alt-* watch it
+  ["0083-sum-rational-name-purge.patch", "giac-2.1.0/src/intgab.cc", /bool b=do_lnabs\(contextptr\);\s*do_lnabs\(false,contextptr\);\s*\/\/ bool c=complex_mode\(contextptr\);/, "static bool sumab_int(gen & tmp1,const gen & gx,const vecteur & decals,const gen & lcoeff,GIAC_CONTEXT){"],
+  ["0083-sum-rational-name-purge.patch", "giac-2.1.0/src/intgab.cc", /tmp1=tmp1-limit\(tmp1,\*gx\._IDNTptr,0,1,contextptr\);\s*tmp1=tmp1\*pow\(gx,decals\[i\],contextptr\);/, "static bool in_sumab_int(gen & tmp1,const gen & gx,const vecteur & decals,const gen & lcoeff,GIAC_CONTEXT){"],
+  // G821 (night review 2026-12-04, be-1), patch 0084: LambertW's MPFR routine starts Halley from the double LambertW, which is -1 within
+  // 1e-13 of -1/e, and its step divides by w+1 = 0 there (LambertW(-exp(-1)+10^-20) = -1 at any Digits); the canary is that guess
+  ["0084-lambertw-branch-point.patch", "giac-2.1.0/src/moyal.cc", /gen w=evalf_double\(z,1,context0\);\s*if \(w\.type==_DOUBLE_\)\{\s*w=LambertW\(complex<double>\(w\._DOUBLE_val,0\),n\);/, "gen LambertW(const gen & Z,int n){"],
+  // G559 (F312), patch 0085: egv's Schur branch for a numeric matrix of MPFR (or complex double) entries ends with schur_eigenvectors,
+  // which leaves d the diagonalised Schur matrix even when only the eigenvalues are asked, so eigenvals(evalf([[1,2],[3,4]])) at
+  // Digits 40 was [5.37…,0],[0,-0.372…]; the canary is that return
+  ["0085-eigenvals-float-matrix-diagonal.patch", "giac-2.1.0/src/vecteur.cc", /std_matrix_gen2matrice_destroy\(H,d\);\s*return ans && schur_eigenvectors\(p,d,eps,contextptr\);\s*\}\s*\} \/\/ end if \(numeric_matrix\)/, "matrix_complex_double H2;"],
+  // G603f1 (T6a F404), patch 0086: _product sends a number bound that is not whole straight from quote_eval to the polynomial route,
+  // which interpolates through Gamma (product(k,k,1,5/2) = 15*sqrt(pi)/8), where _sum takes ceil and floor; the canary is that step
+  ["0086-product-number-bounds-whole-k.patch", "giac-2.1.0/src/ti89.cc", /v=quote_eval\(v,makevecteur\(v\[1\]\),contextptr\);\s*gen n=v\[1\];\s*vecteur lv\(1,n\);/, "gen _product(const gen & g,GIAC_CONTEXT){"],
+  // G830 (F515), patch 0087: sign takes b^(p/q), q even, as 1 for any base with no literal i (sign(sqrt(sin(4))) = 1, so
+  // 0^sqrt(sin(4)) = 0); the canary is that return
+  ["0087-sign-even-root-constant-radicand.patch", "giac-2.1.0/src/gen.cc", /if \(f\.type==_FRAC && f\._FRACptr->den\.type==_INT_ && f\._FRACptr->den\.val %2==0\)\s*return 1;/, "gen sign(const gen & a,GIAC_CONTEXT){"],
+  // G830f1 (F532), patch 0088: sign takes exp(z) as 1 for any z with no literal i (sign(exp(sqrt(sin(4)))) = 1, so
+  // 0^exp(2*sqrt(sin(4))) = 0); the canary is that return, just above 0087's
+  ["0088-sign-exp-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /\n {6}if \(a\.is_symb_of_sommet\(at_exp\)\)\n\treturn 1;\n {6}if \(a\.is_symb_of_sommet\(at_pow\)\)\{\n\tgen f=a\._SYMBptr->feuille\[1\];\n/, "gen sign(const gen & a,GIAC_CONTEXT){"],
+  // G830f1 fix round, patch 0088's pow hunk: 0^x is undef for any x whose sign is neither 1 nor -1 (0^(1+i) undef, where
+  // re(x) > 0 gives 0); the canary is the -1 case and the #else that follows it
+  ["0088-sign-exp-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /d=sign\(exponent,contextptr\);\n\tif \(is_one\(d\)\)\n\t  return base;\n\tif \(is_minus_one\(d\)\)\n\t  return unsigned_inf;\n#else\n/, "// 0^k should return 0 if k is assumed to be positive"],
+  // G834, patch 0089: binomial_icdf compares a double t with a long double sum from a normal approximation (n*p >= 30 and
+  // n*(1-p) >= 30), so the tails are wrong and a t near 10^-15 loops with no control_c; poisson_icdf the same against t*e^m
+  ["0089-discrete-icdf-exact.patch", "giac-2.1.0/src/moyal.cc", /if \(N\*P>=30 && N\*\(1-P\)>=30\)\{\s*\/\/ use approximation by normal law as a starting point/, "gen binomial_icdf(const gen & n0,const gen &p0,const gen & x_orig,GIAC_CONTEXT){"],
+  ["0089-discrete-icdf-exact.patch", "giac-2.1.0/src/moyal.cc", /long_double T=t\*std::exp\(M\),B=0,prod=1;/, "gen poisson_icdf(double m,double t,GIAC_CONTEXT){"],
+  // G848, patch 0090: the double lower igamma returns 1 (Gamma(s)) when z^s*exp(-z)/Gamma(s+1) < exp(-37), for a tiny z
+  // below s too (igamma(2,3e-13,1) = 1); and an MPFR x below epsilon is 0 for the unregularized igamma, which has no
+  // MPFR path (nor has the regularized one: it stays unevaluated at Digits > 14)
+  ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /if \(z>0 && -z\+s\*std::log\(z\)-lngamma\(s\+1\)<-37\)\s*return regularize\?1:std::exp\(lngamma\(s\)\);/, "gen lower_incomplete_gamma(double s,double z,bool regularize,GIAC_CONTEXT){"],
+  ["0090-igamma-lower-tail.patch", "giac-2.1.0/src/usual.cc", /return gendimerr\(contextptr\);\s*if \(s==2 && is_zero\(v\[1\],contextptr\)\)\s*return 0;/, "gen _lower_incomplete_gamma(const gen & args,GIAC_CONTEXT){"],
+  // G849, patch 0091: betad_icdf runs newton from its own start with random restarts and no bracket (betad_icdf(1/2,100,1-10^-13)
+  // never returns; at Digits 40 betad_icdf(2,3,1-10^-12) = 3.44); the canary is that call
+  ["0091-betad-icdf-bracket.patch", "giac-2.1.0/src/moyal.cc", /return newton\(symbolic\(at_Beta,makesequence\(alpha,beta,x,1\)\)-y,x,x0,NEWTON_DEFAULT_ITERATION,1e-5,1e-12,true,1,0,1,0,prefactor,contextptr\);/, "gen betad_icdf(const gen &alpha_orig,const gen & beta_orig,const gen & t_orig,GIAC_CONTEXT){"],
+  // G837, patch 0092 (after 0018, 0075): pow takes (a^b)^c as a^(b*c) for a free a ((x^3)^(1/3) = x, the real root,
+  // where the principal value at x < 0 is complex); the canary is 0018's cause
+  ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // the integrator's own (a^b)^c = a^(b*c) step, and recursive_normal's extraction of a d-th power factor from the root
+  ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/intg.cc", /if \( \(\(intmode & 4\)==0\) && u==at_pow && f\[0\]\.is_symb_of_sommet\(at_pow\)\)\{\s*e=symbolic\(at_pow,makesequence\(f\[0\]\._SYMBptr->feuille\[0\],f\[0\]\._SYMBptr->feuille\[1\]\*f\[1\]\)\);/, "gen integrate_id_rem(const gen & e_orig,const gen & gen_x,gen & remains_to_integrate,GIAC_CONTEXT,int intmode){"],
+  ["0092-pow-of-pow-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(mult%den\.val==0\)\{\s*if \(den\.val%2==0 && is_real\(v\[i\],contextptr\)\)/, "// extract from the root before pow"],
+  // G851, patch 0093: pow takes (1/f)^c as 1/f^c for f = b^n or exp(a) and any c, the conjugate where f is a negative real
+  // (sqrt(1/(pi-4)^3) = 1/sqrt((pi-4)^3), -1.257*i, right +1.257*i); the canary is that rule with no test on c or f
+  ["0093-sqrt-inv-power-negative.patch", "giac-2.1.0/src/gen.cc", /if \(u==at_inv && base\._SYMBptr->feuille\.type==_SYMB && \(base\._SYMBptr->feuille\._SYMBptr->sommet==at_exp \|\|base\._SYMBptr->feuille\._SYMBptr->sommet==at_pow\)\)\s*\n\s*return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // G852 (be-3), patch 0094: sign of inv(b) is sign(b) and of b^n the base's fastsign, which reads a root with an even denominator as
+  // positive (sign((pi-4)^(-1/2)) = sign((sqrt(pi-4))^-1) = 1, sign(1/sqrt(pi-4)) = i, sign(sqrt(pi-4)+1) = 1); the canaries are sign's
+  // inv line and fastsign's even-root return
+  ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(a\.is_symb_of_sommet\(at_inv\)\)\s*return sign\(a\._SYMBptr->feuille,contextptr\);/, "gen sign(const gen & a,GIAC_CONTEXT){"],
+  ["0094-sign-negative-exponent-root.patch", "giac-2.1.0/src/gen.cc", /if \(ex\.type==_FRAC && ex\._FRACptr->den\.type==_INT_ && ex\._FRACptr->den\.val % 2 ==0 \)\s*return 1;/, "int fastsign(const gen & a,GIAC_CONTEXT){"],
+  // G850, patch 0095: gen::conj maps conj into an analytic function (sqrt, ln, asin, pow, exp) right after the rootof case, with no
+  // test of a constant's value, and a constant with no literal i is its own conj (conj(sqrt(pi-4)) = sqrt(pi-4)); the canary is that map
+  ["0095-conj-constant-non-real.patch", "giac-2.1.0/src/gen.cc", /return c;\s*\}\s*\}\s*\}\s*\}\s*if \(equalposcomp\(plot_sommets,_SYMBptr->sommet\) \|\| equalposcomp\(analytic_sommets,_SYMBptr->sommet\)[^\n]*\s*return new_ref_symbolic\(symbolic\(_SYMBptr->sommet,_SYMBptr->feuille\.conj\(contextptr\)\)\);/, "gen gen::conj(GIAC_CONTEXT) const {"],
+  // G869, patch 0096: the same rule's f = exp(a): with patch 0093 keeping the power for a negative real exp(a), evalf of it
+  // takes the branch from exp(a)'s rounding noise; upstream's cause is the rule 0093 guards
+  ["0096-sqrt-inv-exp-negative-cut.patch", "giac-2.1.0/src/gen.cc", /if \(u==at_inv && base\._SYMBptr->feuille\.type==_SYMB && \(base\._SYMBptr->feuille\._SYMBptr->sommet==at_exp \|\|base\._SYMBptr->feuille\._SYMBptr->sommet==at_pow\)\)\s*\n\s*return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  // G869f1: ln(k*exp(a)^n) stays as typed (ln's exp rule takes a real a only), so its evalf takes the side of the noise too
+  ["0096-sqrt-inv-exp-negative-cut.patch", "giac-2.1.0/src/usual.cc", /if \(e\._SYMBptr->sommet==at_exp\)\{ \s*if \(is_real\(e\._SYMBptr->feuille,contextptr\) \) \s*return e\._SYMBptr->feuille;\s*\}\s*\}/, "return cst_i*cst_pi+ln(-e,contextptr);"],
+  // G871, patch 0097: sym2rxroot takes a root of a negative radicand as i times the root of its negation for any order, right for
+  // a square root only (normal((i*sqrt(-2))^(1/3)) = i*2^(1/6)); the canary is that multiplication
+  ["0097-normal-root-of-negative.patch", "giac-2.1.0/src/sym2poly.cc", /sym2rxrootnum\(v,vecteur\(l\.begin\(\)\+embeddings,l\.end\(\)\),num,tmpden,contextptr\);\s*if \(neg\)\s*num=cst_i\*num;/, "bool neg=false;"],
+  // G872, patch 0098: tsimplify turns a radicand's trig into exponentials and lets simplifylnarg and normal write them
+  // outside the root, the other root for a non-real exp (sqrt(sin(x)-2) at x=1)
+  ["0098-tsimplify-root-branch.patch", "giac-2.1.0/src/subst.cc", /gen tsimplify\(const gen & e,GIAC_CONTEXT\)\{\s*\/\/[^\n]*\n\s*gen g=trig2exp\(e,contextptr\);/, "gen tsimplify(const gen & e,GIAC_CONTEXT){"],
+  // G872f1, the same patch: a ln of such an argument goes the same way, simplifylnarg takes exp(a) out of it as a
+  ["0098-tsimplify-root-branch.patch", "giac-2.1.0/src/subst.cc", /res=res\+v\*it->_SYMBptr->feuille;\s*\}\s*res=res\+ln\(r2sym\(n,l,contextptr\)\/r2sym\(d,l,contextptr\),contextptr\);/, "static gen simplifylnarg(const gen & g,GIAC_CONTEXT){"],
+  // G864, patch 0099 (after 0092): a root whose index does not divide the power was folded too (sqrt(x^3) = x*sqrt(x), -i at
+  // x = -1, right i): by pow (0018's cause) and by in_normalize_sqrt, which takes a square factor of x^3 out of the root
+  ["0099-pow-of-pow-any-odd-root-free-base.patch", "giac-2.1.0/src/gen.cc", /return inv\(pow\(base\._SYMBptr->feuille,exponent,contextptr\),contextptr\);\s*if \(u==at_pow && !has_i\(base\)\)\{/, "if (u==at_inv && base._SYMBptr->feuille.type==_SYMB"],
+  ["0099-pow-of-pow-any-odd-root-free-base.patch", "giac-2.1.0/src/sym2poly.cc", /if \(is_one\(expnum\) && is_integer\(arg\[0\]\)\)\s*continue;\s*if \(is_one\(expnum\) && arg\[0\]\.type==_SYMB\)\{/, "static gen in_normalize_sqrt(const gen & e,vecteur & L,bool keep_abs,GIAC_CONTEXT){"],
+  // G878, patch 0100: integrate0 restores keep_acosh_asinh after a normal return only, so a stopped or failed integral leaves
+  // acosh unevaluated for every later input
+  ["0100-stop-flags-and-cut-proof.patch", "giac-2.1.0/src/intg.cc", /keep_acosh_asinh\(true,contextptr\);\s*gen res=integrate0_\(e,x,remains_to_integrate,contextptr\);\s*keep_acosh_asinh\(b_acosh,contextptr\);/, "static gen integrate0(const gen & e,const identificateur & x,gen & remains_to_integrate,GIAC_CONTEXT){"],
+  // the same patch: caseval resets the interrupt flags only, none of the flags set for a scope
+  ["0100-stop-flags-and-cut-proof.patch", "giac-2.1.0/src/gen.cc", /ctrl_c=false;\s*interrupted=false;\s*caseval_begin=time\(0\);/, "if (args.substr(0,8)==\"ckevery \"){"],
+  // G873, patch 0101: solve keeps the principal values of each factor's argument, with no shift into one period of x
+  // (sin(x)=cos(2*x) lists -pi/2 twice and misses 5*pi/6); the canary is its bare call of solve on the equation, which
+  // keeps those values under a condition or an assumption on x too (G873f1)
+  ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /vecteur _res=solve\(arg1,v\.back\(\),isolate_mode,contextptr\);\s*if \(_res\.empty\(\)/, "arg1=subst(arg1,undef,identificateur(\"undef_\"),true,contextptr);"],
+  // the same patch: the sum to product shifts by pi radians in degree mode too (sin(x)=cos(2*x) had no root in DEG)
+  ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /b=b\._SYMBptr->feuille\+cst_pi;\s*else\s*b=b\._SYMBptr->feuille;\s*if \(sina\)\s*a=a-cst_pi\/2;/, "bool cosa=a.type==_SYMB && a._SYMBptr->sommet==at_cos;"],
 ];
 
 const tar = tarball(SOURCES.giac);

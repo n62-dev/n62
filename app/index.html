@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-    <title>N62</title>
+    <title>n62</title>
     <script>
       // R50e: the stored look (localStorage mirror) before the first paint; src/theme/look.ts has the rules.
       (function () {
@@ -25,6 +25,7 @@
         if (h) r.setAttribute("data-contrast", "high");
         if (p) r.setAttribute("data-keys", "plain");
         if (s) r.setAttribute("data-shadow", "on");
+        if (l.hand === "left") r.setAttribute("data-hand", "left");
         if (a == l.family && /^#[0-9a-f]{3,8}$/i.test(l.bg)) document.querySelector('meta[name="theme-color"]').setAttribute("content", l.bg);
         if (a != "n62" || h || p) w.push(a);
         if (h || p) w.push("modes");

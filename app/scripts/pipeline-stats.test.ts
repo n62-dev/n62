@@ -121,11 +121,12 @@ describe("render", () => {
 
 // A259: the tokens lines (the run's end, a pass, the report) and henri's lane totals. By hand, runs as in LOG: 1 ron sonnet merged (A),
 // 2 ron sonnet merged (A), 3 gorge opus not merged (B), 4 gorge sonnet not merged (B, no counts), 7 ron opus merged (A); 8 a pass and 9
-// the report (A, no run). Lines with counts: 1, 2, 3, 7, 8, 9; unknown: 4 (and one call of run 7, inside its line).
+// the report (A, no run). Lines with counts: 1, 2, 3, 7, 8, 9; unknown: 4 (and one call of run 7, inside its line). A301: a run's line
+// may end in `; waits <s> s` (runs 2 and 4).
 const TOKENS = `${LOG}- 10:12 [A] pipeline #1 R1: tokens 100k in, 10k out, $1.50 (ron sonnet 60k, audit sonnet 51k)
-- 11:22 [A] pipeline #2 R2: tokens 300k in, 30k out, $4.50 (ron sonnet 250k, audit opus 80k)
+- 11:22 [A] pipeline #2 R2: tokens 300k in, 30k out, $4.50 (ron sonnet 250k, audit opus 80k); waits 2383 s
 - 12:32 [B] pipeline #3 G3: tokens 200k in, 20k out, $3.00 (gorge opus 150k, audit opus 70k)
-- 13:06 [B] pipeline #4 G4: tokens: unknown
+- 13:06 [B] pipeline #4 G4: tokens: unknown; waits 0 s
 - 15:12 [A] pipeline #7 R7: tokens 50k in, 5k out, $0.50 (ron opus 40k, audit opus 16k, 1 unknown)
 - 16:00 [A] pipeline #8 pass-3: tokens 80k in, 8k out, $2.00 (sofia opus 88k)
 - 16:30 [A] pipeline #9 report: tokens 10k in, 1k out, $0.10 (report sonnet 11k)

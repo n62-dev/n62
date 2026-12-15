@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R26f (bug F19): ⌫ and Del at lim, Σ, Π and ∫. MathLive keeps their bounds in script branches of one operator atom
+// R26f (bug F19), R944: ⌫ and Del at lim, Σ, Π and ∫. MathLive keeps their bounds in script branches of one operator atom
 // (`subsup`, `extensible-symbol`): ⌫ in an emptied first box deletes the box (`\lim_{\to□}`) and then nothing more;
 // ⌫ at the start of a bound steps out in front of the operator and deletes what stands before it; from the end of the
 // line ⌫ leaves a bare `\lim` it cannot remove; Del deletes the marks →, =, `\,` and d, and no key types them back.
-// The rule (decisions.md "⌫ and Del keep a template whole", points 1-5): the operator, its marks and its boxes are one
-// template. lim's boxes are its variable, its target and the bracket body; Σ and Π's the index, its start, the end and
+// The rule (decisions.md "⌫ and Del keep a template whole", points 1-4; R944's rule 3: at a box's start or in an empty one
+// ⌫ removes the template when no box but the body holds a value, and selects it first otherwise; Del is the mirror at a
+// box's end): the operator, its marks and its boxes are one template. lim's boxes are its variable, its target and the bracket body; Σ and Π's the index, its start, the end and
 // the body; ∫'s the lower and upper bounds, the integrand and the variable after d (the last two on the line itself).
 // By keys; the palette cells by the key path (`run`), as the Tmpl palette inserts them. Expected lines derived from
 // the rule.
@@ -65,45 +66,35 @@ test("5 lim 2 3 ◀ ◀ ⌫ selects the limit, the next ⌫ deletes it, and the 
   expect(await bksp(page)).toBe("5");
 });
 
-test("5 lim 2, ⌫ from the end of the line: into the body, back through the boxes, □, then the limit goes", async ({ page }) => {
+test("5 lim 2, ⌫ from the end of the line: the body is empty, so the limit is selected (the variable holds the 2) and goes", async ({ page }) => {
   await tap(page, ["d5"]);
   await insert(page, LIM);
   await tap(page, ["d2"]);
   await cmd(page, "moveToMathfieldEnd");
   const line = `5\\lim_{2\\to${PH}}\\left(${PH}\\right)`;
-  expect(await bksp(page)).toBe(line); // into the body: never the bracket alone (F15)
-  expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(line); // to the target's □
-  expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(line); // to the end of the variable
-  expect(await selected(page)).toBe("");
-  expect(await bksp(page)).toBe(`5\\lim_{${PH}\\to${PH}}\\left(${PH}\\right)`);
-  expect(await selected(page)).toBe(PH);
+  expect(await bksp(page)).toBe(line); // R945: right after the limit the empty body is rule 3 at once (never the bracket alone, F15)
+  expect(await selected(page)).toBe(line.slice(1));
   expect(await bksp(page)).toBe("5");
   expect(await bksp(page)).toBe("");
 });
 
-test("lim 2, then Del: the → stays, the boxes are visited, the limit is selected and goes", async ({ page }) => {
+test("lim 2, then Del at the end of the 2: the limit is selected and goes, the 2 is no stranger to the template", async ({ page }) => {
   await insert(page, LIM);
   await tap(page, ["d2"]);
   const line = `\\lim_{2\\to${PH}}\\left(${PH}\\right)`;
-  expect(await del(page)).toBe(line); // to the target's □
-  expect(await selected(page)).toBe(PH);
-  expect(await del(page)).toBe(line); // to the body's □
-  expect(await selected(page)).toBe(PH);
-  expect(await del(page)).toBe(line); // the variable holds the 2: selected first
+  expect(await del(page)).toBe(line);
   expect(await selected(page)).toBe(line);
   expect(await del(page)).toBe("");
 });
 
-test("lim x ▶ 0 ◀ ⌫ at the start of the target steps to the end of the variable, and nothing goes", async ({ page }) => {
+test("lim x ▶ 0 ◀ ⌫ at the start of the target selects the limit (the variable holds the x), and nothing is joined", async ({ page }) => {
   await insert(page, LIM);
   await tap(page, ["x", "right", "d0", "left"]);
   const line = `\\lim_{x\\to0}\\left(${PH}\\right)`;
   expect(await entryValue(page)).toBe(line);
   expect(await bksp(page)).toBe(line);
-  await tap(page, ["d2"]);
-  expect(await entryValue(page)).toBe(`\\lim_{x2\\to0}\\left(${PH}\\right)`);
+  expect(await selected(page)).toBe(line);
+  expect(await bksp(page)).toBe("");
 });
 
 test("lim with only the body typed: ⌫ at the start of the variable keeps the body", async ({ page }) => {
@@ -115,14 +106,15 @@ test("lim with only the body typed: ⌫ at the start of the variable keeps the b
   expect(await bksp(page)).toBe("x+1");
 });
 
-test("lim x ▶ 0 ▶ 5, ⌫ at the start of the body steps to the end of the target", async ({ page }) => {
+test("lim x ▶ 0 ▶ 5, ⌫ at the start of the body selects the limit, and a 1 then replaces it", async ({ page }) => {
   await insert(page, LIM);
   await tap(page, ["x", "right", "d0", "right", "d5", "left"]);
   const line = "\\lim_{x\\to0}\\left(5\\right)";
   expect(await entryValue(page)).toBe(line);
   expect(await bksp(page)).toBe(line);
+  expect(await selected(page)).toBe(line);
   await tap(page, ["d1"]);
-  expect(await entryValue(page)).toBe("\\lim_{x\\to01}\\left(5\\right)");
+  expect(await entryValue(page)).toBe("1");
 });
 
 test("lim lim (nested), then ⌫ ⌫: the inner limit leaves □ in the variable, then the line empties", async ({ page }) => {
@@ -145,38 +137,36 @@ for (const [name, latex, op] of [["Σ", SUM, "\\sum"], ["Π", PROD, "\\prod"]] a
     expect(await bksp(page)).toBe("5");
   });
 
-  test(`${name} 2, then Del: the = stays, every box is visited, then the template is selected and goes`, async ({ page }) => {
+  test(`${name} 2, then Del at the end of the 2: the = stays, the template is selected and goes`, async ({ page }) => {
     await insert(page, latex);
     await tap(page, ["d2"]);
     const line = `${op}_{2=${PH}}^{${PH}}\\left(${PH}\\right)`;
-    for (let i = 0; i < 3; i++) {
-      expect(await del(page)).toBe(line); // the start, the end, the body: each □ selected
-      expect(await selected(page)).toBe(PH);
-    }
     expect(await del(page)).toBe(line);
     expect(await selected(page)).toBe(line);
     expect(await del(page)).toBe("");
   });
 
-  test(`${name} x ▶ 1 ◀ ⌫ at the start of the start box steps to the end of the index`, async ({ page }) => {
+  test(`${name} x ▶ 1 ◀ ⌫ at the start of the start box selects the template, and a 2 then replaces it`, async ({ page }) => {
     await insert(page, latex);
     await tap(page, ["x", "right", "d1", "left"]);
     const line = `${op}_{x=1}^{${PH}}\\left(${PH}\\right)`;
     expect(await entryValue(page)).toBe(line);
     expect(await bksp(page)).toBe(line);
+    expect(await selected(page)).toBe(line);
     await tap(page, ["d2"]);
-    expect(await entryValue(page)).toBe(`${op}_{x2=1}^{${PH}}\\left(${PH}\\right)`);
+    expect(await entryValue(page)).toBe("2");
   });
 
-  test(`5 ${name} 2, ⌫ from the end of the line empties it without a lone mark`, async ({ page }) => {
+  test(`5 ${name} 2, ⌫ from the end of the line empties it without a lone mark: the empty body is rule 3 at once, the template selected, the 5`, async ({ page }) => {
     await tap(page, ["d5"]);
     await insert(page, latex);
     await tap(page, ["d2"]);
     await cmd(page, "moveToMathfieldEnd");
     const line = `5${op}_{2=${PH}}^{${PH}}\\left(${PH}\\right)`;
-    for (let i = 0; i < 4; i++) expect(await bksp(page)).toBe(line); // body, end, start: □ selected; then after the 2
-    expect(await bksp(page)).toBe(`5${op}_{${PH}=${PH}}^{${PH}}\\left(${PH}\\right)`);
+    expect(await bksp(page)).toBe(line); // R945: right after the template its empty body is rule 3 (the 2 is a value): selected
+    expect(await selected(page)).toBe(line.slice(1));
     expect(await bksp(page)).toBe("5");
+    expect(await bksp(page)).toBe("");
   });
 }
 
@@ -191,52 +181,46 @@ test("5 ∫ 2 3 ◀ ◀ ⌫ selects the integral, the next ⌫ deletes it, and t
   expect(await bksp(page)).toBe("5");
 });
 
-test("5 ∫ 2, ⌫ from the end of the line: the d and the bounds stay until the integral goes whole", async ({ page }) => {
+test("5 ∫ 2, ⌫ from the end of the line: the integral is selected (the 2 is a value) and goes whole, the 5 stays", async ({ page }) => {
   await tap(page, ["d5"]);
   await insert(page, INT);
   await tap(page, ["d2"]);
   await cmd(page, "moveToMathfieldEnd");
   const line = `5\\int_2^{${PH}}${PH}\\,\\mathrm{d}${PH}`;
-  expect(await bksp(page)).toBe(line); // to the integrand's □
-  expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(line); // to the upper bound's □
-  expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(line); // to the end of the lower bound
-  expect(await bksp(page)).toBe(`5\\int_{${PH}}^{${PH}}${PH}\\,\\mathrm{d}${PH}`);
+  expect(await bksp(page)).toBe(line); // the variable is empty: rule 3
+  expect(await selected(page)).toBe(line.slice(1));
   expect(await bksp(page)).toBe("5");
 });
 
-test("∫ 2, then Del: the \\, and the d stay, every box is visited, then the integral is selected and goes", async ({ page }) => {
+test("∫ 2, then Del at the end of the 2: the integral is selected and goes", async ({ page }) => {
   await insert(page, INT);
   await tap(page, ["d2"]);
   const line = `\\int_2^{${PH}}${PH}\\,\\mathrm{d}${PH}`;
-  for (let i = 0; i < 3; i++) {
-    expect(await del(page)).toBe(line); // the upper bound, the integrand, the variable: each □ selected
-    expect(await selected(page)).toBe(PH);
-  }
   expect(await del(page)).toBe(line);
   expect(await selected(page)).toBe(line);
   expect(await del(page)).toBe("");
 });
 
-test("∫ 1 ▶ 2 ▶ x ▶ x: ⌫ at the end shows □ for the variable, and the d stays", async ({ page }) => {
+test("∫ 1 ▶ 2 ▶ x ▶ x: ⌫ at the end shows □ for the variable, and the d stays; the next ⌫ selects the integral", async ({ page }) => {
   await insert(page, INT);
   await tap(page, ["d1", "right", "d2", "right", "x", "right", "x"]);
   expect(await entryValue(page)).toBe("\\int_1^2x\\,\\mathrm{d}x");
   expect(await bksp(page)).toBe(`\\int_1^2x\\,\\mathrm{d}${PH}`);
   expect(await selected(page)).toBe(PH);
-  expect(await bksp(page)).toBe(`\\int_1^2x\\,\\mathrm{d}${PH}`); // to the end of the integrand
-  expect(await bksp(page)).toBe(`\\int_1^2${PH}\\,\\mathrm{d}${PH}`);
+  expect(await bksp(page)).toBe(`\\int_1^2x\\,\\mathrm{d}${PH}`); // rule 3 in the empty variable
+  expect(await selected(page)).toBe(`\\int_1^2x\\,\\mathrm{d}${PH}`);
+  expect(await bksp(page)).toBe("");
 });
 
-test("∫ 1 ▶ 2 ▶ x ▶ x, ⌫ at the start of the integrand steps to the end of the upper bound", async ({ page }) => {
+test("∫ 1 ▶ 2 ▶ x ▶ x, ⌫ at the start of the integrand selects the integral, and a 0 then replaces it", async ({ page }) => {
   await insert(page, INT);
   await tap(page, ["d1", "right", "d2", "right", "x", "right", "x"]);
   await tap(page, ["left", "left"]); // over the variable and the d, then to the start of the integrand (R27b)
   const line = "\\int_1^2x\\,\\mathrm{d}x";
   expect(await bksp(page)).toBe(line);
+  expect(await selected(page)).toBe(line);
   await tap(page, ["d0"]);
-  expect(await entryValue(page)).toBe("\\int_1^{20}x\\,\\mathrm{d}x");
+  expect(await entryValue(page)).toBe("0");
 });
 
 test("∫ with only the integrand typed: ⌫ at the start of the lower bound keeps it", async ({ page }) => {
@@ -268,31 +252,30 @@ test("∫ 1 ▶ 2 ▶ x ▶ x + 3: ⌫ deletes the 3 and the + as usual, then re
 /** Put the cursor at offset `o`, as a tap there does. */
 const at = (page: Page, o: number): Promise<void> => page.evaluate((o) => void (window.n62.entry.field!.position = o), o);
 
-test("lim x ▶ 0 ▶ 5, the cursor between the bounds and the bracket, ⌫ steps to the end of the target and Del into the body", async ({ page }) => {
-  await insert(page, LIM);
-  await tap(page, ["x", "right", "d0", "right", "d5"]);
-  await at(page, 5); // between the bounds and the bracket
+test("lim x ▶ 0 ▶ 5, the cursor between the bounds and the bracket: ⌫ (the start of the body) and Del (the end of the target) select the limit", async ({ page }) => {
   const line = "\\lim_{x\\to0}\\left(5\\right)";
-  expect(await bksp(page)).toBe(line);
-  await tap(page, ["d1"]);
-  expect(await entryValue(page)).toBe("\\lim_{x\\to01}\\left(5\\right)");
-  await at(page, 6); // the gap again (▶ goes on into the body)
-  expect(await del(page)).toBe("\\lim_{x\\to01}\\left(5\\right)");
-  await tap(page, ["d2"]);
-  expect(await entryValue(page)).toBe("\\lim_{x\\to01}\\left(25\\right)");
+  for (const press of [bksp, del]) {
+    await page.evaluate(() => window.n62.entry.clear());
+    await insert(page, LIM);
+    await tap(page, ["x", "right", "d0", "right", "d5"]);
+    await at(page, 5); // between the bounds and the bracket
+    expect(await press(page)).toBe(line);
+    expect(await selected(page)).toBe(line);
+    expect(await press(page)).toBe("");
+  }
 });
 
-test("∫ 1 ▶ 2 ▶ x ▶ x, the cursor between \\, and d, ⌫ steps to the end of the integrand and Del to the variable", async ({ page }) => {
-  await insert(page, INT);
-  await tap(page, ["d1", "right", "d2", "right", "x", "right", "x"]);
-  await at(page, 7); // between \, and d
+test("∫ 1 ▶ 2 ▶ x ▶ x, the cursor between \\, and d: ⌫ (the start of the variable) and Del (the end of the integrand) select the integral", async ({ page }) => {
   const line = "\\int_1^2x\\,\\mathrm{d}x";
-  expect(await bksp(page)).toBe(line);
-  await tap(page, ["d3"]);
-  expect(await entryValue(page)).toBe("\\int_1^2x3\\,\\mathrm{d}x");
-  await at(page, 8); // between \, and d again (▶ goes on over the d)
-  expect(await del(page)).toBe("\\int_1^2x3\\,\\mathrm{d}x");
-  expect(await del(page)).toBe(`\\int_1^2x3\\,\\mathrm{d}${PH}`);
+  for (const press of [bksp, del]) {
+    await page.evaluate(() => window.n62.entry.clear());
+    await insert(page, INT);
+    await tap(page, ["d1", "right", "d2", "right", "x", "right", "x"]);
+    await at(page, 7); // between \, and d
+    expect(await press(page)).toBe(line);
+    expect(await selected(page)).toBe(line);
+    expect(await press(page)).toBe("");
+  }
 });
 
 test("∫ 1 ▶ 2 ▶ x ▶ x + 3 ◀ ◀: Del right after the variable deletes the +, as after any template", async ({ page }) => {

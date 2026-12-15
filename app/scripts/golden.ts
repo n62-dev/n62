@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The golden gate: every tests/golden/*.yaml file against one engine build. Run it on every engine
 // build that ships (CLAUDE.md). Exit 0 only if every stage passes.
+// A283: with GITHUB_ACTIONS=true the wall-clock bars (invariants' seconds, units' p95, home's and precision's per-case limits, two steps cases, two flags timeouts) only report: "TIMING (GitHub runner, not gated)", scripts/golden/clock.ts; GOLDEN_LIMIT_SCALE=0.001 lowers every limit to test it.
 //   npm run golden                                  # engine: $GIAC_MJS, else $GIAC_OUT/giac.mjs, else engine/giac/_out/gsl
 //   GIAC_MJS=/path/giac.mjs ROUNDS=5 npm run golden
 //   ONLY=home,parser npm run golden                 # stages: interrupt, steps, flags, home, precision, solve, function, bench, calls, invariants, units, parser, rpn

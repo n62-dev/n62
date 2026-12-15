@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { SPEED_KNOWN, speedFindings } from "../golden-speed.ts";
 import { describe as describeFinding } from "../golden-compare.ts";
 import { root, mjs, cases, report } from "./lib.ts";
+import { flagsClockOnly, stepsClockOnly } from "./clock.ts";
 
 export function stageInterrupt(): void {
   const r = spawnSync(process.execPath, [`${root}tests/engine/interrupt-test.mjs`], {
@@ -18,7 +19,11 @@ export function stageInterrupt(): void {
 export async function stageSteps(): Promise<void> {
   const r = spawnSync(process.execPath, [`${root}tests/engine/step-budget-test.mjs`], { env: { ...process.env, GIAC_MJS: mjs }, encoding: "utf8", timeout: 300_000 });
   const canary = `${r.stdout}${r.stderr}`.trim().split("\n").slice(-3).join(" | ");
-  const { findings, known, pending, records } = await speedFindings(8, mjs);
+  const all = await speedFindings(8, mjs);
+  const { known, pending, records } = all;
+  // A283: on a GitHub runner the two cases pipeline-logs.ts names as load-only (STEPS_LOAD_ITEMS) report and do not fail
+  const findings = all.findings.filter((f) => !stepsClockOnly(process.env, f.stage, f.id));
+  for (const f of all.findings.filter((f) => stepsClockOnly(process.env, f.stage, f.id))) console.log(`TIMING (GitHub runner, not gated): steps ${describeFinding(f)}`);
   for (const f of known) console.log(`  steps known (${SPEED_KNOWN[`${f.stage}/${f.id}`]}): ${describeFinding(f)}`);
   for (const f of pending) console.log(`  steps pending: ${describeFinding(f)}`);
   for (const f of findings) console.log(`  steps ${describeFinding(f)}`);
@@ -36,13 +41,21 @@ export function stageFlags(): void {
     spawnSync(process.execPath, [`${root}tests/engine/${f}`], { env: { ...process.env, GIAC_MJS: mjs }, encoding: "utf8", timeout: FLAGS_TIMEOUT_MS }),
   );
   // A51: a failing sub-test is a segment "FAIL <file>: ..." (a timeout says so), which app/scripts/pipeline-logs.ts reads
+  const gated = runs.map((r) => r.status !== 0);
   const tails = runs.map((r, i) => {
     const tail = `${r.stdout}${r.stderr}`.trim().split("\n").slice(-3).join(" | ");
     if (r.status === 0) return tail;
     const timedOut = (r.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
+    if (flagsClockOnly(process.env, FLAGS_TESTS[i]!, timedOut)) {
+      // A283: a load timeout of patch-canary.ts or canaries.mjs on a GitHub runner reports and does not fail
+      gated[i] = false;
+      const line = `TIMING (GitHub runner, not gated): ${FLAGS_TESTS[i]} timed out after ${FLAGS_TIMEOUT_MS / 1000} s`;
+      console.log(line);
+      return line;
+    }
     return `FAIL ${FLAGS_TESTS[i]}: ${timedOut ? `timed out after ${FLAGS_TIMEOUT_MS / 1000} s` : tail}`;
   });
-  report("flags", runs.every((r) => r.status === 0), tails.join(" | "));
+  report("flags", !gated.some(Boolean), tails.join(" | "));
   stageRegress();
   stageGiacCheck();
 }

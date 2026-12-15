@@ -99,7 +99,7 @@ describe("compose: every key of keyboard.yaml is classified", () => {
           expect(n > 0 || at in RPN_NOT_UNARY, `${at}: classify it (arity in rpn.ts, or RPN_NOT_UNARY)`).toBe(true);
           expect(n > 0 && at in RPN_NOT_UNARY, `${at}: both`).toBe(false);
         }
-        if (n === 1) {
+        if (n === 1 && !(a?.kind === "special" && a.name === "approxLine")) { // (≈, R576: compose reads it as approx(#0), tested above)
           expect(a?.kind, `${k.id}.${layer}`).toBe("insert");
           const t = a?.kind === "insert" ? a.latex : "";
           expect(t.match(SLOT)?.length, `${k.id}.${layer}: one slot`).toBe(1);

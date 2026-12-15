@@ -11,7 +11,11 @@
 // sum. A stored record without `keys` loads with an empty map. The export (state/countsFile.ts: Settings › Counters ›
 // Export the counts, and R128's sync folder as counters.json) is one JSON object, `{ "format": "n62-counts/1",
 // "since", "presses", "keys" }`, with the keys sorted by count, largest first, ties by name: counts only, no times, no content.
+// A241: the likely mis-taps are three more kinds of name in `keys` (`undone:<key>:<layer>`, `unused:<press>`,
+// `next:<press>+<press>`; state/mistaps.ts): none is a press, so `presses` leaves them out; the file and the backup carry them as keys.
 import type { Kv } from "./storage.ts";
+import { keyboard } from "../keyboard/keyboard.ts";
+import { MistapTracker } from "./mistaps.ts";
 import { hwKind, screenTapKind, touchKey, touchPresses, type FinishedTouch, type HwKind } from "./pressCount.ts";
 
 export interface TapCounts {
@@ -25,6 +29,13 @@ export interface TapCounts {
   keys: Record<string, number>;
   /** When counting started (ISO date, the first tap or the last reset). */
   since: string;
+}
+
+/** A241: two press names (`<key id>:<layer>`) are keys side by side on the pad: their cells touch, a corner too. */
+function nearKeys(a: string, b: string): boolean {
+  const x = keyboard.byId.get(a.split(":")[0] ?? ""), y = keyboard.byId.get(b.split(":")[0] ?? "");
+  if (!x || !y || x === y) return false;
+  return Math.abs(x.row - y.row) <= 1 && Math.max(x.col - (y.col + y.span - 1), y.col - (x.col + x.span - 1)) <= 1;
 }
 
 export const TAPS_KEY = "taps";
@@ -43,6 +54,8 @@ export class TapCounter {
   pressedThisStart = false;
   private readonly kv: Kv;
   private readonly now: () => Date;
+  /** A241: the likely mis-taps; it counts into `keys` through `bump`. */
+  private readonly mis = new MistapTracker((name) => this.bump(name), nearKeys);
   /** Loaded from the store; taps made before it arrive are added to what is stored. */
   readonly ready: Promise<void>;
 
@@ -70,12 +83,32 @@ export class TapCounter {
   }
 
   /** One press of any kind (docs/04 5.2); `key`: which one (R127), counted in `keys` too. */
-  press(key?: string): void {
+  press(key?: string, at: number = performance.now()): void {
+    this.mis.press(key ?? "", at);
     this.pressedThisStart = true;
     const c = this.counts;
     const keys = key === undefined ? c.keys : { ...c.keys, [key]: (c.keys[key] ?? 0) + 1 };
     this.counts = { ...c, presses: c.presses + 1, keys, since: c.since || this.today() };
     this.schedule();
+  }
+
+  /** A241: one likely mis-tap (state/mistaps.ts); no press, so `presses` stays. */
+  private bump(name: string): void {
+    const c = this.counts;
+    this.counts = { ...c, keys: { ...c.keys, [name]: (c.keys[name] ?? 0) + 1 }, since: c.since || this.today() };
+    this.schedule();
+  }
+
+  /** A241: what the latest press did, the line as it stands or `dead` (App.svelte; a press with no call changed nothing). */
+  settle(line: string, dead: boolean): void {
+    this.mis.settle(line, dead);
+  }
+  /** A241: a sheet opened (`at`: when, from the start chunk's clock: the counter may load later) or closed (`picked`: something was picked in it). */
+  sheetOpen(at: number = performance.now()): void {
+    this.mis.sheetOpen(at);
+  }
+  sheetClose(picked: boolean, at: number = performance.now()): void {
+    this.mis.sheetClose(picked, at);
   }
 
   /** R361: an event that is no press, counted as `event:<name>` in `keys` (R127's open map); `presses` stays. */
@@ -87,19 +120,19 @@ export class TapCounter {
   }
 
   /** A hardware key that runs no keypad key (R127): named here, `hw:<kind>` (pressCount.ts hwKind). */
-  hw(kind: HwKind): void {
-    this.press(hwKind(kind));
+  hw(kind: HwKind, at?: number): void {
+    this.press(hwKind(kind), at);
   }
 
   /** A finished keypad touch (R320: Keypad.svelte hands it over raw, through tapsFront.svelte.ts): counted when it is a press. */
-  touch(g: FinishedTouch, layer: { shift: boolean; alpha: boolean }): void {
-    if (touchPresses(g) > 0) this.press(touchKey(g, layer));
+  touch(g: FinishedTouch, layer: { shift: boolean; alpha: boolean }, at?: number): void {
+    if (touchPresses(g) > 0) this.press(touchKey(g, layer), at);
   }
 
   /** A click or touchend on the page: counted when it is a screen tap (pressCount.ts screenTapKind). */
-  screen(ev: { type: string; target: unknown; defaultPrevented: boolean }): void {
+  screen(ev: { type: string; target: unknown; defaultPrevented: boolean }, at?: number): void {
     const kind = screenTapKind(ev);
-    if (kind !== undefined) this.press(kind);
+    if (kind !== undefined) this.press(kind, at);
   }
 
   reset(): void {

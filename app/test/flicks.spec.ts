@@ -3,7 +3,7 @@
 // the lock flicks on Shift and Alpha, the bubble, one motion with no wait, two thumbs, the tap counter, and
 // keys typed while an app loads keeping their layer. Synthetic touches through CDP, as in gestures.spec.ts.
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
-import { entryValue, flick, hwOn, open, recordVibrations, tap, touch, vibrations } from "./helpers.ts";
+import { deadTap, entryValue, flick, hwOn, open, recordVibrations, tap, tapCounts, touch, vibrations } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await recordVibrations(page);
@@ -17,7 +17,7 @@ const mods = (page: Page) =>
     const s = window.n62.session;
     return { shift: s.shift, alpha: s.alpha, shiftLock: s.shiftLock, alphaLock: s.alphaLock, capsLock: s.capsLock };
   });
-const taps = (page: Page) => page.evaluate(() => ({ shift: window.n62.session.taps.counts.shift, alpha: window.n62.session.taps.counts.alpha }));
+const taps = (page: Page) => tapCounts(page).then((c) => ({ shift: c.shift, alpha: c.alpha }));
 
 async function centre(page: Page, id: string): Promise<{ x: number; y: number }> {
   const box = await page.locator(`[data-key="${id}"]`).boundingBox();
@@ -39,7 +39,7 @@ test("flick up types the shift function, flick down the letter (capital); a tap 
 });
 
 test("a flick in a direction with no function does nothing (the bubble says ✕)", async ({ page }) => {
-  const f = await touch(page, "d7"); // 7 has no shift function (reserved, docs/06 3b; 5 has Shift + 5 since R185)
+  const f = await touch(page, "frac"); // a b/c has no shift function (reserved, docs/06 3b; 7 has Shift + 7 since R330)
   await f.move(0, -35);
   await expect(bubble(page)).toHaveText("✕");
   await expect(bubble(page)).toHaveAttribute("data-none", "true");
@@ -52,8 +52,12 @@ test("the removed layers are dead: ◀ and ▶ have no shift layer, 0 has no quo
   await f.move(0, 35);
   await expect(bubble(page)).toHaveText("✕");
   await f.end();
-  await tap(page, ["shift", "left", "shift", "right"]); // |◀ and ▶| are gone: the arrows stay one step
-  await tap(page, ["alpha", "d0"]); // alpha does not fall back to 0 either
+  await tap(page, ["shift"]);
+  await deadTap(page, "left");
+  await tap(page, ["shift"]);
+  await deadTap(page, "right"); // |◀ and ▶| are gone: the arrows stay one step
+  await tap(page, ["alpha"]);
+  await deadTap(page, "d0"); // alpha does not fall back to 0 either
   expect(await entryValue(page)).toBe("");
   await expect(page.locator('[data-key="left"][data-dead="true"]')).toHaveCount(0); // dim only in the shifted layer
   await tap(page, ["shift"]);
@@ -224,11 +228,11 @@ test("lock flicks: down on Alpha locks capitals, and a flick up types `=` withou
   await tap(page, ["vars", "math"]);
   await flick(page, "dot", "up");
   await tap(page, ["d5"]);
-  expect(await entryValue(page)).toBe("AB=V");
+  expect(await entryValue(page)).toBe("\\operatorname{AB}=V"); // R358: A B under the lock is one name; = ends it
   expect((await mods(page)).alphaLock).toBe(true);
   await tap(page, ["alpha"]); // a tap unlocks, as before
   await tap(page, ["d5"]);
-  expect(await entryValue(page)).toBe("AB=V5");
+  expect(await entryValue(page)).toBe("\\operatorname{AB}=V5");
 });
 
 test("lock flicks: up on Alpha locks lower case; a flick down there gives the capital; the same flick unlocks", async ({ page }) => {
@@ -237,18 +241,18 @@ test("lock flicks: up on Alpha locks lower case; a flick down there gives the ca
   await tap(page, ["vars"]);
   await flick(page, "math", "down");
   await tap(page, ["tmpl"]);
-  expect(await entryValue(page)).toBe("aBc");
+  expect(await entryValue(page)).toBe("\\operatorname{aBc}"); // R358: the flick's letter joins the lock's word
   await flick(page, "alpha", "up");
   expect(await mods(page)).toEqual({ shift: false, alpha: false, shiftLock: false, alphaLock: false, capsLock: false });
   await tap(page, ["d1"]);
-  expect(await entryValue(page)).toBe("aBc1");
+  expect(await entryValue(page)).toBe("\\operatorname{aBc}1");
 });
 
 test("Shift and Alpha taps stay as on the G2 (one-shot, Alpha twice locks) and are counted; flicks are not", async ({ page }) => {
   await tap(page, ["shift", "dot", "alpha", "vars", "shift", "alpha", "math"]);
   expect(await entryValue(page)).toBe("=Ab");
   await tap(page, ["alpha", "alpha", "d5", "d5", "alpha"]);
-  expect(await entryValue(page)).toBe("=AbVV");
+  expect(await entryValue(page)).toBe("=Ab\\operatorname{VV}"); // R358: V V under the lock is one name
   await flick(page, "shift", "up");
   await flick(page, "shift", "up");
   await flick(page, "alpha", "down");
@@ -257,8 +261,8 @@ test("Shift and Alpha taps stay as on the G2 (one-shot, Alpha twice locks) and a
   // the counter in Settings (since R15c2: Shift + a user key whose Shift slot is Settings), with its reset
   await page.evaluate(() => window.n62.userKeys.set("u1", "shift", { label: "Settings", action: { special: "settings" } }));
   await tap(page, ["shift", "u1"]);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings");
-  await tap(page, ["d6"]); // R49: Counters, a section of the Settings level (the sixth since R38a: Data is fifth)
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
+  await tap(page, ["d7"]); // R49: Counters, a section of Settings (row 7 since R927: Mode is row 1)
   const value = (id: string) => page.getByTestId("menu").locator(`[data-id="${id}"]`).getByTestId("sheet-value");
   await expect(value("taps")).toHaveText("3 / 5"); // Shift / Alpha (R53: one row); the Shift that opened Settings counts too
   await expect(value("since")).toHaveText(/^\d{4}-\d\d-\d\d$/);
@@ -302,10 +306,10 @@ test("keys typed while an app loads keep their layer: Function, Shift, a user ke
   await page.getByTestId("apps").locator('[data-id="function"]').tap();
   await tap(page, ["shift", "u1"]);
   expect(await page.evaluate(() => window.n62.shell.loading)).toBe("function");
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode");
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
   release();
   await page.waitForFunction(() => window.n62.shell.app === "function" && window.n62.shell.loading === null);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode");
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
 });
 
 test("a typed key waiting for the load keeps its layer, and a Shift pressed after it stays for the next key", async ({ page }) => {
@@ -326,7 +330,8 @@ test("a typed key waiting for the load keeps its layer, and a Shift pressed afte
 });
 
 test("F40: Shift + Alpha shows and types lower case; Alpha alone capitals; the lower-case lock until released", async ({ page }) => {
-  const face = (id: string) => page.locator(`[data-key="${id}"] .main`);
+  // (R729: the letter line shows what Alpha types; the face stays the tap)
+  const face = (id: string) => page.locator(`[data-key="${id}"] .alphalegend`);
   await tap(page, ["alpha"]);
   await expect(face("vars")).toHaveText("A");
   await tap(page, ["vars"]);
@@ -339,5 +344,32 @@ test("F40: Shift + Alpha shows and types lower case; Alpha alone capitals; the l
   await expect(face("vars")).toHaveText("a");
   expect(await entryValue(page)).toBe("Aaa");
   await tap(page, ["alpha"]); // released
-  await expect(face("vars")).not.toHaveText("a");
+  await expect(face("vars")).toHaveText("A");
 });
+
+// R905: the bubble is clamped to the screen as the key pop is (keypop.spec.ts): on phase-1 at 360 px Esc up, Redo down and
+// Deselect up and down drew it past the right edge, Vars and ᴇ up past the left one. Every key, up and down; a cancel fires nothing.
+for (const [width, height] of [[360, 740], [412, 915]] as const)
+  test(`R905: at ${width} px every key's flick bubble, up and down, lies inside the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(200);
+    const ids = await page.locator(".pad [data-key]").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => e.getAttribute("data-key") ?? ""));
+    const out: string[] = [];
+    let seen = 0;
+    for (const id of ids) {
+      const f = await touch(page, id);
+      for (const dy of [-35, 35]) {
+        // up, then down in the same touch: the text and so the width change on the same bubble
+        await f.move(0, dy, dy < 0 ? 2 : 1); // (one step down: through the middle would close the bubble)
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
+        const b = (await bubble(page).count()) ? await bubble(page).boundingBox() : null;
+        if (!b) continue;
+        seen++;
+        if (b.x < 0 || b.x + b.width > width) out.push(`${id} ${dy < 0 ? "up" : "down"}: ${b.x}–${b.x + b.width}`);
+      }
+      await f.cancel();
+      await expect(bubble(page)).toHaveCount(0);
+    }
+    expect(seen).toBeGreaterThan(60);
+    expect(out).toEqual([]);
+  });

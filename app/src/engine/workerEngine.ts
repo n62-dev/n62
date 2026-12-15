@@ -21,7 +21,7 @@ import {
   type HomeSettings,
   type MathEngine,
 } from "./types.ts";
-import type { Quantity, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
 import type { ConstTable } from "./constUnc.ts";
 import type { ChipFactsTable } from "./chipFacts.ts";
 import { enEngineShown } from "../i18n/enEngine.ts"; // the app's part: this file is in the start chunk (G223)
@@ -52,6 +52,7 @@ export const MAX_FAILED_STARTS = 2;
 export interface WorkerEngineOptions {
   /** Base URL under which `engine/giac.mjs` is served (Vite's BASE_URL by default). */
   baseUrl?: string;
+  /** A stand-in gets no compiled wasm (G863). */
   createWorker?: () => WorkerLike;
   /** Keeps the definitions across launches; without it they last until the page closes. */
   defs?: DefsStore;
@@ -82,6 +83,16 @@ function defaultWorker(): WorkerLike {
   return new Worker(new URL("./giac.worker.ts", import.meta.url), { type: "module" }) as unknown as WorkerLike;
 }
 
+/** G863 (A294): the wasm fetched and compiled by the page as the app starts, before the first frame, which holds the
+ *  requests a worker makes while it is late. Undefined when that fails: the worker then fetches its own. */
+async function compileWasm(url: string): Promise<WebAssembly.Module | undefined> {
+  try {
+    return await WebAssembly.compileStreaming(fetch(url));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Home's time-out result (homeEval.ts `failed` with Giac's interrupt): the row shows `error.timeout`. */
 const timedOut = (text = enEngineShown["error.timeout"]): HomeResult =>
   ({ ok: false, display: text, path: "exact", approximate: true, exactMs: 0, totalMs: HOME_WATCHDOG_MS, error: "timeout", full: text, facts: { exact: false, reliableDigits: null } });
@@ -95,6 +106,12 @@ export class WorkerEngine implements MathEngine {
   private readonly baseUrl: string;
   private readonly createWorker: () => WorkerLike;
   private readonly store: DefsStore | undefined;
+  /** G863: the page's compiled wasm, kept for every restart. */
+  private readonly module: ReturnType<typeof compileWasm> | undefined;
+  /** The page's module promise has settled (compiled, or failed). */
+  private moduleSettled = false;
+  /** The messages for a worker that waits for the module, its `init` first; null once they went out. */
+  private held: Request[] | null = null;
   /** Saving is on once the stored log was read (a store that timed out is never overwritten with a partial log). */
   private storeOk = false;
   /** The last write of the log (A123), failures swallowed: what `defsWritten` waits for. */
@@ -124,6 +141,7 @@ export class WorkerEngine implements MathEngine {
     this.baseUrl = opts.baseUrl ?? defaultBaseUrl();
     this.createWorker = opts.createWorker ?? defaultWorker;
     this.store = opts.defs;
+    if (!opts.createWorker) this.module = compileWasm(`${this.baseUrl}engine/${__GIAC_WASM__}`).finally(() => void (this.moduleSettled = true));
     // The worker starts at once (the wasm loads while the store is read); the stored definitions follow as their own
     // message, posted before any call (calls wait for the gate, and this callback is the gate's first).
     this.start();
@@ -234,8 +252,8 @@ export class WorkerEngine implements MathEngine {
     }
   }
 
-  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable): Promise<HomeResult> {
-    const r = await this.ask({ type: "home", input, settings, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}) }, timedOut());
+  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): Promise<HomeResult> {
+    const r = await this.ask({ type: "home", input, settings, valueOnly, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}) }, timedOut());
     this.keep(r.defs);
     return r.result;
   }
@@ -262,7 +280,7 @@ export class WorkerEngine implements MathEngine {
     return (await this.ask({ type: "table", req, settings })).result;
   }
 
-  async units(job: UnitJob, settings: HomeSettings): Promise<Quantity | UnitError> {
+  async units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
     return (await this.ask({ type: "units", job, settings }, { error: "engine", detail: "timeout" })).result;
   }
 
@@ -298,6 +316,7 @@ export class WorkerEngine implements MathEngine {
   private stop(err: Error): void {
     this.generation++;
     this.firstPending = false;
+    this.held = null;
     this.stopError = err;
     // (the old worker's handlers stay: onerror checks it is the current worker, and a reply finds no pending id, the
     // ids being new for every request; G318 took the two lines out for the start chunk's pin)
@@ -322,11 +341,12 @@ export class WorkerEngine implements MathEngine {
     this.stop(err);
     if (logs && this.logFails >= MAX_FAILED_STARTS) this.leaveOut(this.stored());
     if (this.log.length) this.writeStarts(!stuck);
-    this.start(stuck ? ({ postMessage: () => this.stop(err), terminate() {} } as unknown as WorkerLike) : undefined);
+    this.start(stuck ? ({ postMessage: () => this.stop(err), terminate() {} } as unknown as WorkerLike) : undefined, stuck);
   }
 
-  private start(w = this.createWorker()): void {
+  private start(w = this.createWorker(), standIn = false): void {
     const t0 = performance.now();
+    const first = !this.worker;
     this.startedAt = t0;
     this.worker = w;
     this.reached = false;
@@ -352,10 +372,23 @@ export class WorkerEngine implements MathEngine {
     w.onerror = (ev) => {
       if (this.worker === w) this.restart(new (this.reached || ev.message?.includes("memory") ? EngineMemoryError : EngineLoadError)(ev.message), true);
     };
+    let waited = 0; // G863: for the module, part of instantiateMs
+    // Only the first start waits for a module that is still coming (its way out is the user's Cancel). A restart before
+    // it settles (a stalled fetch) posts init at once without it: the worker fetches its own, as after a failed fetch.
+    const held: Request[] | null = (this.held = this.module && !standIn && (first || this.moduleSettled) ? [] : null);
+    if (held)
+      void this.module!.then((module) => {
+        if (this.held !== held) return; // stopped since
+        this.held = null;
+        waited = performance.now() - t0;
+        const [init, ...rest] = held;
+        w.postMessage({ ...init!, ...(module && { module }) } as Request);
+        for (const m of rest) w.postMessage(m);
+      });
     this.readyPromise = this.post({ type: "init", baseUrl: this.baseUrl, replay: [...this.log] }).then((r) => {
       if (r.type !== "ready") throw new Error(`unexpected ${r.type}`);
       if (!this.firstPending) this.reach();
-      return { ...(this.safe ? { safeStart: this.safe } : {}), instantiateMs: r.instantiateMs, initMs: r.initMs, replayMs: r.replayMs, readyMs: performance.now() - t0 };
+      return { ...(this.safe ? { safeStart: this.safe } : {}), instantiateMs: waited + r.instantiateMs, initMs: r.initMs, replayMs: r.replayMs, readyMs: performance.now() - t0 };
     });
     // Callers observe failures through ready() or their own call; avoid an unhandled rejection here.
     this.readyPromise.catch(() => {});
@@ -384,7 +417,9 @@ export class WorkerEngine implements MathEngine {
     return new Promise<Response>((resolve, reject) => {
       const arm = late && (() => setTimeout(() => this.pending.delete(id) && (resolve(late), this.cancel()), HOME_WATCHDOG_MS));
       this.pending.set(id, { resolve, reject, arm });
-      this.worker.postMessage({ ...body, id } as Request);
+      const msg = { ...body, id } as Request;
+      if (this.held) this.held.push(msg);
+      else this.worker.postMessage(msg);
       this.reachNext();
     });
   }

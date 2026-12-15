@@ -3,7 +3,8 @@
 // integers, a branch), and their second run at P + 20 and P + 40. Split out of numeric.ts (G71). Synchronous, UI-free;
 // only erasable TypeScript syntax.
 import { literalPastCap, literalStart } from "./literalPrec.ts";
-import { DOUBLE_DIGITS, doubleChecked, hasFloat, MAX_EVAL_DIGITS, namePrint, numbersAt, shapeOfValue, size, valuePrecision, withDigits, type ElementFacts, type Giac, type Parts, type Shape } from "./numeric.ts";
+import { DOUBLE_DIGITS, doubleChecked, hasFloat, MAX_EVAL_DIGITS, numbersAt, shapeOfValue, size, valuePrecision, withDigits, type ElementFacts, type Giac, type Parts, type Shape } from "./numeric.ts";
+import { namePrint } from "./names.ts";
 import { callsOf, closing, functionsIn, isError, isName, isNameChar, LIST_TYPE, names, namesIn, numbers, type Quoting, RATIONAL, topLevelArgs, UNCLOSED, walk, withoutStrings } from "./giacPrint.ts";
 import { decimalFromString, isZero, type DecimalValue } from "./format.ts";
 import { toExactLiterals } from "./exactLiterals.ts";
@@ -13,6 +14,7 @@ import { ESERIES_CUT } from "./eseries.ts";
 import { nonReal } from "./complex.ts";
 import { finiteLevel } from "./novalue.ts";
 import { decisionName } from "./decisionAlias.ts";
+import { floatPivotsHold } from "./floatPivots.ts";
 
 const INTEGER = /^\s*\d+\s*$/;
 
@@ -44,6 +46,9 @@ export const DECISION_FUNCTIONS: ReadonlySet<string> = new Set([
   // G306: an odd root by the sign of its argument (∛ is surd), a quadrant by the signs of y and x, an order by
   // comparisons; surd(sin(10^70),3) is sin(10^70)^(1/3) at Digits 40 and -(-sin(10^70))^(1/3) at 80 (tier1-decide.ts)
   "surd", "atan2", "sort", "SortA", "SortD", "sorta", "sortd", "sortperm",
+  // G622: the rank of a float matrix counts the pivots its row reduction keeps, and patch 0068 takes a cancelled one for 0
+  // within the rounding of P (rank(approx([[1,1],[1,1+10^-39]])) is 1 at 40 digits, 2 at 60, where the matrix holds 10^-39)
+  "rank",
 ]);
 
 /**
@@ -576,13 +581,17 @@ export function decideTwice(giac: Giac, expr: string, text: string, digits: numb
   const finite = climb ? finiteLevel(giac, `(${text})`, text, P0, () => false) : null;
   const P = Math.max(typed.at, printed.unchecked ? P0 : printed.at, typeof finite === "number" ? finite : 0);
   const failed: Undecided = P > P0 ? { undecided: true, refused: true } : { undecided: true };
+  // G806: whether a run's float row reduction (rank, det) decided a pivot within the rounding of its entries (patch
+  // 0071's warning), read after the run's last call
+  let rounded = false;
+  const heard = <T>(t: T): T => ((rounded = giac.roundedPivot?.() ?? false), t);
   // G103: the P + 20 text is only compared, so it goes through bridge-3 (nothing stored, nothing to purge; no `=` read
   // as a store, as giac_eval's equaltosto would). A print bridge-3 cut at 2 kB is read whole.
   const compared = (d: number): string | null =>
     withDigits(giac, d, restore, () => {
-      const v = giac.value(`(${expr})`, []);
+      const v = heard(giac.value(`(${expr})`, []));
       if (isError(v.text)) return null;
-      return v.cut ? giac.eval(`(${expr})`) : v.text;
+      return v.cut ? heard(giac.eval(`(${expr})`)) : v.text;
     });
   // The P + 40 text may be kept: in pasdec2, which the caller reads and purges when `from` names it.
   let pasdec2 = false;
@@ -591,7 +600,7 @@ export function decideTwice(giac: Giac, expr: string, text: string, digits: numb
   const kept = (e: string): string | null =>
     withDigits(giac, P + 40, restore, () => {
       pasdec2 = true;
-      const v = giac.value(`pasdec2:=(${e})`, [], true); // G187: with its tree (homeEval.ts powerPastRange)
+      const v = heard(giac.value(`pasdec2:=(${e})`, [], true)); // G187: with its tree (homeEval.ts powerPastRange)
       keptValue = v;
       if (isError(v.text)) return null;
       return v.cut ? giac.eval("pasdec2") : v.text;
@@ -601,12 +610,18 @@ export function decideTwice(giac: Giac, expr: string, text: string, digits: numb
     return d;
   };
   const t2 = compared(P + 20);
+  // G806 (docs/04 2.4 rule 2): texts that agree on a pivot the rounding decided at the higher run are no decision: the
+  // rank of e^M (entries near 1E466, small directions that need 1400 digits) was 1 at every precision we run (right 3).
+  // ⚠ without a count, never refused: the text is Giac's answer at the precision, not a guess between two.
   let out: Decision;
-  if (t2 === text) out = { text };
+  if (t2 === text) out = rounded ? { undecided: true } : { text };
   else {
     const t3 = t2 === null ? null : kept(expr);
-    out = t3 !== null && t3 === t2 ? { text: t3, from: "pasdec2", value: keptValue! } : t3 !== null ? { undecided: true, refused: true } : failed;
+    out = t3 !== null && t3 === t2 ? (rounded ? { undecided: true } : { text: t3, from: "pasdec2", value: keptValue! }) : t3 !== null ? { undecided: true, refused: true } : failed;
   }
+  // G845 (F530): a rank the agreed precisions both count from a pivot the rounding made (one far above patch 0071's
+  // window, after a cancellation) is ⚠ without a count, as G806's: its pivots must hold between those precisions
+  if (!("undecided" in out) && !floatPivotsHold(giac, expr, t2 === text ? P : P + 20, t2 === text ? P + 20 : P + 40, restore)) out = { undecided: true };
   if ("undecided" in out) return decided(out);
   const cut = onCut(giac, expr, digits, restore, P);
   if (!cut) return decided(out);

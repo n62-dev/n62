@@ -130,6 +130,14 @@ describe("the unit result's alternatives (R60)", () => {
     expect(texts).toEqual(["Δ°C", "Δ°F"]);
     allBuild(q, ctx);
   });
+  it_("G577: Θ from T + ΔT (20 °C + 5 K, 80 °C − 5 K, 20 °C + (80 °C − 70 °C)) is absolute: °C, °F", () => {
+    const q = qty("K1", "K", "K", "K");
+    for (const input of ["20*{oC}+5*{K}", "80*{oC}-5*{K}", "5*{K}+20*{oC}", "20*{oC}+(80*{oC}-70*{oC})"]) {
+      const { texts, ctx } = row(q, input);
+      expect(texts).toEqual(["°C", "°F"]);
+      allBuild(q, ctx);
+    }
+  });
   it_("s⁻¹ gives Hz (the pad's tap unit) and never Bq", () => {
     const q = qty("s-1", "kHz", "k:Hz", "kHz");
     const { texts, ctx } = row(q, "1/(2*{u:s})");

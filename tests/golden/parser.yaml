@@ -44,6 +44,11 @@ cases:
   - { id: "arithmetic-36", latex: "1\\div x^{2}", expect: "1/x^2", source: "derived", g2: 6, group: "arithmetic", note: "F26 (R30): unchanged" }
   - { id: "arithmetic-37", latex: "2x\\div4", expect: "x/2", source: "derived", g2: 6, group: "arithmetic", note: "F26 (R30): unchanged" }
   - { id: "arithmetic-38", latex: "1\\div2^{3}x", expect: "x/8", source: "derived", g2: 6, group: "arithmetic", note: "F26 (R30): in a flat line ÷ takes one factor, then the product goes on left to right" }
+  - { id: "r984-paren-plus", latex: "\\left(1+\\right)", error: true, message: "the line ends after +: something is missing", source: "derived", group: "arithmetic", note: "R984 (F528): the bracket ends after +, said as 1+ is (R575), never its closing delimiter" }
+  - { id: "r984-sqrt-plus", latex: "\\sqrt{1+}", error: true, message: "the line ends after +: something is missing", source: "derived", group: "arithmetic", note: "R984: never the LaTeX brace the user did not type" }
+  - { id: "r984-frac-plus", latex: "\\frac{1}{2+}", error: true, message: "the line ends after +: something is missing", source: "derived", group: "arithmetic", note: "R984: the denominator ends after +" }
+  - { id: "r984-abs-minus", latex: "\\left|1-\\right|", error: true, message: "the line ends after −: something is missing", source: "derived", group: "arithmetic", note: "R984: the |…| box ends after −" }
+  - { id: "r984-pow-times", latex: "2^{3\\times}", error: true, message: "the line ends after ×: something is missing", source: "derived", group: "arithmetic", note: "R984: the exponent ends after ×" }
   # --- fractions
   - { id: "fractions-01", latex: "\\frac12", expect: "1/2", source: "derived", group: "fractions" }
   - { id: "fractions-02", latex: "\\frac{1}{2}", expect: "1/2", source: "derived", group: "fractions" }
@@ -101,6 +106,8 @@ cases:
   - { id: "powers-28", latex: "\\left(x^2\\right)^3", expect: "x^6", source: "derived", group: "powers" }
   - { id: "powers-29", latex: "x^{2}+y^{2}", expect: "x^2+y^2", source: "derived", group: "powers" }
   - { id: "powers-30", latex: "\\pi^2", expect: "pi^2", source: "derived", group: "powers" }
+  - { id: "powers-31", latex: "\\left(-3\\right)^{2}", expect: "9", source: "derived", group: "powers", note: "R1002: x², (−), 3 puts the sign in the base, (−3)² = 9" }
+  - { id: "powers-32", latex: "-3^{2}", expect: "-9", source: "derived", group: "powers", note: "R1002: (−), 3, x² is −(3²) = −9, as on paper" }
   # --- roots
   - { id: "roots-01", latex: "\\sqrt9", expect: "3", source: "derived", group: "roots" }
   - { id: "roots-02", latex: "\\sqrt{9}", expect: "3", source: "derived", group: "roots" }
@@ -186,6 +193,9 @@ cases:
   - { id: "log-exp-constants-10", latex: "\\log_{2}x", expect: "ln(x)/ln(2)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-11", latex: "\\log_{10}\\left(x\\right)", expect: "ln(x)/ln(10)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-12", latex: "\\log_{b}\\left(x\\right)", expect: "ln(x)/ln(b)", source: "derived", group: "log-exp-constants" }
+  - { id: "r996-log-three", latex: "\\log\\left(8,2,5\\right)", error: true, message: "log takes a value and at most one base", source: "derived", group: "log-exp-constants", note: "R996: the 5 was dropped without a word (Home 3); log takes one value and at most one base" }
+  - { id: "r996-log-sub-two", latex: "\\log_{2}\\left(8,4\\right)", error: true, message: "log takes a value and at most one base", source: "derived", group: "log-exp-constants", note: "R996: the subscript base 2 was dropped (Home 1.5): two bases" }
+  - { id: "r996-log-two", latex: "\\log\\left(8,2\\right)", expect: "3", source: "derived", group: "log-exp-constants", note: "R996 control: a value and one base in the bracket, log₂ 8 = 3" }
   - { id: "log-exp-constants-13", latex: "\\exp\\left(x\\right)", expect: "exp(x)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-14", latex: "\\exp\\left(1\\right)", expect: "exp(1)", source: "derived", group: "log-exp-constants" }
   - { id: "log-exp-constants-15", latex: "\\pi", expect: "pi", source: "derived", group: "log-exp-constants" }
@@ -401,10 +411,50 @@ cases:
   - { id: "values-03", latex: "\\operatorname{beam\\_w}", options: { userValues: ["rate", "g0", "beam_w"] }, expect: "beam_w", source: "derived", group: "values", note: "R258: _ is written \\_, as in a function's insert" }
   - { id: "values-04", latex: "\\operatorname{\\mathrm{rate}}", options: { userValues: ["rate", "g0", "beam_w"] }, expect: "rate", source: "derived", group: "values", note: "R258: the same name as MathLive writes it back" }
   - { id: "values-05", latex: "\\operatorname{rate}\\left(2\\right)", options: { userValues: ["rate", "g0", "beam_w"] }, expect: "rate*2", source: "derived", group: "values", note: "R258: a stored value is a value: a bracket after it multiplies, as after a one-letter value (a default, R258's report)" }
-  - { id: "values-06", latex: "\\operatorname{rate}", options: { userValues: ["g0"] }, error: true, source: "derived", group: "values", note: "R258 control: a name not stored (deleted since, or a pasted \\operatorname{km}) is refused, as before" }
+  - { id: "values-06", latex: "\\operatorname{rate}", options: { userValues: ["g0"], names: [] }, expect: "rate", source: "derived", group: "values", note: "R356 (was R258's refusal): a name token not stored is a free name, read through the registry (rate is free: its own engine name)" }
   - { id: "values-07", latex: "3\\blacktriangleright\\operatorname{rate}", expect: "rate:=3", source: "derived", group: "values", note: "R281: the store sheet types a typed name of more than one letter after ▶ as one name, a new one too" }
   - { id: "values-08", latex: "3\\blacktriangleright\\operatorname{\\mathrm{A1}}", expect: "A1:=3", source: "derived", group: "values", note: "R281: digits after a letter belong to the name (the store sheet), as MathLive writes the name back" }
   - { id: "values-09", latex: "3\\blacktriangleright\\operatorname{rate}+1", error: true, source: "derived", group: "values", note: "R281 control: the name is the store's last part; anything after it is refused, as after a letter" }
+  - { id: "values-13", latex: "L\\left(2\\right)", options: { userValues: ["L", "M", "data", "L_1"], userArrays: ["L", "M", "data", "L_1"] }, expect: "L(2)", source: "derived", group: "values", note: "R630: a stored list before a bracket gives its element, from 1 (Giac's `of`; L:=[1.5,2.25,3] gives 2.25), never L*(2)" }
+  - { id: "values-14", latex: "M\\left(1,2\\right)", options: { userValues: ["L", "M", "data", "L_1"], userArrays: ["L", "M", "data", "L_1"] }, expect: "M(1,2)", source: "derived", group: "values", note: "R630: a stored matrix, row then column (M(2) is row 2, the G2's reading)" }
+  - { id: "values-15", latex: "\\operatorname{data}\\left(2\\right)", options: { userValues: ["L", "M", "data", "L_1"], userArrays: ["L", "M", "data", "L_1"] }, expect: "data(2)", source: "derived", group: "values", note: "R630: a stored list of more than one letter (R258's name token) indexes too; a stored number still multiplies (values-05)" }
+  - { id: "values-16", latex: "L_{1}\\left(2\\right)", options: { userValues: ["L", "M", "data", "L_1"], userArrays: ["L", "M", "data", "L_1"] }, expect: "L_1(2)", source: "derived", group: "values", note: "R630: a subscripted list name" }
+  - { id: "values-17", latex: "\\ans\\left(2\\right)", options: { userArrays: ["L"] }, chips: { "ans": { value: "[3/2,9/4,3]", exact: true } }, expect: "([3/2,9/4,3])(2)", source: "derived", group: "values", note: "R630: Ans holding a list (its Giac text, holdsList) indexes, Giac's ([3/2,9/4,3])(2) = 9/4" }
+  - { id: "values-18", latex: "x\\left(x+1\\right)", options: { userValues: ["L"], userArrays: ["L"] }, expect: "x*(x+1)", source: "derived", group: "values", note: "R630 control: a letter that holds no list multiplies" }
+  - { id: "values-19", latex: "\\ans\\left(2\\right)", chips: { "ans": { value: "5", exact: true } }, expect: "(5)*(2)", source: "derived", group: "values", note: "R630 control: a number Ans multiplies (Ans 5 ( 2 is 10)" }
+  - { id: "values-20", latex: "L\\left(2\\right)", options: { userValues: ["M"], userArrays: ["M"] }, expect: "L*(2)", source: "derived", group: "values", note: "R630 control: a letter not stored as a list multiplies" }
+  - { id: "values-21", latex: "f\\left(2\\right)", options: { userArrays: ["L"] }, expect: "f(2)", source: "derived", group: "values", note: "R630 control: a function is still a call" }
+  - { id: "values-22", latex: "\\omega\\left(2\\right)", options: { userArrays: ["omega"] }, expect: "omega(2)", source: "derived", group: "values", note: "R630 (fix round 1): a list stored in a Greek letter (ω, engine name omega) indexes as L does, never omega*(2)" }
+  - { id: "values-23", latex: "L\\left(2\\right)", options: { units: true, userValues: ["L"], userArrays: ["L"] }, formula: "L*(2)", slots: [], expect: "2*L", source: "derived", group: "values", note: "R630 control: the unit view is unchanged, a bracket after a stored list multiplies there (no `of`; indexing it is not R630's)" }
+  - { id: "names-01", latex: "\\operatorname{\\Delta T}\\cdot2", options: { names: [] }, expect: "DeltaT*2", source: "derived", group: "names", note: "R356: a Greek group is one name token; ΔT is allocated its spelling DeltaT (free)" }
+  - { id: "names-02", latex: "\\operatorname{\\sigma max}", options: { names: [["σmax", "sigmamax"]] }, expect: "sigmamax", source: "derived", group: "names", note: "R356: the display σmax (Greek command as its letter), read through its pair" }
+  - { id: "names-03", latex: "\\operatorname{sigmamax}", options: { names: [["σmax", "sigmamax"], ["sigmamax", "sigmamax_"]] }, expect: "sigmamax_", source: "derived", group: "names", note: "R356: the typed letters sigmamax are their own display, never σmax's variable" }
+  - { id: "names-04", latex: "\\operatorname{sigmamax}", options: { names: [["σmax", "sigmamax"]] }, expect: "sigmamax_", source: "derived", group: "names", note: "R356: a new typed sigmamax beside σmax takes the next free spelling, sigmamax_" }
+  - { id: "names-05", latex: "\\operatorname{\\Delta T}_{1}", options: { names: [] }, expect: "DeltaT_1", source: "derived", group: "names", note: "R356: a subscript after the group belongs to the name (ΔT_1)" }
+  - { id: "names-06", latex: "\\omega_{n}", options: { names: [] }, expect: "omega_n", source: "derived", group: "names", note: "R356: a Greek letter with a subscript is a name, as T_{1} is" }
+  - { id: "names-07", latex: "\\operatorname{rate}+1", options: { names: [] }, expect: "rate+1", source: "derived", group: "names", note: "R356: rate free is a free name" }
+  - { id: "names-08", latex: "\\operatorname{rate}\\left(2\\right)", options: { names: [] }, expect: "rate(2)", source: "derived", group: "names", note: "R356 control: a name token not stored before a bracket stays a call" }
+  - { id: "names-09", latex: "\\operatorname{rate}\\cdot2", options: { names: [["ρate", "rate"]] }, expect: "rate_*2", source: "derived", group: "names", note: "R356: rate is ρate's engine name: the typed rate takes rate_" }
+  - { id: "names-10", latex: "5\\blacktriangleright\\operatorname{\\Delta T}", options: { names: [] }, expect: "DeltaT:=5", source: "derived", group: "names", note: "R356: the store reads the name token through the registry too" }
+  - { id: "names-11", latex: "\\operatorname{\\Delta T}_{1}\\cdot\\operatorname{\\Delta T}", options: { names: [] }, expect: "DeltaT_1*DeltaT", source: "derived", group: "names", note: "R356: two new displays in one line, each allocated" }
+  - { id: "names-12", latex: "\\operatorname{\\sigma max}-\\operatorname{sigmamax}", options: { names: [] }, expect: "sigmamax-sigmamax_", source: "derived", group: "names", note: "R356 fix round 1: two new displays of one line that spell alike are two names; the typed sigmamax never σmax's variable (was 0)" }
+  - { id: "names-13", latex: "\\operatorname{\\Delta T}-\\operatorname{DeltaT}", options: { names: [] }, expect: "DeltaT-DeltaT_", source: "derived", group: "names", note: "R356 fix round 1: the same for ΔT and the typed DeltaT (was 0)" }
+  - { id: "names-14", latex: "\\operatorname{rate}_{1}\\left(2\\right)", options: { names: [] }, expect: "rate_1*2", source: "derived", group: "names", note: "R356 fix round 1: a subscript after the group is the name's, a bracket after it multiplies (was rate(2), the bare group's call)" }
+  - { id: "names-c01", latex: "T_{1}", options: { names: [] }, expect: "T_1", source: "derived", group: "names", note: "R356 control" }
+  - { id: "names-c02", latex: "\\Delta T", options: { names: [] }, expect: "Delta*T", source: "derived", group: "names", note: "R356 control: letters typed apart are a product" }
+  - { id: "names-c03", latex: "rate", options: { names: [] }, expect: "r*a*t*e_", source: "derived", group: "names", note: "R356 control: typed letters are a product (e is the name e_)" }
+  - { id: "names-c04", latex: "\\operatorname{rate}", error: true, source: "derived", group: "names", note: "R356 control: no registry (Function, Solve): a name token not stored is refused" }
+  - { id: "names-t1-PI", latex: "\\operatorname{PI}", options: { names: [] }, error: true, message: "PI is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's π" }
+  - { id: "names-t1-Pi", latex: "\\operatorname{Pi}", options: { names: [] }, error: true, message: "Pi is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's π" }
+  - { id: "names-t1-DIGITS", latex: "\\operatorname{DIGITS}", options: { names: [] }, error: true, message: "DIGITS is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's 12" }
+  - { id: "names-t1-Digits", latex: "\\operatorname{Digits}", options: { names: [] }, error: true, message: "Digits is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's 12" }
+  - { id: "names-t1-epsilon", latex: "\\operatorname{epsilon}", options: { names: [] }, error: true, message: "epsilon is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's 1e-12" }
+  - { id: "names-t1-inf", latex: "\\operatorname{inf}", options: { names: [] }, error: true, message: "inf is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's ∞" }
+  - { id: "names-t1-MAX", latex: "\\operatorname{MAX}", options: { names: [] }, error: true, message: "MAX is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's undef" }
+  - { id: "names-t1-mean", latex: "\\operatorname{mean}", options: { names: [] }, error: true, message: "mean is Giac's own name", source: "derived", group: "names", note: "R356 (T1): refused, never read as Giac's function" }
+  - { id: "names-pasx", latex: "\\operatorname{pasx}", options: { names: [] }, error: true, message: "pasx starts with pas, which n62 keeps for its own names", source: "derived", group: "names", note: "G341 kept: n62's own prefix" }
+  - { id: "names-greek-pair", latex: "\\operatorname{omega_n}+\\omega_{n}", options: { names: [["ω_n", "omega_n"]] }, expect: "omega_n_+omega_n", source: "derived", group: "names", note: "R997: ω_n is a name token read through its pair; the typed letters omega_n beside it are another name (omega_n_), as DeltaT beside ΔT" }
+  - { id: "names-greek-old", latex: "\\omega_{n}+1", options: { names: [["omega_n", "omega_n"]] }, expect: "omega_n+1", source: "derived", group: "names", note: "R997 control: an ω_n stored before the registry read it (a plain omega_n) keeps its name, never omega_n_" }
   - { id: "values-10", latex: "3\\blacktriangleright\\operatorname{sigfig}", error: true, source: "derived", group: "values", note: "R281: one of N62's own definitions is no name to store into (sigfig:=3 would replace it)" }
   - { id: "values-11", latex: "3\\blacktriangleright\\operatorname{pi}", error: true, source: "derived", group: "values", note: "R281: nor a constant or function the parser knows (pi, sin)" }
   - { id: "values-12", latex: "3\\blacktriangleright\\operatorname{\\mathrm{sin}}", error: true, source: "derived", group: "values", note: "R281: the same as MathLive writes the name back" }
@@ -427,6 +477,8 @@ cases:
   - { id: "decimals-e02", latex: "1..5", error: true, source: "derived", group: "decimals", note: "was 1.*.5" }
   - { id: "decimals-e03", latex: ".5.5", error: true, source: "derived", group: "decimals", note: "was .5*.5" }
   - { id: "decimals-e04", latex: "1.5.", error: true, source: "derived", group: "decimals", note: "a trailing point after a decimal part" }
+  - { id: "r995-top-comma", latex: "3,5", error: true, message: "a comma separates arguments; the decimal mark is the point (Settings › Numbers)", source: "derived", group: "decimals", note: "R995: 3,5 typed for 3.5 (a continental habit, the number pad's , before R995) says the rule, not unexpected token at ','" }
+  - { id: "r995-round-two", latex: "\\operatorname{round}\\left(3,5\\right)", expect: "round(3,5)", source: "derived", group: "decimals", note: "R995 control: in a call the comma stays the separator, two arguments as typed" }
   # a space between two numbers (R51, F43): the space key or a spacing command between two numbers is an error, never a
   # product with no × on the line; spacing anywhere else stays nothing
   - { id: "decimals-e05", latex: "2 3", error: true, source: "derived", group: "decimals", note: "was 2*3 = 6" }
@@ -653,6 +705,10 @@ cases:
   - { id: "tmpl-dms-03", latex: "\\sin\\left(30\\degree0\\prime0\\doubleprime\\right)", expect: "1/2", source: "derived", group: "tmpl" }
   - { id: "tmpl-dms-04", latex: "45\\degree", expect: "pi/4", source: "derived", group: "tmpl" }
   - { id: "tmpl-dms-05", latex: "15\\prime", error: true, source: "derived", group: "tmpl", note: "minutes only after degrees" }
+  - { id: "tmpl-dbp-01", latex: "10\\log_{10}\\left(x\\right)", expect: "10*(ln(x)/ln(10))", source: "derived", group: "tmpl", note: "G504: tmpl:dbp, dB from a power ratio" }
+  - { id: "tmpl-dbv-01", latex: "20\\log_{10}\\left(x\\right)", expect: "20*(ln(x)/ln(10))", source: "derived", group: "tmpl", note: "G504: tmpl:dbv, dB from a voltage ratio" }
+  - { id: "tmpl-dbpinv-01", latex: "10^{\\frac{x}{10}}", expect: "10^(x/10)", source: "derived", group: "tmpl", note: "G504: tmpl:dbpinv, the power ratio from dB" }
+  - { id: "tmpl-dbvinv-01", latex: "10^{\\frac{x}{20}}", expect: "10^(x/20)", source: "derived", group: "tmpl", note: "G504: tmpl:dbvinv, the voltage ratio from dB" }
   # --- R18 (2026-10-14): the Shift palettes (spec/keyboard.yaml `relations:` and `symbols:`), as MathLive writes them
   # (app/test/shiftpal.spec.ts types the same); expected values derived by hand. The gate runs in RAD.
   - { id: "pal-rel-01", latex: "2\\le3", expect: "true", source: "derived", group: "palettes" }
@@ -698,6 +754,12 @@ cases:
   - { id: "pal-arrow-01", latex: "x\\rightarrow x^2", expect: "(x)->x^2", source: "derived", group: "palettes" }
   - { id: "pal-arrow-02", latex: "\\left(x,y\\right)\\rightarrow x+y", expect: "(x,y)->x+y", source: "derived", group: "palettes" }
   - { id: "pal-arrow-03", latex: "2\\rightarrow x", error: true, source: "derived", group: "palettes", note: "a number is not a variable" }
+  - { id: "r525-arrow-store-01", latex: "x\\rightarrow a\\cdot x^{2}\\blacktriangleright f", expect: "f(x):=a*x^2", source: "derived", group: "palettes", note: "R525: x → body ▶ f defines the function f(x), as f(x):= does (it was the store inside the arrow's body, refused by Giac)" }
+  - { id: "r525-arrow-store-02", latex: "\\left(x,y\\right)\\rightarrow x\\cdot y\\blacktriangleright g", expect: "g(x,y):=x*y", source: "derived", group: "palettes", note: "R525: two variables" }
+  - { id: "r525-arrow-store-03", latex: "x\\to x^{2}+1\\blacktriangleright f", expect: "f(x):=x^2+1", source: "derived", group: "palettes", note: "R525: \\to, the same rule" }
+  - { id: "r525-define-control", latex: "f\\left(x\\right):=a\\cdot x^{2}", expect: "f(x):=a*x^2", source: "derived", group: "palettes", note: "R525 control: the working form" }
+  - { id: "r525-assign-arrow-control", latex: "f:=x\\to a\\cdot x^{2}", expect: "f:=(x)->a*x^2", source: "derived", group: "palettes", note: "R525 control: a function value stored in a name (a var)" }
+  - { id: "r525-store-control", latex: "5\\blacktriangleright A", expect: "A:=5", source: "derived", group: "palettes", note: "R525 control: ▶ with no arrow before it" }
   - { id: "pal-pct-01", latex: "5\\%", expect: "1/20", source: "derived", group: "palettes", note: "R110: the % cell of Shift + 9 inserts \\%; 5 % is 5/100" }
   - { id: "pal-pct-02", latex: "50\\%\\times200", expect: "100", source: "derived", group: "palettes", note: "R110: 1/2 of 200" }
   - { id: "pal-deg-01", latex: "30\\degree", expect: "pi/6", source: "derived", group: "palettes", note: "R10's degree rule: degrees in every angle mode" }
@@ -767,7 +829,8 @@ cases:
   - { id: "units-e02", latex: "12.34\\pm0.05", error: true, source: "derived", group: "units", note: "± outside units mode" }
   - { id: "units-e03", latex: "5\\to", error: true, source: "derived", group: "units", note: "→ outside units mode is the function arrow, which needs a name" }
   - { id: "units-e04", latex: "72\\placeholder[u1]{}", error: true, source: "derived", group: "units", note: "a prompt outside units mode" }
-  - { id: "units-e05", latex: "x\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a slot with no number before it" }
+  - { id: "units-e05", latex: "\\left(x\\right)\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a slot with no number or name before it (R346: was x and its slot, which a name now takes)" }
+  - { id: "units-r346-01", latex: "x\\placeholder[u1]{}", options: { units: true }, formula: "x*pasu1", slots: ["m"], expect: "x*pasdimL", source: "derived", group: "units", note: "R346: a name takes a slot, its unit multiplies it" }
   - { id: "units-e06", latex: "\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a slot with no number before it" }
   - { id: "units-e07", latex: "\\left(2\\right)\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "a bracket is not a number" }
   - { id: "units-e08", latex: "\\pm0.1\\placeholder[u1]{}", options: { units: true }, error: true, source: "derived", group: "units", note: "± with no number before it" }
@@ -788,3 +851,5 @@ cases:
   - { id: "units-ans-01", latex: "\\ans\\times2\\placeholder[u1]{}", options: { units: true }, chips: { "ans": { value: "7", exact: true } }, formula: "(7)*(2*pasu1)", slots: ["m"], expect: "14*pasdimL", source: "derived", group: "units", note: "R259 (bu-7): the unit view gives Ans (units/open.ts); no slot of its own; 7·2 = 14 m" }
   - { id: "units-ans-e1", latex: "\\ans\\times2\\placeholder[u1]{}", options: { units: true }, error: true, chips: { "ans": { value: "3", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } } }, source: "derived", group: "units", note: "R259: an Ans with a unit has no slot to keep it (parse.ansHasUnit)" }
   - { id: "units-ans-e2", latex: "\\ans\\times2\\placeholder[u1]{}", options: { units: true }, error: true, chips: { "ans": { value: "5", exact: false, unc: "0.25" } }, source: "derived", group: "units", note: "R259 fix round 1: an Ans with a σ and no unit (a dimensionless unit row) would drop its σ (parse.ansHasSigma)" }
+  - { id: "units-pmpow-e1", latex: "3\\pm0.1\\placeholder[u1]{}^{2}", options: { units: true }, error: true, source: "derived", group: "units", note: "R365 (vca-1): a power after a σ, the slot between them: drawn 3 ± 0.1², read (3 ± 0.1 u)² before; refused (parse.pmPower); (3 ± 0.1)² is units-11" }
+  - { id: "units-pmpow-e2", latex: "1.5\\emark3\\placeholder[u1]{}^{2}", options: { units: true }, error: true, source: "derived", group: "units", note: "R365 (vca-1): Home's refusal of 1.5ᴇ3² (parse.putTheNumber) with the slot between the ᴇ number and the power" }

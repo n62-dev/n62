@@ -27,16 +27,14 @@ declare module "virtual:about" {
     /** The licence ids the Licence column names ("A OR B": two). */
     readonly ids: readonly string[];
   }
-  /** One of the five traps of the "Why trust it" page (A94): the golden row's input (LaTeX where the row has no `input`), the value N62 shows
-   *  and its mark, the true value and what an ordinary IEEE double gives. */
+  /** One of the five traps of tests/golden/README.md's table (A94; the Testing page shows none, R1018): the golden row's input (LaTeX where the row has no `input`), the value N62 shows
+   *  and its mark, the true value from its note ("" where the true value is a word of enTrust). Its label and its double are words of enTrust.ts (R372). */
   interface AboutTrap {
     readonly id: string;
-    readonly label: string;
     readonly input: string;
     readonly expect: string;
     readonly mark: string;
     readonly truth: string;
-    readonly double: string;
   }
   /** The counts behind the page's sentences (tools/trust/facts.mts: the golden files, oracle-counts.json, the Giac patches' README). */
   interface AboutTrust {
@@ -71,3 +69,14 @@ declare module "virtual:about" {
 }
 /** The engine's file name under engine/: `giac.mjs` in dev and tests, `giac.<hash>.mjs` in a production build (vite.config.ts, A49). */
 declare const __GIAC_MJS__: string;
+/** The wasm's name under engine/, likewise (`giac.wasm` or `giac.<hash>.wasm`). */
+declare const __GIAC_WASM__: string;
+
+/** G863: the engine's loader, part of the worker's script (vite-plugin-giac-loader.ts). */
+declare module "virtual:giac-loader" {
+  const createGiacModule: (opts: object) => Promise<{
+    cwrap(name: string, ret: "string", args: string[]): (...a: string[]) => string;
+    cwrap(name: string, ret: "number", args: "number"[]): (...a: number[]) => number;
+  }>;
+  export default createGiacModule;
+}

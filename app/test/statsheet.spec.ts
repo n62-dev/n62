@@ -6,12 +6,10 @@
 // g223-linreg (x 1..4, y 2.1 3.9 6.2 7.8: slope 97/50, intercept 3/20) and 2+3 = 5.
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, open, setClipboard, sheetKey, tap, useClipboardLock } from "./helpers.ts";
+import { entryValue, open, setClipboard, sheetKey, tap, tapCounts } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
-
-useClipboardLock();
 
 const LINREG = "\\operatorname{linreg}\\left(\\left\\{1,2,3,4\\right\\},\\left\\{2.1,3.9,6.2,7.8\\right\\}\\right)";
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
@@ -60,7 +58,7 @@ test("a pick of Slope counts as screen:stat-sheet, not screen:row (R184f1)", asy
   await page.evaluate(() => window.n62.session.taps.reset());
   await menu(page).locator('[data-id="stat.slope"]').tap(); // a touch on the row, as the owner picks (a number key would count as a key)
   await expect(menu(page)).toHaveCount(0);
-  const keys = await page.evaluate(() => window.n62.session.taps.counts.keys);
+  const { keys } = await tapCounts(page);
   expect(keys["screen:stat-sheet"]).toBe(1);
 });
 
@@ -85,7 +83,7 @@ test("a second tap on the input recalls it; a hold copies the whole result; a sw
   await setClipboard(page, "before");
   await finger(page, "result:last", { ms: 700 });
   await expect(page.getByTestId("notice")).toHaveText(/^Copied: \S/); // (R832: the notice names the copy, cut to one line)
-  await expect.poll(() => clipboard(page)).toBe("{97/50,3/20,9409/9450}"); // the whole result, exact (Copy, docs/04 2.6)
+  await expect.poll(() => clipboard(page)).toBe("{1.94,0.15,0.9956613756613756613756613756613756613757}"); // the whole result, the elements as 40 digits rounded from the 41st (Copy, docs/04 2.6; R947f1; Python Decimal 9409/9450 = 0.99566137566137566137566137566137566137566…)
   await expect(menu(page)).toHaveCount(0);
   const width = (await rows(page).last().boundingBox())?.width ?? 0;
   await finger(page, "row:last", { dx: -0.6 * width, steps: 12, still: STILL_MS });

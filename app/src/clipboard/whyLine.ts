@@ -7,6 +7,7 @@ import type { CopySource } from "./text.ts";
 import { copyExact } from "./exact.ts";
 import { entryText, macroCalls } from "./plaintext.ts";
 import { tc } from "./strings.ts";
+import { CHIP_PREFIX, CONST_PREFIX } from "../engine/ourNames.ts";
 
 const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
 const sup = (n: number): string => `${n < 0 ? "⁻" : ""}${[...String(Math.abs(n))].map((d) => SUP[+d]).join("")}`;
@@ -40,6 +41,19 @@ function constantsUsed(item: CopySource): string[] {
 
 const list = (names: readonly string[]): string => names.join(", ");
 
+/** G550: the words for why.sigmaLost: a stored name as it is, a constant (`pasc_<id>`) by the symbol its chip shows (its id
+ *  when the entry holds none), an earlier result's chip (`pasr_<k>`) unnamed; "σ of W not carried through this input". */
+function sigmaLostText(item: CopySource, lost: readonly string[]): string {
+  const symbols = new Map(macroCalls(item.latex, "const", 2).map((m) => [m.args[0] ?? "", entryText(m.args[1] ?? "")]));
+  const names: string[] = [];
+  for (const n of lost) {
+    const id = n.startsWith(CONST_PREFIX) ? n.slice(CONST_PREFIX.length) : undefined;
+    const shown = id !== undefined ? (symbols.get(id) ?? id) : n.startsWith(CHIP_PREFIX) ? undefined : n;
+    if (shown !== undefined && !names.includes(shown)) names.push(shown);
+  }
+  return `${names.length ? `${tc("why.sigmaOf")} ${list(names)}` : tc("why.sigma")} ${tc("why.sigmaNotCarried")}`;
+}
+
 /**
  * The line for `item` whose mark is `mark` (null: none). `digits` is the digits setting. The user's stored names behind an
  * `≈` are the engine's (why.rounded, R36f1: the names that lent inexact facts when the row ran), never read from the
@@ -57,8 +71,9 @@ export function whyLine(item: CopySource, mark: MarkInfo | null, digits: number)
     return `≈ ${tc("why.rounded")}${exact === undefined ? "" : `: ${tc("why.exactIs")} ${exact}`}`;
   }
   const parts: string[] = [];
-  // a ⚠ with a warning shows no count in its mark, but fewer confirmed digits than asked are said here
-  const shown = item.facts?.digits ?? digits;
+  // a ⚠ with a warning shows no count in its mark, but fewer confirmed digits than asked are said here; "of" counts the
+  // drawn form's digits (FIX's, mark.of, G795), else the digits setting's
+  const shown = mark.of ?? item.facts?.digits ?? digits;
   const rd = item.facts?.reliableDigits ?? null;
   const n = mark.n ?? (rd !== null && rd < shown ? rd : undefined);
   if (n !== undefined) parts.push(n > 0 ? `${n} ${tc("why.of")} ${shown} ${tc("why.confirmed")}` : tc("why.noDigit"));
@@ -68,8 +83,18 @@ export function whyLine(item: CopySource, mark: MarkInfo | null, digits: number)
   if (why?.pastCap) parts.push(tc("why.pastCap"));
   if (why?.squareUnchecked) parts.push(tc("why.squareUnchecked"));
   if (why?.existsUnchecked) parts.push(tc("why.existsUnchecked"));
+  if (why?.tooLong) parts.push(tc("why.tooLong"));
   if (why?.unaudited?.length) parts.push(`${list(why.unaudited)} ${tc(why.unaudited.length > 1 ? "why.areNotChecked" : "why.isNotChecked")}`);
   if (why?.inherited?.length) parts.push(`${tc("why.uses")} ${list(why.inherited)}, ${tc("why.itselfUncertain")}`);
+  if (why?.sigmaLost?.length) parts.push(sigmaLostText(item, why.sigmaLost));
   if (!parts.length) parts.push(tc(mark.warn ? "why.notChecked" : "why.notConfirmed"));
   return `⚠ ${parts.join(" · ")}`;
+}
+
+/** R124's reason line under a row whose mark is `mark` (Session.reason): a ⚠ row's whyLine, and R886: a unit row whose σ
+ *  has ⚠ adds the view's reason (units/row.ts UnitRow.why), on a row of any mark; null: no line. */
+export function reasonLine(item: CopySource, mark: MarkInfo, digits: number): string | null {
+  const w = mark.mark === "⚠" ? whyLine(item, mark, digits) : null;
+  const sw = item.units?.why;
+  return typeof sw === "string" && sw ? (w ? `${w} · ${sw}` : `⚠ ${sw}`) : w;
 }

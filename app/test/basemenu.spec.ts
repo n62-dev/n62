@@ -18,7 +18,7 @@ test("255, Shift + −: HEX shows 0xFF, DEC goes back", async ({ page }) => {
   await expect(last(page)).toHaveAttribute("data-text", "255");
   await tap(page, ["shift", "sub"]);
   await expect(page.getByTestId("sheet-title")).toHaveText("Base");
-  await expect(sheet(page).getByRole("menuitem")).toHaveCount(4);
+  await expect(sheet(page).locator('[role^="menuitem"]')).toHaveCount(4);
   await expect(row(page, "hex")).toHaveAttribute("aria-label", /HEX/);
   await row(page, "hex").tap();
   await expect(sheet(page)).toBeHidden();

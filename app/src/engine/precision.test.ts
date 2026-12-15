@@ -50,8 +50,9 @@ describe.skipIf(!giacAvailable())("honest precision (real Giac)", () => {
     const hardMark = markOf(precisionFacts(hard), { format: "STD", digits: 12 });
     expect(hardMark).toMatchObject({ mark: "⚠", n: 0 });
     expect(hardMark?.warn).toBeUndefined();
-    // G166: the 2001-digit literal is past MAX_EVAL_DIGITS (G141), so the check stops at P + 20 (no level holds it)
-    expect(precs).toEqual([40, 60]);
+    // G166: the 2001-digit literal is past MAX_EVAL_DIGITS (G141), so no level holds it; G814: the sine's angle is past
+    // the cap, so no level is asked at all (the size check reads MPFR's exponent at 30 digits, no value)
+    expect(precs).toEqual([]);
     expect(Math.max(...precs)).toBeLessThanOrEqual(MAX_EVAL_DIGITS);
   });
 
@@ -385,7 +386,8 @@ describe.skipIf(!giacAvailable())("G38: the exact path decides at P and at P + 2
   });
 
   it("floatsAtDigits rounds each float of a P text to the display digits, as Giac prints them (source: derived)", async () => {
-    const { floatsAtDigits, notBuiltin } = await import("./numeric.ts");
+    const { floatsAtDigits } = await import("./numeric.ts");
+    const { notBuiltin } = await import("./names.ts");
     const giac = engineGiac(await loadNodeGiac());
     const third = "0.3333333333333333333333333333333333333333";
     expect(floatsAtDigits(giac, `${third}*x+${third}e20*y-0.9999999999999999999999999999999999999999*z+2`, 12)).toBe(
@@ -395,7 +397,7 @@ describe.skipIf(!giacAvailable())("G38: the exact path decides at P and at P + 2
   });
 
   it("G53: a built-in's print is asked once per Giac instance, a keyword's never, a user's name on every call (source: derived, Giac refuses sin:=3)", async () => {
-    const { notBuiltin, namePrint } = await import("./numeric.ts");
+    const { notBuiltin, namePrint } = await import("./names.ts");
     const giac = engineGiac(await loadNodeGiac());
     const asked: string[] = [];
     const counted = fakeGiac((t: string) => (asked.push(t), giac.eval(t)));

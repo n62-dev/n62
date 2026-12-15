@@ -7,38 +7,38 @@
 // keypad; in Settings › Your keys a free key still goes to its row (R4b); the status line's ☰, place and view tabs keep
 // their jobs. Expected values derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
-import { drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, tapHistory } from "./helpers.ts";
+import { deadTap, drag, entryValue, open, sheet, tap, touch, closeSheet, historyPoint, tapHistory } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page);
   await tap(page, ["d1", "add", "d1", "enter", "d7", "d8"]); // one history row, and 78 on the line
-  await expect(page.locator("[data-status]")).toHaveCount(1);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   expect(await entryValue(page)).toBe("78");
 });
 
-/** The pick sheets of the task: Tmpl, Home's ☰, the Mode sheet (the format chip) and the Shift + 9 grid. */
+/** The pick sheets of the task: Tmpl, Home's ☰, Settings (the ⚙ key; R927: the format chip opens Settings › Mode) and the Shift + 9 grid. */
 const OPENERS: Record<string, (page: Page) => Promise<void>> = {
   tmpl: (page) => tap(page, ["tmpl"]),
   "home menu": (page) => tap(page, ["@menu"]),
-  mode: (page) => page.getByTestId("chip-format").tap(),
+  settings: (page) => tap(page, ["help"]),
   "shift 9": (page) => tap(page, ["shift", "d9"]),
 };
 /** An on-screen tap on a key the sheet does not use. */
 const DEAD: Record<string, (page: Page) => Promise<void>> = {
-  Undo: (page) => page.locator('[data-key="undo"]').tap(),
-  "Settings (the ⚙ key's tap, R863)": (page) => page.locator('[data-key="help"]').tap(),
+  Undo: (page) => deadTap(page, "undo"),
+  "Settings (the ⚙ key's tap, R863)": (page) => deadTap(page, "help"),
   "Help (Shift, the ⚙ key; R723, R863)": async (page) => {
     await tap(page, ["shift"]);
-    await page.locator('[data-key="help"]').tap();
+    await deadTap(page, "help");
   },
-  Select: (page) => page.locator('[data-key="select"]').tap(),
-  Deselect: (page) => page.locator('[data-key="deselect"]').tap(),
+  Select: (page) => deadTap(page, "select"),
+  Deselect: (page) => deadTap(page, "deselect"),
   "⇤ (Shift, Undo)": async (page) => {
     await tap(page, ["shift"]);
-    await page.locator('[data-key="undo"]').tap();
+    await deadTap(page, "undo");
   },
-  U1: (page) => page.locator('[data-key="u1"]').tap(),
-  sin: (page) => page.locator('[data-key="sin"]').tap(),
+  U1: (page) => deadTap(page, "u1"),
+  sin: (page) => deadTap(page, "sin"),
 };
 
 /** What a closing tap must leave as it was: the line, the history and every setting. */
@@ -98,9 +98,9 @@ test.describe("412 × 915: a tap on the history outside the sheet closes it", ()
       expect(await state(page)).toBe(before);
     });
   }
-  test("Mode › Settings (a tall level): it closes too", async ({ page }) => {
-    await tap(page, ["@mode", "d6"]);
-    await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings");
+  test("Settings › Mode (the chip, a level): it closes too", async ({ page }) => {
+    await page.getByTestId("chip-format").tap();
+    await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
     await tapHistory(page);
     await expect(sheet(page)).toHaveCount(0);
   });
@@ -110,7 +110,8 @@ test.describe("360 × 740: a sheet that fills the view leaves no history to tap 
   test.use({ viewport: { width: 360, height: 740 } });
   const FULL: Record<string, (page: Page) => Promise<void>> = {
     Mode: (page) => tap(page, ["@mode"]),
-    "Mode › Settings": (page) => tap(page, ["@mode", "d6"]),
+    "Home ☰ (R939: five rows fill the 360 × 740 view; the tap on the history is the 412 × 915 case above)": (page) => tap(page, ["@menu"]),
+    Settings: (page) => tap(page, ["help"]),
     "Plot ☰": async (page) => {
       await tap(page, ["@symb", "@plot"]);
       await page.getByTestId("menu-button").tap();
@@ -129,14 +130,6 @@ test.describe("360 × 740: a sheet that fills the view leaves no history to tap 
       expect(await entryValue(page)).toBe(line);
     });
   }
-  test("Home ☰ fits on the bar with the line's room (R891): a tap on the history above it closes it", async ({ page }) => {
-    await tap(page, ["@menu"]);
-    await expect(sheet(page)).toBeVisible();
-    const line = await entryValue(page);
-    await tapHistory(page);
-    await expect(sheet(page)).toHaveCount(0);
-    expect(await entryValue(page)).toBe(line);
-  });
   test("a short sheet still closes by a tap on the history", async ({ page }) => {
     await page.evaluate(() => window.n62.shell.showMenu("Test", [{ id: "a", label: "A", run: () => {} }, { id: "b", label: "B", run: () => {} }]));
     await expect(sheet(page)).toBeVisible();
@@ -152,7 +145,7 @@ test("a trackpad drag moves the highlight of an open sheet: it stays open and pi
   await tap(page, ["@menu"]);
   await drag(page, '[data-testid="pad-hub"]', 0, 30);
   await expect(sheet(page)).toBeVisible();
-  await expect(page.getByTestId("row-actions")).toHaveCount(0);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
 });
 
 test("a held ⌫ over a short sheet leaves it open and the line as it was", async ({ page }) => {
@@ -166,10 +159,11 @@ test("a held ⌫ over a short sheet leaves it open and the line as it was", asyn
 });
 
 test("Esc on screen goes back one level from a submenu, then closes the root", async ({ page }) => {
-  await tap(page, ["@mode", "d6"]); // Mode › Settings
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings");
+  await page.locator('[data-key="help"]').tap(); // Settings, then Numbers (R704: the chip's Mode would close at once)
+  await page.locator('[data-key="d3"]').tap();
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Numbers");
   await page.locator('[data-key="esc"]').tap();
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode");
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings");
   await page.locator('[data-key="esc"]').tap();
   await expect(sheet(page)).toHaveCount(0);
 });
@@ -180,24 +174,24 @@ test("a hardware Enter picks in Tmpl, a hardware digit picks in a menu", async (
   await expect(sheet(page)).toHaveCount(0);
   expect(await entryValue(page)).not.toBe("78");
   await tap(page, ["@mode"]); // the Mode sheet on Angle
-  await page.keyboard.press("1"); // a digit steps its row's value: RAD → DEG
+  await page.keyboard.press("2"); // a digit steps its row's value: RAD → DEG (Angle is row 2, R927)
   await expect(page.getByTestId("chip-angle")).toHaveAttribute("data-angle", "deg");
 });
 
-test("Find and Vars keep typing letters from the keypad (Tmpl is c, Vars is a)", async ({ page }) => {
+test("Find and Vars keep typing letters from the keypad (Tmpl is c; Vars is A, R357: Vars types the line's case)", async ({ page }) => {
   await tap(page, ["math", "tmpl"]);
   await expect(page.getByTestId("sheet-filter")).toHaveText("c");
   await tap(page, ["esc", "esc"]);
   await expect(sheet(page)).toHaveCount(0);
   await tap(page, ["vars", "vars"]);
-  await expect(page.getByTestId("sheet-filter")).toHaveText("a");
+  await expect(page.getByTestId("sheet-filter")).toHaveText("A");
 });
 
 test("Settings › Your keys: an on-screen U1 goes to its row, the sheet stays", async ({ page }) => {
-  await tap(page, ["@mode", "d6", "d4"]);
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings › Your keys");
+  await tap(page, ["help", "d5"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
   await page.locator('[data-key="u1"]').tap();
-  await expect(page.getByTestId("sheet-title")).toHaveText("Mode › Settings › Your keys");
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
   await expect(sheet(page).locator('[data-active="true"]')).toHaveAttribute("data-id", "u1:primary");
 });
 
@@ -209,7 +203,7 @@ test("☰, the place name and a view tab keep their jobs over an open sheet", as
   await tap(page, ["tmpl"]);
   await page.getByTestId("place").tap(); // the place name opens the Apps sheet in its place
   await expect(page.getByTestId("apps")).toBeVisible();
-  await page.locator('[data-testid="apps"] [role="menuitem"][data-id="function"]').tap();
+  await page.locator('[data-testid="apps"] [role^="menuitem"][data-id="function"]').tap();
   await expect(page.getByTestId("place")).toHaveAttribute("data-app", "function");
   await tap(page, ["tmpl"]);
   await page.getByTestId("tab-plot").tap(); // a view tab closes the sheet and goes there

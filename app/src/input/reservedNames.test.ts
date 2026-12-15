@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G341 (F210): a name that starts with `pas` is N62's, wherever the user types it. Our Giac text keeps its helpers and
+// G341 (F210): a name that starts with `pas` is n62's, wherever the user types it. Our Giac text keeps its helpers and
 // stores under such names (Solve's root is `pasx`, engine/solve1.ts), so a typed one read or replaced ours. Letters typed
 // one by one multiply (p·a·s·x); a name of several letters is typed as `\operatorname{…}` (a call, a function's name,
 // a stored value Vars inserts: R258), which is where the parser reads it. No engine.
@@ -23,7 +23,7 @@ const solveEquation = (latex: string): string =>
 
 describe("G341: a typed name that starts with pas is refused with the reason", () => {
   for (const n of OURS) {
-    const why = new RegExp(`^${n} starts with pas, which N62 keeps for its own names`);
+    const why = new RegExp(`^${n} starts with pas, which n62 keeps for its own names`);
     it(`${n}: as a value, a call, the target after ▶, a function's name and its parameter, in Solve's equation`, () => {
       expect(() => latexToGiac(op(n), holding(n)), "value").toThrow(why);
       expect(() => latexToGiac(call(n)), "call").toThrow(why);
@@ -47,8 +47,8 @@ describe("G341: a typed name that starts with pas is refused with the reason", (
   });
 
   it("pcasans, CAS's answer slot, is refused too (a typed call read CAS's last answer: step 1)", () => {
-    expect(() => latexToGiac(call("pcasans"))).toThrow(/^pcasans is one of N62's own names/);
-    expect(() => latexToGiac(op("pcasans"), holding("pcasans"))).toThrow(/^pcasans is one of N62's own names/);
+    expect(() => latexToGiac(call("pcasans"))).toThrow(/^pcasans is one of n62's own names/);
+    expect(() => latexToGiac(op("pcasans"), holding("pcasans"))).toThrow(/^pcasans is one of n62's own names/);
   });
 
   it("the store line refuses `7 ▶ pasx` and stores nothing (the line's one store path, the store sheet's too)", () => {
@@ -76,5 +76,34 @@ describe("G341: a typed name that starts with pas is refused with the reason", (
     expect(latexToGiac(call("mod", "7,3"))).toBe("pasmod(7,3)");
     const u = latexToGiac("2\\pm0.1", { units: true });
     expect(u).toContain("pasupm(");
+  });
+});
+
+describe("R550: π, i, e and ∞ are no targets of ▶ or :=, the parser refuses at once", () => {
+  const cases: [string, string][] = [
+    ["\\pi", "π"],
+    ["\\imaginaryI", "i"],
+    ["\\exponentialE", "e"],
+    ["\\infty", "∞"],
+  ];
+  for (const [cmd, shown] of cases) {
+    it(`3 ▶ ${shown}`, () => {
+      expect(() => latexToGiac(`3\\blacktriangleright${cmd}`)).toThrow(`${shown} is a built-in name: store into another name`);
+      try {
+        latexToGiac(`3\\blacktriangleright${cmd}`);
+      } catch (e) {
+        expect(e).toMatchObject({ key: "parse.builtInName", vars: { name: shown } });
+      }
+    });
+  }
+  it("π := 3 and i := 3 are refused too", () => {
+    expect(() => latexToGiac("\\pi:=3")).toThrow(/^π is a built-in name/);
+    expect(() => latexToGiac("\\imaginaryI:=3")).toThrow(/^i is a built-in name/);
+  });
+  it("controls: x, the letter e (e_), E and θ store as before", () => {
+    expect(latexToGiac("3\\blacktriangleright x")).toBe("x:=3");
+    expect(latexToGiac("3\\blacktriangleright e")).toBe("e_:=3");
+    expect(latexToGiac("3\\blacktriangleright E")).toBe("E:=3");
+    expect(latexToGiac("3\\blacktriangleright\\theta")).toBe("theta:=3");
   });
 });

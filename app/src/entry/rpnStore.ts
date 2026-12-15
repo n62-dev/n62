@@ -6,6 +6,7 @@
 import { validChips } from "../input/chips.ts";
 import type { Kv } from "../state/storage.ts";
 import { RPN_DEPTH, type RpnLevel } from "./rpn.ts";
+import { isObject } from "../state/guards.ts";
 
 /** The store key (stamped like every other key, state/storage.ts; a part of the backup, state/backup.ts). */
 export const RPN_KEY = "rpn";
@@ -13,7 +14,6 @@ export const RPN_KEY = "rpn";
 /** A σ input, as inputsOf names it: `row:<uid>`, `const:<ID>` or `pasl_<leaf>`. */
 const INPUT = /^(row:.+|const:[A-Za-z0-9_]+|pasl_[A-Za-z0-9_]+)$/;
 
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** One stored level, or null when it is not ours: a non-empty string uid, a string `shown`, a chip validChips keeps (read
  *  as a result chip: the level's identity is its uid), and `inputs` an array of input keys, which a level with a σ must

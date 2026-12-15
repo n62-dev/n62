@@ -7,20 +7,23 @@
 import type { ChipTable } from "../input/chips.ts";
 import { unitLatex, validSlots } from "../input/chipUnit.ts";
 import { homeResultToLatex } from "../render/home.ts";
-import { HISTORY_LIMIT } from "../state/results.ts";
-import { homeItem, placed, readsAngleOf } from "../state/resultItem.ts";
+import { homeItem, readsAngleOf } from "../state/resultItem.ts";
 import { uncDigitsOf } from "../engine/constUnc.ts";
+import { decimalToString } from "../engine/format.ts";
 import type { AngleUnit } from "../calc/port.ts";
-import type { HistoryItem, Session } from "../state/session.svelte.ts";
+import type { HistoryItem } from "../state/session.svelte.ts";
 import { quantityChip } from "./chip.ts";
-import { unitNamesText } from "./messages.ts";
-import type { Quantity, UnitRow, UnitSlot } from "./types.ts";
+import { unitNamesText, unitWhyText } from "./messages.ts";
+import type { FormulaResult, Quantity, UnitRow, UnitSlot } from "./types.ts";
 
 export interface RowIn {
   /** The entry line the view was opened on, and its chips. */
   line: string;
   chips: ChipTable;
-  q: Quantity;
+  /** R347: a formula result (G387) makes a row with no value (units/formulaShown.ts formulaRow). */
+  q: Quantity | FormulaResult;
+  /** R347: a formula result's key line (formulaShown.ts formulaKey), which its row keeps beside the formula. */
+  key?: string | undefined;
   /** The filled slots and end slot by prompt id (UnitView.filled). */
   slots: Record<string, UnitSlot>;
   /** The request as drawn (UnitView.drawn). */
@@ -28,34 +31,44 @@ export interface RowIn {
   /** The digits setting the result was worked out at (σ's `uncDigits` counts the shown value's digits). */
   digits: number;
   /** R915: the request's angle mode and Giac text: the row keeps the angle it ran in, and reads the angle (the tag in the
-   *  other mode, R265) by the line's rule (state/resultItem.ts readsAngleOf). */
-  job?: { angle: AngleUnit; formula: string };
+   *  other mode, R265) by the line's rule (state/resultItem.ts readsAngleOf); R315f1: the stored names with a unit that took a
+   *  slot (UnitRequest.names), which the row keeps (UnitRow.slotNames); R346: `letters`, a name slot on the line (UnitRow.letters). */
+  job?: { angle: AngleUnit; formula: string; names?: string[] | undefined; letters?: true | undefined };
 }
 
 /** The row of a unit result (no id yet: putRow gives it one). */
-export function unitRow({ line, chips, q, slots, input, digits, job }: RowIn): Omit<HistoryItem, "id"> {
+export function unitRow({ line, chips, q, slots, input, digits, job }: RowIn & { q: Quantity }): Omit<HistoryItem, "id"> {
   // a σ (an uncertain input or a constant with one) or a value flagged inexact went in: never "=" (as quantityChip)
   const inexact = q.unc !== undefined || q.value.facts.inexact === true;
   const chip = quantityChip(q);
-  const sigma = q.unc ? `\\pm${q.unc.text}` : "";
+  // R886: σ's ⚠ (G41: the view's `why`) stands before σ, as the view draws it, and its reason goes with the row (its
+  // reason line, Session.reason)
+  const w = q.unc?.why;
+  const sigma = q.unc ? (w ? "⚠" : "") + q.unc.text : ""; // never "" with a σ (Uncertainty.text is "0" for a σ of 0)
   const units: UnitRow = {
     slots,
+    slotNames: job?.names,
+    letters: job?.letters,
     unit: q.unit,
     dim: q.dimension,
     dimText: q.dimensionText,
     ...(q.unc ? { unc: (({ value: _, ...rest }) => rest)(q.unc) } : {}),
     ...(q.note ? { note: q.note } : {}),
     ...(q.names?.length ? { names: unitNamesText(q.names) } : {}),
-    latex: sigma + (q.unit ? unitLatex(q.unit) : ""),
-    text: (q.unc ? ` ± ${q.unc.text}` : "") + (q.unit ? ` ${q.unit}` : ""),
+    why: w && unitWhyText(w),
+    latex: (sigma && `\\pm${sigma}`) + (q.unit ? unitLatex(q.unit) : ""),
+    text: (sigma && ` ± ${sigma}`) + (q.unit ? ` ${q.unit}` : ""),
     input,
     ...(chip ? { chip } : {}),
   };
   // σ's digits (R61): the shown value's digits past σ's first are not confirmed, as for a chip with σ in Home. R271f1:
-  // the mark is the worse of the value's and σ's, as q.value's facts hold it (evaluate.ts done, units/sigmaFacts.ts)
+  // the mark is the worse of the value's and σ's, as q.value's facts hold it (evaluate.ts done, units/sigmaFacts.ts).
+  // R883: σ itself too (`uncSigma`, as constUnc.ts gives a constant's row), so R40's muter, σ line, the row's chip and a
+  // name stored from it read the one σ whatever its source (a typed ±, a name or chip that carries one)
   const home = homeItem(q.value, inexact);
-  const n = q.value.value && q.unc?.value.value ? uncDigitsOf(q.value.value.re, q.unc.value.value.re, Math.trunc(q.value.digits ?? digits)) : null;
-  if (n !== null && home.facts) home.facts = { ...home.facts, uncDigits: n };
+  const sd = q.unc?.value.value?.re;
+  const n = q.value.value && sd ? uncDigitsOf(q.value.value.re, sd, Math.trunc(q.value.digits ?? digits)) : null;
+  if (n !== null && sd && home.facts) home.facts = { ...home.facts, uncDigits: n, uncSigma: decimalToString(sd) };
   return {
     view: "home",
     latex: line,
@@ -72,21 +85,9 @@ export function unitRow({ line, chips, q, slots, input, digits, job }: RowIn): O
   };
 }
 
-/** Put `row` in Home's history: in place of the row `id` while that is still there, else as a new last row. Saved
- *  with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; resultItem.ts placed). */
-export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number): number {
-  const list = s.home;
-  const k = id === undefined ? -1 : list.findIndex((i) => i.id === id);
-  const item = placed(s, row, list[k]);
-  if (k < 0) list.push(item);
-  else list[k] = item;
-  if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
-  s.saveHistory();
-  return item.id;
-}
+export { putRow } from "../state/resultItem.ts"; // (R368: the one put path, shared with the apps)
 
 /** A unit row's slots, read back checked (a stored row is kept as read): the well-formed ones by prompt id; undefined
  *  for a row that is no unit row or holds none. */
 export const rowSlots = (item: HistoryItem | undefined): Record<string, UnitSlot> | undefined =>
   validSlots((item?.units as { slots?: unknown } | undefined)?.slots);
-

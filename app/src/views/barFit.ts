@@ -20,7 +20,7 @@ export function cut(el: HTMLElement, on: boolean): void {
 }
 
 /** Smallest drawn size (px) of the bar's text; below it the text is ellipsed (its control keeps its name for the screen reader). */
-export const MIN_BAR_PX = 8;
+const MIN_BAR_PX = 8;
 /** A text passes its box when its extent is over this many times the box (half a pixel in the bar's 28); the fit's rounds. */
 const SLACK = 1.005;
 const ROUNDS = 4;
@@ -53,7 +53,7 @@ function shrink(text: HTMLElement, f: number, z: number): void {
 }
 
 export function fitBar(bar: HTMLElement): void {
-  const chip = bar.querySelector<HTMLElement>("[data-testid='chip-format']");
+  const chip = bar.querySelector<HTMLElement>(".modes .fmt"); // R977: both halves of the chip, the word and the number
   const pairs = FIXED.flatMap(([b, t]) =>
     [...bar.querySelectorAll<HTMLElement>(b)].map((box) => ({ box, text: t ? box.querySelector<HTMLElement>(t) : box })),
   ).filter((p): p is { box: HTMLElement; text: HTMLElement } => p.text !== null);

@@ -6,9 +6,13 @@
 // when idle and beside each job, so they need no loader of their own in the start chunk (docs/04 8.3).
 export { muter } from "./uncMute.ts";
 export { sigmaOf } from "../state/sigmaLine.ts";
-// R124: a ⚠ row's reason line (R36's words) rides here too: the chunk is in before the first result, so the line is
+// R885: a unit row's value and σ drawn by one rule (Session.displayContext)
+export { sigmaRow, withSigma } from "./sigmaForm.ts";
+// R124: a ⚠ row's reason line (R36's words; R886: and a unit row σ's ⚠ reason) rides here too: the chunk is in before the first result, so the line is
 // drawn with its row; until then its place is kept (Session.reason)
-export { whyLine } from "../clipboard/whyLine.ts";
+export { reasonLine as reason } from "../clipboard/whyLine.ts";
+import { names } from "../engine/giacPrintStart.ts";
+import { pairLatex } from "../engine/nameRegistryStart.ts";
 
 /** Index of the delimiter closing the group opened at `open` (a "{" or "\left(" or "("), or -1. */
 function matchBrace(s: string, open: number): number {
@@ -189,9 +193,87 @@ function notEqualCalls(s: string): string {
   return s;
 }
 
-export function tidyGiacLatex(raw: string): string {
+/**
+ * R580: a series ends in Giac's remainder, `x^n*order_size(x)`: the term O(xⁿ). One rule in three dialects: the latex
+ * tidyGiacLatex draws, the text Copy as shown gives (orderText), and the way back from the drawn latex to the line
+ * (orderBack). `head` opens the call, `open`/`close` bracket a base, `pow` finds an exponent at the end of the factor.
+ */
+interface OrderDialect {
+  head: string;
+  open: string;
+  close: string;
+  pow: RegExp;
+  of: (base: string, n: string | undefined) => string;
+}
+/** Drawn: the name as subscriptNames has left it, the brackets sized. The O is `\mathit{O}` (italic as a letter is): the mark orderBack reads. */
+const ORDER_DRAWN: OrderDialect = {
+  head: String.raw`\mathrm{order}_{size}\left(`, open: String.raw`\left(`, close: String.raw`\right)`, pow: /\^\{([^{}]*)\}$/,
+  of: (b, n) => String.raw`\mathit{O}\left(${b}${n ? `^{${n}}` : ""}\right)`,
+};
+const ORDER_TEXT: OrderDialect = { head: "order_size(", open: "(", close: ")", pow: /\^(\d+)$/, of: (b, n) => `O(${b}${n ? `^${n}` : ""})` };
+
+/** Where the term holding index `at` starts: after the last + or − at its own bracket depth. */
+function termStart(s: string, at: number): number {
+  const starts = [0];
+  for (let i = 0; i < at; i++) {
+    const c = s.charAt(i);
+    if (c === "\\") i += /^[A-Za-z]+/.exec(s.slice(i + 1))?.[0].length ?? 1;
+    else if ("{([".includes(c)) starts.push(i + 1);
+    else if ("})]".includes(c)) starts.length > 1 && starts.pop();
+    else if (c === "+" || c === "-") starts[starts.length - 1] = i + 1;
+  }
+  return starts[starts.length - 1] ?? 0;
+}
+
+/**
+ * The term `coefficient · base^n · order_size(base)` (the base is one letter, or the bracket of an expansion about a point)
+ * becomes O(base^n): O absorbs any coefficient, whatever its shape, back to the term's own sign. Other uses of the name stay.
+ */
+function orderTerms(s: string, d: OrderDialect): string {
+  for (let at = s.indexOf(d.head); at >= 0; at = s.indexOf(d.head, at + 1)) {
+    let depth = 1;
+    let i = at + d.head.length;
+    for (; i < s.length && depth > 0; i++) {
+      if (s.startsWith(d.open, i)) depth++;
+      else if (s.startsWith(d.close, i) && --depth === 0) break;
+    }
+    if (depth !== 0) continue;
+    const arg = s.slice(at + d.head.length, i);
+    const from = termStart(s, at);
+    const term = s.slice(from, at).replace(/\s*(?:\\cdot|\*)?\s*$/, "");
+    const pm = d.pow.exec(term);
+    const rest = pm ? term.slice(0, pm.index) : term;
+    const base = /^[A-Za-z]$/.test(arg) ? arg : `${d.open}${arg}${d.close}`;
+    if (!rest.endsWith(base) || /[A-Za-z0-9.\\]/.test(rest.charAt(rest.length - base.length - 1))) continue;
+    const start = from + (/^\s*/.exec(s.slice(from))?.[0].length ?? 0);
+    s = `${s.slice(0, start)}${d.of(base, pm?.[1])}${s.slice(i + d.close.length)}`;
+    at = start;
+  }
+  return s;
+}
+
+/** R580: Giac's text with each series remainder as O(xⁿ) (Copy as shown); Ans and a tapped result keep Giac's text, which Giac reads back. */
+export const orderText = (s: string): string => orderTerms(s, ORDER_TEXT);
+
+/**
+ * R356 (G393's drawer outside the registry): a registry pair spelled differently (σmax `sigmamax`, ΔT `DeltaT`) as its
+ * display's LaTeX. The names are the printed text's (its name walk, giacPrint.ts names: strings skipped, P20), never read
+ * off the LaTeX; Giac's latex() draws each one whole as `\mathrm{…}` with `\_` for `_`, which is replaced. The built-in
+ * letters stay as greekNames and constantsAndLetters draw them.
+ */
+function pairNames(s: string, printed: string): string {
+  for (const name of new Set(Array.from(names(printed, "printed"), (n) => n.name))) {
+    const pair = pairLatex(name);
+    if (pair !== null) s = s.split(`\\mathrm{${name.replace(/_/g, "\\_")}}`).join(pair);
+  }
+  return s;
+}
+
+/** Giac's latex() as drawn; `printed` (R356): the result's printed text, whose registry pairs are drawn as their displays. */
+export function tidyGiacLatex(raw: string, printed?: string): string {
   let s = raw.trim();
   s = constantsAndLetters(s);
+  if (printed !== undefined) s = pairNames(s, printed);
   s = notEqualCalls(s);
   s = greekNames(s);
   s = subscriptNames(s);
@@ -201,6 +283,7 @@ export function tidyGiacLatex(raw: string): string {
   s = s.replace(/\\mathrm\{(asin|acos|atan|asinh|acosh|atanh)\}/g, (_, f: string) => GIAC_FUNCS[f] as string);
   s = s.replace(/\\mathrm\{factorial\}\\left\(([^()]*)\\right\)/g, "\\left($1\\right)!");
   s = sizeBrackets(s);
+  s = orderTerms(s, ORDER_DRAWN);
   s = equalitySides(s);
   s = stripFracParens(s);
   s = s.replace(/\*/g, "\\cdot ");

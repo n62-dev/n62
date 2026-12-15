@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Function app: up to ten functions of x (F1…F9, F0) in Symb, drawn in Plot, tabulated in Num.
 // Drawing uses our own JS evaluator (D7); every number shown (trace, table, analysis) comes from the engine.
-import { CalcCancelled, engineFormat, type Calc } from "../../calc/port.ts";
+import { engineFormat, type Calc } from "../../calc/port.ts";
 import { confirmedText, isWarned } from "../../calc/shown.ts";
 import { formatComplex, type ComplexValue, type DecimalValue } from "../../engine/format.ts";
 import { numberSource } from "../../clipboard/source.ts";
@@ -12,57 +12,24 @@ import { modeRow } from "../modeRow.ts";
 import { tc } from "../../clipboard/strings.ts";
 import { commaResult } from "../../state/displayMode.ts";
 import { drawnGroups } from "../grouped.ts";
-import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, showDecimal, type Dec } from "../decimal.ts";
+import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, sameDecimal, showDecimal, type Dec } from "../decimal.ts";
+import type { RowMark } from "../appRow.ts";
+import { validChips } from "../../input/chips.ts";
+import { lineDec } from "../numLine.ts";
+import { userFunctionsOf } from "../../input/latex-to-giac.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "../types.ts";
-import { compileDefinition, type Compiled } from "./compile.ts";
+import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
+import { EngineJobs } from "./jobs.svelte.ts";
+import { plotHook } from "./plotHook.ts";
+import { editLabelKey, fitRange, holding, sampleXs, typedProblem, boxWindow, type PlotEdit } from "./plotWindow.ts";
 import { drawValues, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
+import { cellNumber, DEFAULT_X, type Mark, type PlotWindow, type Readout, type Stored } from "./plotModel.ts";
+export { CURVE_COLORS_DARK, CURVE_COLORS_LIGHT, CURVE_COLORS_N62_LIGHT, cellNumber, curveColors, DEFAULT_X } from "./plotModel.ts";
+export type { Mark, PlotWindow, Readout } from "./plotModel.ts";
 
-import { brightness, family } from "../../theme.svelte.ts";
-
-/** Curve colours (our own palette), one list per brightness and one for N62 Light: each at least 3:1 on its --bg (src/style.test.ts). */
-export const CURVE_COLORS_DARK = ["#e8743b", "#3fa7d6", "#59c36a", "#d65db1", "#f2c14e", "#8f7ee6", "#e46262", "#4fc1b5", "#b0b8c4", "#c4884f"];
-export const CURVE_COLORS_LIGHT = ["#e56120", "#2a93c3", "#389c48", "#d65db1", "#b1800d", "#8b7ae5", "#e05d5d", "#36988e", "#7d8a9e", "#bb7b3f"];
-/** R153: N62 Light's pale teal screen (#cae6e5) is darker than the other Light screens: the Light list, each colour darkened (hue kept) to 3.2:1 on it. */
-export const CURVE_COLORS_N62_LIGHT = ["#cc561c", "#2583ae", "#328c41", "#be539e", "#9f730c", "#7c6dcc", "#ca5454", "#30877e", "#707c8e", "#a66d38"];
-/** The list for the family and brightness the page is in (reactive). */
-export const curveColors = (): readonly string[] => (brightness() === "light" ? (family() === "n62" ? CURVE_COLORS_N62_LIGHT : CURVE_COLORS_LIGHT) : CURVE_COLORS_DARK);
-
-export interface PlotWindow {
-  xmin: number;
-  xmax: number;
-  ymin: number;
-  ymax: number;
-}
-/** Default window: x from -10 to 10, y at the same scale as x, centred on 0 (assumed, docs/decisions.md). */
-export const DEFAULT_X: readonly [number, number] = [-10, 10];
-
-export interface Mark {
-  x: number;
-  y: number;
-  slot: number;
-}
-export interface Readout {
-  /** Label and value pairs, already formatted. */
-  lines: { label: string; value: string; /** ⚠: the value behind the line is warned (M4-10) */ warn?: boolean; /** The engine number behind the line, for Copy. */ cell?: Cell; /** The line ☰ → Copy copies. */ primary?: boolean }[];
-  info: string;
-  warn: boolean;
-}
-
-interface Stored {
-  slots: SlotsJson;
-  win: PlotWindow | null;
-  num: { start: string; step: string };
-  trace: { slot: number; x: string };
-}
-
-const valueToNumber = (v: DecimalValue): number =>
-  v.digits === "" ? 0 : Number(`${v.neg ? "-" : ""}0.${v.digits}e${v.exp + 1}`);
-/** For drawing marks only (never shown). */
-export const cellNumber = (c: Cell | undefined): number | undefined =>
-  c?.value ? valueToNumber(c.value.re) : undefined;
 
 export class FunctionApp implements AppInstance {
   readonly id = "function" as const;
@@ -79,12 +46,18 @@ export class FunctionApp implements AppInstance {
   readout = $state<Readout | undefined>(undefined);
   /** Start of a signed area, waiting for the end position (Enter). */
   areaStart = $state<string | undefined>(undefined);
+  /** R371: Plot ☰ › Window is asking for a typed value on the entry line (`kind`; for a range, `min` is the first value typed). */
+  plotEdit = $state<PlotEdit | undefined>(undefined);
+  /** R371: bumped when the app, not the user's hand, sets the window: Plot then moves the board to `win`. */
+  winSeq = $state(0);
 
   num = $state({ start: "0", step: "0.1", top: 0, rows: 12, edit: "start" as "start" | "step" });
   numXs = $state.raw<string[]>([]);
   numSlots = $state.raw<number[]>([]);
+  /** R367f1: the Num lines entered on each target (as Solve's `lines`): only the last one's value or notice lands. */
+  private readonly numLines = { start: 0, step: 0 };
 
-  private jobs = $state(0);
+  private readonly queue: EngineJobs;
   private readonly host: AppHost;
   private readonly fc: Calc;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,6 +65,7 @@ export class FunctionApp implements AppInstance {
   constructor(host: AppHost) {
     this.host = host;
     this.fc = host.calc;
+    this.queue = new EngineJobs(host.calc);
     this.compiled = this.slots.names.map(() => ({ giac: "", error: "", angle: "rad" as const }));
   }
 
@@ -99,7 +73,7 @@ export class FunctionApp implements AppInstance {
     return this.host.settings.angle;
   }
   get busy(): boolean {
-    return this.jobs > 0;
+    return this.queue.busy;
   }
   /** Slots that are on and parse. */
   get active(): number[] {
@@ -121,8 +95,9 @@ export class FunctionApp implements AppInstance {
   private fmtPoint(c: Cell | undefined): string {
     if (!c) return "…";
     if (!c.ok) return numText("function.undefined");
-    // a pole or an undefined value: NaN, as the reference's Num view and Signed area show it (G2 items 19, 22)
-    if (/^[-+]?(infinity|inf|undef)$/.test(c.display)) return numText("function.nan");
+    // a pole or an undefined value: NaN, as the reference's Num view and Signed area show it (G2 items 19, 22); G365: from
+    // the engine's kind, never Giac's print
+    if (c.kind) return numText("function.nan");
     return c.value ? (confirmedText(c, this.host.settings) ?? c.display) : c.display;
   }
   /** ⚠: the cell shows more digits than the engine confirmed (the Num table and trace show no other mark). */
@@ -141,11 +116,14 @@ export class FunctionApp implements AppInstance {
   entryLabel(view: ViewId): string | undefined {
     if (view === "symb") return `${this.slots.names[this.slots.selected]}(x)=`;
     if (view === "num") return this.num.edit === "start" ? numText("num.start") : numText("num.step");
-    return undefined;
+    const e = view === "plot" ? this.plotEdit : undefined;
+    return e ? numText(editLabelKey(e)) : undefined;
   }
 
   show(view: ViewId): void {
+    this.plotEdit = undefined;
     if (view === "symb") this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
+    if (view === "num" || view === "plot") this.recompile();
     if (view === "num") void this.refreshNum();
     if (view === "plot") {
       this.syncAngle();
@@ -158,25 +136,27 @@ export class FunctionApp implements AppInstance {
     if (view === "symb") {
       // R261: an empty line leaves the slot alone (Menu › Clear empties it); the stored text comes back on the line
       if (latex.trim() !== "") this.define(this.slots.selected, latex);
+      if (latex.trim() !== "" && this.compiled[this.slots.selected]?.giac) this.host.count?.("slot-define"); // R370's removal test
       this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     } else if (view === "num") {
-      if (latex === "") return; // R99f1: an empty line is not a value (no notice; start and step stay, as Solve's Num)
-      const s = plainNumber(latex);
-      const d = s === undefined ? undefined : parseDec(s);
-      // R99: a refused value says why, never a silent return
-      if (!d) return this.host.notice(numText("num.notNumber"));
-      if (this.num.edit === "step" && d.m === 0n) return this.host.notice(numText("num.zeroStep"));
-      if (this.num.edit === "start") {
-        this.num.start = decText(d);
-        this.num.top = 0;
-      } else this.num.step = decText(d);
-      this.num.edit = "start";
-      this.host.setEntry("");
-      this.save();
-      void this.refreshNum();
+      const edit = this.num.edit; // R99f1: an empty line is no value (no notice, as Solve's Num). R367: π/4, Ans or a name through Home's path
+      const n = latex === "" ? 0 : ++this.numLines[edit]; // R367f1: a late answer under a later line on its target is dropped, notice too
+      if (n) void lineDec(this.host, latex, (d) => void (this.numLines[edit] === n && this.setNum(edit, d)));
+    } else if (view === "plot" && this.plotEdit) {
+      this.enterPlot(latex);
     } else if (view === "plot" && this.areaStart !== undefined) {
       void this.finishArea();
     }
+  }
+
+  /** R99: never silent; R367f2: a value Home marks ⚠ is refused (its x cells would carry unconfirmed digits). */
+  private setNum(edit: "start" | "step", d: Dec | undefined | "warned"): void {
+    if (d === "warned" || !d || (edit === "step" && d.m === 0n)) return this.host.notice(numText(d === "warned" ? "num.warned" : d ? "num.zeroStep" : "num.notNumber"));
+    if (edit === "start") [this.num.start, this.num.top] = [decText(d), 0];
+    else this.num.step = decText(d);
+    this.editNum("start");
+    this.save();
+    void this.refreshNum();
   }
 
   nav(view: ViewId, dir: NavDir, edited: boolean): boolean {
@@ -193,6 +173,8 @@ export class FunctionApp implements AppInstance {
       return true;
     }
     if (view === "plot") {
+      if (this.plotEdit && edited) return false; // typing a window value: the arrows move in the line
+      this.plotEdit = undefined; // an arrow leaves an untouched Window line (as Esc, then an arrow)
       if (dir === "left" || dir === "right") this.moveTrace(dir === "left" ? -1 : 1);
       else this.cycleTrace(dir === "up" ? -1 : 1);
       return true;
@@ -210,12 +192,12 @@ export class FunctionApp implements AppInstance {
         { id: "intersection", label: numText("fcn.intersection"), disabled: none, reason: why, submenu: this.intersectionMenu() },
         { id: "slope", label: numText("fcn.slope"), disabled: none, reason: why, run: () => void this.analyze("slope") },
         { id: "area", label: numText("fcn.area"), disabled: none, reason: why, run: () => this.startArea() },
-        { id: "default", label: numText("plot.defaultWindow"), run: () => this.defaultWindow() },
+        { id: "default", label: numText("plot.window"), submenu: this.windowMenu() }, // R371: the id and the sixth place stay (layout lock)
         { id: "copy", label: tc("clip.copy"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.copyReadout(this.copyLine()) },
         { id: "shown", label: tc("clip.asShown"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.copyReadout(this.copyLine(), true) },
         // R785 and pass 222 replace R262's rule of a ninth row only with an answer: To Home is always the ninth row, off with its reason
         // (the one Copy and As shown say, so said once) while there is no answer, so Mode keeps its tenth place (docs/06 3b)
-        { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.toHome(this.copyLine()) },
+        { id: "tohome", count: "plot-tohome", label: numText("app.toHome"), disabled: !this.copyLine(), reason: tc("clip.noResult"), run: () => void this.toHome(this.copyLine()) },
         modeRow(this.host), // R785: last, the tenth row in both states
       ];
     }
@@ -242,6 +224,7 @@ export class FunctionApp implements AppInstance {
   clearSlot(): void {
     const i = this.slots.selected;
     this.slots.clear(i);
+    void this.host.slot?.(this.slots.names[i] ?? "", ""); // R370: no longer callable from Home and CAS
     const next = [...this.compiled];
     next[i] = compileDefinition("", this.host.settings.angle);
     this.compiled = next;
@@ -281,10 +264,36 @@ export class FunctionApp implements AppInstance {
   async toHome(l: Readout["lines"][number] | undefined): Promise<void> {
     const c = l?.cell;
     if (!c?.ok || !c.value) return; // (a NaN or a value the engine did not give: nothing to take)
+    const of = this.readout?.row;
     const { copyFull } = await import("../../clipboard/impl.ts");
-    const full = copyFull(numberSource(c.display, c));
+    const full = copyFull(numberSource(c.display, c), { kept: true }); // every confirmed digit, as c.facts claims (G796)
     if (full === undefined) return;
-    this.host.toHome(answerShown(this.fmtPoint(c), c.facts, this.host.settings.decimalMark === "comma"), answerChip(full, c.facts));
+    // R369f1: a line the analysis marked (its outcome's warn, the cell's facts with none) gives the chip the line's ⚠
+    const chip = answerChip(full, l?.warn && !c.facts.warn ? { ...c.facts, warn: "unchecked" } : c.facts);
+    this.host.toHome(answerShown(this.fmtPoint(c), c.facts, this.host.settings.decimalMark === "comma"), chip);
+    // R369: and one Home history row per visit (apps/appRow.ts), its chip the one the line got
+    const kept = validChips({ "res:0": chip })?.["res:0"];
+    if (!of || !kept) return;
+    const value = this.rowDecimal(c);
+    const mark: RowMark = l?.warn || kept.warn ? "⚠" : kept.exact && sameDecimal(full, value) ? "=" : "≈";
+    this.host.appRow?.({ kind: "readout", ...of, answer: { value, mark, chip: kept } });
+  }
+  /** R369: a cell as the row keeps it, the shown value as a plain decimal (a PFX prefix is none: then as STD shows it). */
+  private rowDecimal(c: Cell | undefined): string {
+    const shown = this.fmtPoint(c);
+    const plain = parseDec(shown) || !c?.ok ? shown : (confirmedText(c, { ...this.host.settings, format: "std" }) ?? c.display);
+    return plain.toUpperCase();
+  }
+  /** R897: a Num cell (long press): a value cell in full as numCsv reads it, an x cell (no column) its x. */
+  async copyNumCell(row: number, col?: number): Promise<void> {
+    if (col === undefined) {
+      const x = this.numXs[row];
+      if (x !== undefined) this.host.copy(this.mark(x));
+      return;
+    }
+    const { copyFull } = await import("../../clipboard/impl.ts"); // not needed to start
+    const text = this.csvCell(this.numCell(row, col), copyFull, this.textOptions());
+    if (text) this.host.copy(text);
   }
   private async copyNum(): Promise<void> {
     const csv = await this.numCsv();
@@ -300,11 +309,13 @@ export class FunctionApp implements AppInstance {
     return tableCsv(header, rows, o);
   }
   private textOptions(): TextOptions {
-    return this.host.settings.decimalMark === "comma" ? { decimalComma: true } : {};
+    const s = this.host.settings; // G796f1: a ⚠ cell copies the digits it shows (fmtPoint's format: FIX's decimals never apply)
+    const display = { format: s.format, digits: s.digits };
+    return s.decimalMark === "comma" ? { decimalComma: true, display } : { display };
   }
   private csvCell(c: Cell | undefined, copyFull: (i: CopySource, o?: TextOptions) => string | undefined, o: TextOptions): string {
     if (!c || !c.ok) return "";
-    if (/^[-+]?(infinity|inf|undef)$/.test(c.display)) return "NaN";
+    if (c.kind) return "NaN";
     return copyFull(numberSource(c.display, c), o) ?? this.mark(c.display);
   }
 
@@ -312,11 +323,27 @@ export class FunctionApp implements AppInstance {
   /** A definition compiled with the stored values last read (R361) for `uses`, the names the engine read in it
    *  (R361f1); without them (a new definition) none, so Plot open asks the engine for it. */
   private compile(latex: string, angle: "rad" | "deg", uses?: readonly string[]): Compiled {
-    return compileDefinition(latex, angle, uses ? drawValues(this.reads) : undefined, uses);
+    return compileDefinition(latex, angle, uses ? drawValues(this.reads) : undefined, uses, this.userSet());
+  }
+  /** R600: the single letters that are calls now: f, g, h and the user's functions, as Solve reads them (R56b). */
+  private userSet(): ReadonlySet<string> {
+    return userFunctionsOf(this.host.userNames);
+  }
+  /** R600: every slot compiled again, so a function defined (or read after a relaunch) since counts; Num and Plot call it
+   *  when they open. What was drawn or answered from the old text goes when a slot's Giac text changed. */
+  recompile(): void {
+    const angle = this.host.settings.angle;
+    const next = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]?.uses));
+    if (next.every((c, i) => c.giac === this.compiled[i]?.giac)) return;
+    this.compiled = next;
+    this.marks = [];
+    this.readout = undefined;
+    this.areaStart = undefined;
   }
   define(i: number, latex: string): void {
     const c = this.compile(latex, this.host.settings.angle);
     this.slots.set(i, latex, c.error === "not a function of x" ? numText("function.notFunction") : c.error);
+    void this.host.slot?.(this.slots.names[i] ?? "", c.giac); // R370: F1(x):=… for Home and CAS; a text that does not compile purges it
     const next = [...this.compiled];
     next[i] = c;
     this.compiled = next;
@@ -343,7 +370,7 @@ export class FunctionApp implements AppInstance {
    *  anew. Counts the open (`event:plot-open`, a slot on) and a drawing of a stored value (`event:plot-stored`). */
   async readStored(): Promise<void> {
     const on = this.active;
-    const ask = on.filter((i) => !this.compiled[i]?.fn || this.compiled[i]?.uses);
+    const ask = on.filter((i) => (!this.compiled[i]?.fn && !this.compiled[i]?.huge) || this.compiled[i]?.uses);
     if (ask.length) {
       try {
         const { readPlotValues } = await import("../../calc/plotValues.ts");
@@ -364,66 +391,19 @@ export class FunctionApp implements AppInstance {
   get notes(): string[] {
     return this.active.flatMap((i) => {
       const c = this.compiled[i];
-      return (c?.uses ?? []).flatMap((n) => {
+      const huge = c?.huge ? [numText("plot.huge").replace("{slot}", this.slots.names[i] ?? "")] : []; // R948
+      const stored = (c?.uses ?? []).flatMap((n) => {
         const r = this.reads.get(n);
         const t = r && noteOf(this.slots.names[i] ?? "", n, r, c?.fn !== undefined, (s) => this.mark(s), (s) => this.fmtX(s));
         return t ? [t] : [];
       });
+      return [...huge, ...stored];
     });
   }
   select(i: number): void {
     this.slots.select(i);
     this.host.setEntry(this.slots.latex[i] ?? "");
     this.save();
-  }
-
-  // ---- engine jobs
-  /** Set when Cancel stopped a job; a queued re-run is then dropped. */
-  private cancelled = false;
-  private async job<T>(run: () => Promise<T>): Promise<T | undefined> {
-    this.jobs++;
-    this.cancelled = false;
-    try {
-      await this.host.calc.ready(); // a restored Plot or Num view asks before the engine has started
-      return await run();
-    } catch (e) {
-      // Cancel: keep what is shown. A failed call: nothing to show (the cell or readout stays empty).
-      if (e instanceof CalcCancelled) this.cancelled = true;
-      else console.warn("function app:", e);
-      return undefined;
-    } finally {
-      this.jobs--;
-    }
-  }
-  private latest = new Map<string, number>();
-  /** Run `run` unless a newer call with the same key started meanwhile; returns undefined if stale. */
-  private async fresh<T>(key: string, run: () => Promise<T>): Promise<T | undefined> {
-    const n = (this.latest.get(key) ?? 0) + 1;
-    this.latest.set(key, n);
-    const r = await this.job(run);
-    return this.latest.get(key) === n ? r : undefined;
-  }
-  private flights = new Map<string, { again: boolean }>();
-  /**
-   * One engine call at a time per key: a request while one runs only marks it to run once more, with the
-   * state as it is then (fast scrolling or tracing sends one call per settled screen, not one per key).
-   */
-  private async single(key: string, body: () => Promise<void>): Promise<void> {
-    const f = this.flights.get(key);
-    if (f) {
-      f.again = true;
-      return;
-    }
-    const st = { again: false };
-    this.flights.set(key, st);
-    try {
-      do {
-        st.again = false;
-        await body();
-      } while (st.again && !this.cancelled);
-    } finally {
-      this.flights.delete(key);
-    }
   }
 
   // ---- Num
@@ -441,15 +421,18 @@ export class FunctionApp implements AppInstance {
     void this.refreshNum();
   }
   numX(k: number): string {
-    const start = parseDec(this.num.start) as Dec;
-    const step = parseDec(this.num.step) as Dec;
-    return decText(addMul(start, k, step));
+    return decText(addMul(parseDec(this.num.start) as Dec, k, parseDec(this.num.step) as Dec));
   }
   /** R601: the user's stored names as they are now, each with the time it was stored. A definition's Giac text names a
    *  value (`a*x`), it does not hold it: a store in Home changes this, and the Num cells and the trace y are asked again.
    *  All the names: a definition may read any of them through a function it calls. */
   private names(): string {
     return this.host.userNames.map((u) => `${u.name}@${u.time}`).join(",");
+  }
+  /** G810 (F66): slot i's Giac text with the number x (a decimal, the E text a Root left too) in place of the variable, so a
+   *  hole has no value (x/x at 0), as in Home; "" (the subst road) when the definition binds x or x is no decimal (G810f1). */
+  private cellAt(i: number, x: string): string {
+    return definitionAt(this.slots.latex[i] ?? "", x, this.userSet());
   }
   /** Engine rows by x for the current functions, angle unit and stored names (scrolling by a row asks for one row). */
   numCache = $state.raw<ReadonlyMap<string, Cell[]>>(new Map());
@@ -468,12 +451,13 @@ export class FunctionApp implements AppInstance {
       this.numCache = new Map();
     }
     if (slots.length === 0) return Promise.resolve();
-    return this.single("num", async () => {
+    return this.queue.single("num", async () => {
       const sigNow = this.numSig;
       const want = this.numXs.filter((x) => !this.numCache.has(x));
       if (want.length === 0) return;
       const f = this.numSlots.map((i) => this.compiled[i]?.giac ?? "");
-      const r = await this.job(() => this.fc.table({ fns: f, xs: want }, this.host.settings));
+      const cells = want.map((x) => this.numSlots.map((i) => this.cellAt(i, x)));
+      const r = await this.queue.job(() => this.fc.table({ fns: f, xs: want, cells }, this.host.settings));
       if (!r || sigNow !== this.numSig) return;
       const next = new Map(this.numCache.size > 400 ? [] : this.numCache);
       want.forEach((x, i) => next.set(x, r[i] ?? []));
@@ -490,6 +474,84 @@ export class FunctionApp implements AppInstance {
     this.win = null;
     this.marks = [];
     this.save();
+  }
+  /** R371: Plot ☰ › Window. x range, y range and Go to x ask on the entry line under a label (as Num's Start and Step). */
+  private windowMenu(): SubMenu {
+    const none = this.active.length === 0;
+    return {
+      title: numText("plot.window"),
+      items: [
+        { id: "xrange", label: numText("plot.xRange"), run: () => this.askPlot({ kind: "x" }) },
+        { id: "yrange", label: numText("plot.yRange"), run: () => this.askPlot({ kind: "y" }) },
+        { id: "fit", label: numText("plot.fitY"), disabled: none, reason: numText("why.noFunction"), run: () => void this.fitY() },
+        { id: "goto", label: numText("plot.goTo"), run: () => this.askPlot({ kind: "goto" }) },
+        { id: "reset", label: numText("plot.defaultWindow"), run: () => this.defaultWindow() },
+      ],
+    };
+  }
+  private askPlot(e: PlotEdit): void {
+    this.plotEdit = e;
+    this.host.setEntry("");
+  }
+  /** R371: the value typed for the asked Window row; an empty line leaves the edit, a refused value says why and asks again. */
+  private enterPlot(latex: string): void {
+    const e = this.plotEdit;
+    if (!e) return;
+    if (latex === "") return void (this.plotEdit = undefined);
+    const s = plainNumber(latex);
+    const d = s === undefined ? undefined : parseDec(s);
+    if (!d) return this.host.notice(numText("num.notNumber"));
+    const v = decToNumber(d);
+    const bad = typedProblem(e, v, this.win);
+    if (bad) return this.host.notice(numText(bad));
+    if (e.kind === "goto") {
+      this.plotEdit = undefined;
+      this.host.setEntry("");
+      this.goToX(d);
+      return;
+    }
+    if (!e.max) {
+      this.plotEdit = { ...e, max: true, min: v };
+      this.host.setEntry("");
+      return;
+    }
+    this.plotEdit = undefined;
+    this.host.setEntry("");
+    this.applyWindow({ ...this.baseWindow(), ...(e.kind === "x" ? { xmin: e.min as number, xmax: v } : { ymin: e.min as number, ymax: v }) });
+  }
+  /** The window as it is; with none stored (Plot's board not drawn yet, or just reset) the board's box as it is now, so y keeps
+   *  following the board's aspect (FunctionPlot's defaultWindow); only without a board the default x and a square y. */
+  private baseWindow = (): PlotWindow => this.win ?? boxWindow(plotHook.board?.getBoundingBox()) ?? { xmin: DEFAULT_X[0], xmax: DEFAULT_X[1], ymin: DEFAULT_X[0], ymax: DEFAULT_X[1] };
+  /** A window set by a Window row: kept, and Plot moves its board to it (winSeq). */
+  private applyWindow(w: PlotWindow): void {
+    this.marks = [];
+    this.winSeq++;
+    this.setWindow(w);
+  }
+  /** Fit y: y from the least to the greatest value the functions that are on take over the x range, the engine's values
+   *  (D7: the drawing evaluator only draws), with a margin (plotWindow.ts fitRange). */
+  async fitY(): Promise<void> {
+    const w = this.baseWindow();
+    const slots = this.active;
+    if (slots.length === 0) return;
+    const xs = sampleXs(w.xmin, w.xmax, 200);
+    const fns = slots.map((i) => this.compiled[i]?.giac ?? "");
+    const cells = xs.map((x) => slots.map((i) => this.cellAt(i, x)));
+    const r = await this.queue.fresh("fit", () => this.fc.table({ fns, xs, cells }, this.host.settings));
+    if (!r) return;
+    const y = fitRange(r, cellNumber);
+    if (!y || !Number.isFinite(y.ymin) || !Number.isFinite(y.ymax)) return this.host.notice(numText(y ? "plot.tooBig" : "plot.noValues"));
+    this.applyWindow({ ...this.baseWindow(), ...y });
+  }
+  /** Go to x: the trace is at the typed x itself (no snap to the trace step); a window that does not hold it moves to it. */
+  private goToX(d: Dec): void {
+    this.trace.x = decText(d);
+    this.readout = undefined;
+    const w = this.win;
+    const moved = w ? holding(w, decToNumber(d)) : undefined;
+    if (moved && moved !== w) this.applyWindow(moved);
+    else this.save();
+    void this.refreshTrace();
   }
   /** 0.1 at the default window, as on the reference (G2 item 24); a 1-2-5 step for other widths (assumed). */
   get traceStep(): Dec {
@@ -552,10 +614,10 @@ export class FunctionApp implements AppInstance {
     this.traceAt = y ? { ...this.traceKey(), y } : undefined;
   }
   refreshTrace(): Promise<void> {
-    return this.single("trace", async () => {
+    return this.queue.single("trace", async () => {
       const k = this.traceKey();
       if (k.f === "" || !this.active.includes(k.slot) || this.traceY) return;
-      const r = await this.job(() => this.fc.table({ fns: [k.f], xs: [k.x] }, this.host.settings));
+      const r = await this.queue.job(() => this.fc.table({ fns: [k.f], xs: [k.x], cells: [[this.cellAt(k.slot, k.x)]] }, this.host.settings));
       const y = r?.[0]?.[0];
       if (y) this.traceAt = { ...k, y };
     });
@@ -583,6 +645,7 @@ export class FunctionApp implements AppInstance {
     const f = this.compiled[this.trace.slot]?.giac ?? "";
     if (!f) return;
     const x0 = this.trace.x;
+    const of = this.rowOf();
     let req: AnalysisRequest;
     if (kind === "intersection") {
       if (other === undefined || other === this.trace.slot || !this.active.includes(other)) return;
@@ -591,13 +654,17 @@ export class FunctionApp implements AppInstance {
     else req = { kind, f, x0, ...this.windowBounds() };
     this.readout = { lines: [], info: t("history.working"), warn: false };
     const angle = this.angle;
-    const r = await this.fresh("analysis", () => this.fc.analyze(req, this.host.settings));
+    const r = await this.queue.fresh("analysis", () => this.fc.analyze(req, this.host.settings));
     // R257: an answer for the old angle unit is not shown
     if (!r || this.angle !== angle) {
       this.readout = undefined;
       return;
     }
-    this.showAnalysis(kind, r, other);
+    this.showAnalysis(kind, of, r, other);
+  }
+  /** R369: the traced function now, for the row of the analysis that is asked (the trace may move before its answer). */
+  private rowOf(): { fn: string; slot: string } {
+    return { fn: this.slots.latex[this.trace.slot] ?? "", slot: this.slots.names[this.trace.slot] ?? "" };
   }
 
   startArea(): void {
@@ -610,17 +677,18 @@ export class FunctionApp implements AppInstance {
     this.areaStart = undefined;
     if (a === undefined || !f) return;
     const b = this.trace.x;
+    const of = this.rowOf();
     this.readout = { lines: [], info: t("history.working"), warn: false };
     const angle = this.angle;
-    const r = await this.fresh("analysis", () => this.fc.analyze({ kind: "area", f, a, b }, this.host.settings));
+    const r = await this.queue.fresh("analysis", () => this.fc.analyze({ kind: "area", f, a, b }, this.host.settings));
     if (!r || this.angle !== angle) {
       this.readout = undefined;
       return;
     }
-    this.showAnalysis("area", r, undefined, a, b);
+    this.showAnalysis("area", of, r, undefined, a, b);
   }
 
-  private showAnalysis(kind: string, r: AnalysisOutcome, other?: number, a?: string, b?: string): void {
+  private showAnalysis(kind: AnalysisRequest["kind"], of: { fn: string; slot: string }, r: AnalysisOutcome, other?: number, a?: string, b?: string): void {
     if (!r.ok) {
       // e.g. a sign change at a pole: not a root. The engine's line says what it found.
       const msg = numText(r.error === "no-root" && kind !== "area" ? "fcn.noResult" : "fcn.failed");
@@ -641,7 +709,12 @@ export class FunctionApp implements AppInstance {
       if (kind === "slope") lines.push({ label: numText("fcn.slope"), value: this.fmt(r.value), warn: w(r.value), cell: r.value, primary: true });
       if (kind === "extremum" && r.extremum) lines.push({ label: numText("fcn.kind"), value: numText(`fcn.${r.extremum}`) });
     }
-    this.readout = { lines, info: r.info, warn: r.warn };
+    // R369: the row's name and x; the signed area has no field for its start, so its range is in the name, each end at most 12
+    // digits: the row's check takes a name of 64 characters (state/appRowCheck.ts)
+    const digits = (v: string): string => showDecimal(v, Math.min(this.host.settings.digits, 12)).toUpperCase();
+    const name = numText(kind === "area" ? "fcn.area" : `fcn.${kind}`);
+    const row = kind === "area" ? { ...of, name: `${name} ${digits(a ?? "")} … ${digits(b ?? "")}`, x: digits(b ?? "") } : { ...of, name, x: this.rowDecimal(r.x) };
+    this.readout = { lines, info: r.info, warn: r.warn, row };
     if (xn !== undefined && yn !== undefined && Number.isFinite(xn) && Number.isFinite(yn)) {
       this.marks = [...this.marks.slice(-7), { x: xn, y: yn, slot: other ?? this.trace.slot }];
       // the trace moves to the result, with the engine's x
@@ -657,7 +730,7 @@ export class FunctionApp implements AppInstance {
     const s = await this.host.kv.get<Partial<Stored>>("app.function");
     if (!s) return;
     this.slots.fromJSON(s.slots);
-    this.compiled = this.slots.latex.map((l) => compileDefinition(l, this.host.settings.angle));
+    this.compiled = this.slots.latex.map((l) => this.compile(l, this.host.settings.angle));
     if (s.win && [s.win.xmin, s.win.xmax, s.win.ymin, s.win.ymax].every(Number.isFinite) && s.win.xmax > s.win.xmin && s.win.ymax > s.win.ymin)
       this.win = s.win;
     if (s.num && parseDec(s.num.start ?? "") && parseDec(s.num.step ?? "")?.m) {
