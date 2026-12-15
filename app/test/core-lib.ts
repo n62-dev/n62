@@ -173,7 +173,7 @@ export async function finger(page: Page, name: string, how: { ms?: number; dx?: 
 
 /** How long a slow swipe's finger rests before its lift: past Chrome's 40 ms "the pointer stopped" (its velocity tracker). */
 export const STILL_MS = 120;
-/** R276: a swipe across 60 % of the row's width (past the 40 % that deletes), slowly and lifted at rest: no fling. */
+/** R276: a swipe across 60 % of the row's width (past the 30 % that arms the delete), slowly and lifted at rest: no fling. */
 async function swipeRow(page: Page, name: string, dir: "left" | "right"): Promise<void> {
   const row = name === "row:last" ? rowsOf(page).last() : target(page, name).locator("xpath=ancestor-or-self::article[1]");
   const width = (await row.boundingBox())?.width ?? 0;
