@@ -350,7 +350,7 @@ export function showNames(shell: { sheet: Sheet | null }, entry: EntryController
     chips: () => chipsOf(stored()),
     remember: false,
     // R800: a digit key only highlights a Memory row (Enter copies it); it never copies a name or arms Clear all
-    ...(memory ? { digitPick: "highlight" as const, note: () => (asked && asks(asked.id) ? memoryText("memory.replaceNote", { name: asked.name }) : undefined) } : { cells: NAME_COLUMNS, nameField: NAME_FIELD, ...(newest() ? { at: newest() as string } : {}) }),
+    ...(memory ? { digitPick: "highlight" as const, note: () => (asked && asks(asked.id) ? memoryText("memory.replaceNote", { name: asked.name }) : undefined) } : { cells: NAME_COLUMNS, nameField: NAME_FIELD, keepNote: true as const, ...(newest() ? { at: newest() as string } : {}) }),
   });
   me = shell.sheet.level;
 }
