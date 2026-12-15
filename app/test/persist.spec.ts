@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // History persistence and the lazy-loaded entry line.
 import { expect, test } from "@playwright/test";
-import { entryValue, inUnits, open, PASTE, setClipboard, sheet, sheetKey, tap, tapTwice, waitKeptLine } from "./helpers.ts";
+import { entryValue, inUnits, open, PASTE, relaunch, setClipboard, sheet, sheetKey, tap, tapTwice, waitKeptLine, waitStored } from "./helpers.ts";
 import { DATA_VERSION } from "../src/state/storage.ts";
 
 // Not helpers.lastResult: this one is the whole result row, not its `.result` part.
 const lastResult = (page: import("@playwright/test").Page) => page.locator('[data-testid="result"]').last();
+type Rows = { home: unknown[]; cas: unknown[] };
+/** The stored history holds `home` rows of Home and `cas` of CAS (written debounced, 400 ms). */
+const waitHistory = (page: import("@playwright/test").Page, home: number, cas = 0) =>
+  waitStored<Rows>(page, "history", (h) => [h.home.length, h.cas.length], [home, cas]);
+const waitDefs = (page: import("@playwright/test").Page, names: string[]) =>
+  waitStored<{ name: string }[]>(page, "defs", (d) => d.map((x) => x.name), names);
 
 test("history survives a reload and is drawn without calling the engine", async ({ page }) => {
   await open(page, "");
@@ -14,12 +20,13 @@ test("history survives a reload and is drawn without calling the engine", async 
   await expect(lastResult(page).locator(".result")).toBeVisible();
   await tap(page, ["@cas", "shift", "sq", "d8", "enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-  await page.waitForTimeout(800); // the store write is debounced (400 ms) and asynchronous
+  await waitHistory(page, 1, 1);
+  await waitStored<string>(page, "view", (v) => v, "cas");
   await page.reload();
   await page.waitForFunction(() => window.n62 !== undefined);
   // the view that was open (CAS) comes back with its entry and its 2D result
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-  expect(await lastResult(page).locator(".math").getAttribute("data-latex")).toBe("2\\sqrt{2}");
+  await expect(lastResult(page).locator(".math")).toHaveAttribute("data-latex", "2\\sqrt{2}");
   await tap(page, ["@home"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   await expect(lastResult(page).locator(".result")).toHaveAttribute("data-text", "0.333333333333");
@@ -38,7 +45,8 @@ test("a definition survives a reload (docs/04 6.2: the defs log is stored and re
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
   await tap(page, ["d5", "shift", "emark", "alpha", "vars", "enter"]); // 5▶A
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-  await page.waitForTimeout(800); // the history and the defs log are written asynchronously
+  await waitHistory(page, 1);
+  await waitDefs(page, ["A"]);
   await page.reload();
   await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
   await page.evaluate(() => window.n62.entry.ready);
@@ -55,7 +63,8 @@ test("a single-letter function survives a reload (R56: the parser reads the stor
   // p(x):=x²: shift alpha P is a lower-case p, alpha − is ":", shift . is "="
   await tap(page, ["shift", "alpha", "emark", "paren", "x", "right", "alpha", "sub", "shift", "dot", "x", "sq", "enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
-  await page.waitForTimeout(800); // the history and the defs log are written asynchronously
+  await waitHistory(page, 1);
+  await waitDefs(page, ["p"]);
   await page.reload();
   await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
   await page.evaluate(() => window.n62.entry.ready);
@@ -69,6 +78,8 @@ test("a single-letter function survives a reload (R56: the parser reads the stor
 // fires no pagehide, so the "kill" here is a hide (visibilitychange) followed by a fresh page on the same store,
 // with the old page left as it was.
 type Page = import("@playwright/test").Page;
+/** Hide the page. `kept`: the line its store must then hold. Without it the hide must write nothing: a short time for a
+ *  wrong write to land. */
 async function hide(page: Page, kept?: string): Promise<void> {
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", { value: true, configurable: true });
@@ -78,14 +89,9 @@ async function hide(page: Page, kept?: string): Promise<void> {
   if (kept !== undefined) await waitKeptLine(page, kept); // the store write is asynchronous (and slow on a loaded host)
   else await page.waitForTimeout(300);
 }
-/** A fresh start of the app on the same IndexedDB, as after a kill. A killed page also lets go of the store's writer
- *  lock (R95): the old page does that here, without a flush, so the new one is the writer. */
-async function relaunch(page: Page, query: string): Promise<Page> {
-  await page.evaluate(() => window.n62.yieldWriter());
-  const next = await page.context().newPage();
-  await open(next, query);
-  return next;
-}
+/** Wait until the start's read of the kept line has answered with text (EntryController's `kept`, private: 2). */
+const keptRead = (page: Page) =>
+  page.waitForFunction(() => (window.n62?.entry as unknown as { kept?: number } | undefined)?.kept === 2);
 const cursorAtEnd = (page: Page): Promise<boolean> =>
   page.evaluate(() => {
     const mf = window.n62.entry.field;
@@ -106,7 +112,7 @@ test("a half-typed line with a fraction and a result chip survives a kill (F30)"
   const chips = await page.evaluate(() => window.n62.entry.chips);
   await hide(page, line);
   const next = await relaunch(page, "");
-  expect(await entryValue(next)).toBe(line);
+  await expect.poll(() => entryValue(next)).toBe(line);
   expect(await next.evaluate(() => window.n62.entry.chips)).toEqual(chips);
   expect(await cursorAtEnd(next)).toBe(true);
   await engineReady(next);
@@ -115,7 +121,7 @@ test("a half-typed line with a fraction and a result chip survives a kill (F30)"
   await expect(lastResult(next).locator(".result")).toHaveAttribute("data-text", "0.833333333333"); // derived: 1/3 + 1/2 = 5/6
   // Enter cleared the stored line: a kill right after it brings back an empty line
   const third = await relaunch(next, "");
-  expect(await entryValue(third)).toBe("");
+  await expect.poll(() => entryValue(third)).toBe("");
 });
 
 test("Home and CAS share one line, kept with the view it was typed in; an empty line stays empty", async ({ page }) => {
@@ -124,38 +130,38 @@ test("Home and CAS share one line, kept with the view it was typed in; an empty 
   await hide(page, "2+3");
   const home = await relaunch(page, "engine=fake");
   expect(await home.evaluate(() => window.n62.session.view)).toBe("home");
-  expect(await entryValue(home)).toBe("2+3");
+  await expect.poll(() => entryValue(home)).toBe("2+3");
   // Esc empties the line; the kill after it must not bring the old line back
   await tap(home, ["esc"]);
   await hide(home, "");
   const empty = await relaunch(home, "engine=fake");
-  expect(await entryValue(empty)).toBe("");
+  await expect.poll(() => entryValue(empty)).toBe("");
   // a CAS line comes back in CAS
   await tap(empty, ["@cas", "d7", "mul", "d8"]);
   expect(await empty.evaluate(() => window.n62.session.view)).toBe("cas");
   await hide(empty, "7\\times8");
   const cas = await relaunch(empty, "engine=fake");
   expect(await cas.evaluate(() => window.n62.session.view)).toBe("cas");
-  expect(await entryValue(cas)).toBe("7\\times8");
+  await expect.poll(() => entryValue(cas)).toBe("7\\times8");
   // a line kept from CAS never comes back into Home (Home computes it the numeric way)
   await cas.evaluate(() => window.n62.session.setView("home"));
-  await cas.waitForTimeout(300);
+  await waitStored<string>(cas, "view", (v) => v, "home");
   const other = await relaunch(cas, "engine=fake");
   expect(await other.evaluate(() => window.n62.session.view)).toBe("home");
-  expect(await entryValue(other)).toBe("");
+  await expect.poll(() => entryValue(other)).toBe("");
 });
 
 test("keys typed while the kept line loads go after it", async ({ page }) => {
   await open(page);
   await tap(page, ["d2"]);
-  await hide(page);
+  await hide(page, "2");
   const next = await page.context().newPage();
   await next.goto("/?engine=fake&tips=off");
   await next.locator('[data-key="d3"]').waitFor();
   await tap(next, ["d3", "d4"]);
   await next.waitForFunction(() => window.n62?.entry.field !== undefined, undefined, { timeout: 20_000 });
   await next.evaluate(() => window.n62.entry.ready);
-  expect(await entryValue(next)).toBe("234");
+  await expect.poll(() => entryValue(next)).toBe("234");
 });
 
 // R34 review: a hide before the kept line is on the field must leave the stored line alone (the field's value is
@@ -163,38 +169,40 @@ test("keys typed while the kept line loads go after it", async ({ page }) => {
 test("a hide while the field still loads after a kill keeps the stored line", async ({ page }) => {
   await open(page);
   await tap(page, ["d2", "add", "d3"]);
-  await hide(page);
-  // the second start: MathLive held back 3 s, so the store answers first and the hide falls in the wait
+  await hide(page, "2+3");
+  // the second start: MathLive held back for good, so the store answers first and the hide falls in the wait
   const slow = await page.context().newPage();
-  await slow.route(/\.vite\/deps\/mathlive/, async (r) => {
-    await new Promise((res) => setTimeout(res, 3000));
-    await r.continue();
-  });
+  await slow.route(/\.vite\/deps\/mathlive/, () => {});
   await slow.goto("/?engine=fake&tips=off");
   await slow.locator('[data-key="d3"]').waitFor();
-  await slow.waitForTimeout(800);
+  await keptRead(slow);
   expect(await slow.evaluate(() => window.n62.entry.field)).toBeUndefined();
   await hide(slow);
   // killed while hidden: a third start on the same store
   const third = await relaunch(slow, "engine=fake");
-  expect(await entryValue(third)).toBe("2+3");
+  await expect.poll(() => entryValue(third)).toBe("2+3");
 });
 
 test("a kept line the store hands over after the 1 s cap is kept for the next start", async ({ page }) => {
   await open(page);
   await tap(page, ["d2", "add", "d3"]);
-  await hide(page);
-  // the second start: the store answers the read of the kept line after 1.5 s, past the field's 1 s wait
+  await hide(page, "2+3");
+  // the second start: the store's answer to the read of the kept line is held until the field's 1 s wait is over
   const late = await page.context().newPage();
   await late.addInitScript(() => {
     const get = IDBObjectStore.prototype.get;
+    let held: (() => void)[] | null = [];
+    (window as unknown as { answer: () => void }).answer = () => {
+      held?.forEach((f) => f());
+      held = null;
+    };
     IDBObjectStore.prototype.get = function (this: IDBObjectStore, key: IDBValidKey | IDBKeyRange) {
       const req = get.call(this, key);
       if (key !== "entry") return req;
       const desc = Object.getOwnPropertyDescriptor(IDBRequest.prototype, "onsuccess");
       Object.defineProperty(req, "onsuccess", {
         set(fn: ((ev: Event) => void) | null) {
-          desc?.set?.call(req, fn && ((ev: Event) => setTimeout(() => fn.call(req, ev), 1500)));
+          desc?.set?.call(req, fn && ((ev: Event) => (held ? void held.push(() => fn.call(req, ev)) : fn.call(req, ev))));
         },
         get: () => desc?.get?.call(req),
       });
@@ -203,10 +211,11 @@ test("a kept line the store hands over after the 1 s cap is kept for the next st
   });
   await open(late, "engine=fake");
   expect(await entryValue(late)).toBe(""); // the cap fired: the field came up without the kept line
-  await late.waitForTimeout(2000); // the late answer has arrived
+  await late.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  await keptRead(late); // the late answer has arrived
   await hide(late);
   const third = await relaunch(late, "engine=fake");
-  expect(await entryValue(third)).toBe("2+3");
+  await expect.poll(() => entryValue(third)).toBe("2+3");
 });
 
 test("a kept line whose chip entry is missing comes back without that chip, still parseable", async ({ page }) => {
@@ -287,8 +296,8 @@ async function heldStart(page: Page, stored: string[], kept: string[] = [], also
     await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   }
   if (kept.length > 0) await tap(page, kept);
-  await page.waitForTimeout(800); // the history write is debounced (400 ms) and asynchronous
-  await hide(page, await entryValue(page)); // (the kept line's write waited for, not a fixed 300 ms: slow on a loaded host)
+  if (stored.length > 0) await waitHistory(page, 1);
+  await hide(page, await entryValue(page));
   await page.evaluate(() => window.n62.yieldWriter());
   let release = (): void => {};
   const gate = new Promise<void>((r) => (release = r));
@@ -412,7 +421,7 @@ test.describe("R298: inserts before the field", () => {
     // holdKeys) is over before the field: the queued Enter must still wait for the field (the order run 1195's load gave)
     await next.waitForFunction(() => (window.n62.entry as unknown as { queue: { kind: string }[] }).queue.some((a) => a.kind === "put"), undefined, { timeout: 20_000 });
     await expect(sheet(next)).toHaveCount(0);
-    await next.waitForTimeout(500);
+    await next.waitForTimeout(500); // on purpose: time for the hold to end and a wrongly run Enter to show
     await fieldUp(next, release);
     // (the rows with their status and the line, so a miss says what happened)
     const state = (): Promise<unknown> => next.evaluate(() => [window.n62.session.items.map((i) => `${i.status}:${i.text ?? ""}`), window.n62.entry.value]);
@@ -499,7 +508,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
   async function after(p: Page): Promise<[string, string]> {
     const next = await relaunch(p, "");
     await engineReady(next);
-    const line = await entryValue(next);
+    const line = await entryValue(next); // (no poll: relaunch gave a start that read the store in time)
     return [line, await run(next, "M")];
   }
 
@@ -508,7 +517,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await tap(page, ["d9"]);
     await expect(grid(page).locator('td[data-cell="2,1"]')).toHaveAttribute("data-editing", "true");
     expect(await entryValue(page)).toBe("9");
-    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
+    await hide(page, "2+3");
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -524,7 +533,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await gridOpen(page, ["d2", "add", "d3"]);
     await tap(page, ["d9", "shift", "esc"]);
     expect(await entryValue(page)).toBe("");
-    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
+    await hide(page, "2+3");
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -532,7 +541,7 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await gridOpen(page, ["d2", "add", "d3"]);
     await tap(page, ["d9", "esc"]);
     expect(await entryValue(page)).toBe("2+3");
-    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
+    await hide(page, "2+3");
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 
@@ -541,14 +550,14 @@ test.describe("R302: a cell edit keeps the user's line through a kill", () => {
     await tap(page, ["d9", "enter"]);
     await expect(grid(page).locator('td[data-cell="2,1"]')).toHaveAttribute("data-text", "9");
     expect(await entryValue(page)).toBe("2+3");
-    await page.waitForTimeout(800); // the definitions log is written asynchronously
-    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
+    await waitStored<{ cmds: string[] }[]>(page, "defs", (d) => d.some((x) => x.cmds.join().includes("9")), true);
+    await hide(page, "2+3");
     expect(await after(page)).toEqual(["2+3", "[[1,2],[9,4]]"]);
   });
 
   test("control: a hide with the grid open and no edit keeps 2+3", async ({ page }) => {
     await gridOpen(page, ["d2", "add", "d3"]);
-    await hide(page, "2+3"); // (the kept line's write waited for: slow on a loaded host)
+    await hide(page, "2+3");
     expect(await after(page)).toEqual(["2+3", "[[1,2],[3,4]]"]);
   });
 });

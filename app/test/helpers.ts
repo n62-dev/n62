@@ -378,6 +378,46 @@ export async function waitKeptLine(page: Page, latex: string): Promise<void> {
   }
 }
 
+/** A store write is asynchronous (and slow on a loaded host): wait, at most 8 s, until `pick` of the value the page's
+ *  store holds under `key` equals `want` (`pick` is not called while nothing is stored there). */
+export async function waitStored<T>(page: Page, key: string, pick: (value: T) => unknown, want: unknown): Promise<void> {
+  const read = async (): Promise<unknown> => {
+    const value = await page.evaluate(async (key) => {
+      const url = "/src/state/storage.ts";
+      const { kvGet } = (await import(/* @vite-ignore */ url)) as typeof import("../src/state/storage.ts");
+      const r = await kvGet<unknown>(key);
+      return r.kind === "value" ? r.value : null;
+    }, key);
+    return value === null ? null : pick(value as T);
+  };
+  await expect.poll(read, { message: `store key ${key}`, timeout: 8000 }).toEqual(want);
+}
+
+/** The starts `keptStart` tries before it gives up. */
+const KEPT_STARTS = 8;
+/** The field waits 1 s for the kept line (R34): a start whose read came later (a loaded host) comes up without it, for
+ *  good, and leaves it stored (`entry.settled` false). Take `start` again until one read it in time (or found nothing). */
+export async function keptStart(start: () => Promise<Page>): Promise<Page> {
+  for (let i = 0; i < KEPT_STARTS; i++) {
+    const page = await start();
+    if (await page.evaluate(() => window.n62.entry.settled)) return page;
+  }
+  throw new Error(`none of ${KEPT_STARTS} starts read the kept line within its 1 s cap`);
+}
+
+/** A fresh start of the app on the same IndexedDB, as after a kill (keptStart). A killed page also lets go of the
+ *  store's writer lock (R95): the old page does that here, without a flush, so the new one is the writer. */
+export async function relaunch(page: Page, query: string): Promise<Page> {
+  let last = page;
+  return keptStart(async () => {
+    await last.evaluate(() => window.n62.yieldWriter());
+    if (last !== page) await last.close(); // a start that missed the cap
+    last = await page.context().newPage();
+    await open(last, query);
+    return last;
+  });
+}
+
 /** Record navigator.vibrate calls (call before `open`); read them with `vibrations`. */
 export async function recordVibrations(page: Page): Promise<void> {
   await page.addInitScript(() => {
