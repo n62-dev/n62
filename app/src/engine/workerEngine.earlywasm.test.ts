@@ -92,6 +92,32 @@ describe("WorkerEngine: the wasm is compiled by the page as the app starts (G863
     engine.dispose();
   });
 
+  it("a fetch that never answers: the first start waits, a Cancel's fresh worker gets init at once without a module", async () => {
+    stubPage(() => new Promise(() => {}));
+    const engine = new WorkerEngine({ baseUrl: "http://app.test/" });
+    const lost = engine.home("1+1", defaultHomeSettings);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(workers[0]!.posted).toEqual([]); // the first start keeps waiting for the page's module
+    const ready = engine.cancel();
+    await expect(lost).rejects.toThrow(/cancel/i);
+    expect(workers).toHaveLength(2);
+    expect(workers[1]!.posted.map((m) => m.type)).toEqual(["init"]); // at once, no await
+    expect(moduleOf(workers[1]!)).toBeUndefined(); // the worker fetches its own
+    await ready;
+    await expect(engine.home("1+1", defaultHomeSettings)).resolves.toMatchObject({ display: "2" });
+    engine.dispose();
+  });
+
+  it("a fetch that never answers: a crash's fresh worker is not held either", async () => {
+    stubPage(() => new Promise(() => {}));
+    const engine = new WorkerEngine({ baseUrl: "http://app.test/" });
+    workers[0]!.onerror?.({ message: "boom" });
+    expect(workers[1]!.posted.map((m) => m.type)).toEqual(["init"]);
+    expect(moduleOf(workers[1]!)).toBeUndefined();
+    await engine.ready();
+    engine.dispose();
+  });
+
   it("control: a fetch that fails leaves init without a module, and the engine starts", async () => {
     stubPage(() => Promise.reject(new TypeError("network")));
     const engine = new WorkerEngine({ baseUrl: "http://app.test/" });

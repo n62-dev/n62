@@ -62,7 +62,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
-| N77 | [R1035](packages/R1035.md) Units boxes kept through an app (F561) | ron, Sonnet | `p1/ron-unitsboxesapp` | – |
 | N78 | [R1036](packages/R1036.md) back right after Tmpl stays in the app (F566, c48) | ron, Sonnet | `p1/ron-tmplbackrace` | – |
 | N82 | [R1039](packages/R1039.md) `STD 12 ▾` one button, Mode on Format; a switch for the split | ron, Sonnet | `p1/ron-chiponetap` | – |
 | N83 | [R1037](packages/R1037.md) a free key draws its constant's or unit's symbol | ron, Sonnet | `p1/ron-userkeysymbol` | – |
