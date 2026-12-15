@@ -63,28 +63,18 @@ export function unaskedPoly(giac: Giac, slot: string, input: string, output: str
   return !printsPoly(held) && !asksPoly(held, "printed");
 }
 
-/** G879: the text Giac prints for an algebraic extension (`%%%{` opens its internal form). */
-export const EXTENSION_MARK = "%%%{";
-
 /** Giac functions that give an algebraic extension on purpose. */
 const EXTENSION_FUNCTIONS = new Set(["rootof"]);
 
-/** Cheap text test: Giac printed an extension's internal form in `text`. */
-export function printsExtension(text: string): boolean {
-  return text.includes(EXTENSION_MARK);
-}
-
 /**
- * The result `output` of `input` is Giac's internal form of an algebraic extension the input did not ask for: it prints
- * `%%%{`, the input names no `rootof`, and no name it reads (or user function it calls) holds one (their printed values,
- * one engine call made only then). A user's `r:=rootof(...)` then `normal(r)` is asked for; `simplify(root of a power)` is not.
+ * G879: the result `output` of `input` is Giac's internal form of an algebraic extension (`%%%{`) the input did not ask
+ * for: the input names no `rootof`, and no name it reads (or user function it calls) holds one (their printed values, one
+ * engine call made only then). A user's `r:=rootof(...)` then `normal(r)` is asked for; `simplify(root of a power)` is not.
  */
 export function unaskedExtension(giac: Giac, input: string, output: string, userFn: (name: string) => boolean): boolean {
-  if (!printsExtension(output)) return false;
+  if (!output.includes("%%%{")) return false;
   const used = [...functionsIn(input, "typed"), ...namesIn(input, "typed")];
   if (used.some((n) => EXTENSION_FUNCTIONS.has(n))) return false;
   const names = [...namesIn(input, "typed"), ...functionsIn(input, "typed").filter(userFn)].filter((n) => !SLOTS.has(n));
-  if (names.length === 0) return true;
-  const held = giac.eval(`string([${names.join(",")}])`);
-  return !printsExtension(held) && !held.includes("rootof(");
+  return names.length === 0 || !/%%%\{|rootof\(/.test(giac.eval(`string([${names.join(",")}])`));
 }

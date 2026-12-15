@@ -698,8 +698,12 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  History.svelte (fix round 2); the ink's measure rides in the gesture chunk (views/rowInk.ts). 61.64 kB + 0.05 kB, up to 10 B. R1032f1: 61,679 B, inside it.
  *  61,700 → 61,950 B (G863): the branch 61,896 B (174,692 B raw, +217 B over R1032f1's measure): the page fetches and
  *  compiles the engine's wasm before the first frame and holds `init` for it (workerEngine.ts); the loader is in the
- *  worker's chunk. 61,896 B + 0.05 kB, up to 10 B. */
-export const START_PIN_GZIP = 61_950;
+ *  worker's chunk. 61,896 B + 0.05 kB, up to 10 B.
+ *  61,950 → 62,040 B (G879, a result printed `%%%{` is refused): phase-1 holds 61,896 B, the branch 61,983 B (174,954 B raw):
+ *  polyvec.ts's unaskedExtension is called by homeEval.ts and casSteps.ts, both in the start chunk, with its refusal string
+ *  (en engine table) and the `unaskedExtension` name in the refusal type. A take with a named constant and a text-test
+ *  function measured the same within 10 B. 61,983 B + 0.05 kB, up to 10 B. */
+export const START_PIN_GZIP = 62_040;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

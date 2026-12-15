@@ -8,7 +8,7 @@ import { defaultHomeSettings } from "./homeEval.ts";
 import { defaultCasSettings } from "./types.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 import type { Giac } from "./numeric.ts";
-import { asksPoly, printsExtension, printsPoly, unaskedExtension, unaskedPoly } from "./polyvec.ts";
+import { asksPoly, printsPoly, unaskedExtension, unaskedPoly } from "./polyvec.ts";
 
 const MESSAGE = "A list plus a number: use .+ or add a list of the same length";
 
@@ -26,17 +26,13 @@ describe("G879: Giac's internal text of an algebraic extension", () => {
   const LEAK = "%%%{%%{poly1[-i,-1]:[1,0,-3]%%},[1]%%%}/2";
   const giacHolding = (held: string) => ({ eval: () => held }) as unknown as Giac; // only eval is read
   const noUserFn = () => false;
-  it("reads %%%{", () => {
-    expect(printsExtension(LEAK)).toBe(true);
-    expect(printsExtension("rootof([1,0,-3],[1,0,0,-2])")).toBe(false);
-    expect(printsExtension("(acos(pi)^3)^(1/3)")).toBe(false);
-  });
   it("refuses it unless the input or a name it reads holds an extension", () => {
     expect(unaskedExtension(giacHolding('"[]"'), "simplify((acos(pi)^3)^(1/3))", LEAK, noUserFn)).toBe(true);
     expect(unaskedExtension(giacHolding('"[x]"'), "simplify(x)", LEAK, noUserFn)).toBe(true);
     expect(unaskedExtension(giacHolding('"[]"'), "simplify(rootof([1,0,-3],[1,0,0,-2])^2)", LEAK, noUserFn)).toBe(false);
     expect(unaskedExtension(giacHolding('"[rootof([1,0,-3],[1,0,0,-2])]"'), "simplify(r^2)", LEAK, noUserFn)).toBe(false);
     expect(unaskedExtension(giacHolding('"[1]"'), "2", "2", noUserFn)).toBe(false);
+    expect(unaskedExtension(giacHolding('"[]"'), "simplify(x)", "rootof([1,0,-3],[1,0,0,-2])", noUserFn)).toBe(false); // no %%%{ in the text
   });
 });
 
