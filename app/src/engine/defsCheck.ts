@@ -2,7 +2,7 @@
 // The stored definitions log's load check (docs/04 section 6.2), out of defs.ts (R782, a start-chunk cut): WorkerEngine
 // reads the stored log once at start, in parallel with the store, and the backup's check runs it too; the start chunk
 // keeps only the log's own functions (defs.ts). Only erasable TypeScript syntax.
-import { DESC_MAX, MAX_DEFS, PREVIEW_MAX, type DefEntry, type DefKind, type NameFacts, type NameShape, type NameUnit } from "./defs.ts";
+import { DESC_MAX, MAX_DEFS, PREVIEW_MAX, SRC_MAX, type DefEntry, type DefKind, type NameFacts, type NameShape, type NameUnit } from "./defs.ts";
 import { isName } from "./giacPrintStart.ts";
 import { readValueFacts } from "./readFacts.ts";
 
@@ -60,6 +60,7 @@ export function validDefs(x: unknown): DefEntry[] {
       ...(kind === "var" && (e["angle"] === "rad" || e["angle"] === "deg") ? { angle: e["angle"] } : {}),
       ...(typeof e["desc"] === "string" && e["desc"] ? { desc: e["desc"].slice(0, DESC_MAX) } : {}),
       ...(kind === "var" && e["migrate"] === "angle" ? { migrate: "angle" as const } : {}),
+      ...(kind === "fn" && typeof e["src"] === "string" && e["src"] ? { src: e["src"].slice(0, SRC_MAX) } : {}), // G507
       ...(kind === "var" && (e["mark"] === "=" || e["mark"] === "≈") ? { mark: e["mark"] } : {}),
     });
   }

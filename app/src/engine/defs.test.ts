@@ -75,6 +75,26 @@ describe("replayOrder, validDefs, userNamesOf", () => {
   });
 });
 
+describe("G507: a function keeps the line that defined it (src)", () => {
+  const f = entry("f", "fn", "f(x):=a*x^2", { shape: "function" });
+  const SRC = "f\\left(x\\right):=a\\cdot x^{2}";
+  const read = (e: DefEntry) => validDefs(JSON.parse(JSON.stringify([e])))[0];
+  it("a string src on a fn entry is kept", () => {
+    expect(read({ ...f, src: SRC })?.src).toBe(SRC);
+  });
+  it("a var, an assume and an other entry drop it", () => {
+    for (const kind of ["var", "assume", "other"] as const) expect(read(entry(kind === "other" ? "" : "A", kind, "A:=(5)", { src: SRC }))?.src, kind).toBeUndefined();
+  });
+  it("it is cut at 2000 characters, and a non-string is dropped", () => {
+    expect(read({ ...f, src: "x".repeat(2500) })?.src).toBe("x".repeat(2000));
+    for (const bad of [5, null, { a: 1 }, ["x"], true]) expect("src" in (read({ ...f, src: bad as unknown as string }) ?? {}), JSON.stringify(bad)).toBe(false);
+  });
+  it("control: an entry without src reads as before, and an empty src is none", () => {
+    expect(read(f)).toEqual(f);
+    expect("src" in (read({ ...f, src: "" }) ?? {})).toBe(false);
+  });
+});
+
 describe("R818: what a name holds", () => {
   const shapes = (log: DefEntry[]) => Object.fromEntries(userNamesOf(validDefs(JSON.parse(JSON.stringify(log)))).map((u) => [u.name, u.shape ?? null]));
   it("an entry with a shape lists it; a plain number, none", () => {

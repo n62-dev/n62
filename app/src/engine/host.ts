@@ -33,7 +33,7 @@ import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, N
 import { fnFacts, inherited, nameFacts, readsFacts, storeFacts, type FactsHost } from "./facts.ts";
 import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
 import { holdHugeDecisions } from "./hugeAngle.ts";
-import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
+import { PREVIEW_MAX, SRC_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
 import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
@@ -196,6 +196,8 @@ export class EngineHost implements FactsHost {
   stored = new Map<string, StoredName>();
   /** G104: the names Giac's VARS() listed at the last state read that `stored` leaves out (ours, an assumed name). */
   private skipped = new Set<string>();
+  /** G507: the LaTeX of the line being entered (home() and cas() set it for their run), which a function it defines keeps. */
+  private lineSrc: string | undefined;
   /** G65: the call after the current input, once it ran (home() and cas() make it when the run did not). */
   private post: AfterInput | null = null;
   /** G92: a Giac text of this input named a command that may leave an assumption (assumed.ts namesAssuming). */
@@ -225,7 +227,7 @@ export class EngineHost implements FactsHost {
     });
     this.giac = giac;
     this.bridge = bridge;
-    this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.treeOf(input), formFor: (input) => this.formFor(input), side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
+    this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.treeOf(input), formFor: (input) => this.formFor(input), src: () => this.lineSrc, side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
     this.defs = new DefsReplay({ giac, loaded: this.loaded, pending: this.pending, byName: () => this.byName, stored: () => this.stored, word: () => this.word, modeDigits: () => this.modeDigits });
     // R64, G46: Giac in radians, and pasdeg (our parser's degree factor) set before any input: the units, raw eval and
     // replay paths have no mode setup of their own
@@ -605,7 +607,22 @@ export class EngineHost implements FactsHost {
    * would outlive the run. A value stored from an input with an inexact constant or chip keeps `inexact` facts.
    * Without the tables, nothing changes.
    */
-  home(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): { result: HomeResult; defs: DefChange[] } {
+  home(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): { result: HomeResult; defs: DefChange[] } {
+    // G507: a line with a chip or a constant by name is not the text its definition stored (the value went in): no src
+    this.lineSrc = this.srcOf(src, !consts && !(chips && Object.keys(chips).length));
+    try {
+      return this.homeEnter(typed, s, consts, chips, valueOnly);
+    } finally {
+      this.lineSrc = undefined;
+    }
+  }
+
+  /** G507: the defining line as a function entry keeps it: whole and no longer than SRC_MAX (a cut line would parse as another function). */
+  private srcOf(src: string | undefined, whole: boolean): string | undefined {
+    return whole && src !== undefined && src !== "" && src.length <= SRC_MAX ? src : undefined;
+  }
+
+  private homeEnter(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): { result: HomeResult; defs: DefChange[] } {
     this.post = null;
     this.parsed = null;
     this.assumeRisk = false;
@@ -800,7 +817,16 @@ export class EngineHost implements FactsHost {
     });
   }
 
-  cas(typed: string, s: CasSettings): { result: CasResult; defs: DefChange[] } {
+  cas(typed: string, s: CasSettings, src?: string): { result: CasResult; defs: DefChange[] } {
+    this.lineSrc = this.srcOf(src, true);
+    try {
+      return this.casEnter(typed, s);
+    } finally {
+      this.lineSrc = undefined;
+    }
+  }
+
+  private casEnter(typed: string, s: CasSettings): { result: CasResult; defs: DefChange[] } {
     this.parsed = null;
     this.assumeRisk = false;
     // G91: as in Home
@@ -1054,10 +1080,10 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           post({ id: req.id, type: "result", ...host.eval(req.input) });
           break;
         case "home":
-          post({ id: req.id, type: "home", ...host.home(req.input, req.settings, req.consts, req.chips, req.valueOnly) });
+          post({ id: req.id, type: "home", ...host.home(req.input, req.settings, req.consts, req.chips, req.valueOnly, req.src) });
           break;
         case "cas":
-          post({ id: req.id, type: "cas", ...host.cas(req.input, req.settings) });
+          post({ id: req.id, type: "cas", ...host.cas(req.input, req.settings, req.src) });
           break;
         case "solve":
           post({ id: req.id, type: "solve", result: host.solve(req.req, req.settings) });

@@ -7,6 +7,8 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **G507, a stored `src` past 2,000 characters:** the host never writes one (a line over the cap keeps no `src`: a cut line could parse as another function), but `validDefs` cuts a stored one at 2,000 as the package says (a file edited by hand, a later version's). Recommended: drop it instead of cutting, so a missing `src` claims nothing; one line in `defsCheck.ts` and its test. Would change if: the owner wants the cut kept.
+
 - **G873f1, a condition past the period:** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, as before, though 3π/2 is a root: the rule filters G873's period set (−π, π] by the condition. Recommended: for a half-line that no root of the set reaches, a later package takes the set one period further (a condition bounded on both sides already lists every root).
 
 - **R834, the ✕'s reach (phone check):** Chrome's touch adjustment sends a tap within ~ 10 px left of the ✕'s 28 px box to the ✕ (measured: a tap 8 px left of it deleted the row, 22 px left picked it), so the row's right edge is a delete zone ~ 38 px wide, which sandra warned of. Recommended: keep it and read `row.x` against Undo; if mis-taps show, shrink the box to 24 px or move the ✕ to the row's top edge. Owner: look at it on the phone.

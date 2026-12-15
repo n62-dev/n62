@@ -495,7 +495,7 @@ export class Session {
       return;
     }
     if (live.status !== "pending") return;
-    await m.runJob(this, live, view, giac, defines, named, consts, pairs); // R930: the engine call and the result, in the item chunk (state/jobRun.ts)
+    await m.runJob(this, live, view, giac, defines, named, consts, pairs, giacOverride === undefined && live.chips === undefined && live.ans === undefined ? latex : undefined); // G507: the line itself, for a function it defines (the Plot draws from it) // R930: the engine call and the result, in the item chunk (state/jobRun.ts)
   }
 
   /** Stop the running job. History and variables survive; the engine restarts underneath. */
