@@ -8,6 +8,7 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
 - **G873f1, a condition past the period:** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, as before, though 3π/2 is a root: the rule filters G873's period set (−π, π] by the condition. Recommended: for a half-line that no root of the set reaches, a later package takes the set one period further (a condition bounded on both sides already lists every root).
+- **G879, the one-text regression limit:** `n62-patched.cas` is at 920 `pc` lines, Giac's parser limit as one text. Recommended: `run.mjs` reads it in chunks (a package before the next patch).
 - **R1011, the Units card's time:** it ends after 2 s (R882's cap), too short for its three sentences. Recommended: this card stays until a key or tap (docs/05 "Hints" gets the exception).
 
 - **R834, the ✕'s reach (phone check):** Chrome's touch adjustment sends a tap within ~ 10 px left of the ✕'s 28 px box to the ✕ (measured: a tap 8 px left of it deleted the row, 22 px left picked it), so the row's right edge is a delete zone ~ 38 px wide, which sandra warned of. Recommended: keep it and read `row.x` against Undo; if mis-taps show, shrink the box to 24 px or move the ✕ to the row's top edge. Owner: look at it on the phone.
