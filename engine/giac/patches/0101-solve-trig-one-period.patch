@@ -1,5 +1,5 @@
-# Upstream: giac 2.1.0 solve.cc _solve_uncompressed (G873; after patches 0039 to 0076). solve of a trig equation in two or more trig functions of x gave each rewritten factor's principal values: sin(x)=cos(2*x) listed {-5*pi/2,-pi/2,pi/6} (-pi/2 twice mod 2*pi, 5*pi/6 missing), sin(2*x)=sin(x) {-pi/3,0,pi/3,2*pi} (pi missing). Now all solutions are taken and each is listed once in (-T/2,T/2], T the common period, at least one turn; whatever cannot be proven that way keeps the old answer.
-# Changed by Pascaline contributors, 2026-12-14
+# Upstream: giac 2.1.0 solve.cc _solve_uncompressed (G873; after patches 0039 to 0076). solve of a trig equation in two or more trig functions of x gave each rewritten factor's principal values: sin(x)=cos(2*x) listed {-5*pi/2,-pi/2,pi/6} (-pi/2 twice mod 2*pi, 5*pi/6 missing), sin(2*x)=sin(x) {-pi/3,0,pi/3,2*pi} (pi missing). Now all solutions are taken and each is listed once in (-T/2,T/2], T the common period, at least one turn. With linear inequalities in x (&&, the where form) or an assumption on x, unless they bound x on both sides, that set is filtered by them (G873f1). Whatever cannot be proven that way keeps the old answer.
+# Changed by Pascaline contributors, 2026-12-15
 --- a/src/solve.cc
 +++ b/src/solve.cc
 @@ -1836,14 +1836,14 @@
@@ -21,7 +21,7 @@
  	// cos(a)+cos(b)=0 equivalent to cos((a+b)/2)*cos((a-b)/2)=0
  	expr=cos((a+b)/2,contextptr)*cos((a-b)/2,contextptr);
  	return true;
-@@ -3147,6 +3147,133 @@
+@@ -3147,6 +3147,226 @@
      return vres;
    }    
  
@@ -30,9 +30,54 @@
 +  // or more trig functions of x, take all solutions and list each one once in (-T/2,T/2], T the common period (at
 +  // least one turn of x; with every coefficient a multiple of pi/180 a turn is 360). Anything not provable here
 +  // leaves res as it was.
++  // G873f1: the same with linear inequalities in x (&&, a list) or an assumption on x: the period set is filtered by
++  // them. A region bounded on both sides is left alone: Giac lists every root in it.
++  // +1 or -1 when val is above or below c, 0 when proven equal, 2 when nothing is proven
++  static int solve_side(const gen & val,const gen & c,GIAC_CONTEXT){
++    gen d=evalf_double(val-c,1,contextptr),s=evalf_double(c,1,contextptr);
++    if (d.type!=_DOUBLE_ || s.type!=_DOUBLE_)
++      return 2;
++    if (std::abs(d._DOUBLE_val)>1e-8*(1+std::abs(s._DOUBLE_val)))
++      return d._DOUBLE_val>0?1:-1;
++    return is_zero(simplify(val-c,contextptr),contextptr)?0:2;
++  }
++
 +  static void solve_one_period(const gen & e,const gen & x,int isolate_mode,vecteur & res,GIAC_CONTEXT){
-+    const gen f=e.type==_VECT && e._VECTptr->size()==1?e._VECTptr->front():e; // solve([eq],x) too
-+    if ((isolate_mode & 2) || x.type!=_IDNT || f.type!=_SYMB || has_i(f) || is_undef(res))
++    if ((isolate_mode & 2) || x.type!=_IDNT || is_undef(res))
++      return;
++    // one equation, alone or in a list with inequalities in x (solve(eq && x>0,x) arrives so)
++    gen f=e;
++    vecteur bound; // x is above (side 1), below (-1) or other than (0) bound[i]
++    vector<int> side,strict;
++    if (e.type==_VECT){
++      vecteur eqs;
++      for (unsigned i=0;i<e._VECTptr->size();++i){
++        const gen & g=(*e._VECTptr)[i];
++        bool gt=g.is_symb_of_sommet(at_superieur_strict),ge=g.is_symb_of_sommet(at_superieur_egal);
++        bool lt=g.is_symb_of_sommet(at_inferieur_strict),le=g.is_symb_of_sommet(at_inferieur_egal);
++        if (!gt && !ge && !lt && !le){
++          eqs.push_back(g);
++          continue;
++        }
++        gen a,b;
++        const gen & h=g._SYMBptr->feuille;
++        if (h.type!=_VECT || h._VECTptr->size()!=2 || !is_linear_wrt(h._VECTptr->front()-h._VECTptr->back(),x,a,b,contextptr))
++          return;
++        a=ratnormal(a,contextptr);
++        gen ad=evalf_double(a,1,contextptr),bd=evalf_double(b,1,contextptr);
++        if (ad.type!=_DOUBLE_ || bd.type!=_DOUBLE_ || std::abs(ad._DOUBLE_val)<1e-8)
++          return;
++        bound.push_back(ratnormal(-b/a,contextptr));
++        side.push_back((ad._DOUBLE_val>0)==(gt || ge)?1:-1);
++        strict.push_back(gt || lt);
++      }
++      if (eqs.size()!=1)
++        return;
++      f=eqs.front();
++      if (!bound.empty() && (f.is_symb_of_sommet(at_and) || f.is_symb_of_sommet(at_ou)))
++        return;
++    }
++    if (f.type!=_SYMB || has_i(f))
 +      return;
 +    vecteur lv(lvarx(f,x));
 +    if (lv.size()<2)
@@ -63,15 +108,37 @@
 +      if (turns>64)
 +        return;
 +    }
-+    vecteur range;
-+    if (!find_excluded(x,contextptr).empty() || find_range(x,range,contextptr)!=1 || range!=vecteur(1,gen(makevecteur(minus_inf,plus_inf),_LINE__VECT)))
++    // the assumption on x: one interval (not integer) and excluded points
++    vecteur range,excluded(find_excluded(x,contextptr));
++    if (find_range(x,range,contextptr)!=1 || range.size()!=1 || range.front().type!=_VECT || range.front()._VECTptr->size()!=2)
++      return;
++    for (int i=0;i<2;++i){
++      const gen & g=(*range.front()._VECTptr)[i];
++      if (is_inf(g))
++        continue;
++      bound.push_back(g);
++      side.push_back(i?-1:1);
++      strict.push_back(0);
++    }
++    for (unsigned i=0;i<excluded.size();++i){
++      bound.push_back(excluded[i]);
++      side.push_back(0);
++      strict.push_back(1);
++    }
++    bool above=false,below=false;
++    for (unsigned i=0;i<side.size();++i){
++      above=above || side[i]==1;
++      below=below || side[i]==-1;
++    }
++    if (above && below)
 +      return;
 +    gen period=ratnormal(gen(turns)*one_tour(contextptr)/unit,contextptr),half=ratnormal(gen(turns)*one_half_tour(contextptr)/unit,contextptr);
-+    vecteur all=solve(f,x,isolate_mode|2,contextptr),vals;
++    const gen xx=identificateur(" g873"); // x without its assumption
++    vecteur all=solve(subst(f,x,xx,false,contextptr),xx,isolate_mode|2,contextptr),vals;
 +    vector<double> approx;
 +    for (unsigned i=0;i<all.size();++i){
 +      const gen & s=all[i];
-+      if (is_undef(s) || s.type==_STRNG || is_inequation(s) || contains(s,x))
++      if (is_undef(s) || s.type==_STRNG || is_inequation(s) || contains(s,xx))
 +        return;
 +      vecteur ids(lidnt(s)),ns;
 +      for (unsigned j=0;j<ids.size();++j){
@@ -133,6 +200,32 @@
 +      if (l==approx.size())
 +        return;
 +    }
++    // keep the roots the conditions hold for
++    if (!bound.empty()){
++      vecteur kept;
++      vector<double> keptapprox;
++      for (unsigned l=0;l<vals.size();++l){
++        bool ok=true;
++        for (unsigned i=0;i<bound.size();++i){
++          int c=solve_side(vals[l],bound[i],contextptr);
++          if (c==2)
++            return;
++          if (side[i]==0)
++            ok=ok && c!=0;
++          else
++            ok=ok && (c==side[i] || (c==0 && !strict[i]));
++        }
++        if (ok){
++          kept.push_back(vals[l]);
++          keptapprox.push_back(approx[l]);
++        }
++      }
++      // none of the period set holds: never [] in place of the roots found before
++      if (kept.empty() && !res.empty())
++        return;
++      vals=kept;
++      approx=keptapprox;
++    }
 +    // Giac's usual form: the earlier solution of the same value, else r*pi
 +    for (unsigned l=0;l<vals.size();++l){
 +      unsigned i=0;
@@ -155,7 +248,7 @@
    gen _solve_uncompressed(const gen & args,bool postprocess,GIAC_CONTEXT){
      if (args.type==_VECT && args.subtype==0 && ckmatrix(args))
        return _solve_uncompressed(change_subtype(args,_SEQ__VECT),postprocess,contextptr);
-@@ -3426,6 +3553,7 @@
+@@ -3426,6 +3646,7 @@
        return gensizeerr(contextptr);
      arg1=subst(arg1,undef,identificateur("undef_"),true,contextptr);
      vecteur _res=solve(arg1,v.back(),isolate_mode,contextptr);
