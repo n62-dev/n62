@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # N62 UI map (T5)
 
-Made by `app/test-device/uiwalk.ts` on emulators (the test build of phase-1), turned into this page by `uiwalk-report.ts`. Each state is named by its id; its screenshot is `tests/ui-walk/shots/<profile>/<id>.jpg`, made by each run of the walk and not kept in git; `→` is where an action leads, `Back → pNNN` and `× → pNNN` say where Android Back and the sheet's × lead after the action (checks.md lists the ones that do not lead where docs/05 says), and the time is from the finger's lift to the last change on screen. Typing keys are in the key tables, not the trees.
+Made by `app/test-device/uiwalk.ts` on emulators (the test build of phase-1), turned into this page by `uiwalk-report.ts`. Each state is named by its id; its screenshot is `tests/ui-walk/shots/<profile>/<id>.jpg`, made by each run of the walk and not kept in git; `→` is where an action leads, `Back → pNNN` and `× → pNNN` say where Android Back and the sheet's × lead after the action (checks.md lists the ones that do not lead where docs/05 says), and the time is from the finger's lift to the last change on screen. Typing keys are in the key tables, not the trees. The tablet map grows by `tools/uiwalk-device.sh --map-next` (A300), one piece a run of at most 60 minutes: the first of the roots home-rows, home-line, cas, function, function-num, solve, units, folded that it has no state of, then home's states recorded as destinations only (`--unexpanded`, 1/n of them a run); the roots in the tablet map so far are listed under its heading below, and `ui-map.json` holds one state and one edge per line.
 
 ## phone (412 × 815 CSS px; 387 states, 2333 edges)
 
