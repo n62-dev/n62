@@ -3,6 +3,7 @@
   import { legend } from "../i18n/index.ts";
   import { t } from "../i18n/index.ts";
   import { fitLegends } from "./fit.ts";
+  import { faceNodes, faceText, keyFace } from "./keyFace.ts";
   import { keyNames, loadKeyNames } from "./keyNamesLoader.svelte.ts";
   import { actionFor, alphaLower, gridPlace, handPlace, keyboard, labelFor, type Key, type Layer } from "./keyboard.ts";
   import { createKeypadPointer, fallsBack, isMod, isPadKey, padArea } from "./keypadPointer.svelte.ts";
@@ -11,7 +12,7 @@
   import type { FinishedTouch } from "../state/pressCount.ts";
   import { sheetChunk } from "../views/sheetView.svelte.ts";
   import type { SheetCtx } from "../views/sheetKeys.ts";
-  import type { UserKeys } from "./userKeys.svelte.ts";
+  import { USER_LAYERS, type UserKeys } from "./userKeys.svelte.ts";
 
   let {
     userKeys,
@@ -83,7 +84,14 @@
   /** R864: a face or legend drawn as its runs (variable.ts parts): a template's letter an <i>, in the variable face (raised: class
    *  r); a user's own legend (a free key, a user cell) as typed; R583: a unit cell's variant (gal_US) lowered (units/pad.ts legend). An attachment: it redraws when the text changes. */
   const runs = (s: string, k: Key) => (el: HTMLElement): void =>
-    el.replaceChildren(...(sheetChunk.pad?.legend(s, k) ?? parts(s, !k.user && k.pad !== "user").map((p) => (p.v ? Object.assign(document.createElement("i"), { textContent: p.t, className: p.r ? "r" : "" }) : p.t))));
+    el.replaceChildren(...(ownFace(s, k) ?? sheetChunk.pad?.legend(s, k) ?? parts(s, !k.user && k.pad !== "user").map((p) => (p.v ? Object.assign(document.createElement("i"), { textContent: p.t, className: p.r ? "r" : "" }) : p.t))));
+  /** R1037: a free key whose slot holds a constant or unit from Find draws its symbol (σ, Ω, μ₀), not the stored word: the legend `s`
+   *  is the word one of the key's slots stores. Only the drawing: the stored label, the key's spoken name and Your keys' rows stay the word. */
+  const ownFace = (s: string, k: Key): (string | HTMLElement)[] | undefined => {
+    const b = k.user ? USER_LAYERS.map((l) => userKeys.slots(k.id)[l]).find((x) => x?.label === s) : undefined;
+    const face = b ? keyFace(b) : undefined;
+    return face && faceText(face) !== s ? faceNodes(face) : undefined;
+  };
   const face = (k: Key): string => typed(k) ?? legend(k.label.primary || "");
   /** K4 (owner, 2026-11-20): Shift's flick up is its lock (⇧), Alpha's up and down the two letter locks in the case each types here. */
   const lockSign = (k: Key, up: boolean): string =>

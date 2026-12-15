@@ -15,6 +15,7 @@ import type { AppShell } from "../apps/shell.svelte.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { findText as t, type FindMessageKey } from "../i18n/enFind.ts";
 import { legend, t as ui } from "../i18n/index.ts";
+import { faceText, keyFace } from "../keyboard/keyFace.ts";
 import type { Layer } from "../keyboard/keyboard.ts";
 import type { DecimalMark } from "../state/session.svelte.ts";
 import { USER_KEY_IDS, USER_LAYERS, type UserKeys } from "../keyboard/userKeys.svelte.ts";
@@ -98,18 +99,24 @@ function keyCell(u: UserKeys, pick: KeyPick, id: string, n: number): MenuItem {
     const v = u.labelOf(id, l);
     return v === undefined ? undefined : legend(v);
   };
+  /** R1037: what the cell draws of a slot: a constant's or unit's symbol (keyboard/keyFace.ts), else `text`; the spoken name keeps the word. */
+  const drawn = (l: Layer): string | undefined => {
+    const b = u.slots(id)[l];
+    const v = text(l);
+    return b && v !== undefined ? faceText(keyFace(b)) : v;
+  };
   return {
     id: `key:${id}`,
     cell: true,
     slot: { key: id, layer: "primary" },
     keep: true,
     get label() {
-      return text("primary") ?? "+";
+      return drawn("primary") ?? "+";
     },
     get keyCell() {
       const [tap, shift, alpha] = [text("primary"), text("shift"), text("alpha")];
       const said = [tap && tap, shift && `${t("keys.shiftWord")} ${shift}`, u.alphaLayer && alpha ? `${t("keys.alphaWord")} ${alpha}` : undefined].filter((x) => x);
-      return { set: isSet(u, id), picked: pick.id === id, shift: shift ?? "", ...(u.alphaLayer ? { alpha: alpha ?? "" } : {}), spoken: [name, said.length > 0 ? said.join(", ") : t("keys.emptyKey")].join(", ") };
+      return { set: isSet(u, id), picked: pick.id === id, shift: drawn("shift") ?? "", ...(u.alphaLayer ? { alpha: drawn("alpha") ?? "" } : {}), spoken: [name, said.length > 0 ? said.join(", ") : t("keys.emptyKey")].join(", ") };
     },
     run: () => void (pick.id = id),
   };
