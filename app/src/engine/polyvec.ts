@@ -76,5 +76,7 @@ export function unaskedExtension(giac: Giac, input: string, output: string, user
   const used = [...functionsIn(input, "typed"), ...namesIn(input, "typed")];
   if (used.some((n) => EXTENSION_FUNCTIONS.has(n))) return false;
   const names = [...namesIn(input, "typed"), ...functionsIn(input, "typed").filter(userFn)].filter((n) => !SLOTS.has(n));
-  return names.length === 0 || !/%%%\{|rootof\(/.test(giac.eval(`string([${names.join(",")}])`));
+  if (names.length === 0) return true;
+  const held = giac.eval(`string([${names.join(",")}])`);
+  return !held.includes("%%%{") && !held.includes("rootof(");
 }
