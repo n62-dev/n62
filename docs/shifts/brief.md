@@ -64,6 +64,11 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
 | N77 | [R1035](packages/R1035.md) Units boxes kept through an app (F561) | ron, Sonnet | `p1/ron-unitsboxesapp` | – |
 | N78 | [R1036](packages/R1036.md) back right after Tmpl stays in the app (F566, c48) | ron, Sonnet | `p1/ron-tmplbackrace` | – |
+| N82 | [R1039](packages/R1039.md) `STD 12 ▾` one button, Mode on Format; a switch for the split | ron, Sonnet | `p1/ron-chiponetap` | – |
+| N83 | [R1037](packages/R1037.md) a free key draws its constant's or unit's symbol | ron, Sonnet | `p1/ron-userkeysymbol` | – |
+| N84 | [R1038](packages/R1038.md) set free keys and unit-pad cells look like plain keys | ron, Sonnet | `p1/ron-userkeyedge` | – |
+| N85 | [R1045](packages/R1045.md) under Shift or Alpha the lit layer takes the face's place | ron, Sonnet | `p1/ron-layerswap` | R1038 |
+| N86 | [R1042](packages/R1042.md) Your keys: a Keys \| Unit pad switch | ron, Sonnet | `p1/ron-yourkeyspad` | R1037, R1038 |
 | N79 | [R1021](packages/R1021.md) the start's seed reads ω_n, so an old row's pair holds | ron, Sonnet | `p1/ron-seedgreek` | – |
 | N80 | [R1022](packages/R1022.md) a power key on a lone □ in a pair takes it bare | ron, Sonnet | `p1/ron-lonebase` | – |
 | N81 | [R1028](packages/R1028.md) typecheck reads app/gallery/ too | ron, Sonnet | `p1/ron-gallerytypecheck` | – |
@@ -103,6 +108,10 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C80 | [A271](packages/A271.md) the double back at the root: its device check on the Tab One (code done on the kept branch; the rerun drops its "Needs the user" line, its report gives the docs/05 text) | annabell, Sonnet | `p1/annabell-backtwice` | – |
+| C81 | [R1043](packages/R1043.md) the Units card waits for the first press, which does its job | ron, Sonnet | `p1/ron-unitscardwaits` | – |
+| C82 | [R1044](packages/R1044.md) the delete swipe arms at 30 % and stops at a third | ron, Sonnet | `p1/ron-swipethird` | – |
+| C83 | [R1041](packages/R1041.md) Vars drops the "is free" line | ron, Sonnet | `p1/ron-varsfreeline` | – |
+| C84 | [R1040](packages/R1040.md) Units' glyph is a ruler, not m/s | ron, Sonnet | `p1/ron-unitsruler` | – |
 | C68 | [G854](packages/G854.md) a later pole of a singular family refuses the integral | gorge, Sonnet | `p1/gorge-trigfamily` | – |
 | C69 | [G856](packages/G856.md) Γ next to a pole gets its value at the digits asked | gorge, Sonnet | `p1/gorge-gammapole` | – |
 | C70 | [G857](packages/G857.md) Ci, Ei and ψ near their singular points give values | gorge, Sonnet | `p1/gorge-cieinear0` | – |
