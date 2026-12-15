@@ -5,6 +5,7 @@
 #   ANDROID_SERIAL=<s> tools/uiwalk-device.sh [--profile phone|tablet] [--roots a,b] [--part k/n] [--dry-run]
 #   tools/uiwalk-device.sh --profile tablet --list-slices [--per N]   # "<root> <k>/<n>", one line per 10-minute slice (the weekly night's loop)
 #   tools/uiwalk-device.sh --profile tablet --list-roots             # the map's roots, one per line
+#   ANDROID_SERIAL=<s> tools/uiwalk-device.sh --map-next [--dry-run] [--root R [--unexpanded]] [--part k/n] [--depth N]   # A300, below
 # Holds the device's lock and keeps it awake (as core-device.sh), runs the self-test of the walker (uiwalk.selftest.ts: three edges pass,
 # one with a wrong `to` and one with a new page error fail), then the walk. A console or page error the map does not hold for an edge fails
 # it (an edge's Back: counted as a bad back). Prints `UIWALK <profile> <as mapped>/<edges>, back <bad>, names <bad>, targets <new>` and adds the
@@ -12,17 +13,25 @@
 # roots run) is as mapped and no Back, name or target changed; 1 otherwise (a self-test that fails, a walk with no summary line included).
 # --profile: default by the device's smallest width (600 dp and up: tablet). A UI changed on purpose regenerates the map first
 # (uiwalk.ts --mode map, then uiwalk-merge.ts) and commits ui-map.json only. N62_UIWALK_OUT: the map's directory (default tests/ui-walk).
+# --map-next (A300; default profile tablet): maps what the committed map lacks, at most 60 minutes (N62_MAPNEXT_LIMIT, seconds), and prints
+# `UIMAP <profile> <root>: <states> states, <edges> edges` (what the run added). The next piece is, in this order: the first root of
+# home-rows home-line cas function function-num solve units folded the map has no state of (uiwalk.ts --mode map --append --depth 1); then home's
+# states the map holds as destinations only, 1/n of them per run (--roots home --unexpanded --depth 1, then depth 2; n = their number / 12).
+# A run that does not finish in 60 minutes (or fails) leaves the map as it was and says how to split it: --map-next --root R --part 1/2, then 2/2
+# (the k-th of n slices of the root's own actions; part 1 starts the root, the others add to it). --depth N: below the root's own state.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROFILE="" ROOTS="" PART="1/1" PER=100 DRY=0 LIST=0
+PROFILE="" ROOTS="" PART="1/1" PER=100 DRY=0 LIST=0 MAPNEXT=0 MROOT="" UNEXP=0 DEPTH=1
 while (( $# )); do case "$1" in
   --profile) PROFILE="${2:-}"; shift 2 ;; --roots) ROOTS="${2:-}"; shift 2 ;; --dry-run) DRY=1; shift ;; --list-roots) LIST=1; shift ;;
+  --map-next) MAPNEXT=1; shift ;; --root) MROOT="${2:-}"; shift 2 ;; --unexpanded) UNEXP=1; shift ;; --depth) DEPTH="${2:-}"; shift 2 ;;
   --part) PART="${2:-}"; shift 2 ;; --list-slices) LIST=2; shift ;; --per) PER="${2:-}"; shift 2 ;;
-  *) echo "unknown option $1 (usage: uiwalk-device.sh [--profile phone|tablet] [--roots a,b] [--part k/n] [--dry-run] [--list-roots|--list-slices [--per N]])" >&2; exit 2 ;; esac; done
+  *) echo "unknown option $1 (usage: uiwalk-device.sh [--profile phone|tablet] [--roots a,b] [--part k/n] [--dry-run] [--list-roots|--list-slices [--per N]|--map-next])" >&2; exit 2 ;; esac; done
 [[ "$PART" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && (( BASH_REMATCH[1] <= BASH_REMATCH[2] )) || { echo "--part takes k/n with 1 <= k <= n" >&2; exit 2; }
 PART_K="${BASH_REMATCH[1]}"; PART_N="${BASH_REMATCH[2]}"
+[[ "$DEPTH" =~ ^[0-9]+$ ]] || { echo "--depth takes a number" >&2; exit 2; }
 [[ "$PER" =~ ^[1-9][0-9]*$ ]] || { echo "--per takes a number" >&2; exit 2; }
-[[ "$PART" == 1/1 || "$ROOTS" != *,* && -n "$ROOTS" ]] || { echo "--part needs one root (--roots <root>)" >&2; exit 2; }
+[[ "$PART" == 1/1 || "$ROOTS" != *,* && -n "$ROOTS" || "$MAPNEXT" == 1 ]] || { echo "--part needs one root (--roots <root>)" >&2; exit 2; }
 [[ -z "$PROFILE" || "$PROFILE" =~ ^(phone|tablet)$ ]] || { echo "--profile takes phone or tablet" >&2; exit 2; }
 OUTDIR="${N62_UIWALK_OUT:-$REPO/tests/ui-walk}"
 MAP="$OUTDIR/ui-map.json"
@@ -35,6 +44,66 @@ if (( LIST )); then
   jq -r --arg p "$PROFILE" --argjson per "$PER" '.profiles[$p] as $m | ($m.states | map({key: .id, value: .root}) | from_entries) as $r
     | [$m.edges[] | $r[.from]] | group_by(.) | map({root: .[0], n: length}) | .[] | select(.root != null) | . as $g
     | range(0; (($g.n + $per - 1) / $per | floor)) as $k | "\($g.root) \($k + 1)/\(($g.n + $per - 1) / $per | floor)"' "$MAP"; exit $?
+fi
+
+# --map-next (A300): the piece of the tablet map the committed map lacks, mapped on the device
+if (( MAPNEXT )); then
+  [[ -n "$PROFILE" && "$PROFILE" != "<"* ]] || PROFILE=tablet
+  [[ -f "$MAP" ]] || { echo "no map at $MAP" >&2; exit 5; }
+  have="$(jq -r --arg p "$PROFILE" '.profiles[$p].states // [] | map(.root) | unique[]' "$MAP")" || { echo "cannot read $MAP" >&2; exit 5; }
+  # home's states a map run recorded as destinations only: open, no edge out of them, at most $1 actions deep
+  unexpanded() { jq -r --arg p "$PROFILE" --arg r "$2" --argjson d "$1" '.profiles[$p] as $m | ($m.edges | map({key: .from, value: true}) | from_entries) as $f
+    | [$m.states[] | select(.root == $r and (.path | length) >= 1 and (.path | length) <= $d and ((.foreign // "") == "") and .variant == null
+      and (((.sig.sheets | length) > 0) or ((.sig.ov | map(select(. != "fold-slice")) | length) > 0)) and (((.sig.layer // "") != "" and (.sig.sheets | length) > 0) | not) and ($f[.id] | not))] | length' "$MAP"; }
+  NROOT="$MROOT" NMODE="" NDEPTH="$DEPTH" NPART="$PART"
+  if [[ -n "$NROOT" ]]; then
+    if (( UNEXP )); then NMODE=unexpanded; else NMODE=fresh; fi
+  else
+    for r in home-rows home-line cas function function-num solve units folded; do
+      grep -qx -- "$r" <<<"$have" || { NROOT="$r"; NMODE=fresh; break; }
+    done
+    if [[ -z "$NROOT" ]]; then
+      for d in 1 2; do
+        u="$(unexpanded "$d" home)" || exit 5
+        if (( u > 0 )); then NROOT=home NMODE=unexpanded NDEPTH=$d NPART="1/$(( (u + 11) / 12 ))"; break; fi
+      done
+    fi
+    if [[ -z "$NROOT" ]]; then echo "UIMAP $PROFILE: nothing left to map (every root is in the map, home has no unexpanded state within 2 actions)"; exit 0; fi
+  fi
+  MAPARGS=(--mode map --profile "$PROFILE" --out "$OUTDIR" --roots "$NROOT" --append --depth "$NDEPTH" --part "$NPART"); [[ "$NMODE" != unexpanded ]] || MAPARGS+=(--unexpanded)
+  LIMIT="${N62_MAPNEXT_LIMIT:-3600}"
+  if (( DRY )); then
+    echo "would map next ($NMODE) on $PROFILE: root $NROOT, depth $NDEPTH, part $NPART, at most $LIMIT s:"
+    echo "  tools/devlock.sh acquire ${ANDROID_SERIAL:-<serial>} uiwalk-map-next $(( LIMIT + 300 ))"
+    echo "  cd app && ANDROID_SERIAL=${ANDROID_SERIAL:-<serial>} timeout $LIMIT node test-device/uiwalk.ts ${MAPARGS[*]}"
+    echo "  REPORT: UIMAP $PROFILE $NROOT: <states> states, <edges> edges (a run that does not finish leaves $MAP as it was)"
+    exit 0
+  fi
+  SERIAL="${ANDROID_SERIAL:-}"; [[ -n "$SERIAL" ]] || { echo "set ANDROID_SERIAL to the device" >&2; exit 2; }
+  OWNER="uiwalk-map-next-$$"
+  "$REPO/tools/devlock.sh" acquire "$SERIAL" "$OWNER" $(( LIMIT + 300 )) || { echo "device $SERIAL busy" >&2; exit 3; }
+  cleanup() { "$REPO/tools/stay-awake.sh" "$SERIAL" --restore >&2 || true; "$REPO/tools/devlock.sh" release "$SERIAL" "$OWNER" >&2 || true; }
+  trap cleanup EXIT
+  trap "exit 143" TERM INT
+  "$REPO/tools/stay-awake.sh" "$SERIAL" >&2 || exit 4
+  sleep 1
+  if adb -s "$SERIAL" shell dumpsys window 2>/dev/null | tr -d '\r' | grep -q 'isKeyguardShowing=true'; then echo "the device is locked: unlock it" >&2; exit 4; fi
+  cnt() { jq -r --arg p "$PROFILE" --arg r "$NROOT" '.profiles[$p] as $m | ($m.states // [] | map(select(.root == $r))) as $s | ($s | map(.id)) as $i | "\($s | length) \($m.edges // [] | map(select(.from as $f | $i | index($f))) | length)"' "$1" 2>/dev/null; }
+  read -r s0 e0 < <(cnt "$MAP") || true
+  BAK="$(mktemp)"; cp "$MAP" "$BAK"
+  log="$(mktemp)"
+  (cd "$REPO/app" && ANDROID_SERIAL="$SERIAL" timeout "$LIMIT" node test-device/uiwalk.ts "${MAPARGS[@]}") 2>&1 | tee "$log" >&2
+  rc=${PIPESTATUS[0]}
+  if (( rc != 0 )) || ! grep -q "^MAP $PROFILE: " "$log" || grep -q "^root $NROOT stopped" "$log"; then
+    cp "$BAK" "$MAP"; rm -f "$BAK" "$log"
+    why="failed (exit $rc)"; (( rc != 124 )) || why="did not finish in $LIMIT s"
+    echo "UIMAP $PROFILE $NROOT: $why, the map is as it was; split it: tools/uiwalk-device.sh --map-next --root $NROOT --part 1/2 [--depth $NDEPTH], then --part 2/2 (part 1 starts the root, the others add to it)"
+    exit 1
+  fi
+  rm -f "$BAK" "$log"
+  read -r s1 e1 < <(cnt "$MAP") || { echo "cannot read $MAP after the run" >&2; exit 1; }
+  echo "UIMAP $PROFILE $NROOT: $(( s1 - ${s0:-0} )) states, $(( e1 - ${e0:-0} )) edges"
+  exit 0
 fi
 
 SERIAL="${ANDROID_SERIAL:-}"

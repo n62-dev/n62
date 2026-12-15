@@ -122,5 +122,58 @@ out="$(PATH="$tmp/bin:$PATH" N62_UIWALK_OUT="$tmp/out" "$script" --profile table
 out="$(PATH="$tmp/bin:$PATH" N62_UIWALK_OUT="$tmp/out" "$script" --profile tablet --list-roots 2>&1)"
 [[ "$out" == $'home\ntips' ]] || fail "--list-roots: '$out'"
 
+# --map-next (A300): the next piece of the map. --dry-run names it (no device); the real run keeps the map only when it finished
+ORDER=(home-rows home-line cas function function-num solve units folded)
+# on the committed map: the first root of the list it lacks, or home's unexpanded states
+out="$(ANDROID_SERIAL=S123 "$script" --map-next --dry-run 2>&1)"; rc=$?
+have="$("$script" --profile tablet --list-roots)"; want=""
+for r in "${ORDER[@]}"; do grep -qx -- "$r" <<<"$have" || { want="$r"; break; }; done
+if [[ -n "$want" ]]; then grep -q "^would map next (fresh) on tablet: root $want, depth 1, part 1/1" <<<"$out" || fail "--map-next --dry-run on the committed map: want root $want: $out"
+else grep -Eq '^would map next \(unexpanded\) on tablet: root home|^UIMAP tablet: nothing left' <<<"$out" || fail "--map-next --dry-run on the committed map, all roots in: $out"; fi
+[[ $rc -eq 0 ]] || fail "--map-next --dry-run: exit $rc: $out"
+# a small map: home and tips only → home-rows; with the first four roots in → function-num
+out="$(ANDROID_SERIAL=S123 N62_UIWALK_OUT="$tmp/out" "$script" --map-next --dry-run 2>&1)"
+grep -q 'root home-rows, depth 1, part 1/1, at most 3600 s' <<<"$out" && grep -q 'uiwalk.ts --mode map --profile tablet --out .* --roots home-rows --append --depth 1 --part 1/1$' <<<"$out" || fail "--map-next --dry-run, small map: $out"
+mkdir -p "$tmp/mn"
+jq -c '.profiles.tablet.states += [{id:"t010",root:"home-rows",path:[]},{id:"t011",root:"home-line",path:[]},{id:"t012",root:"cas",path:[]},{id:"t013",root:"function",path:[]}]' "$tmp/out/ui-map.json" > "$tmp/mn/ui-map.json"
+out="$(ANDROID_SERIAL=S123 N62_UIWALK_OUT="$tmp/mn" "$script" --map-next --dry-run 2>&1)"
+grep -q 'root function-num, depth 1' <<<"$out" || fail "--map-next --dry-run, four roots in: $out"
+# every root in: home's states with no edge out of them, 12 to a slice (25 of them: 1/3), the depth 1 first
+jq -c '.profiles.tablet.states += [{id:"t010",root:"home-rows",path:[]},{id:"t011",root:"home-line",path:[]},{id:"t012",root:"cas",path:[]},{id:"t013",root:"function",path:[]},{id:"t014",root:"function-num",path:[]},{id:"t015",root:"solve",path:[]},{id:"t016",root:"units",path:[]},{id:"t017",root:"folded",path:[]}]
+  | .profiles.tablet.states += [range(25) | {id:"u\(.)",root:"home",path:[{k:"back"}],sig:{sheets:["menu:X\(.)"],ov:[],layer:""}}]
+  | .profiles.tablet.states += [{id:"v1",root:"home",path:[{k:"back"},{k:"back"}],sig:{sheets:["menu:Deep"],ov:[],layer:""}}]' "$tmp/out/ui-map.json" > "$tmp/mn/ui-map.json"
+out="$(ANDROID_SERIAL=S123 N62_UIWALK_OUT="$tmp/mn" "$script" --map-next --dry-run 2>&1)"
+grep -q 'unexpanded) on tablet: root home, depth 1, part 1/3' <<<"$out" && grep -q -- '--roots home --append --depth 1 --part 1/3 --unexpanded$' <<<"$out" || fail "--map-next --dry-run, home's unexpanded states: $out"
+# one that has an edge out of it, a variant and a foreign state are not unexpanded: 25 - 2 = 23 → 2 slices; the depth-2 state waits for depth 2
+jq -c '.profiles.tablet.edges += [{from:"u0",to:"u1"}] | (.profiles.tablet.states[] | select(.id == "u2")) += {variant:"u1"} | (.profiles.tablet.states[] | select(.id == "u3")) += {foreign:"x/.Y"}' "$tmp/mn/ui-map.json" > "$tmp/mn/m2.json" && mv "$tmp/mn/m2.json" "$tmp/mn/ui-map.json"
+out="$(ANDROID_SERIAL=S123 N62_UIWALK_OUT="$tmp/mn" "$script" --map-next --dry-run 2>&1)"
+grep -q 'root home, depth 1, part 1/2' <<<"$out" || fail "--map-next --dry-run, 22 left: $out"
+out="$(ANDROID_SERIAL=S123 N62_UIWALK_OUT="$tmp/mn" "$script" --map-next --dry-run --root cas --part 2/3 --depth 2 2>&1)"
+grep -q '(fresh) on tablet: root cas, depth 2, part 2/3' <<<"$out" || fail "--map-next --root cas --part 2/3: $out"
+# the real run, with a fake walker: it finished (the map it left stays, UIMAP counts what it added) / it ran out of time (the map as it was)
+cat > "$tmp/bin/node" <<'EOS'
+#!/bin/sh
+case "$*" in
+  *"uiwalk.ts --mode map"*)
+    out=""; while [ $# -gt 0 ]; do [ "$1" = --out ] && out="$2"; shift; done
+    [ -z "$FAKE_SLEEP" ] || sleep "$FAKE_SLEEP"
+    printf '%s\n' "$FAKE_MAPJSON" > "$out/ui-map.json"; echo "$FAKE_MAPLINE" ;;
+  *) exec /usr/local/bin/node "$@" ;;
+esac
+EOS
+mkdir -p "$tmp/run"; cp "$tmp/out/ui-map.json" "$tmp/run/ui-map.json"
+newmap='{"profiles":{"tablet":{"states":[{"id":"t001","root":"home","path":[]},{"id":"t002","root":"home","path":[]},{"id":"t003","root":"tips","path":[]},{"id":"t004","root":"home-rows","path":[]},{"id":"t005","root":"home-rows","path":[]},{"id":"t006","root":"home-rows","path":[]}],"edges":[{"from":"t001","to":"t002"},{"from":"t002","to":"t001"},{"from":"t003","to":"t003"},{"from":"t004","to":"t005"},{"from":"t005","to":"t006"},{"from":"t006","to":"t004"},{"from":"t004","to":"t006"}]}}}'
+mnrun() { FAKE_MAPJSON="$newmap" FAKE_MAPLINE="$1" FAKE_SLEEP="${2:-}" N62_MAPNEXT_LIMIT="${3:-60}" PATH="$tmp/bin:$PATH" ANDROID_SERIAL=S123 N62_COORD="$tmp/coord" N62_UIWALK_OUT="$tmp/run" "$script" --map-next 2>&1; }
+out="$(mnrun 'MAP tablet: 6 states, 7 edges')"; rc=$?
+[[ $rc -eq 0 ]] && grep -qx 'UIMAP tablet home-rows: 3 states, 4 edges' <<<"$out" || fail "--map-next, finished: exit $rc: $out"
+[[ "$(jq '.profiles.tablet.states | length' "$tmp/run/ui-map.json")" == 6 ]] || fail "--map-next, finished: the new map is not kept"
+[[ -z "$(ls "$tmp/coord"/locks 2>/dev/null)" ]] || fail "--map-next: the device lock is still held: $(ls "$tmp/coord"/locks)"
+cp "$tmp/out/ui-map.json" "$tmp/run/ui-map.json"
+out="$(mnrun 'MAP tablet: 6 states, 7 edges' 5 1)"; rc=$?
+[[ $rc -eq 1 ]] && grep -q 'UIMAP tablet home-rows: did not finish in 1 s, the map is as it was; split it: .*--map-next --root home-rows --part 1/2' <<<"$out" || fail "--map-next, too slow: exit $rc: $out"
+cmp -s "$tmp/out/ui-map.json" "$tmp/run/ui-map.json" || fail "--map-next, too slow: the map was changed"
+out="$(mnrun 'root home-rows stopped: x')"; rc=$?
+[[ $rc -eq 1 ]] && cmp -s "$tmp/out/ui-map.json" "$tmp/run/ui-map.json" || fail "--map-next, no MAP line: exit $rc: $out"
+
 [[ $fails -eq 0 ]] || { echo "uiwalk-device.test.sh: $fails failure(s)" >&2; exit 1; }
 echo "uiwalk-device.test.sh: ok"
