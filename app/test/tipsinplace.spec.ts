@@ -155,8 +155,9 @@ test("(f) R1011f1: the first open of Units shows only its own card; the units ca
   await unitsKey(page);
   await expect(unitsFirst(page)).toBeVisible();
   await expect(note(page)).toHaveCount(0);
-  await expect(unitsFirst(page)).toHaveCount(0, { timeout: 4000 });
-  await tap(page, ["d4"]); // the same open, its card gone: the screen changes, no note
+  await tap(page, ["d4"]); // R1043: the first key ends the card and does its job (the unit pad's 4 arms the prefix k): no note
+  await expect(unitsFirst(page)).toHaveCount(0);
+  await expect(page.locator(".pas-armed")).toHaveCount(1);
   await page.waitForTimeout(400);
   await expect(note(page)).toHaveCount(0);
   await expect.poll(() => stored(page)).toEqual(["place", "menu"]); // still due
@@ -176,9 +177,9 @@ test("(f2) after Apps › Units showed its card, the first unit view brings the 
   await expect(page.getByTestId("keys")).toHaveAttribute("data-fold-ready", "true");
   await tap(page, ["@place", "d5"]);
   await expect(unitsFirst(page)).toBeVisible();
-  await expect(unitsFirst(page)).toHaveCount(0, { timeout: 4000 });
   await expect(note(page)).toHaveCount(0); // no unit view yet
-  await tap(page, ["d7", "enter"]);
+  await tap(page, ["d7", "enter"]); // (R1043: the 7 ends the card and types)
+  await expect(unitsFirst(page)).toHaveCount(0);
   await inUnits(page);
   await shows(page, "units");
 });
@@ -256,7 +257,8 @@ test("(i) reduced motion and font scale 2.0 at 360 px: every note lies inside th
   await page.waitForTimeout(READ_MS + 200);
   await unitsKey(page); // (the key takes the line's card away; this first open shows Units' own card, R1011f1)
   await expect(unitsFirst(page)).toBeVisible();
-  await expect(unitsFirst(page)).toHaveCount(0, { timeout: 4000 });
+  await tap(page, ["d1"]); // (R1043: the first key ends the card and types)
+  await expect(unitsFirst(page)).toHaveCount(0);
   await tap(page, ["@home"]);
   await unitsKey(page); // the next unit view brings the longest card
   await fits("units");

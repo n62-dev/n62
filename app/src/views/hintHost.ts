@@ -7,6 +7,9 @@
 // ends after the entry's `ms` (2.5 s under reduced motion, where nothing moves), at any pointerdown or key, or at Back
 // (openLayer). An `after` hint runs the press that asked for it when it ends, and the touch or key that ended it is used
 // up (it does nothing else). One hint at a time, never over a sheet.
+// R1043: `units.first` (`beside`, `ms` 0) is the one hint that waits for a press: no timer, no dim (the ring stays), the card
+// above the line and never over the keys. The first key or touch ends it and does its job; only a tap on the card, Esc and
+// Back are used up.
 import "./hints.css";
 import { hintsText as tr } from "../i18n/enHints.ts";
 import { openLayer } from "../input/backLayer.ts";
@@ -62,6 +65,7 @@ export function showHint(id: string, after: () => void, asked = true): boolean {
   }
   markHintSeen(id, asked);
   const takes = h.then === "after";
+  const untilPress = h.then === "beside" && h.ms === 0;
   if (!takes) after();
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -69,6 +73,7 @@ export function showHint(id: string, after: () => void, asked = true): boolean {
   Object.assign(root.dataset, { testid: "hint", hint: id, gesture: h.gesture });
   root.style.setProperty("--ms", `${h.ms}ms`);
   if (!takes) root.style.pointerEvents = "none";
+  if (untilPress) root.classList.add("calm");
   // the dim, with the target's box as its hole and the orange ring round it
   const hole = el("div", "hole", root);
   Object.assign(hole.style, { left: `${r.left - PAD}px`, top: `${r.top - PAD}px`, width: `${r.width + 2 * PAD}px`, height: `${r.height + 2 * PAD}px` });
@@ -78,7 +83,8 @@ export function showHint(id: string, after: () => void, asked = true): boolean {
   el("b", "", card, tr(h.text));
   if (h.sub) el("small", "", card, tr(h.sub));
   const above = r.top - PAD - 2 * GAP;
-  if (above >= innerHeight - (r.bottom + PAD + 2 * GAP)) Object.assign(card.style, { bottom: `${innerHeight - r.top + PAD + GAP}px`, maxHeight: `${above}px` });
+  if (untilPress) Object.assign(card.style, { bottom: `${innerHeight - r.top + PAD + GAP}px`, maxHeight: `${r.top - PAD - GAP}px` }); // over the history, never the keys
+  else if (above >= innerHeight - (r.bottom + PAD + 2 * GAP)) Object.assign(card.style, { bottom: `${innerHeight - r.top + PAD + GAP}px`, maxHeight: `${above}px` });
   else Object.assign(card.style, { top: `${r.bottom + PAD + GAP}px`, maxHeight: `${innerHeight - r.bottom - PAD - 2 * GAP}px` });
   // the gesture, from the target's centre
   const g = el("div", "gesture", root);
@@ -106,8 +112,12 @@ export function showHint(id: string, after: () => void, asked = true): boolean {
   /** The press that ended it is over: the listeners go once its last events (a mouse's click, a touch's touchend) are past. */
   const over = (): void => void setTimeout(unlisten);
   let eating = false;
+  /** A press that does not go through: every press of an `after` hint, else a tap on the card, Esc (R1043). */
+  const taken = (e: Event): boolean =>
+    takes || (e.target instanceof Node && card.contains(e.target)) || (e instanceof KeyboardEvent && e.key === "Escape");
   const on = (e: Event): void => {
-    if (!takes) return void ((e.type === "pointerdown" || e.type === "keydown") && end());
+    const down = e.type === "pointerdown" || e.type === "keydown";
+    if (!takes && !eating && (!down || !taken(e))) return void (down && end());
     swallow(e);
     if (e.type === "pointerdown" || e.type === "keydown") {
       eating = true;
@@ -128,6 +138,6 @@ export function showHint(id: string, after: () => void, asked = true): boolean {
   };
   live = end;
   const release = openLayer(end);
-  timer = window.setTimeout(end, still ? STILL_MS : h.ms);
+  if (!untilPress) timer = window.setTimeout(end, still ? STILL_MS : h.ms);
   return true;
 }
