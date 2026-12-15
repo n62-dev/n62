@@ -217,6 +217,7 @@ describe("the repeated rules agree with the start's readers", () => {
     marks: ["muted", "colour", "reason", "color", "", 1, null], // R124
     groupSep: ["thin", "apos", "comma", "'", ",", "", 1, null], // R125
     barSlot: ["cas", "function", "solve", "nosuchapp", "home", "", 1, null], // R782
+    chipSplit: [true, false, 1, 0, "true", null], // R1039
     fmtCycle: [["std", "sci", "eng"], ["std"], ["sci", "std"], [], ["std", "std"], ["frac"], ["std", "frac"], "std", ["pfx", "fix"], ["fix", "pfx"]],
     haptics: [
       { on: true, strength: 50, ms: 15 },
