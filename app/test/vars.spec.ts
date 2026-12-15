@@ -5,7 +5,7 @@
 // names come from its definitions log.
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
-import { entryValue, flick, lastResult, open, tap } from "./helpers.ts";
+import { entryValue, flick, lastResult, open, tap, touch } from "./helpers.ts";
 
 const find = (page: Page) => page.getByTestId("find");
 const menu = (page: Page) => page.getByTestId("menu");
@@ -233,12 +233,13 @@ test.describe("Memory", () => {
     const css = '[data-testid="find"] [role^="menuitem"][data-id="var:A"]';
     const width = (await row(page, "var:A").boundingBox())?.width ?? 0;
     await expect(row(page, "var:A").locator('[data-testid="swipe-del"]')).toHaveCount(1, { timeout: 15_000 });
-    const loc = page.locator(css);
-    let far = 0;
-    const watch = setInterval(() => void loc.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41).then((x) => (far = Math.min(far, x)), () => undefined), 20);
-    await finger(page, css, { dx: -0.7 * width, steps: 14, still: STILL_MS });
-    clearInterval(watch);
-    expect(far).toBeGreaterThan(-width / 3 - 1);
+    const f = await touch(page, page.locator(css));
+    await f.move(-0.7 * width, 0, 14);
+    await page.waitForTimeout(600); // at rest: no fling at the lift; the offset is read with the finger still down
+    const x = await page.locator(css).evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
+    expect(x).toBeLessThan(-width * 0.25); // it followed the finger
+    expect(x).toBeGreaterThan(-width / 3 - 1); // and stands at most a third out
+    await f.end();
     await expect(row(page, "var:A")).toHaveCount(0);
     await expect.poll(() => names(page)).toEqual(["B"]);
   });
