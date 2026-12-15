@@ -225,6 +225,23 @@ test.describe("Memory", () => {
     await expect(nrows(page)).toHaveCount(0);
     await expect.poll(() => names(page)).toEqual([]);
   });
+  test("R1044: a slow drag to 70 % of a name's row stands at most a third out, and the lift deletes it", async ({ page }) => {
+    await start(page);
+    await store(page, "d5", "vars", 1);
+    await store(page, "d7", "math", 2);
+    await tap(page, ["shift", "math"]);
+    const css = '[data-testid="find"] [role^="menuitem"][data-id="var:A"]';
+    const width = (await row(page, "var:A").boundingBox())?.width ?? 0;
+    await expect(row(page, "var:A").locator('[data-testid="swipe-del"]')).toHaveCount(1, { timeout: 15_000 });
+    const loc = page.locator(css);
+    let far = 0;
+    const watch = setInterval(() => void loc.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41).then((x) => (far = Math.min(far, x)), () => undefined), 20);
+    await finger(page, css, { dx: -0.7 * width, steps: 14, still: STILL_MS });
+    clearInterval(watch);
+    expect(far).toBeGreaterThan(-width / 3 - 1);
+    await expect(row(page, "var:A")).toHaveCount(0);
+    await expect.poll(() => names(page)).toEqual(["B"]);
+  });
   test("R314: a delete has a one-level Undo row; Undo brings the name back, the next Enter drops it", async ({ page }) => {
     await start(page);
     await store(page, "d5", "vars", 1);
