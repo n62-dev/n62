@@ -3,7 +3,6 @@
   import { legend } from "../i18n/index.ts";
   import { t } from "../i18n/index.ts";
   import { fitLegends } from "./fit.ts";
-  import { faceNodes, faceText, keyFace } from "./keyFace.ts";
   import { keyNames, loadKeyNames } from "./keyNamesLoader.svelte.ts";
   import { actionFor, alphaLower, gridPlace, handPlace, keyboard, labelFor, type Key, type Layer } from "./keyboard.ts";
   import { createKeypadPointer, fallsBack, isMod, isPadKey, padArea } from "./keypadPointer.svelte.ts";
@@ -86,11 +85,16 @@
   const runs = (s: string, k: Key) => (el: HTMLElement): void =>
     el.replaceChildren(...(ownFace(s, k) ?? sheetChunk.pad?.legend(s, k) ?? parts(s, !k.user && k.pad !== "user").map((p) => (p.v ? Object.assign(document.createElement("i"), { textContent: p.t, className: p.r ? "r" : "" }) : p.t))));
   /** R1037: a free key whose slot holds a constant or unit from Find draws its symbol (σ, Ω, μ₀), not the stored word: the legend `s`
-   *  is the word one of the key's slots stores. Only the drawing: the stored label, the key's spoken name and Your keys' rows stay the word. */
+   *  is the word one of the key's slots stores. Only the drawing: the stored label, the key's spoken name and Your keys' rows stay the word.
+   *  The rule is keyFace.ts, a chunk of its own once a free key holds a slot (the start chunk is at its pin): the word shows till it is in. */
+  let faceCode = $state.raw<typeof import("./keyFace.ts")>();
+  $effect(() => {
+    if (!faceCode && keys.some((k) => k.user && Object.keys(userKeys.slots(k.id)).length > 0)) void import("./keyFace.ts").then((m) => (faceCode = m));
+  });
   const ownFace = (s: string, k: Key): (string | HTMLElement)[] | undefined => {
     const b = k.user ? USER_LAYERS.map((l) => userKeys.slots(k.id)[l]).find((x) => x?.label === s) : undefined;
-    const face = b ? keyFace(b) : undefined;
-    return face && faceText(face) !== s ? faceNodes(face) : undefined;
+    const runs = faceCode && b ? faceCode.keyFace(b) : undefined;
+    return runs && faceCode?.faceText(runs) !== s ? faceCode?.faceNodes(runs) : undefined;
   };
   const face = (k: Key): string => typed(k) ?? legend(k.label.primary || "");
   /** K4 (owner, 2026-11-20): Shift's flick up is its lock (⇧), Alpha's up and down the two letter locks in the case each types here. */
