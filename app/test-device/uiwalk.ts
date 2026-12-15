@@ -14,10 +14,11 @@
 //       --results FILE: where the results go (default: walk-<profile>.json beside the map); --fails DIR: a screenshot of each failed edge;
 //       --roots a,b: only these roots; --part k/n: the k-th of n equal runs of each root's edges (a root too long for one 10-minute slice).
 import { _android as android, type AndroidDevice, type CDPSession, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { audit, inventory, locate, readSig, type Audit, type Sig, type Target } from "./uiwalk-page.ts";
 import { nameProblem, newErrors, smallKind } from "./uiwalk-checks.ts";
+import { readMap, readMapIfAny, writeMap } from "./uiwalk-mapfile.ts";
 
 const PKG = "dev.n62.calc";
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -569,17 +570,16 @@ async function explore(root: Root): Promise<void> {
 function save(): void {
   // one file for every profile (ui-map.json); this run replaces its own profile's part only
   const file = join(OUT, "ui-map.json");
-  const all = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { profiles: Record<string, unknown> }) : { profiles: {} };
+  const all = readMapIfAny(file);
   const any = [...states.values()].find((s) => s.audit)?.audit;
   all.profiles[PROFILE] = { made: new Date().toISOString(), viewport: any ? { w: any.w, h: any.h } : null, states: [...states.values()], edges };
-  writeFileSync(file, JSON.stringify(all));
+  writeMap(file, all);
 }
 
 // ---- the walk: replay every edge of a map ---------------------------------------------------------------------------
 async function walk(): Promise<void> {
   const file = join(OUT, "ui-map.json");
-  const all = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { profiles: Record<string, { states: State[]; edges: Edge[] } | undefined> }) : { profiles: {} };
-  const map = all.profiles[PROFILE];
+  const map = readMapIfAny(file).profiles[PROFILE] as { states: State[]; edges: Edge[] } | undefined;
   if (!map) throw new Error(`no ${PROFILE} map in ${file}: run --mode map first`);
   for (const s of map.states) {
     states.set(s.key, s);
@@ -668,7 +668,7 @@ try {
   else {
     // --append: keep this profile's states and edges and add the roots run now (a root that stopped, run again)
     if (process.argv.includes("--append") && existsSync(join(OUT, "ui-map.json"))) {
-      const old = (JSON.parse(readFileSync(join(OUT, "ui-map.json"), "utf8")) as { profiles: Record<string, { states: State[]; edges: Edge[] } | undefined> }).profiles[PROFILE];
+      const old = readMap(join(OUT, "ui-map.json")).profiles[PROFILE] as { states: State[]; edges: Edge[] } | undefined;
       const only = arg("roots", "").split(",");
       for (const st of old?.states ?? []) if (!only.includes(st.root)) states.set(st.key, st);
       const kept = new Set([...states.values()].map((x) => x.id));
