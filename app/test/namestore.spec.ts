@@ -114,23 +114,6 @@ test("ΔT stored by key text: Vars shows ΔT = 5, after a relaunch, and after a 
   await ctx.close();
 });
 
-test("R1024: keys after Shift + 9 in a name field wait for a palette that takes over 2 s to load", async ({ page }) => {
-  let release = (): void => {};
-  const held = new Promise<void>((done) => (release = done));
-  await page.route(/\/keyboard\/shiftPalettes\.ts/, async (route) => (await held, route.continue()));
-  await page.setViewportSize({ width: 412, height: 915 });
-  await open(page, "");
-  await ready(page);
-  await tap(page, ["d5", "shift", "emark"]);
-  await expect(page.getByTestId("store")).toBeVisible();
-  await tap(page, ["shift", "d9", "down"]);
-  await page.waitForTimeout(2500); // longer than holdKeys' 2 s cap (route.ts): ▼ must still be waiting
-  release();
-  await expect(page.getByTestId("sheet-title")).toContainText("Symbols and Greek");
-  await tap(page, ["d4", "div", "enter"]);
-  await expect.poll(() => storedNames(page)).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
-});
-
 // G395 (not merged when R357 was built): Copy as Python names ΔT (`DeltaT = 5  # ΔT`), and the library's export, Memory's Clear all
 // and its import bring ΔT = 5 back. R357's round trip ends here once G395 is in.
 test.fixme("G395: ΔT by keys, Copy as Python gives DeltaT = 5  # ΔT; the library export, Clear all and import: Vars shows ΔT = 5", async ({ page }) => {

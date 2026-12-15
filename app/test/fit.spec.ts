@@ -3,7 +3,7 @@
 // viewport scrolls inside its box with its last row reachable. Where each sheet sits is sheetsview.spec.ts. The fake engine,
 // except for the Tmpl flow.
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, entryValue, open, setFontScale, sheetKey, tap, tapHistory } from "./helpers.ts";
+import { deadTap, entryValue, lastResult, open, setFontScale, sheetKey, tap, tapHistory } from "./helpers.ts";
 
 // Not helpers.sheet: this one is every element with role menu, not the `menu` test id.
 const sheet = (page: Page) => page.locator('[role="menu"]');
@@ -209,8 +209,9 @@ test.describe("the History's ☰", () => {
     test(`the History's five rows keep their floor at ${width} × ${height}, key 4 opens Export › (R830)`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await open(page);
-      await tap(page, ["d1", "add", "d2", "enter"]);
-      // R1024: a finished row, not only a drawn one: ☰ takes its rows when it opens, and Export › is off while the row is pending
+      await tap(page, ["d3", "enter"]); // (the fake engine answers with the line itself)
+      // R1024: a finished row with its result, not only a drawn one: ☰ takes its rows when it opens, and Export › is off while the row is pending
+      await expect(lastResult(page)).toHaveAttribute("data-text", "3");
       await expect(page.locator('.history [data-status="done"]')).toHaveCount(1);
       await openSheet(page, "home menu");
       const items = sheet(page).locator('[role^="menuitem"]');

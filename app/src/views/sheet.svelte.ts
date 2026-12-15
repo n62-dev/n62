@@ -99,11 +99,8 @@ export class Level {
   readonly unc: UncHead | undefined;
   /** The preview under the list may take several lines. */
   readonly longPreview: boolean;
-  /** The load of rows that are not in yet (a lazy submenu, R87) or of the palette over them (`held`), else null: keys wait
-   *  for it (route.ts, R8). */
+  /** The load of rows that are not in yet (a lazy submenu, R87), else null: keys wait for it (route.ts, R8). */
   readonly loading: () => Promise<void> | null;
-  /** R1024: the load of Shift + 9's palette over this name field (sheetKeys.ts). */
-  held: Promise<void> | null = null;
   /** A text level: ▲ ▼ asked for this many pages (signed, cleared by Sheet.svelte, which owns the scroll position). */
   nudge = $state(0);
 
@@ -158,8 +155,7 @@ export class Level {
     this.credits = opts?.credits;
     this.unc = opts?.unc;
     this.longPreview = opts?.longPreview ?? false;
-    const rows = opts?.loading ?? (this.grid ? () => this.grid?.loading() ?? null : () => null);
-    this.loading = () => this.held ?? rows();
+    this.loading = opts?.loading ?? (this.grid ? () => this.grid?.loading() ?? null : () => null);
     this.filterable = this.columns === undefined && (this.search !== undefined || (opts?.filterable ?? source().length > FILTER_ABOVE));
     this.highlight = this.start(opts?.at);
   }
