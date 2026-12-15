@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R276, R743: when a swiped history row goes (to the left only), and how a drag is split between a long input's sideways scroll and the row.
 import { describe, expect, it } from "vitest";
-import { FLING_MIN_PX, FLING_SPEED, rubber, share, swipeOut, SWIPE_SHARE } from "./rowSwipe.ts";
+import { drawnLeft, FLING_MIN_PX, FLING_SPEED, isArmed, rubber, share, swipeOut, SWIPE_SHARE } from "./rowSwipe.ts";
 
 describe("swipeOut", () => {
-  it("goes at 40 % of the width to the left (R743)", () => {
-    expect(SWIPE_SHARE).toBe(0.4);
-    expect(swipeOut(-160, 400, 0)).toBe(true);
-    expect(swipeOut(-159, 400, 0)).toBe(false);
+  it("goes at 30 % of the width to the left (R743, R1044)", () => {
+    expect(SWIPE_SHARE).toBe(0.3);
+    expect(swipeOut(-120, 400, 0)).toBe(true);
+    expect(swipeOut(-119, 400, 0)).toBe(false);
     expect(swipeOut(-240, 400, 0)).toBe(true);
+  });
+  it("reads the arm test of the move and the lift as one rule (R1044)", () => {
+    for (const width of [1, 100, 320, 411, 400.5, 1000])
+      for (let offset = -1.2 * width; offset <= 0.3 * width; offset += width / 97) {
+        expect(swipeOut(offset, width, 0), `${offset} of ${width}`).toBe(isArmed(offset, width));
+      }
+    expect(isArmed(-120, 400)).toBe(true);
+    expect(isArmed(-119, 400)).toBe(false);
+    expect(isArmed(120, 400)).toBe(false);
+    expect(isArmed(-50, 0)).toBe(false);
   });
   it("never goes to the right, however far or fast (R743: right is reserved)", () => {
     expect(swipeOut(0.6 * 400, 400, 0)).toBe(false);
@@ -36,6 +46,26 @@ describe("rubber", () => {
     expect(rubber(20)).toBeLessThan(rubber(100));
     expect(rubber(100)).toBeLessThan(24);
     expect(rubber(48)).toBeCloseTo(24 * (1 - Math.exp(-1)), 10);
+  });
+});
+
+describe("drawnLeft", () => {
+  it("is the finger's offset to 30 % of the width, then a soft band that stops under a third (R1044)", () => {
+    const w = 400;
+    for (const x of [0, -1, -50, -0.3 * w]) expect(drawnLeft(x, w)).toBeCloseTo(x, 10);
+    let last = -0.3 * w;
+    for (const x of [-0.31 * w, -0.35 * w, -0.4 * w, -0.5 * w, -0.7 * w]) {
+      expect(drawnLeft(x, w)).toBeLessThan(last); // strictly further out
+      expect(drawnLeft(x, w)).toBeGreaterThanOrEqual(-w / 3);
+      last = drawnLeft(x, w);
+    }
+    expect(drawnLeft(-0.7 * w, w)).toBeCloseTo(-w / 3, 3);
+    expect(drawnLeft(-10 * w, w)).toBeGreaterThanOrEqual(-w / 3);
+  });
+  it("is 0 for a row at rest, to the right and with no width", () => {
+    expect(drawnLeft(0, 400)).toBe(0);
+    expect(drawnLeft(30, 400)).toBe(0);
+    expect(drawnLeft(-30, 0)).toBe(0);
   });
 });
 
