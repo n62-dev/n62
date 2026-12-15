@@ -37,8 +37,6 @@ matrixsize.spec.ts › 2 adds a column of zeros at the end (Enter on the highlig
 matrixsize.spec.ts › 3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)
 # no fixing row
 matrixsize.spec.ts › a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and change nothing
-# R1027
-namefield.spec.ts › the round trip by keys: ΔT stored, Vars, its input copies ΔT, a relaunch: Vars shows ΔT = 5 each time
 # no fixing row
 namestore.spec.ts › ΔT, a backup, Memory's Clear all, the restore on the same page: Vars shows ΔT = 5, the stored pair DeltaT as ΔT (G394f1)
 # no fixing row
