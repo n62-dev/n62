@@ -3,10 +3,6 @@
 # (app/scripts/pipeline-logs.ts, rerunnable). One "<spec> › <full title>" per line, as the log's FLAKE lines print it (cut to 200
 # characters), matched whole. Each entry's comment names the package that fixes it, if any; a package that fixes a flake deletes its
 # line and comment. Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
-# R1023
-approxline.spec.ts › control: on a fresh view Shift + Enter then 1 ÷ 3 Enter keeps working (the prefix order)
-# R1023
-approxline.spec.ts › control: a selection is wrapped, not evaluated (Select twice on 2+3)
 # no fixing row
 benchmark.spec.ts › replay › t07 0xFF AND 0x3C, shown in binary
 # no fixing row
