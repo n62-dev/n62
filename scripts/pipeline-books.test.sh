@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Test of A287 (scripts/pipeline-books.sh): the shared docs keep their books on phase-1. A sandbox repo with stub claude and npm runs
 # scripts/pipeline.sh itself (no real agent): a run that merges leaves the merge's tree equal to the audited tree, and the next commit
-# on phase-1 deletes the package file, its links and its brief 0c row; the branch deletes nothing; two runs with adjacent rows merge
-# without a resolve round; a task text, a FIX id with no row, --no-merge and NOT MERGED keep everything; a failing books step warns.
+# on phase-1 deletes the package file, its links and its brief 0c row (a FIX id's: its base's row and file, A293); the branch deletes
+# nothing; two runs with adjacent rows merge without a resolve round; a task text, a FIX id with no row, --no-merge and NOT MERGED keep everything; a failing books step warns.
 #   scripts/pipeline-books.test.sh [path/to/pipeline.sh]      (default: the script next to this test)
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,9 +56,12 @@ chmod +x "$bk/bin/"* "$bk/tools/devlock.sh"
 { echo '## 0c. Night shifts'; echo '### Lane B queue'; echo '| Step | What | Agent, model | Branch | After |'; echo '|---|---|---|---|---|'
   for p in B1 B2 B4 B5 B6; do echo "| ${p,,} | [$p](packages/$p.md) the $p package | ron, Opus | \`p1/${p,,}\` | – |"; done
   echo '| b9 | [B9](packages/B9.md) after B1 | ron, Opus | `p1/b9` | B1 |'; echo '| x1 | B1 on another branch | ron, Opus | `p1/zz` | – |'
+  echo '| b7 | [B7](packages/B7.md) on another branch than its FIX | ron, Opus | `p1/zz7` | – |'
   echo '## 2. Read'; } > "$bk/docs/shifts/brief.md"
 printf 'see [the B1 text](shifts/packages/B1.md#why) and [B9](shifts/packages/B9.md)\n' > "$bk/docs/notes.md"
-for p in B1 B2 B4 B5 B6 B9; do printf '### ron, %s: a sandbox package, branch `p1/%s`\nbody\n' "$p" "${p,,}" > "$bk/docs/shifts/packages/$p.md"; done
+printf 'see [the B6 text](shifts/packages/B6.md) and [its fix](shifts/packages/B6f1.md)\n' > "$bk/docs/fixnotes.md"
+for p in B1 B2 B4 B5 B6 B6f1 B7 B7f1 B8 B9; do printf '### ron, %s: a sandbox package, branch `p1/%s`\nbody\n' "$p" "${p,,}" > "$bk/docs/shifts/packages/$p.md"; done
+echo 'the fix of [B6](B6.md)' >> "$bk/docs/shifts/packages/B6f1.md"
 git -C "$bk" add -A; gc "$bk" init; git -C "$bk" branch phase-1
 for b in b1 b2; do git -C "$bk" branch "p1/$b" phase-1; git -C "$bk" worktree add -q "$tmp/w-$b" "p1/$b"; echo "$b" > "$tmp/w-$b/$b.txt"; git -C "$tmp/w-$b" add -A; gc "$tmp/w-$b" "work $b"; git -C "$bk" worktree remove --force "$tmp/w-$b"; done
 bkrun() { (cd "$bk" && env -u N62_COORD -u BK_DIRTY PATH="$bk/bin:$PATH" GIAC_OUT="$bk/engine" "$script" "$@" 2>&1); }
@@ -94,12 +97,22 @@ grep -q 'B2: conflicts with phase-1' "$bk/.coord/log.md" && fail "(b) the B2 run
 out="$(bkrun ron "a sandbox task" --id B4 --branch p1/b4 --checks none)"
 grep -q '^RESULT #[0-9]* B4: MERGED' <<<"$out" || fail "(c) the task text's run did not merge: $out"
 [[ "$(git -C "$bk" log -1 --format=%s phase-1)" == 'Merge p1/b4: B4 (pipeline run '* ]] && p1has B4 && p1row b4 || fail "(c) a task text's run kept books: $(git -C "$bk" log -2 --format=%s phase-1)"
-# (d) a FIX id with no row: no books
-out="$(bkrun ron "a fix" --id B7f1 --branch p1/b7 --checks none)"
-grep -q '^RESULT #[0-9]* B7f1: MERGED' <<<"$out" && [[ "$(git -C "$bk" log -1 --format=%s phase-1)" == 'Merge p1/b7: B7f1 (pipeline run '* ]] || fail "(d) a FIX id with no row kept books or did not merge: $out"
-# (d2) a FIX id whose base row is on its branch: the row goes, the base's package file stays (the pass's)
+# (d) a FIX id with no row on its branch (B7's row is on another branch; B8 has no row, merged before): no books, the base's file and its own stay
+for p in B7 B8; do
+  out="$(bkrun ron "a fix" --id "${p}f1" --branch "p1/${p,,}" --checks none)"
+  grep -q "^RESULT #[0-9]* ${p}f1: MERGED" <<<"$out" && [[ "$(git -C "$bk" log -1 --format=%s phase-1)" == "Merge p1/${p,,}: ${p}f1 (pipeline run "* ]] && p1has "$p" || fail "(d) a FIX id of $p with no row on its branch kept books, took $p's file or did not merge: $out"
+done
+p1has B7f1 && p1row b7 || fail "(d) a FIX id on another branch took its own file or its base's row"
+# (d2) a FIX id whose base row is on its branch (A293): the row, the base's package file and the FIX's own file (which links to the
+# base's) go in the one books commit, and the links to both become text
+p1has B6 && p1has B6f1 && p1row b6 || fail "(d2) the sandbox lacks B6's file, B6f1's file or B6's row before the run"
 out="$(bkrun ron "a fix" --id B6f1 --branch p1/b6 --checks none)"
 grep -q '^RESULT #[0-9]* B6f1: MERGED' <<<"$out" && [[ "$(git -C "$bk" log -1 --format=%s phase-1)" == 'chore(B6f1): books after the merge (A287)' ]] && ! p1row b6 || fail "(d2) a FIX id's base row on its branch is not deleted: $out"
+p1has B6 && fail "(d2) the base's package file stays after its FIX merged the base's branch"
+p1has B6f1 && fail "(d2) the FIX's own package file stays"
+[[ "$(git -C "$bk" show phase-1:docs/fixnotes.md)" == 'see the B6 text and its fix' ]] || fail "(d2) the links to B6's and B6f1's files are not unlinked: $(git -C "$bk" show phase-1:docs/fixnotes.md)"
+[[ "$(git -C "$bk" show --name-only --format= phase-1 | sort | paste -sd' ' -)" == "docs/fixnotes.md docs/shifts/brief.md docs/shifts/packages/B6.md docs/shifts/packages/B6f1.md" ]] || fail "(d2) the books commit touches other files: $(git -C "$bk" show --stat phase-1)"
+(cd "$p1q" && node tools/docs-check.mjs >/dev/null 2>&1) || fail "(d2) docs-check fails on phase-1 after the books"
 # (e) --no-merge: nothing merges, the file and the row stay
 out="$(bkrun ron B5 --checks none --no-merge)"
 grep -q '^RESULT #[0-9]* B5: APPROVED, not merged' <<<"$out" && p1has B5 && p1row b5 || fail "(e) a --no-merge run took B5's file or row: $out"
@@ -117,7 +130,8 @@ grep -q '^RESULT #[0-9]* B9: MERGED' <<<"$out" || fail "(g) a failing books step
 grep -qE 'B9: WARN books not kept: docs check failed: link: docs/bad.md' "$bk/.coord/log.md" || fail "(g) no WARN books not kept line: $(grep B9 "$bk/.coord/log.md" | tail -n 3)"
 # (h) the dry run names the books step; the A75 drop is gone from pipeline.sh
 grep -qF 'books (A287): after MERGED' <<<"$(bkrun ron B5 --dry-run)" || fail "(h) the dry run does not name the books step"
-grep -q '^package_file_drop\|package_file_drop *#' "$script" && fail "(h) pipeline.sh still drops the package file on the branch (A75)"
+grep -qF 'with docs/shifts/packages/B5.md' <<<"$(bkrun ron "a fix" --id B5f1 --branch p1/b5 --dry-run)" || fail "(h) the dry run of a FIX id does not name its base's package file"
+grep -q '^package_file_drop\|package_file_drop *#' "$script" "$here/pipeline-jobs.sh" "$here/pipeline-rounds.sh" && fail "(h) pipeline.sh still drops the package file on the branch (A75)"
 
 [[ $fails -eq 0 ]] && { echo "pipeline-books.test.sh: all passed"; exit 0; }
 echo "pipeline-books.test.sh: $fails failed" >&2; exit 1

@@ -16,7 +16,7 @@ import { defaultSettings, migrateSettings, Session, SETTING_CHOICES, SETTINGS_SC
 type Rule = readonly unknown[] | { whole: readonly [number, number] } | { each: readonly unknown[] } | { fields: Readonly<Record<string, Rule>> };
 const BOOL = [true, false] as const;
 
-/** Schema 7 (R1008): schema 6 with `barSlot: "units"` (Units, the place). Schema 6 (R966): schema 5's `barSlot` (R782) and the three fields that came after it without a bump: `look.findFull`
+/** Schema 8 (R1039): schema 7 with `chipSplit` (the bar's chip as two buttons). Schema 7 (R1008): schema 6 with `barSlot: "units"` (Units, the place). Schema 6 (R966): schema 5's `barSlot` (R782) and the three fields that came after it without a bump: `look.findFull`
  *  (R932), `look.hand` (R781), `uncertainty: "round"` (R884). Add the next schema's shape here, never edit an old one. */
 const SHAPES: Readonly<Record<number, Readonly<Record<string, Rule>>>> = {
   6: {
@@ -70,6 +70,33 @@ const SHAPES: Readonly<Record<number, Readonly<Record<string, Rule>>>> = {
       },
     },
     barSlot: ["cas", "function", "solve", "units"],
+  },
+  8: {
+    digits: { whole: [1, 30] },
+    angle: ["rad", "deg"],
+    format: ["std", "sci", "eng", "pfx"],
+    entry: ["textbook", "line", "rpn"],
+    decimalMark: ["point", "comma"],
+    fmtCycle: { each: ["std", "sci", "eng", "pfx", "fix"] },
+    fixDecimals: { whole: [0, 12] },
+    uncertainty: ["sigma", "muted", "round"],
+    marks: ["muted", "colour", "reason"],
+    groupSep: ["thin", "apos", "comma"],
+    haptics: { fields: { on: BOOL, strength: { whole: [0, 100] }, ms: { whole: [5, 100] }, click: BOOL } },
+    look: {
+      fields: {
+        family: ["n62", "bw", "solarized"],
+        brightness: ["system", "light", "dark"],
+        contrast: BOOL,
+        plain: BOOL,
+        shadow: BOOL,
+        pops: BOOL,
+        findFull: BOOL,
+        hand: ["right", "left"],
+      },
+    },
+    barSlot: ["cas", "function", "solve", "units"],
+    chipSplit: BOOL,
   },
 };
 const shape = (): Readonly<Record<string, Rule>> => {
@@ -166,6 +193,7 @@ const FULL: Settings = {
   haptics: { on: true, strength: 80, ms: 30, click: true },
   look: { family: "solarized", brightness: "light", contrast: true, plain: true, shadow: false, pops: false, findFull: true, hand: "left" },
   barSlot: "solve",
+  chipSplit: true,
 };
 
 describe("schema 5 → 6 (R966)", () => {
@@ -176,8 +204,8 @@ describe("schema 5 → 6 (R966)", () => {
       else expect(FULL[k], k).not.toEqual(d);
     }
   });
-  it("a schema-5 record migrates to 6 with every field kept, and is written back as the current schema (R1008: 7)", async () => {
-    expect(SETTINGS_SCHEMA).toBe(7);
+  it("a schema-5 record migrates to 6 with every field kept, and is written back as the current schema (R1039: 8)", async () => {
+    expect(SETTINGS_SCHEMA).toBe(8);
     const old = { schema: 5, ...structuredClone(FULL) };
     expect(migrateSettings(old)).toEqual({ settings: FULL, migrated: true, newer: false });
     const kv = fakeKv([["settings", old]]);
@@ -199,5 +227,15 @@ describe("control: a newer schema's record is read and never written back (R94)"
     s.setDigits(9);
     s.save();
     expect(kv.data.get("settings")).toEqual(newer);
+  });
+});
+
+describe("schema 7 → 8 (R1039)", () => {
+  it("a stored record without `chipSplit` reads false (the bar's chip is one button) and is written back with the schema", () => {
+    const old = { schema: 7, ...structuredClone({ ...FULL, chipSplit: undefined }) };
+    const r = migrateSettings(old);
+    expect([r.settings.chipSplit, r.migrated, r.newer]).toEqual([false, true, false]);
+    expect(defaultSettings.chipSplit).toBe(false);
+    expect(migrateSettings({ schema: SETTINGS_SCHEMA, chipSplit: true }).settings.chipSplit).toBe(true);
   });
 });

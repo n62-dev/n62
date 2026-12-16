@@ -278,10 +278,10 @@ export interface MathEngine {
   /** Exact-first Home evaluation: a decimal result rounded to `settings.digits`. `consts` (G26): the constants the
    *  input holds by name (`pasc_<id>`), with value and uncertainty; a result from an inexact one carries `uncDigits`.
    *  `chips` (G49): the chips it holds by name (`pasr_<k>`), with value and facts; a result from one that is not exact
-   *  inherits its facts (chipFacts.ts). */
-  home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): Promise<HomeResult>;
-  /** Exact CAS evaluation plus `latex()` of the result. */
-  cas(input: string, settings: CasSettings): Promise<CasResult>;
+   *  inherits its facts (chipFacts.ts). `src` (G507): the LaTeX of the line `input` came from; a function it defines keeps it. */
+  home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): Promise<HomeResult>;
+  /** Exact CAS evaluation plus `latex()` of the result. `src` (G507): as Home's. */
+  cas(input: string, settings: CasSettings, src?: string): Promise<CasResult>;
   /** Solve app: equations from guesses, or all roots of a polynomial. Residual-checked. */
   solve(req: SolveRequest, settings: HomeSettings): Promise<SolveOutcome>;
   /** The variables in the equations (Giac `lname`, constants excluded), in order of appearance. */

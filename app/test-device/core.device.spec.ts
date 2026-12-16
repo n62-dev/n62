@@ -37,8 +37,9 @@ async function launch(): Promise<Page> {
 /**
  * A fresh state: our app's data cleared (pm clear stops the app too), then a cold start. A fresh profile has not seen the
  * first-start tips (R15c4), so the overlay is due and takes the case's first key or tap; close it with "Got it" first.
- * It has not seen the one-time hints either (R882): a hint's card takes the press that ends it (units.first, at the first
- * open of Units), so every HINTS id is stored as seen and the app started again, which reads that record (R1011f2).
+ * It has not seen the one-time hints either (R882): units.first's card (R1043: it waits for a press, which does its job) would
+ * stand over the history at the first open of Units, so every HINTS id is stored as seen and the app started again, which
+ * reads that record (R1011f2).
  * Only here: a relaunch calls launch() alone, the flags are stored by then.
  */
 async function fresh(): Promise<Page> {

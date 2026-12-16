@@ -19,7 +19,7 @@ describe("the hint registry (R882)", () => {
       expect(Object.keys(enHints), h.id).toContain(h.text);
       if (h.sub !== undefined) expect(Object.keys(enHints), h.id).toContain(h.sub);
       expect(GESTURES, h.id).toContain(h.gesture);
-      if (h.then === "stays") expect(h.ms, h.id).toBe(0);
+      if (h.then === "stays" || h.id === "units.first") expect(h.ms, h.id).toBe(0); // no time: a press ends it (R1043 for units.first)
       else expect(h.ms, h.id).toBeGreaterThan(0);
       expect(h.ms, h.id).toBeLessThanOrEqual(2000);
       expect(["after", "beside", "stays"], h.id).toContain(h.then);
@@ -33,8 +33,8 @@ describe("the hint registry (R882)", () => {
 });
 
 describe("the first open of Units (R1011)", () => {
-  it("rings the line, no gesture, its two lines in the owner's words; a press ends it and is used up", () => {
-    expect(HINTS.find((h) => h.id === "units.first")).toMatchObject({ target: "line", gesture: "none", ms: 2000, then: "after" });
+  it("rings the line, no gesture, its two lines in the owner's words; no timer, the press that ends it does its job (R1043)", () => {
+    expect(HINTS.find((h) => h.id === "units.first")).toMatchObject({ target: "line", gesture: "none", ms: 0, then: "beside" });
     expect(enHints).toMatchObject({
       "units.first": "Units: a calculator that keeps units. Type the formula, then Enter gives each number a unit box.",
       "units.first.sub": "Store ▶ keeps a result; ☰ › Number into Home sends it home.",

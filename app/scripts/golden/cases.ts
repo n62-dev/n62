@@ -6,6 +6,7 @@ import { precisionFacts, type HomeResult } from "../../src/engine/homeEval.ts";
 import { markOf } from "../../src/engine/format.ts";
 import { defaultSolveSettings, solve1, type SolveResult } from "../../src/engine/solve1.ts";
 import { infoText } from "../../src/i18n/enInfo.ts";
+import { pasdegCommand } from "../../src/engine/homeEval.ts";
 import { root, ROUNDS, cases, freshEngine, report, str, list, expectAt, caseSettings, same } from "./lib.ts";
 
 /** What a case produced: the shown text(s), and whether ⚠ was raised. `n`: per shown value, the confirmed digits when
@@ -37,9 +38,11 @@ function expectShown(expect: Expect | undefined, n: (number | undefined)[] | und
 }
 
 
-export function solveCase(host: EngineHost, _g: GiacApi, c: Case): Got {
+export function solveCase(host: EngineHost, g: GiacApi, c: Case): Got {
   const s = caseSettings(c);
   if (!c.kind) {
+    // solve1 reads the angle mode the engine is in: these cases are radians, whatever a case before them left (G534)
+    g.eval(pasdegCommand("rad"));
     const r: SolveResult = solve1(host.giac, str(c.eq), str(c.var), str(c.guess), defaultSolveSettings);
     return { shown: r.ok || !r.why ? r.display : infoText([r.why]), warn: r.warn };
   }

@@ -36,6 +36,8 @@ export interface LogState {
   treeOf(input: string): GiacParse;
   /** G100 (stores.ts): how `input` stores. */
   formFor(input: string): InputForm;
+  /** G507: the LaTeX of the line being entered, when a function it defines may keep it (host.ts lineSrc). */
+  src(): string | undefined;
   /** G317, G328: the preview, mark and Home facts of a name set beside the result; the input's tree is kept. */
   side(name: string, view: "home" | "cas", home: { s: HomeSettings; float: boolean; alone: { lent: NameFacts | null } | null } | undefined, digits: number, angle: "rad" | "deg" | undefined): { shown: { preview: string; mark?: StoredMark }; facts?: NameFacts | null };
 }
@@ -167,7 +169,8 @@ export class DefsLog {
     }
     for (const name of changed) {
       if (def?.kind === "fn" && def.name === name) {
-        changes.push({ set: { name, kind: "fn", cmds: ran, shape: "function", ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...base } });
+        const src = this.s.src();
+        changes.push({ set: { name, kind: "fn", cmds: ran, shape: "function", ...(fn ? { facts: fn } : {}), ...(kept ? { stores: kept } : {}), ...(src ? { src } : {}), ...base } });
         continue;
       }
       const snap = this.snapshot(name, digits);

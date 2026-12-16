@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   import { appEntry, isHomePlace, placeGlyph } from "../apps/registry.ts";
-  import type { AppId } from "../apps/types.ts";
+  import type { AppId, Glyph } from "../apps/types.ts";
   import type { AppShell } from "../apps/shell.svelte.ts";
   import { t } from "../i18n/index.ts";
   import { alphaLower, type Key, type Layer } from "../keyboard/keyboard.ts";
   import type { Session } from "../state/session.svelte.ts";
   import { pressFlag } from "../input/pressFlag.ts";
-  import { HOUSE } from "./house.ts";
+  import { glyphIcon } from "./glyphIcons.ts";
 
   // R97, R722: the bar on the keypad's top edge, out of App.svelte. Props in, events out; no store of its own.
   let { session, shell, busy, cas, onpress, onmode, onfold, hw = false, folded = false }: {
@@ -94,6 +94,11 @@
   };
 </script>
 
+  {#snippet tile(g: Glyph, on: boolean)}
+    <!-- a place's glyph, from our own table (registry.ts), never user text: maths-font text, or a drawn icon (glyphIcons.ts) -->
+    <span class="tile" class:math={"text" in g} class:small={"text" in g && g.text.length > 1} data-ring={on && ring} aria-hidden="true">{#if "icon" in g}{@html glyphIcon(g.icon)}{:else}{g.text}{/if}</span>
+  {/snippet}
+
   <!-- the bar (docs/05 3.2, R722): on the keypad's top edge, 28 px, its targets its full height. ⌄, APP▾ (⊞▾; an app opened
        through it shows its glyph, highlighted), the track of Home and slot 2 (R782), an app's views (the bay), the ⇧ α slot, the modes
        group (R856: `STD 12 ▾ │ RAD`, the word alone in an app), ☰; the order is the lock's `bar:` list (barItems.ts). Nothing in it
@@ -118,8 +123,7 @@
       aria-label={t("status.place", { place })}
       onclick={() => onpress(PLACE_KEY, "primary")}>
       {#if glyph}
-        <!-- the glyph is our own table's text (registry.ts), never user text -->
-        <span class="tile math" class:small={"text" in glyph && glyph.text.length > 1} data-ring={ring} aria-hidden="true">{"text" in glyph ? glyph.text : ""}</span>
+        {@render tile(glyph, true)}
       {:else}
         <span class="tile grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       {/if}
@@ -128,8 +132,7 @@
     <!-- R782: the recessed track: Home (fixed) and slot 2 (CAS until a second tap on it chooses another place); ◢ marks the current slot 2 -->
     <span class="track" role="tablist" aria-label={t("status.places")}>
       {#each PILLS as p (p.id)}
-        {@const g = placeGlyph(p.place)}
-        <!-- R856: Home's glyph is a house in currentColor (views/house.ts), not the logo -->
+        <!-- R856, R1040: Home's glyph is a house and Units' a ruler, in currentColor -->
         <button
           type="button"
           class="ptab"
@@ -143,7 +146,7 @@
           aria-label={p.label}
           onclick={() => onpress(p.key, "primary")}>
           <span class="pface">
-            <span class="tile math" class:small={"text" in g && g.text.length > 1} data-ring={p.cur && ring} aria-hidden="true">{#if "icon" in g}{@html HOUSE}{:else}{g.text}{/if}</span>
+            {@render tile(placeGlyph(p.place), p.cur)}
             <span class="nm" aria-hidden="true">{p.name}</span>
             {#if p.id === "slot" && p.cur}<span class="mark" data-testid="slot-mark" aria-hidden="true">◢</span>{/if}
           </span>
@@ -166,14 +169,16 @@
         {/if}
       </span>
     {/if}
-    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; the word opens Mode on Format, R785, the number the digits list, R977), a divider, and the
+    <!-- R856: the modes, one outlined group before ☰: `STD 12 ▾` (Home and CAS; one button that opens Mode on Format, R785; with Settings › Mode › Digits as their own button on, the word does and the number opens the digits list, R977), a divider, and the
          angle as a word, RAD or DEG, last, so it stands at the same x in every place and folded; a tap on it switches. Never filled. -->
     <span class="modes" data-testid="bar-modes">
       {#if shell.app === null}
-        <!-- R977: two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
+        <!-- R1039: by default one target for the whole `STD 12 ▾`: Mode on Format (R785). R977 (Settings › Mode › Digits as their own button, on): two targets, the word (Mode on Format) and the number with ▾ (the digits list itself, R86's rule for each half) -->
+        {@const split = session.settings.chipSplit}
+        {@const format = session.settings.format}
         <span class="fmt">
-          <button type="button" class="mode" use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t("status.format", { format: t(`format.${session.settings.format}`) })} onclick={() => onmode("format")}><span>{session.settings.format.toUpperCase()}</span></button>
-          <button type="button" class="digits" use:pressFlag data-testid="chip-digits" data-item="digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>
+          <button type="button" class="mode" class:one={!split} use:pressFlag data-testid="chip-format" data-item="mode" aria-label={t(split ? "status.format" : "status.chip", { format: t(`format.${format}`), digits: String(session.settings.digits) })} onclick={() => onmode("format")}><span>{format.toUpperCase()}</span>{#if !split}{" "}<span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span>{/if}</button>
+          {#if split}<button type="button" class="digits" use:pressFlag data-testid="chip-digits" data-item="digits" aria-label={t("status.digits", { digits: String(session.settings.digits) })} onclick={() => onmode("digits", true)}><span>{session.settings.digits}</span> <span class="cv" aria-hidden="true">▾</span></button>{/if}
         </span>
       {/if}
       <button type="button" class="angle" use:pressFlag data-testid="chip-angle" data-item="angle" data-angle={angle} aria-label={t(`status.angle.${angle}`)} onclick={switchAngle}>{angle.toUpperCase()}</button>
@@ -267,7 +272,7 @@
      control, into the room the faces leave (an empty cell, the gap, the free stretch, a neighbour's blank margin); a later
      control wins an overlap (--rz lifts an earlier one over the track's padding). No box covers another control's face (the tabs', ☰'s edges 2 px in stay theirs: statusfit.spec.ts).
      Hand = Left swaps the sides. Not in the folded bar (Fold's own row). */
-  .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+  .bar:not(.folded) :is(.place, .ptab, .mode:not(.one), .angle, .menubtn)::after {
     content: "";
     position: absolute;
     inset-block: 0;
@@ -314,7 +319,7 @@
   .bar.bar:not(.folded).inapp:has(.mod) .angle {
     --ra: 0;
   }
-  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode, .angle, .menubtn)::after {
+  :global(:root[data-hand="left"]) .bar:not(.folded) :is(.place, .ptab, .mode:not(.one), .angle, .menubtn)::after {
     left: calc(-1 * var(--rb));
     right: calc(-1 * var(--ra));
   }
@@ -570,12 +575,18 @@
   .mode {
     padding: 0 var(--sp-05) 0 var(--sp-2);
   }
+  /* R1039: the one button (the default): the whole chip, the word, the number and ▾, with the divider after it */
+  .mode.one {
+    gap: var(--sp-1);
+    padding: 0 var(--sp-2);
+  }
   .digits {
     gap: var(--sp-1);
     padding: 0 var(--sp-2) 0 var(--sp-05);
   }
   /* the divider between the chip and the angle word, inside the outline's height */
-  .digits::after {
+  .digits::after,
+  .one::after {
     content: "";
     position: absolute;
     right: 0;
@@ -584,7 +595,8 @@
     width: var(--stroke-thin);
     background: var(--line);
   }
-  .digits .cv {
+  .digits .cv,
+  .one .cv {
     color: var(--muted);
     font-size: var(--fs-cell);
   }

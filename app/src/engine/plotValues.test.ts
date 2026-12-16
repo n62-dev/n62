@@ -52,6 +52,11 @@ describe.skipIf(!giacAvailable())("the Plot's read of stored names (R361)", () =
       { name: "W", kind: "none" },
     ]);
   });
+  it("G507: a function defined with its LaTeX is kind fn plus that src", () => {
+    const src = "pf\\left(x\\right):=A\\cdot x^{2}";
+    host.home("pf(x):=A*x^2", defaultHomeSettings, undefined, undefined, undefined, src);
+    expect(read("pf")).toEqual([{ name: "pf", kind: "fn", src }]);
+  });
 });
 
 describe.skipIf(!giacAvailable())("R361f1: the names a slot reads, from Giac's tree of its text", () => {

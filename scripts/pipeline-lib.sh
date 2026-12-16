@@ -222,15 +222,16 @@ peek_number() {
 job_port() { echo $((5200 + $1 % 100)); }
 # lock_wait <resource> <owner> <log prefix> <wait s> [quiet]: a devlock lock, waiting up to <wait s>; logs (with the caller's log
 # function, when it has one) "waiting for <resource> (<holder>)" once, and the wait's length when it ends. With quiet it logs nothing
-# (the caller logs one line, A86). Either way it sets lock_was_busy (1 when the first try found the lock held) and lock_waited (s).
+# (the caller logs one line, A86), as with lock_quiet=1 (a retry of a wait already logged, A311). Either way it sets lock_was_busy (1 when the first try found the lock held) and lock_waited (s).
 # A301: every busy wait is added to lock_waits_total, and the work cap's alarm (pipeline-lockwaits.sh; no-ops here) stops while it waits.
-lock_was_busy=0; lock_waited=0; lock_waits_total=0; work_cap_pause() { :; }; work_cap_resume() { :; }
+lock_was_busy=0; lock_waited=0; lock_waits_total=0; lock_quiet=0; work_cap_pause() { :; }; work_cap_resume() { :; }; own_leftover_drop() { :; }
 lock_wait() {
   local res="$1" owner="$2" pre="$3" wait="$4" t0=$SECONDS holder locks
   lock_was_busy=0; lock_waited=0
   tools/devlock.sh acquire "$res" "$owner" 0 >/dev/null 2>&1 && return 0
+  own_leftover_drop "$res" "$pre" && tools/devlock.sh acquire "$res" "$owner" 0 >/dev/null 2>&1 && return 0  # A311: never a wait for our own pid
   lock_was_busy=1; work_cap_pause
-  local say=_lib_log; [[ "${5:-}" != quiet ]] || say=:
+  local say=_lib_log; [[ "${5:-}" != quiet && $lock_quiet -eq 0 ]] || say=:
   locks="${coord:-${N62_COORD:-$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/.coord}}/locks"
   holder="$(cat "$locks/$res/owner" 2>/dev/null || echo '?')"
   $say "$pre waiting for $res ($holder)"
@@ -635,7 +636,7 @@ head_is() {  # <dir> <sha>
 # runs the tool once per plan) or is a data file (.yaml, .json: GOLDEN_DATA_RE); a tool that fails plans golden for both folders.
 # A277f1: what the gate starts as a child process or reads by a path (tools/giac-regress/, run by engine.ts; spec/keyboard.yaml and
 # spec/unit-pad.yaml, read by the rpn and units stages; behaviour-diff's Worker) is listed too: golden-closure.mjs --children finds them.
-GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(appRow|decimal|function/compile)|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enInfo|enNum|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
+GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(appRow|decimal|function/compile)|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|find/insertSymbol|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enInfo|enNum|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
 GOLDEN_DIRS_RE='^app/src/(input|units)/'
 GOLDEN_DATA_RE='\.(yaml|json)$'
 golden_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -766,12 +767,13 @@ after_ids() {
       if (w ~ ("^\\[?" id "([]) ]|$)")) { a = $(NF - 1); while (match(a, /[AGRS][0-9]+[a-z0-9]*/)) { print substr(a, RSTART, RLENGTH); a = substr(a, RSTART + RLENGTH) } }
     }' "$1"
 }
-# id_merged <id> <git ref>: succeeds when the id counts as merged on the ref: a merge subject `: <id> (pipeline run` or `: <id>f<k> (pipeline run`,
-# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by the books after its merge, A287).
+# id_merged [-x] <id> <git ref>: succeeds when the id counts as merged on the ref: a merge subject `: <id> (pipeline run` or `: <id>f<k> (pipeline run`,
+# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by the books after its merge, A287). -x (A288): only a merge of the exact id (no suffix, no file rule), whose short hash it prints.
 id_merged() {
-  local s; s="$(git log "$2" --format=%s 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
-  ! grep -qE ": $1(f[0-9]+)? \(pipeline run" <<<"$s" || return 0
-  package_shaped "$1" && [[ "$(git cat-file -t "$2:docs/shifts/packages/$1.md" 2>/dev/null)" != blob ]]
+  local p='' f='(f[0-9]+)?' s; [[ "$1" != -x ]] || { p='^[0-9a-f]+ Merge .*'; f=''; shift; }
+  s="$(git log "$2" --format='%h %s' 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
+  if s="$(grep -m1 -E "$p: $1$f \(pipeline run" <<<"$s")"; then [[ -z "$p" ]] || echo "${s%% *}"; return 0; fi
+  [[ -z "$p" ]] && package_shaped "$1" && [[ "$(git cat-file -t "$2:docs/shifts/packages/$1.md" 2>/dev/null)" != blob ]]
 }
 # after_waits <brief file> <package id> <git ref>: prints the After ids of the package's row that are not merged (", " apart) and succeeds
 # when there are any.

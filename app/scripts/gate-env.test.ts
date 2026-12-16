@@ -9,7 +9,7 @@ const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(app, "..");
 const files = [
   join(app, "scripts/gate.ts"),
-  join(repo, "scripts/pipeline.sh"),
+  ...["pipeline.sh", "pipeline-jobs.sh", "pipeline-rounds.sh"].map((f) => join(repo, "scripts", f)),
   ...readdirSync(join(app, "scripts/golden")).filter((f) => f.endsWith(".ts")).map((f) => join(app, "scripts/golden", f)),
   join(app, "scripts/golden.ts"),
 ];
