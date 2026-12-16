@@ -38,6 +38,15 @@ const impl = () => import("./impl.ts");
 const pasteUnit = () => import("./pasteUnit.ts");
 
 const NOTICE_MS = 2200;
+/** A271: the second back at a root leaves only inside this window after the first (the notice shows as long). */
+const LEAVE_MS = 2000;
+
+declare global {
+  interface Window {
+    /** A271: the Android shell (MainActivity.installBack) asks this when no layer is open: "stay" (the notice is up) or "leave". */
+    n62RootBack?: () => "stay" | "leave";
+  }
+}
 /** G784f1: the last text a Copy wrote that holds a name (a stand-in as its letter, `2*i` from the name i), which Paste refuses.
  *  In localStorage, so a relaunch keeps it; no kv record, so no backup holds it. */
 export const COPIED_NAME = "n62.copiedName";
@@ -81,6 +90,24 @@ export class ClipActions {
     this.ops = ops;
     this.givenPort = port;
     this.decimalComma = decimalComma;
+    if (typeof window !== "undefined") this.watchRootBack(window);
+  }
+
+  /** A271: back at Home or CAS with nothing open. The first asks again ("Press back again to leave", read by TalkBack: role=status),
+   *  a second inside LEAVE_MS leaves. The window starts again when a layer opens or closes (backLayer.ts's event) and when the
+   *  app goes to the background, so a back meant for something that has closed never leaves. */
+  private watchRootBack(w: Window): void {
+    let since = -Infinity;
+    const reset = (): void => void (since = -Infinity);
+    w.n62RootBack = () => {
+      const now = performance.now();
+      if (now - since < LEAVE_MS) return "leave";
+      since = now;
+      this.say(tc("back.again"), LEAVE_MS, true);
+      return "stay";
+    };
+    w.addEventListener("n62layer", reset);
+    w.document.addEventListener("visibilitychange", () => w.document.hidden && reset());
   }
 
   /** The decimal mark, and the settings the rows are drawn with (G796f1: a row nobody checked copies the digits it draws). */
