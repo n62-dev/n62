@@ -3,7 +3,7 @@
 // the modes group), a tap on the word opens Mode on Format with Significant digits the next row (the number's own list: chipsplit.spec.ts). An app with views: its view icons after
 // the track, no format; Mode is the last row of every app view's ☰. Every bar target at least 28 × 28 and nothing overlaps at 360 with DEG PFX 30.
 import { expect, test, type Page } from "@playwright/test";
-import { expectChip, open, sheet, tap } from "./helpers.ts";
+import { expectChip, open, sheet, splitOn, tap } from "./helpers.ts";
 
 const active = (page: Page) => sheet(page).locator('[role^="menuitem"][data-active="true"]');
 const inApp = (page: Page) => page.waitForFunction(() => window.n62.shell.app === "function" && window.n62.shell.loading === null);
@@ -34,7 +34,18 @@ for (const width of [360, 392, 412] as const)
       await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
     });
 
-    test("Home: one chip-format and one chip-digits, `STD 12 ▾`; Mode's SCI and 6 show as SCI 6 ▾; a tap on the word opens Mode on Format, Significant digits next", async ({ page }) => {
+    test("Home: one chip-format and no chip-digits, `STD 12 ▾`; a tap anywhere on it opens Mode on Format (R1039)", async ({ page }) => {
+      await expect(page.getByTestId("chip-format")).toHaveCount(1);
+      await expect(page.getByTestId("chip-digits")).toHaveCount(0);
+      await expectChip(page, "STD 12 ▾");
+      await page.getByTestId("chip-format").tap();
+      await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Mode");
+      await expect(active(page)).toHaveAttribute("data-id", "format");
+      expect(await fits(page)).toEqual([]);
+    });
+
+    test("Home, the chip split on: one chip-format and one chip-digits, `STD 12 ▾`; Mode's SCI and 6 show as SCI 6 ▾; a tap on the word opens Mode on Format, Significant digits next", async ({ page }) => {
+      await splitOn(page);
       await expect(page.getByTestId("chip-format")).toHaveCount(1);
       await expect(page.getByTestId("chip-digits")).toHaveCount(1);
       await expectChip(page, "STD 12 ▾");
@@ -50,6 +61,7 @@ for (const width of [360, 392, 412] as const)
 
     test("CAS has the same chip", async ({ page }) => {
       await tap(page, ["@cas"]);
+      await splitOn(page);
       await expectChip(page, "STD 12 ▾");
     });
 

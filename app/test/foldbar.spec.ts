@@ -3,7 +3,7 @@
 // and the slice are one 44 px row: ⌃ · Home | CAS · the free stretch · ⇧/α · the modes · ☰ (R940: a pick adds nothing).
 // The fake engine; touches through CDP (helpers.ts `touch`).
 import { expect, test, type Page } from "@playwright/test";
-import { open, sheet, tap, touch } from "./helpers.ts";
+import { open, sheet, splitOn, tap, touch } from "./helpers.ts";
 import { finger } from "./core-lib.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"], actionTimeout: 10_000 }); // (a missing control fails in 10 s, not at the clipboard budget)
@@ -178,8 +178,10 @@ test("the folded bar's states: the busy ring on the current tile, Shift in the s
   await isFolded(page, true);
 });
 
-test("at 360 × 740 the folded bar fits with a pick, the same as without: every target at least 44 px high and 32 px wide, none overlapping (R940)", async ({ page }) => {
+for (const split of [false, true])
+test(`at 360 × 740 the folded bar fits with a pick, the same as without: every target at least 44 px high and 32 px wide, none overlapping (R940${split ? ", the chip split, R1039" : ""})`, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
+  if (split) await splitOn(page);
   await rows(page);
   await fold(page);
   await results(page).last().tap();
@@ -188,10 +190,10 @@ test("at 360 × 740 the folded bar fits with a pick, the same as without: every 
     const r = e.getBoundingClientRect();
     return { id: (e as HTMLElement).dataset["testid"] ?? e.textContent ?? "", x: r.x, y: r.y, width: r.width, height: r.height };
   }).filter((b, i) => b.width > 0 && (els[i] as HTMLElement).checkVisibility({ visibilityProperty: true })).sort((a, b) => a.x - b.x));
-  expect(boxes.length).toBe(7); // ⌃, Home, slot 2, the mode chip's word and number (R977), the angle word, ☰ (R940: no Store ▶ · Copy ›; the modes stay)
+  expect(boxes.length).toBe(split ? 7 : 6); // ⌃, Home, slot 2, the mode chip (R1039: its word and number are two with the split, R977), the angle word, ☰ (R940: no Store ▶ · Copy ›; the modes stay)
   const items = await fbar(page).locator("[data-item]").evaluateAll((els) =>
     els.filter((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true })).map((e) => ({ n: (e as HTMLElement).dataset["item"], r: e.getBoundingClientRect() })).filter((e) => e.r.width > 0).sort((a, b) => a.r.x - b.r.x).map((e) => e.n));
-  expect(items).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu"]); // the lock's folded-bar: (barItems.ts FOLDED_BAR_ITEMS; R977: the chip's number)
+  expect(items).toEqual(split ? ["unfold", "home", "slot", "mode", "digits", "angle", "menu"] : ["unfold", "home", "slot", "mode", "angle", "menu"]); // the lock's folded-bar: (barItems.ts FOLDED_BAR_ITEMS; R977: the chip's number, drawn with the split on)
   for (const b of boxes) {
     expect(b.height, b.id).toBeGreaterThanOrEqual(44);
     expect(b.width, b.id).toBeGreaterThanOrEqual(32);
@@ -234,7 +236,9 @@ test("a drag up that unfolds leaves no stale drag: Alt+K folds, Shift + Tab to �
   await isFolded(page, false);
 });
 
-test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 2, the mode chip's word and number, the angle word, ☰", async ({ page }) => {
+for (const split of [false, true])
+test(`Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 2, the mode chip${split ? "'s word and number (the split on, R977)" : " (one button, R1039)"}, the angle word, ☰`, async ({ page }) => {
+  if (split) await splitOn(page);
   await rows(page);
   await fold(page);
   await results(page).last().tap();
@@ -242,11 +246,11 @@ test("Tab walks the folded bar with a pick in its pinned order: ⌃, Home, slot 
   await page.evaluate(() => window.n62.entry.focus());
   await tabToUnfold(page);
   const walk = ["unfold"];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (split ? 6 : 5); i++) {
     await page.keyboard.press("Tab");
     walk.push(await focused(page));
   }
-  expect(walk).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu"]); // R977: the chip's number after its word
+  expect(walk).toEqual(split ? ["unfold", "home", "slot", "mode", "digits", "angle", "menu"] : ["unfold", "home", "slot", "mode", "angle", "menu"]); // R977: the chip's number after its word, with the split on
 });
 
 test("the swipe down on the line acts on the lift: still folded-not while the finger is down; back to the start and lifting cancels (R773)", async ({ page }) => {
@@ -330,7 +334,7 @@ for (const [width, height] of [[360, 740], [412, 915]] as const)
     expect(fmt.x).toBeGreaterThanOrEqual(free.x + free.width - 0.5);
     const items = await fbar(page).locator("[data-item]").evaluateAll((els) =>
       els.filter((e) => (e as HTMLElement).checkVisibility({ visibilityProperty: true })).map((e) => ({ n: (e as HTMLElement).dataset["item"], x: e.getBoundingClientRect().x })).sort((a, b) => a.x - b.x).map((e) => e.n));
-    expect(items).toEqual(["unfold", "home", "slot", "mode", "digits", "angle", "menu"]);
+    expect(items).toEqual(["unfold", "home", "slot", "mode", "angle", "menu"]); // R1039: one chip button by default
     await fbar(page).getByTestId("chip-angle").tap(); // a tap on the word works folded too
     await expect(fbar(page).getByTestId("chip-angle")).toHaveText("DEG");
     await results(page).last().tap();

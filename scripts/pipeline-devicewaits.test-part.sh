@@ -65,9 +65,9 @@ grep -qE '^RESULT device 32: DEVICE SKIPPED \(host-cpu lock busy for [0-9]+ s\)$
 grep -q 'pipeline device 32: host-cpu busy (holder-d2): integ released while the step waits for it' "$lwlog" || fail "A303: D2 held integ while it waited for host-cpu: $(grep 'device 32' "$lwlog" | tail -n 3)"
 [[ "$(own integ) $(own nodemods) $(own host-cpu)" == "free free free" ]] || fail "A303: the skipped device step left a lock held: $(ls "$lw/.coord/locks")"
 
-# D3: integ busy when the step has host-cpu again: host-cpu is dropped, integ (then nodemods) waited for, host-cpu tried again
+# D3: integ busy when the step has host-cpu again, past N62_PAIR_WAIT: host-cpu is dropped, integ (then nodemods) waited for, host-cpu tried again
 lwhold host-cpu holder-d3 120
-lwdev 33 > "$tmp/d33.out" & d33=$!
+N62_PAIR_WAIT=5 lwdev 33 > "$tmp/d33.out" & d33=$!
 lwsee 'pipeline device 33: host-cpu busy \(holder-d3\)' || fail "A303: D3: the device step did not wait for host-cpu"
 (cd "$lw" && unset N62_LOCK_PID && tools/devlock.sh acquire integ holder-i3 0 >/dev/null 2>&1) || fail "A303: D3: integ could not be taken while the step waited"
 lwfree host-cpu holder-d3

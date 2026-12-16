@@ -493,3 +493,58 @@ cases:
   - { id: "g388-ge", input: "x*{m}>=2*{m}", message: "The unit view checks = only", source: "derived" }
   - { id: "g388-ne", input: "x*{m}!=2*{m}", message: "The unit view checks = only", source: "derived" }
   - { id: "g388-end", input: "10*{N}=5*{kg}*2*{m / s^2}", to: "N", message: "An equation has no end slot", source: "derived" }
+  # --- hunt of the arch review 2026-11-10 (G509) ---
+  - { id: "hunt-2.1", input: "14.7*{psi}", to: "k:Pa", oracle: "F('14.7')*F('0.45359237')*F('9.80665')/F('0.0254')**2/1000", expect: "101.35293221", mark: "≈", exact: "1307777154886587/12903200000000", source: "derived" }
+  - { id: "hunt-2.2", input: "29.92*{inHg}", to: "k:Pa", oracle: "F('29.92')*F('0.0254')*F('13595.1')*F('9.80665')/1000", expect: "101.320748119", mark: "≈", exact: "633254675743767/6250000000000", source: "derived" }
+  - { id: "hunt-2.3", input: "760*{mmHg}", to: "atm", oracle: "760*F('13595.1')*F('9.80665')/1000/101325", expect: "1.00000014247", mark: "≈", exact: "24125003437/24125000000", source: "derived" }
+  - { id: "hunt-2.4", input: "760*{Torr}", to: "atm", oracle: "F(1)", expect: "1", mark: "=", exact: "1", source: "derived" }
+  - { id: "hunt-2.5", input: "1*{atm}", to: "psi", oracle: "101325/(F('0.45359237')*F('9.80665')/F('0.0254')**2)", expect: "14.6959487755", mark: "≈", exact: "18677382000000/1270920461503", source: "derived" }
+  - { id: "hunt-2.6", input: "1*{hp}", to: "k:W", oracle: "550*F('0.3048')*F('0.45359237')*F('9.80665')/1000", expect: "0.745699871582", mark: "≈", exact: "37284993579113511/50000000000000000", source: "derived" }
+  - { id: "hunt-2.7", input: "100*{PS}", to: "hp", oracle: "100*75*F('9.80665')/(550*F('0.3048')*F('0.45359237')*F('9.80665'))", expect: "98.632007062", mark: "≈", exact: "6250000000000/63366854089", source: "derived" }
+  - { id: "hunt-2.9", input: "1*{k:W h}", to: "Btu", oracle: "3600000/F('1055.05585262')", expect: "3412.14163313", mark: "≈", exact: "180000000000000/52752792631", source: "derived" }
+  - { id: "hunt-2.10", input: "50*{lbf}*{ft}", to: "N m", oracle: "50*F('0.45359237')*F('9.80665')*F('0.3048')", expect: "67.7908974166", mark: "≈", exact: "3389544870828501/50000000000000", source: "derived" }
+  - { id: "hunt-2.11", input: "60*{mph}", to: "m / s", oracle: "60*5280*F('0.3048')/3600", expect: "26.8224", mark: "=", exact: "16764/625", source: "derived" }
+  - { id: "hunt-2.13", input: "30*{mpg_US}", to: "k:m / L", oracle: "30*5280*F('0.3048')/1000/(231*F('0.0254')**3*1000)", expect: "12.7543112229", mark: "≈", exact: "1440000/112903", source: "derived", note: "ids through find/units.yaml rename: mpg → mpg_US" }
+  - { id: "hunt-2.14", input: "30*{mpg_US}", to: "L / k:m", message: "Units don't match: mpg_US vs L/km (L⁻² vs L²)", source: "derived", note: "G391: an end slot that does not fit names both units, before the hunt's \"L⁻² vs L²\"; ids through find/units.yaml rename: mpg → mpg_US" }
+  - { id: "hunt-2.15", input: "1*{cal}", to: "J", oracle: "F('4.184')", expect: "4.184", mark: "=", exact: "523/125", source: "derived" }
+  - { id: "hunt-2.16", input: "1*{cal_IT}", to: "J", oracle: "F('4.1868')", expect: "4.1868", mark: "=", exact: "10467/2500", source: "derived" }
+  - { id: "hunt-2.17", input: "1*{slug}", to: "k:g", oracle: "F('0.45359237')*F('9.80665')/F('0.3048')", expect: "14.5939029372", mark: "≈", exact: "8896443230521/609600000000", source: "derived" }
+  - { id: "hunt-2.18", input: "1*{knot}", to: "k:m / h", oracle: "F('1.852')", expect: "1.852", mark: "=", exact: "463/250", source: "derived" }
+  - { id: "hunt-2.19", input: "1*{acre}", to: "m^2", oracle: "43560*F('0.3048')**2", expect: "4046.8564224", mark: "=", exact: "316160658/78125", source: "derived" }
+  - { id: "hunt-2.20", input: "1*{kgf}", to: "N", oracle: "F('9.80665')", expect: "9.80665", mark: "=", exact: "196133/20000", source: "derived" }
+  - { id: "hunt-2.21", input: "1*{kip}", to: "k:N", oracle: "1000*F('0.45359237')*F('9.80665')/1000", expect: "4.44822161526", mark: "≈", exact: "8896443230521/2000000000000", source: "derived" }
+  - { id: "hunt-2.22", input: "1*{bbl}", to: "L", oracle: "42*231*F('0.0254')**3*1000", expect: "158.987294928", mark: "=", exact: "9936705933/62500000", source: "derived" }
+  - { id: "hunt-2.23", input: "98.6*{oF}", to: "oC", oracle: "(F('98.6')-32)*5/9", expect: "37", mark: "=", exact: "37", source: "derived" }
+  - { id: "hunt-2.24", input: "-40*{oF}", to: "oC", oracle: "F(-40)", expect: "-40", mark: "=", exact: "-40", source: "derived" }
+  - { id: "hunt-2.25", input: "300*{K}", to: "oF", oracle: "(300-F('273.15'))*9/5+32", expect: "80.33", mark: "=", exact: "8033/100", source: "derived" }
+  - { id: "hunt-2.26", input: "10*{gal_US / min}", to: "L / s", oracle: "10*231*F('0.0254')**3*1000/60", expect: "0.630901964", mark: "=", exact: "157725491/250000000", source: "derived", note: "ids through find/units.yaml rename: gal → gal_US" }
+  - { id: "hunt-2.27", input: "1*{ft}*{lbf}", to: "J", oracle: "F('0.3048')*F('0.45359237')*F('9.80665')", expect: "1.35581794833", mark: "≈", exact: "3389544870828501/2500000000000000", source: "derived" }
+  - { id: "hunt-2.30", input: "1*{fl_oz_US}", to: "m:L", oracle: "231*F('0.0254')**3/128*1000000", expect: "29.5735295625", mark: "=", exact: "473176473/16000000", source: "derived", note: "ids through find/units.yaml rename: fl_oz → fl_oz_US" }
+  - { id: "hunt-2.31", input: "1*{oz}", to: "g", oracle: "F('0.45359237')/16*1000", expect: "28.349523125", mark: "=", exact: "45359237/1600000", source: "derived" }
+  - { id: "hunt-2.32", input: "1*{ksi}", to: "M:Pa", oracle: "1000*F('0.45359237')*F('9.80665')/F('0.0254')**2/1000000", expect: "6.89475729317", mark: "≈", exact: "8896443230521/1290320000000", source: "derived" }
+  - { id: "hunt-2.34", input: "1*{mi}", to: "k:m", oracle: "5280*F('0.3048')/1000", expect: "1.609344", mark: "=", exact: "25146/15625", source: "derived" }
+  - { id: "hunt-2.35", input: "1*{stone}", to: "k:g", oracle: "14*F('0.45359237')", expect: "6.35029318", mark: "=", exact: "317514659/50000000", source: "derived" }
+  - { id: "hunt-2.36", input: "1*{t}", to: "lb", oracle: "1000/F('0.45359237')", expect: "2204.62262185", mark: "≈", exact: "100000000000/45359237", source: "derived" }
+  - { id: "hunt-2.37", input: "1*{s_ton}", to: "k:g", oracle: "2000*F('0.45359237')", expect: "907.18474", mark: "=", exact: "45359237/50000", source: "derived" }
+  - { id: "hunt-2.38", input: "1*{l_ton}", to: "k:g", oracle: "2240*F('0.45359237')", expect: "1016.0469088", mark: "=", exact: "317514659/312500", source: "derived" }
+  - { id: "hunt-2.39", input: "1*{dry_qt_US}", to: "L", oracle: "F('1.101220942715')", expect: "1.10122094272", mark: "≈", exact: "220244188543/200000000000", source: "derived", note: "ids through find/units.yaml rename: dry_qt → dry_qt_US" }
+  - { id: "hunt-2.40", input: "1*{pdl}", to: "N", oracle: "F('0.45359237')*F('0.3048')", expect: "0.138254954376", mark: "=", exact: "17281869297/125000000000", source: "derived" }
+  - { id: "hunt-2.41", input: "1*{mph}", to: "knot", oracle: "5280*F('0.3048')/1852", expect: "0.868976241901", mark: "≈", exact: "50292/57875", source: "derived" }
+  - { id: "hunt-2.42", input: "1*{N m}", to: "lbf in", oracle: "1/(F('0.45359237')*F('9.80665')*F('0.0254'))", expect: "8.85074579133", mark: "≈", exact: "10000000000000000/1129848290276167", source: "derived" }
+  - { id: "hunt-2.44", input: "1*{m}+1*{ft}", to: "m", oracle: "1+F('0.3048')", expect: "1.3048", mark: "=", exact: "1631/1250", source: "derived" }
+  - { id: "hunt-2.46", input: "1*{R}", to: "K", message: "Units don't match: R vs K (M⁻¹·T·I vs Θ)", source: "derived", note: "R is the röntgen; G391: an end slot that does not fit names both units, before the hunt's dimensions" }
+  - { id: "hunt-2.47", input: "1*{pt}", to: "m:m", oracle: "F('25.4')/72", expect: "0.352777777778", mark: "≈", exact: "127/360", source: "derived" }
+  - { id: "hunt-7.2", input: "pasupm(100,2)*{V}/(pasupm(4.7,0.1)*{k:ohm})", to: "m:A", oracle: "F(100)/F('4.7')", expect: "21.2765957447", mark: "≈", exact: "1000/47", unc: "0.62", unc_oracle: "mpf(100)/mpf('4.7')*sqrt((mpf(2)/100)**2+(mpf('0.1')/mpf('4.7'))**2)", shown: "21.28 ± 0.62", source: "oracle" }
+  - { id: "hunt-7.3", input: "pasupm(14.7,0.2)*{psi}", to: "k:Pa", oracle: "F('14.7')*F('0.45359237')*F('9.80665')/F('0.0254')**2/1000", expect: "101.35293221", mark: "≈", exact: "1307777154886587/12903200000000", unc: "1.4", unc_oracle: "mpf('0.2')*mpf('0.45359237')*mpf('9.80665')/mpf('0.0254')**2/1000", shown: "101.4 ± 1.4", source: "oracle" }
+  - { id: "hunt-7.4", input: "pasupm(20,0.5)*{oC}", to: "oF", oracle: "F(68)", expect: "68", mark: "≈", exact: "68", unc: "0.90", unc_oracle: "F('0.9')", shown: "68.00 ± 0.90", source: "oracle" }
+  - { id: "hunt-7.5", input: "2*pi*sqrt(pasupm(1.2,0.01)*{m}/(9.80665*{m / s^2}))", to: "s", oracle: "2*pi*sqrt(mpf('1.2')/mpf('9.80665'))", expect: "2.19791125828", mark: "≈", exact: "80*sqrt(2941995)/196133*pi", unc: "0.0092", unc_oracle: "2*pi*sqrt(mpf('1.2')/mpf('9.80665'))*mpf('0.005')/mpf('1.2')", shown: "2.1979 ± 0.0092", source: "oracle" }
+  - { id: "hunt-7.6", input: "(pasupm(5,0.1)*{m})^2", oracle: "F(25)", expect: "25", mark: "≈", exact: "25", unc: "1.0", unc_oracle: "F(1)", shown: "25.0 ± 1.0", source: "oracle" }
+  - { id: "hunt-7.8", input: "1/(pasupm(0.5,0.01)*{s})", to: "Hz", oracle: "F(2)", expect: "2", mark: "≈", exact: "2", unc: "0.040", unc_oracle: "F('0.04')", shown: "2.000 ± 0.040", source: "oracle" }
+  - { id: "hunt-7.9", input: "ln(pasupm(2,0.1))", oracle: "ln(2)", expect: "0.69314718056", mark: "≈", exact: "ln(2)", unc: "0.050", unc_oracle: "F('0.05')", shown: "0.693 ± 0.050", source: "oracle" }
+  - { id: "hunt-7.10", input: "(pasupm(230,2)*{V})^2/(pasupm(52.9,0.5)*{ohm})", to: "k:W", oracle: "F(230)**2/F('52.9')/1000", expect: "1", mark: "≈", exact: "1", unc: "0.020", unc_oracle: "mpf(230)**2/mpf('52.9')/1000*sqrt((2*mpf(2)/230)**2+(mpf('0.5')/mpf('52.9'))**2)", shown: "1.000 ± 0.020", source: "oracle" }
+  - { id: "hunt-7.11", input: "pasupm(10.05,0.02)*{m}-pasupm(10.00,0.02)*{m}", to: "m:m", oracle: "F(50)", expect: "50", mark: "≈", exact: "50", unc: "28", unc_oracle: "sqrt(2)*20", shown: "50 ± 28", source: "oracle" }
+  - { id: "hunt-7.12", input: "pasupm(250.0,0.5)*{g}/(pasupm(31.5,0.2)*{c:m^3})", to: "k:g / m^3", oracle: "F(250)/F('31.5')*1000", expect: "7936.50793651", mark: "≈", exact: "500000/63", unc: "53", unc_oracle: "mpf(250)/mpf('31.5')*1000*sqrt((mpf('0.5')/250)**2+(mpf('0.2')/mpf('31.5'))**2)", shown: "7937 ± 53", source: "oracle" }
+  - { id: "hunt-7.13", input: "pasupm(10,0.1)*{m}/(pasupm(10,0.1)*{m})", oracle: "F(1)", expect: "1", mark: "≈", exact: "1", unc: "0.014", unc_oracle: "sqrt(2)*mpf('0.01')", shown: "1.000 ± 0.014", source: "oracle" }
+  - { id: "hunt-7.14", input: "exp(pasupm(1,0.01))", oracle: "e", expect: "2.71828182846", mark: "≈", exact: "exp(1)", unc: "0.027", unc_oracle: "e*mpf('0.01')", shown: "2.718 ± 0.027", source: "oracle" }
+  - { id: "hunt-W2-a", input: "x*{m}", message: "Not a number: x", source: "derived" }
+  - { id: "hunt-W2-b", input: "2*a*{m}", to: "c:m", message: "Not a number: 2*a", source: "derived" }

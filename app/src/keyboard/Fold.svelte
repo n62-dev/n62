@@ -139,7 +139,7 @@
     <button type="button" class="unfold" data-testid="fold-slice" data-item="unfold" aria-label={t("keys.unfold")} onclick={show}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" /></svg>
     </button>
-    <StatusLine session={ctx.session} shell={ctx.shell} {busy} cas={ctx.casKeys} {onpress} onmode={(at) => ctx.openMode(at)} folded />
+    <StatusLine session={ctx.session} shell={ctx.shell} {busy} cas={ctx.casKeys} {onpress} onmode={(at, list) => ctx.openMode(at, list)} folded />
     <span class="free" data-testid="fold-free" aria-hidden="true"></span>
   </div>
 {/if}

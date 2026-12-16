@@ -23,7 +23,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 19. **R834's ✕** (decisions.md): on your phone tap it (deletes, Undo note), tap just left of it (pick or delete?) and swipe from it; keep its ~38 px reach?
 23. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
 24. **A stronger charger for the Tab One** (A294): on USB power its battery fell from 17 to 11 % in a run; device steps stop at 10 %; A300's map run never started (12-15: 47 % and falling on USB, under 50 %).
-26. **R1011's Units card** (decisions.md): keep it up until a key or tap, not 2 s?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -85,7 +84,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 - **test:pwa outside the pipeline (A296, pass 314):** `npm run test:pwa` (the kill switch, the policy, the lazy chunk after a deploy) is in no pipeline check and no gate stage, so the kill-switch test was red unseen until A204 ran it by hand; add it to `npm run gate` and the pipeline's checks (A306).
 - **n62-check.cas on stock (G865, pass 326; A307):** no stage runs it on a stock build, so a keep row needing our patch can land there again; run `run.mjs n62-check.cas` on red-first's stock engine (A71) when the file changes.
 - **A240's map (pass 317, decisions.md):** the tablet map lacks the roots home-rows, home-line, cas, function, function-num (function-plot's num tab), solve, units and folded, and about 50 of home's states are destinations only; the phone map is from 11-16. `ui-map.json` has one state and one edge per line now (A300), and `tools/uiwalk-device.sh --map-next` maps the next piece in at most 60 minutes; the mapping run on the Tab One (A300 step 3: two hours of `--map-next`, then the replay of the new roots) is still open (the Tab One was at 47 % and busy with a device step), so coord queues it again while roots are left.
-- **The UI walk's fresh start (R1011f2's open question, pass 334):** `app/test-device/uiwalk.ts` clears the app's data and closes only the tips, so an edge that opens Units first meets R1011's units.first card; give it core.device.spec.ts's hints-seen step (one shared helper) before the weekly walk resumes after the tag.
+- **The UI walk's fresh start (R1011f2's open question, pass 334):** `app/test-device/uiwalk.ts` clears the app's data and closes only the tips, so an edge that opens Units first meets R1011's units.first card (R1043: it no longer eats a press, but it stands over the history until one); give it core.device.spec.ts's hints-seen step (one shared helper) before the weekly walk resumes after the tag.
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)

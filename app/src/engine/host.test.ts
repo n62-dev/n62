@@ -2,6 +2,7 @@
 // EngineHost against the real Giac build (skipped when no build is found; see nodeGiac.ts).
 import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost } from "./host.ts";
+import { applyDefChanges, type DefChange, type DefEntry } from "./defs.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
 import { defaultCasSettings } from "./types.ts";
 import { formatComplex, markOf, type FormatOptions } from "./format.ts";
@@ -717,5 +718,77 @@ describe.skipIf(!giacAvailable())("a solve answer that lost a real root (G527)",
     }
     expect(plain.home("solve(x^2+x+1=0,x)", defaultHomeSettings).result).toMatchObject({ ok: true, display: "[]" });
     expect(plain.cas("solve(x^2+x+1=0,x)", defaultCasSettings).result).toMatchObject({ ok: true, text: "[]" });
+  });
+});
+
+// G507: a function's defining line (its LaTeX) rides on the `fn` entry the host sets, for the Plot (plotValues.ts).
+describe.skipIf(!giacAvailable())("a user function keeps the line that defined it (G507)", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+  });
+  const SRC = "f\\left(x\\right):=a\\cdot x^{2}";
+  const set = (defs: DefChange[]): DefEntry[] => defs.flatMap((d) => ("set" in d ? [d.set] : []));
+  const none = undefined;
+
+  it("Home: f(x):=a*x^2 sent with its LaTeX sets the fn entry with that src", () => {
+    const r = host.home("f(x):=a*x^2", defaultHomeSettings, none, none, none, SRC);
+    expect(r.defs).toMatchObject([{ set: { name: "f", kind: "fn", src: SRC } }]);
+  });
+  it("CAS: the same", () => {
+    const r = host.cas("cf(x):=a*x^2", defaultCasSettings, "cf\\left(x\\right):=a\\cdot x^{2}");
+    expect(r.defs).toMatchObject([{ set: { name: "cf", kind: "fn", src: "cf\\left(x\\right):=a\\cdot x^{2}" } }]);
+  });
+  it("an Enter with no LaTeX (the raw path, a library import) sets no src", () => {
+    const h = set(host.home("rf(x):=x^2", defaultHomeSettings).defs);
+    const c = set(host.cas("rc(x):=x^2", defaultCasSettings).defs);
+    for (const e of [...h, ...c]) expect("src" in e, e.name).toBe(false);
+    expect(h.length + c.length).toBe(2);
+  });
+  it("g:=(x)->a*x^2 with its LaTeX is a var, without src (a control)", () => {
+    const r = host.home("g:=(x)->a*x^2", defaultHomeSettings, none, none, none, "g:=x\\to a\\cdot x^{2}");
+    expect(r.defs).toMatchObject([{ set: { name: "g", kind: "var" } }]);
+    expect(set(r.defs).some((e) => "src" in e)).toBe(false);
+  });
+  it("a store 5▶A is a var without src (a control)", () => {
+    const r = host.home("5▶A", defaultHomeSettings, none, none, none, "5\\to A");
+    const s = set(r.defs);
+    expect(s.map((e) => `${e.name}:${e.kind}`)).toEqual(["A:var"]);
+    expect("src" in s[0]!).toBe(false);
+  });
+  it("a plain result and a purge carry no src", () => {
+    expect(host.home("1+1", defaultHomeSettings, none, none, none, "1+1").defs).toEqual([]);
+    expect(host.home("purge(g,A)", defaultHomeSettings, none, none, none, "purge(g,A)").defs).toEqual([{ purge: ["g", "A"] }]);
+  });
+  it("a definition with a chip or a constant by name keeps no src (the line's text is not the stored body)", () => {
+    const r = host.home("hq(x):=x*pasr_1", defaultHomeSettings, none, { "1": { value: "2", reliableDigits: null, exact: false } }, none, "hq\\left(x\\right):=x\\cdot\\ans");
+    expect(set(r.defs)).toMatchObject([{ name: "hq", kind: "fn" }]);
+    expect(set(r.defs).some((e) => "src" in e)).toBe(false);
+  });
+  it("a line over 2000 characters keeps no src (a cut line would claim another function)", () => {
+    const r = host.home("lf(x):=x", defaultHomeSettings, none, none, none, "lf\\left(x\\right):=x" + " ".repeat(2000));
+    expect(set(r.defs).some((e) => "src" in e)).toBe(false);
+  });
+  it("redefinition: the entry's src is the second line; a purge removes it with the entry", () => {
+    let log: DefEntry[] = [];
+    const run = (r: { defs: DefChange[] }) => (log = applyDefChanges(log, r.defs));
+    run(host.home("rd(x):=x^2", defaultHomeSettings, none, none, none, "rd\\left(x\\right):=x^{2}"));
+    expect(log.find((e) => e.name === "rd")?.src).toBe("rd\\left(x\\right):=x^{2}");
+    run(host.home("rd(x):=x^3", defaultHomeSettings, none, none, none, "rd\\left(x\\right):=x^{3}"));
+    expect(log.filter((e) => e.name === "rd").map((e) => e.src)).toEqual(["rd\\left(x\\right):=x^{3}"]);
+    run(host.home("rd(x):=x^4", defaultHomeSettings)); // typed again by the raw path: the old line is not kept as its source
+    expect(log.find((e) => e.name === "rd")?.src).toBeUndefined();
+    run(host.home("rd(x):=x^5", defaultHomeSettings, none, none, none, "rd\\left(x\\right):=x^{5}"));
+    run(host.home("purge(rd)", defaultHomeSettings));
+    expect(log.some((e) => e.name === "rd")).toBe(false);
+  });
+  it("the host's own copy of the log has the src, and a restore keeps it", () => {
+    host.home("kf(x):=x+1", defaultHomeSettings, none, none, none, "kf\\left(x\\right):=x+1");
+    expect(host.byName.get("kf")?.src).toBe("kf\\left(x\\right):=x+1");
+  });
+  it("the src does not leak into the next Enter", () => {
+    host.home("lk(x):=x", defaultHomeSettings, none, none, none, "lk\\left(x\\right):=x");
+    const next = host.home("lk2(x):=x", defaultHomeSettings);
+    expect(set(next.defs).some((e) => "src" in e)).toBe(false);
   });
 });

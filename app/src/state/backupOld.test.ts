@@ -150,3 +150,22 @@ describe("the definitions log across G371's step (a stored name's σ and unit)",
     expect(e?.facts).toEqual(facts);
   });
 });
+
+describe("G507: a function's defining line (src) in a backup", () => {
+  const fn = { name: "f", kind: "fn", cmds: ["f(x):=a*x^2"], preview: "done", view: "home", time: 1, shape: "function", src: "f\\left(x\\right):=a\\cdot x^{2}" };
+  const withDefs = (value: unknown[]): File => {
+    const f = fixture("backup-2026-11.json");
+    f.parts["defs"] = { "@n62": DATA_VERSION, value };
+    return f;
+  };
+  it("the check keeps src as written, and the restored part is the same", () => {
+    expect((checked(withDefs([fn])).parts["defs"] as DefEntry[])[0]?.src).toBe(fn.src);
+  });
+  it("control: the v0.1.0 fixture's definitions read unchanged, with no src", () => {
+    const f = fixture("backup-2026-11.json");
+    const stored = f.parts["defs"]?.value as unknown[];
+    const read = checked(f).parts["defs"] as DefEntry[];
+    expect(read).toEqual(validDefs(stored));
+    expect(read.some((e) => "src" in e)).toBe(false);
+  });
+});

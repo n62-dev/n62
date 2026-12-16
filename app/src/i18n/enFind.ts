@@ -44,7 +44,6 @@ export const enFind = {
   "list.stddev": "Standard deviation (population, σ)",
   "list.sem": "Standard error of the mean",
   "vars.title": "Vars",
-  "vars.free": "{name} is free; a tap puts it on the line",
   "vars.insert": "Insert {name}",
   "vars.insertNote": "{name} is not stored; Enter puts it on the line",
   "memory.title": "Memory",

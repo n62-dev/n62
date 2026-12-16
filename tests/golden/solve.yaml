@@ -166,3 +166,25 @@ cases:
   - { id: "g842-pole-no-root", kind: "one", eq: "1/x^2=0", var: "x", guess: "0.5", expect: "no root found", source: "derived", note: "control: the search toward the pole at 0 finds no sign change" }
   - { id: "g842-ln-no-root", kind: "one", eq: "sqrt(x)=-1", var: "x", guess: "1", expect: "no root found", source: "derived", note: "control: sqrt(x)+1 >= 1 up to the domain edge 0" }
   - { id: "g842-sqrt-sin-edge", kind: "one", eq: "sqrt(sin(x))=0.5", var: "x", guess: "1", oracle: "mp.asin(mpf(1)/4)", expect: "0.252680255142", source: "oracle", note: "sin(x) = 1/4 next to the domain edge 0, the root nearest the guess. Before G842: -326.472955718 (a root, but far from the guess)" }
+  # --- hunt of the arch review 2026-11-10 (G509) ---
+  - { id: "hunt-5.21", kind: "poly", eq: "x^4-10*x^2+9=0", var: "x", oracle: "sortroots(mp.polyroots([1, 0, -10, 0, 9], extraprec=50))", expect: ["-3", "-1", "1", "3"], source: "oracle" }
+  - { id: "hunt-5.22", kind: "poly", eq: "x^2+1=0", var: "x", oracle: "sortroots(mp.polyroots([1, 0, 1], extraprec=50))", expect: ["-i", "i"], source: "oracle" }
+  - { id: "hunt-5.23", kind: "poly", eq: "x^3-6*x^2+11*x-6.000001=0", var: "x", oracle: "sortroots(mp.polyroots([1, -6, 11, mpf('-6.000001')], extraprec=50))", expect: ["1.0000005", "1.999999", "3.0000005"], source: "oracle" }
+  - { id: "hunt-5.1", eq: "0.01=(5*2000)*L^4/((384*200e9)*8e-6)", var: "L", guess: "3", oracle: "(mpf('0.01')*384*mpf('200e9')*mpf('8e-6')/(5*2000))**mpf('0.25')", expect: "4.97866381831", source: "oracle" }
+  - { id: "hunt-5.2", eq: "1/sqrt(f)=-2*log10(0.0001/3.7+2.51/(100000*sqrt(f)))", var: "f", guess: "0.02", oracle: "mp.findroot(lambda f: 1/sqrt(f)+2*log10(mpf('0.0001')/mpf('3.7')+mpf('2.51')/(100000*sqrt(f))), (mpf('0.01'), mpf('0.03')), solver='bisect', tol=mpf(10)**-45, maxsteps=400)", expect: "0.0185138660775", source: "oracle" }
+  - { id: "hunt-5.4", eq: "-1000+300/(1+r)+400/(1+r)^2+500/(1+r)^3+200/(1+r)^4=0", var: "r", guess: "0.1", oracle: "findroot(lambda r: -1000+300/(1+r)+400/(1+r)**2+500/(1+r)**3+200/(1+r)**4, mpf('0.1'))", expect: "0.153221378772", source: "oracle" }
+  - { id: "hunt-5.5", eq: "5=12*(1-exp(-t/(4700*100e-9)))", var: "t", guess: "0.001", oracle: "-4700*mpf('100e-9')*ln(1-mpf(5)/12)", expect: "0.000253328355344", source: "oracle" }
+  - { id: "hunt-5.6a", eq: "sin(x)=0.5", var: "x", guess: "3", oracle: "5*pi/6", expect: "2.61799387799", source: "oracle" }
+  - { id: "hunt-5.6b", eq: "sin(x)=0.5", var: "x", guess: "0", oracle: "pi/6", expect: "0.523598775598", source: "oracle" }
+  - { id: "hunt-5.6c", eq: "sin(x)=0.5", var: "x", guess: "7", oracle: "2*pi+pi/6", expect: "6.80678408278", source: "oracle" }
+  - { id: "hunt-5.6d", kind: "one", eq: "sin(x)=0.5", var: "x", guess: "20", settings: { angle: "deg" }, oracle: "F(30)", expect: "30", source: "derived" }
+  - { id: "hunt-5.6e", kind: "one", eq: "sin(x)=0.5", var: "x", guess: "140", settings: { angle: "deg" }, oracle: "F(150)", expect: "150", source: "derived" }
+  - { id: "hunt-5.7", eq: "x^3-2*x-5=0", var: "x", guess: "2", oracle: "findroot(lambda x: x**3-2*x-5, 2)", expect: "2.09455148154", source: "oracle" }
+  - { id: "hunt-5.8", eq: "tan(x)=x", var: "x", guess: "4.5", oracle: "findroot(lambda x: tan(x)-x, mpf('4.5'))", expect: "4.49340945791", source: "oracle" }
+  - { id: "hunt-5.9", eq: "x*exp(x)=1", var: "x", guess: "0.5", oracle: "lambertw(1)", expect: "0.56714329041", source: "oracle" }
+  - { id: "hunt-5.11", kind: "system", eq: ["x^2+y^2=25", "y=x+1"], var: ["x", "y"], guess: ["2", "5"], oracle: "[F(3), F(4)]", expect: ["3", "4"], source: "derived" }
+  - { id: "hunt-5.13", eq: "(x-2)^2=0", var: "x", guess: "1", oracle: "F(2)", expect: "2", source: "derived" }
+  - { id: "hunt-5.14", kind: "one", eq: "x^3-2*x-5=0", var: "x", guess: "2", settings: { digits: 30 }, oracle: "findroot(lambda x: x**3-2*x-5, 2)", expect: "2.09455148154232659148238654058", source: "oracle" }
+  - { id: "hunt-5.15", kind: "one", eq: "1/sqrt(f)=-2*log10(0.0001/3.7+2.51/(100000*sqrt(f)))", var: "f", guess: "0.02", settings: { digits: 30 }, oracle: "mp.findroot(lambda f: 1/sqrt(f)+2*log10(mpf('0.0001')/mpf('3.7')+mpf('2.51')/(100000*sqrt(f))), (mpf('0.01'), mpf('0.03')), solver='bisect', tol=mpf(10)**-45, maxsteps=400)", expect: "0.0185138660774716426720453489416", source: "oracle" }
+  - { id: "hunt-5.17", eq: "ln(x)+x=3", var: "x", guess: "2", oracle: "findroot(lambda x: ln(x)+x-3, 2)", expect: "2.20794003157", source: "oracle" }
+  - { id: "hunt-5.20", kind: "system", eq: ["x+y+z=6", "2*x-y+z=3", "x+2*y-z=2"], var: ["x", "y", "z"], guess: ["1", "1", "1"], oracle: "[F(1), F(2), F(3)]", expect: ["1", "2", "3"], source: "derived" }
