@@ -5,7 +5,8 @@
 import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, unplacedSingularities } from "./converge.ts";
+import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, listForScalar, refusalOf, unplacedSingularities } from "./converge.ts";
+import { laterMembers } from "./trigFamily.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -257,6 +258,32 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
       expect(home(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
       expect(cas(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
     }
+  });
+  it("G854: a pole of a later member of a non-periodic trig family refuses the integral, in Home and CAS", () => {
+    for (const input of ["int(tan(1/x)/x^2,x,1/5,1/4)", "int(tan(1/x)/x^2,x,3/25,3/10)", "int(tan(sqrt(x))/sqrt(x),x,20,25)", "int(cot(1/x)/x^2,x,7/50,17/100)"]) {
+      expect(home(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(cas(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+    }
+    expect(home("int(tan(1/x)/x^2,x,3/10,3/5)")).toMatchObject({ ok: true, display: "-2.32779495353" });
+  });
+  it("G854: the members of a listed point's family inside [a, b], and no others", () => {
+    const read = { real: (e: string): number | null => { const t = giac.eval(`evalf(${e},30)`); return /^-?[\d.]+(e[+-]?\d+)?$/.test(t) ? Number(t) : null; }, closed: (e: string): boolean => giac.eval(`lname(${e})`) === "[]" };
+    const members = (lo: string, hi: string) => laterMembers(giac, read, "tan(1/pask_)/pask_^2", "pask_", ["-2/pi", "2/pi", "0"], read.real(lo)!, read.real(hi)!, lo, hi, 8);
+    const two = members("3/25", "3/10");
+    expect(two.complete).toBe(true);
+    expect(two.points.map((m) => m.v).sort()).toEqual([expect.closeTo(2 / (5 * Math.PI), 12), expect.closeTo(2 / (3 * Math.PI), 12)]);
+    expect(members("3/10", "3/5")).toEqual({ points: [], complete: true });
+    // more members than the cap: some points to check, and not complete
+    const many = members("1/1000", "3/10");
+    expect(many.complete).toBe(false);
+    expect(many.points.length).toBeGreaterThan(0);
+  });
+  it("G854: a list on the float path is no value of a scalar integral", () => {
+    for (const input of ["int(tan(1/x)/x^2,x,0.2,0.25)", "2*int(tan(1/x)/x^2,x,0.2,0.25)", "approx(int(int(x*y,y,0,1),x,0,1))"]) expect(listForScalar(giac, input), input).toBe(true);
+    for (const input of ["int([x,x^2],x,0,1)", "int(x,x,0,1)*[1,2]", "[int(x,x,0,1),2]", "[1,2]", "int(x,x,0,[1,2])"]) expect(listForScalar(giac, input), input).toBe(false);
+    // Giac's float pair of a divergent integral the pole check does not prove (order 2): refused, never the two numbers
+    expect(home("int(tan(1/x)^2/x^2,x,0.2,0.25)")).toMatchObject({ ok: false, display: "No value found" });
+    expect(home("int(tan(1/x)/x^2,x,0.3,0.6)*[1.0,2.0]")).toMatchObject({ ok: true, display: "[-2.32779495353,-4.65558990706]" });
   });
   it("G771f1: a two-element list that is not a nested integral's value stays a list", () => {
     const r = home("approx(int(int(x*y,y,0,1),x,0,1)*[1,2])");
