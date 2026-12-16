@@ -2,7 +2,7 @@
 # A308: known flaky e2e tests. A run's e2e red made only of these gets the one rerun also when the branch changed a shared test helper
 # (app/scripts/pipeline-logs.ts, rerunnable). One "<spec> › <full title>" per line, as the log's FLAKE lines print it (cut to 200
 # characters), matched whole. Each entry's comment names the package that fixes it, if any; a package that fixes a flake deletes its
-# line and comment. Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
+# line and comment; a branch that only deletes lines of the list keeps the rerun (A312). Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
 # no fixing row
 benchmark.spec.ts › replay › t07 0xFF AND 0x3C, shown in binary
 # no fixing row (pass 336: red in runs 2091 and 2294, FLAKE in 2097; a lead: Paste holds the keys behind it 2 s at most, route.ts holdKeys)
@@ -13,10 +13,6 @@ copyselection.spec.ts › Function, Symb line: x^2 selected, Shift + Select copi
 enginefail.spec.ts › the wasm does not load: the note says so, with Reload, and a tap on it starts the engine again
 # no fixing row
 findrows.spec.ts › a Find key builds only the rows in view plus a margin, and a hit that stays keeps its row
-# R1024
-fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 360 × 740, key 4 opens Export › (R830)
-# R1024
-fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 412 × 915, key 4 opens Export › (R830)
 # no fixing row
 fold.spec.ts › R740: unfolded, Store ▶ on a pick has no New name… row (the keys are there)
 # no fixing row

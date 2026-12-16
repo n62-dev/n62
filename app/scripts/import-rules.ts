@@ -3,12 +3,15 @@
 //  1. What the start chunk reaches (static value imports from src/main.ts) may import from src/engine/ only START_ENGINE
 //     (small, UI-free modules): the worker side (homeEval, host, numeric, ...) loads in the Worker, not at start (G30's
 //     start-chunk overrun came from the entry holding homeEval's graph).
-//  2. A file in src/engine/ imports nothing from views/, state/, keyboard/, entry/, apps/, render/ or input/, and from
-//     units/ only what ENGINE_EXCEPTIONS names. So `input/` -> `engine/` is the only direction.
-//  3. G163: the main-thread side holds no worker evaluator. No file under src/units/ except the worker's own
-//     (UNIT_WORKER_FILES), and none under src/views/, src/state/ or src/apps/, reaches engine/homeEval, numeric, host,
-//     converge or decisions (WORKER_ENGINE) by a chain of static value imports (type-only imports are erased): the unit view's chunks would carry the whole evaluator's graph (docs/04 8.2:
-//     views see `Calc`; 8.1: format.ts is pure).
+//  2. G407: a file in src/engine/ imports only from src/engine/, and from outside it only what ENGINE_EXCEPTIONS names (the
+//     i18n tables and the unit evaluator the worker runs). Every folder, a new one too, is outside: `x/` -> `engine/` is the
+//     only direction.
+//  3. G163, G407: the main-thread side holds no worker evaluator. No file in any folder of src/ but engine/ and the unit
+//     worker's own files (UNIT_WORKER_FILES) reaches engine/homeEval, numeric, host, converge or decisions (WORKER_ENGINE)
+//     by a chain of static value imports (type-only imports are erased): the unit view's chunks would carry the whole
+//     evaluator's graph (docs/04 8.2: views see `Calc`; 8.1: format.ts is pure). A folder outside units/ and engine/ imports
+//     a UNIT_WORKER_FILES member (units/build.ts, uncertainty.ts, ...: they sit on the main thread by design, but one more
+//     import in them carries the evaluator into a lazy chunk) only where MAIN_UNIT_IMPORTS names it, with its reason.
 //  4. R979: no cycle of static value imports in src/ (a strongly connected set of two files or more; type-only imports are
 //     erased, import() is lazy): the probes of review-1109/1114 found the last one, apps/shellSheets.ts <-> views/sheet.svelte.ts.
 //  5. R1000: the plain-object guard is written once, src/state/guards.ts's isObject (R267; six copies had come back).
@@ -40,10 +43,8 @@ export function importsOf(source: string): Import[] {
  *  names) and nameRegistryStart.ts (the name registry's part render/home.ts draws with, G393). */
 export const START_ENGINE: ReadonlySet<string> = new Set(["types", "format", "defs", "giacPrintStart", "workerEngine", "protocol", "homeDefaults", "pasdeg", "standIns", "nameRegistryStart"].map((n) => `src/engine/${n}.ts`));
 
-/** Rule 2: folders src/engine/ may not import from. */
-export const ENGINE_FORBIDDEN = ["views", "state", "keyboard", "entry", "apps", "render", "input", "units"] as const;
-
-/** Rule 2's named exceptions: "<file> -> <module>" and why. An exception nothing uses fails the check ("now passing"). */
+/** Rule 2's named exceptions: "<file> -> <module>" and why. Every other import from outside src/engine/ fails. An exception
+ *  nothing uses fails the check ("now passing"). */
 export const ENGINE_EXCEPTIONS: Readonly<Record<string, string>> = {
   "src/engine/types.ts -> src/units/types.ts": "the unit job and quantity types (type-only): the unit view's types are the units folder's own",
   "src/engine/protocol.ts -> src/units/types.ts": "likewise (type-only)",
@@ -52,6 +53,21 @@ export const ENGINE_EXCEPTIONS: Readonly<Record<string, string>> = {
   "src/engine/host.ts -> src/units/evaluate.ts": "the unit evaluator runs in the Giac worker beside Home (P15, docs/04 4.2) and imports engine/homeEval.ts and numeric.ts back; moving it into engine/ is a package of its own (G147 'Not done')",
   "src/engine/stateRead.ts -> src/units/evaluate.ts": "reads UNIT_DEFINITIONS: the same unit evaluator (see host.ts above)",
   "src/engine/host.ts -> src/units/equation.ts": "G388: an equation's verdict, the same unit evaluator's (units/equation.ts runs unitEval on each side; see host.ts above)",
+  ...Object.fromEntries(
+    [
+      ["analysis", "enEngine"],
+      ["assumeWords", "enEngine"],
+      ["casSteps", "enEngine"],
+      ["homeEval", "enEngine"],
+      ["host", "enEngine"],
+      ["host", "enParser"],
+      ["library", "enParser"],
+      ["listIndex", "enEngine"],
+      ["nameRegistry", "enParser"],
+      ["rootAtHome", "enEngine"],
+      ["workerEngine", "enEngine"],
+    ].map(([f, t]) => [`src/engine/${f}.ts -> src/i18n/${t}.ts`, "G407: the words of a refusal or a name come from the i18n table (the words are N62's own, not Giac's; nameRegistry's is type-only)"]),
+  ),
 };
 
 /** Rule 3: the engine modules that run in the Giac worker (the evaluator and its decision code). */
@@ -60,8 +76,21 @@ export const WORKER_ENGINE: ReadonlySet<string> = new Set(["homeEval", "numeric"
 /** Rule 3: the files of src/units/ that run in the worker beside Home (units/evaluate.ts and what it builds on) and may import them. */
 export const UNIT_WORKER_FILES: ReadonlySet<string> = new Set(["evaluate", "equation", "build", "dims", "types", "uncertainty"].map((n) => `src/units/${n}.ts`));
 
-/** Rule 3: the main-thread folders whose files may not import WORKER_ENGINE (src/units/ with UNIT_WORKER_FILES left out). */
-const MAIN_THREAD_DIRS = ["src/units/", "src/views/", "src/state/", "src/apps/"] as const;
+/** Rule 3: a main-thread file: in a folder of src/ other than engine/, and not one of the unit worker's own files. */
+const isMainThread = (f: string): boolean => /^src\/[^/]+\//.test(f) && !f.startsWith("src/engine/") && !UNIT_WORKER_FILES.has(f);
+
+/** Rule 3's named exceptions: a value import of a UNIT_WORKER_FILES member from a folder outside units/ and engine/
+ *  ("<file> -> <module>"), and why. A new one fails until it is named here. One nothing uses fails ("now passing"). */
+export const MAIN_UNIT_IMPORTS: Readonly<Record<string, string>> = {
+  "src/sets/closed.ts -> src/units/build.ts": "G407: a closed set's unit slot is built with units/build.ts's pure builders on the main thread, by design; build.ts imports no WORKER_ENGINE module, and rule 3's chain walk keeps it so",
+  "src/sets/closed.ts -> src/units/types.ts": "G407: the unit slot's types, no code",
+  "src/clipboard/pasteUnit.ts -> src/units/build.ts": "G407: a pasted unit row is read with units/build.ts's pure parts",
+  "src/apps/function/stored.ts -> src/units/uncertainty.ts": "G407: the stored value's σ is read with units/uncertainty.ts's pure parts",
+  "src/budget/model.ts -> src/units/uncertainty.ts": "G407: the budget's rows keep σ with units/uncertainty.ts's pure parts",
+  "src/budget/rows.ts -> src/units/uncertainty.ts": "G407: likewise",
+  "src/views/helpCard.ts -> src/units/dims.ts": "G407: a unit's dimension for the help card (pure)",
+  "src/views/uncSheet.ts -> src/units/uncertainty.ts": "G407: the σ sheet reads units/uncertainty.ts's pure parts",
+};
 
 /** Rule 3: from main-thread file `from`, the shortest chain of static value imports (type-only imports are erased, as in
  *  startReach) to each WORKER_ENGINE module it reaches, with the line of `from`'s own first import on the chain. The walk
@@ -200,6 +229,7 @@ export interface Verdict {
 export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict {
   const failures: string[] = [];
   const used = new Set<string>();
+  const usedUnit = new Set<string>();
   const reach = startReach(sources, entry);
   for (const f of [...reach].sort()) {
     for (const i of importsOf(sources[f]!)) {
@@ -214,21 +244,29 @@ export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict
     if (!f.startsWith("src/engine/") || isTest(f)) continue;
     for (const i of importsOf(sources[f]!)) {
       const to = resolveImport(sources, f, i.spec);
-      const dir = to?.match(/^src\/([^/]+)\//)?.[1];
-      if (to === null || dir === undefined || !(ENGINE_FORBIDDEN as readonly string[]).includes(dir)) continue;
+      if (to === null || to.startsWith("src/engine/")) continue;
       const key = `${f} -> ${to}`;
       if (Object.hasOwn(ENGINE_EXCEPTIONS, key)) used.add(key);
-      else failures.push(`${f}:${i.line}: src/engine/ imports ${to}: the direction is ${dir}/ -> engine/ only (move what the engine needs into src/engine/, or pass it in)`);
+      else failures.push(`${f}:${i.line}: src/engine/ imports ${to}: the direction is ${to.match(/^src\/([^/]+)\//)?.[1] ?? "src"}/ -> engine/ only (move what the engine needs into src/engine/, or pass it in; ENGINE_EXCEPTIONS names the few that stay)`);
     }
   }
   for (const f of Object.keys(sources).sort()) {
-    if (isTest(f) || UNIT_WORKER_FILES.has(f) || !MAIN_THREAD_DIRS.some((d) => f.startsWith(d))) continue;
+    if (isTest(f) || !isMainThread(f)) continue;
     for (const chain of workerChains(sources, f)) failures.push(`${f}:${chain.line}: ${chain.path.join(" -> ")}: reaches ${chain.path.at(-1)}, the worker's evaluator, by value imports (the main thread loads none of it; move what is needed into a pure module such as src/engine/format.ts or exactLiterals.ts)`);
+    if (f.startsWith("src/units/")) continue;
+    for (const i of importsOf(sources[f]!)) {
+      const to = i.type ? null : resolveImport(sources, f, i.spec);
+      if (to === null || !UNIT_WORKER_FILES.has(to)) continue;
+      const key = `${f} -> ${to}`;
+      if (Object.hasOwn(MAIN_UNIT_IMPORTS, key)) usedUnit.add(key);
+      else failures.push(`${f}:${i.line}: imports ${to}, one of the unit worker's files (UNIT_WORKER_FILES): name it in MAIN_UNIT_IMPORTS with its reason (import-rules.ts), or import a pure module`);
+    }
   }
   for (const set of valueCycles(sources)) failures.push(`${set.join(" <-> ")}: a cycle of static value imports (R979): break it with a type-only import, an import(), or a function passed in`);
   for (const at of guardCopies(sources)) failures.push(`${at}: a copy of the plain-object guard (R1000): import isObject from ${GUARD_HOME}`);
   for (const key of Object.keys(ENGINE_EXCEPTIONS)) if (!used.has(key)) failures.push(`ENGINE_EXCEPTIONS lists "${key}", which nothing uses any more: remove it (import-rules.ts)`);
-  const note = `${reach.size} files reached from start, ${Object.keys(ENGINE_EXCEPTIONS).length} named exceptions`;
+  for (const key of Object.keys(MAIN_UNIT_IMPORTS)) if (!usedUnit.has(key)) failures.push(`MAIN_UNIT_IMPORTS lists "${key}", which nothing uses any more: remove it (import-rules.ts)`);
+  const note = `${reach.size} files reached from start, ${Object.keys(ENGINE_EXCEPTIONS).length + Object.keys(MAIN_UNIT_IMPORTS).length} named exceptions`;
   return failures.length > 0 ? { ok: false, detail: `${failures.length} failed: ${failures.slice(0, 3).join("; ")}`, failures } : { ok: true, detail: `import direction holds (${note})`, failures };
 }
 

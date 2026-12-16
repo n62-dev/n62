@@ -24,6 +24,8 @@ export interface PlotValue {
   readonly sigma?: string;
   /** G371: the unit its value is in (NameUnit.text, as shown). */
   readonly unit?: string;
+  /** G507: a function's defining line as LaTeX (DefEntry.src), when the log keeps one: the tree the Plot draws it from. */
+  readonly src?: string;
 }
 
 /** A value kind whose single evalf is a number to draw with. */
@@ -42,7 +44,7 @@ export function readPlotValues(giac: Giac, names: readonly string[], byName: Rea
       continue;
     }
     if (e.kind !== "var") {
-      out.push({ name, kind: e.kind });
+      out.push({ name, kind: e.kind, ...(e.kind === "fn" && e.src ? { src: e.src } : {}) });
       continue;
     }
     const sigma = e.facts?.uncSigma !== undefined && !isZeroText(e.facts.uncSigma) ? e.facts.uncSigma : undefined;

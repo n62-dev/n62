@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R276 (owner, 2026-11-10), R743 (2026-11-17): a history row by touch. A hold (500 ms) on its input or result copies that
-// part and opens no menu; a swipe left (40 % of the width, or a fling) deletes it through R98's path (the Undo note row),
+// part and opens no menu; a swipe left (armed at 30 % of the width, the row stops at a third; or a fling) deletes it through R98's path (the Undo note row),
 // behind a red strip that grows with it; a swipe right does nothing (a short rubber band);
 // the history's vertical scroll wins; a long input scrolls sideways first; a running row does not slide. The picked
 // row's bar keeps Store ▶ and Copy ›. Values are derived (2+3 = 5).
@@ -146,7 +146,7 @@ const del = (page: Page) => page.locator('[data-testid="swipe-del"]:visible');
 /** The row's translateX (px): the offset it is out by. */
 const out = (page: Page): Promise<number> => rows(page).last().evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m41);
 
-test("mid-swipe left: a red strip as wide as the offset says Delete; past 40 % it is armed, back under it is not (R743)", async ({ page }) => {
+test("mid-swipe left: a red strip as wide as the row says Delete; armed at 30 %, the row stops at a third, back under 30 % it is not armed (R743, R1044)", async ({ page }) => {
   await ready(page);
   await enter(page, ["d2"], ["d3"]);
   await expect(rows(page).last()).toHaveAttribute("data-gestures", "", { timeout: 15_000 });
@@ -160,18 +160,22 @@ test("mid-swipe left: a red strip as wide as the offset says Delete; past 40 % i
     return c;
   });
   const f = await touch(page, rows(page).last());
-  await f.move(-0.3 * width, 0, 6);
+  await f.move(-0.25 * width, 0, 6);
   await expect(del(page)).toBeVisible();
   const strip = del(page);
   await expect(strip).toHaveText("Delete");
   await expect(strip).toHaveCSS("background-color", err);
   await expect(strip).not.toHaveAttribute("data-armed");
-  // as wide as the offset (polled: the moves are still arriving), and the offset is where the finger is: 30 % of the row
+  // as wide as the offset (polled: the moves are still arriving), and the row is 1:1 with the finger: 25 % of the row
   await expect.poll(async () => Math.abs((await strip.boundingBox())!.width + (await out(page)))).toBeLessThanOrEqual(2);
-  expect(Math.abs(-(await out(page)) - 0.3 * width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(-(await out(page)) - 0.25 * width)).toBeLessThanOrEqual(2);
   expect(await rows(page).last().evaluate((el) => el.style.opacity)).toBe("");
   await f.move(-0.45 * width, 0, 3);
   await expect(strip).toHaveAttribute("data-armed", "true");
+  // the row and the strip stand at most a third of the width (and 1 px) out, however far the finger went
+  await expect.poll(async () => -(await out(page))).toBeGreaterThan(0.3 * width - 2);
+  expect(-(await out(page))).toBeLessThanOrEqual(width / 3 + 1);
+  expect((await strip.boundingBox())!.width).toBeLessThanOrEqual(width / 3 + 1);
   await f.move(-0.2 * width, 0, 4);
   await expect(strip).not.toHaveAttribute("data-armed");
   await page.waitForTimeout(600); // at rest: no fling at the lift
@@ -179,6 +183,35 @@ test("mid-swipe left: a red strip as wide as the offset says Delete; past 40 % i
   await page.waitForTimeout(400);
   await expect(rows(page)).toHaveCount(2);
   await expect(del(page)).toHaveCount(0);
+});
+
+test("a slow drag to 32 % lifted at rest deletes with the Undo note; one to 28 % springs back (R1044)", async ({ page }) => {
+  await ready(page);
+  await enter(page, ["d2"], ["d3"]);
+  await swipe(page, -0.28);
+  await page.waitForTimeout(400);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByTestId("undo-note")).toHaveCount(0);
+  await expect(rows(page).last()).not.toHaveAttribute("style", /translate/);
+  await swipe(page, -0.32);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByTestId("undo-note")).toHaveText(/Row deleted/);
+});
+
+test("a slow drag to 70 % draws the row at most a third out, and the lift deletes it (R1044)", async ({ page }) => {
+  await ready(page);
+  await enter(page, ["d2"], ["d3"]);
+  await expect(rows(page).last()).toHaveAttribute("data-gestures", "", { timeout: 15_000 });
+  const width = (await rows(page).last().boundingBox())?.width ?? 0;
+  const f = await touch(page, rows(page).last());
+  await f.move(-0.7 * width, 0, 14);
+  await expect(del(page)).toHaveAttribute("data-armed", "true");
+  await expect.poll(async () => -(await out(page))).toBeGreaterThan(0.3 * width - 2);
+  expect(-(await out(page))).toBeLessThanOrEqual(width / 3 + 1);
+  await page.waitForTimeout(600); // at rest: no fling at the lift
+  await f.end();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByTestId("undo-note")).toHaveText(/Row deleted/);
 });
 
 test("mid-swipe right: a rubber band under 24 px, no strip (R743)", async ({ page }) => {

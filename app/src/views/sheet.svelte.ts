@@ -117,6 +117,8 @@ export class Level {
   /** R281: the items marked `cell` are drawn as a grid of this many columns above the list (the store sheet's letters);
    *  ▲ ▼ move a row of the grid, ◀ ▶ one cell, and no row has a number (a digit types into the name). */
   readonly cells: number | undefined;
+  /** R1041: the line under the list keeps its height when the picked row has no details (Vars' free letters: drawn empty, so nothing under the finger moves). Only Vars sets it. */
+  readonly keepNote: boolean;
   /** R849: Settings › Your keys is a window (SubMenu.window): the cells are keys picked by a digit or a tap, the rows under them walk with ▲ ▼. */
   readonly window: boolean;
   /** R281: Enter with letters typed runs this item for them (the store sheet stores the typed name, a new one too). */
@@ -145,6 +147,7 @@ export class Level {
     this.digitPick = opts?.digitPick;
     this.cells = opts?.cells;
     this.window = opts?.window === true;
+    this.keepNote = opts?.keepNote === true;
     this.typed = opts?.typed;
     this.note = opts?.note;
     this.grid = opts?.grid;
@@ -359,6 +362,8 @@ export interface SheetOptions {
   digitPick?: "highlight";
   /** A letter grid above the list, of this many columns (see Level.cells). */
   cells?: number;
+  /** R1041: keep the details line's height when the row has none (see Level.keepNote). */
+  keepNote?: true;
   /** What Enter runs for the letters typed (see Level.typed). */
   typed?: (name: string) => MenuItem;
   /** The line under the list (see Level.note). */

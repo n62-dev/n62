@@ -31,26 +31,34 @@ books_rows_drop() {
 # books_after_merge <phase-1 worktree> <merge commit> <id> <branch> <package file or empty>: the books commit on phase-1, right after a
 # run's MERGED, under integ, before the engine promotion. A package's run (<package file> = its docs/shifts/packages/<ID>.md, A75's
 # pkg_drop) deletes that file and its brief 0c row (books_rows_drop) when it has one; a FIX id deletes the row of its base id on its
-# branch and, with it, its own package file when there is one; a FIX id with no row and a task text keep nothing (no commit). Every
-# link to a deleted file in tracked Markdown becomes its text (package_link_strip). One commit, `chore(<id>): books after the merge
+# branch with the base's package file (A293: the FIX merged the base) and its own package file when there is one; a FIX id with no row
+# and a task text keep nothing (no commit). Every link to a deleted file in tracked Markdown that stays becomes its text (package_link_strip). One commit, `chore(<id>): books after the merge
 # (A287)`, checked by `node tools/docs-check.mjs --budgets warn`. Sets books_note (what it did, or why not) and fails when the books
 # were not kept: then the worktree is reset to the merge commit. Never changes the run's result (the caller only logs).
 books_note=""
 books_after_merge() {
-  local p1="$1" mc="$2" id="$3" br="$4" pkg="$5" rows=0 f g del=() edit=() unl=0 out
+  local p1="$1" mc="$2" id="$3" br="$4" pkg="$5" rows=0 brows=0 base="" f g del=() edit=() unl=0 out
   books_note=""
   [[ -n "$pkg" ]] || fix_shaped "$id" || { books_note="none (a task text)"; return 0; }
   books_fail() { books_note="$1"; git -C "$p1" reset -q --hard "$mc" >/dev/null 2>&1 || books_note+="; reset to ${mc:0:9} failed"; return 1; }
   if [[ -f "$p1/docs/shifts/brief.md" ]]; then
+    if fix_shaped "$id"; then  # the base's rows first, counted by themselves: only they take the base's file
+      base="${id%f*}"
+      brows="$(books_rows_drop "$p1/docs/shifts/brief.md" "$base" "$br")" || { books_fail "the brief's rows could not be read"; return 1; }
+    fi
     rows="$(books_rows_drop "$p1/docs/shifts/brief.md" "$id" "$br")" || { books_fail "the brief's rows could not be read"; return 1; }
+    rows=$((rows + brows))
   fi
   [[ "$rows" -eq 0 ]] || edit+=(docs/shifts/brief.md)
   if [[ -n "$pkg" ]]; then [[ ! -f "$p1/$pkg" ]] || del+=("$pkg")
-  elif [[ "$rows" -gt 0 && -f "$p1/docs/shifts/packages/$id.md" ]]; then del+=("docs/shifts/packages/$id.md"); fi
+  elif [[ "$rows" -gt 0 ]]; then
+    [[ "$brows" -eq 0 || ! -f "$p1/docs/shifts/packages/$base.md" ]] || del+=("docs/shifts/packages/$base.md")
+    [[ ! -f "$p1/docs/shifts/packages/$id.md" ]] || del+=("docs/shifts/packages/$id.md")
+  fi
   if [[ ${#del[@]} -eq 0 && "$rows" -eq 0 ]]; then books_note="nothing to keep (no package file, no row of $id on \`$br\`)"; return 0; fi
   for g in "${del[@]}"; do
     while IFS= read -r f; do
-      [[ -n "$f" && "$f" != "$g" ]] || continue
+      [[ -n "$f" && " ${del[*]} " != *" $f "* ]] || continue  # git rm refuses a file edited here
       package_link_strip "$p1/$f" "$f" "$g" >/dev/null && { edit+=("$f"); unl=$((unl + 1)); }
     done < <(git -C "$p1" grep -lF "$(basename "$g")" -- '*.md' 2>/dev/null || true)
   done
@@ -69,7 +77,7 @@ books_after_merge() {
 books_dry() {
   if [[ -z "$3" ]] && ! fix_shaped "$1"; then echo "books (A287): none (a task text: no package file or row is touched)"; return 0; fi
   local what="$3 deleted, the links to it unlinked in every tracked Markdown file, and the brief 0c row whose What names $1 first and whose Branch is \`$2\`"
-  [[ -n "$3" ]] || what="the brief 0c row whose What names ${1%f*} or $1 first and whose Branch is \`$2\` deleted, with docs/shifts/packages/$1.md when there is one (a FIX id with no row: nothing)"
+  [[ -n "$3" ]] || what="the brief 0c row whose What names ${1%f*} or $1 first and whose Branch is \`$2\` deleted, with docs/shifts/packages/${1%f*}.md when the row is ${1%f*}'s and docs/shifts/packages/$1.md when there is one, the links to them unlinked (a FIX id with no row: nothing)"
   echo "books (A287): after MERGED, under integ in $4, before the engine promotion: one commit on phase-1, chore($1): books after the merge (A287): $what; checked by node tools/docs-check.mjs --budgets warn; a failure logs WARN books not kept: <why> and resets $4 to the merge commit (the RESULT stays MERGED). The branch itself deletes nothing (the merge's tree is the audited tree)"
 }
 
@@ -91,7 +99,7 @@ merge_unfinished() { git -C "$1" rev-parse -q --verify MERGE_HEAD >/dev/null || 
 # pass_round <name> <stdin file> <prompt>: one fresh sofia in the pass's worktree, 30 minutes at most; her reply in $run/<name>.md.
 # shellcheck disable=SC2154  # wt, run, n, pass_model, pass_tools, claude_common: the pass block of pipeline.sh
 pass_round() {
-  own_sh 'cd "$1" && shift && timeout -k 60 1800 claude "$@"' "$wt" -p --agent sofia --model "$pass_model" --effort high "${claude_common[@]}" ${pass_tools[@]+"${pass_tools[@]}"} -n "pass-$n-$1" "$3" < "$2" > "$run/$1.md" 2> "$run/$1.err" || true
+  own_sh 'export N62_LOCK_PID=$$; cd "$1" && shift && timeout -k 60 1800 claude "$@"' "$wt" -p --agent sofia --model "$pass_model" --effort high "${claude_common[@]}" ${pass_tools[@]+"${pass_tools[@]}"} -n "pass-$n-$1" "$3" < "$2" > "$run/$1.md" 2> "$run/$1.err" || true
   claude_unwrap "$run/$1.md" sofia "$run/tokens.tsv"
 }
 # pass_resolve <conflicting files>: one resolve round (the runs' brief and prompt) on the pass's merge of phase-1; succeeds when the merge
@@ -112,4 +120,18 @@ pass_room() {
   log "Opus pass $n: docs check failed after merging phase-1: one room round (sofia)"
   pass_round room "$run/room.txt" "Room round for pass-$n on branch $pbranch in your own worktree $wt: after phase-1 was merged into the branch, node tools/docs-check.mjs fails (its lines on stdin, then the budget rule and the archive rules). Make it pass: make room as the rules on stdin say (move settled entries' full texts to the archive, keeping a short line and every rule still in force; never cut an open line or a text you cannot place), mend a broken link or index line. Run node tools/docs-check.mjs until it passes, commit with git commit -s and the Opus trailer, leave nothing uncommitted, switch no branch, take no lock. Reply in at most three lines."
   integ_clean "$wt"
+}
+
+# id_once (A288): a run whose own id a merge on phase-1 already carries ends here, before its branch lock and any worker (G622f2 named two
+# merges). Only an id of an id's shape: free text runs as "task". A dry run notes it and goes on (a FIX id's package file stays). Reads
+# pipeline.sh's id, dry and tasks; main shell only.
+id_once() {
+  local h why
+  [[ "$id" =~ ^[A-Z][0-9]+[a-z0-9]*$ ]] || return 0
+  h="$(id_merged -x "$id" phase-1)" || return 0
+  why="the id $id is already merged as $h: mint a new id"
+  if [[ $dry -eq 1 ]]; then echo "id: $why (a real run stops here: exit 1)"; return 0; fi
+  n="$(take_number "$tasks")" || die "the counter lock is busy"
+  runno="$n"; log "pipeline #$n $id: NOT MERGED ($why)"
+  echo "RESULT #$n $id: NOT MERGED ($why)"; exit 1
 }

@@ -71,6 +71,10 @@ export interface DefEntry {
   /** G100: a program's stores, read from its tree when it was defined (stores.ts). Not kept in storage (validDefs):
    *  a restored program's are read again from its commands, so a stored log cannot claim a body stores nothing. */
   stores?: ProgramStores;
+  /** G507: a `fn` entry: the LaTeX of the line that defined it, for the Plot (plotValues.ts), whose parser reads it into the
+   *  tree it draws from; at most 2,000 characters. Absent for a function the engine was given as text (a library's, the
+   *  raw path) and in a log stored before G507: a missing `src` claims nothing. Never on another kind. */
+  src?: string;
 }
 
 export type DefChange = { set: DefEntry } | { purge: string[] };
