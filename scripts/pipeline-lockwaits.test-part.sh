@@ -86,10 +86,10 @@ grep -q '^RESULT #[0-9]* Q9: MERGED' "$tmp/q9.out" && grep -q 'Q9: conflicts wit
 [[ "$(cat "$lw/resolves" 2>/dev/null)" == "p1-q9 host-cpu=free" ]] || fail "A301: W5: Q9's resolve round ran while the run held host-cpu: $(cat "$lw/resolves" 2>&1)"
 grep -qE '^p1/q9 integ=pipeline-[0-9]+ host-cpu=pipeline-[0-9]+$' "$lw/checks" || fail "A301: W5: Q9's checks did not run under integ and host-cpu again: $(cat "$lw/checks")"
 
-# W4: no deadlock with a device step that holds integ and waits for host-cpu: Q8 gets host-cpu first, finds integ held by the device
-# step, drops host-cpu and waits for integ; the device step gets host-cpu and ends; Q8 then merges. Both finish.
+# W4: no deadlock with a holder of integ that waits for host-cpu against the rule: Q8 gets host-cpu first, finds integ held by it, waits
+# for integ N62_PAIR_WAIT (A311), then drops host-cpu and waits for integ; the device step gets host-cpu and ends; Q8 then merges. Both finish.
 lwhold host-cpu holder-w4 120
-LW_WORK=0 lwrun typecheck --id Q8 --branch p1/q8 > "$tmp/q8.out" & q8=$!
+N62_PAIR_WAIT=5 LW_WORK=0 lwrun typecheck --id Q8 --branch p1/q8 > "$tmp/q8.out" & q8=$!  # 5 s with host-cpu for integ, then without it (A311)
 lwsee 'Q8: host-cpu busy \(holder-w4\)' || fail "A301: Q8 did not wait for host-cpu without integ"
 (cd "$lw" && unset N62_LOCK_PID && export N62_LOCK_POLL=1 && tools/devlock.sh acquire integ device-9 60 >/dev/null 2>&1 && echo integ >> "$lw/device" \
   && tools/devlock.sh acquire host-cpu device-9 60 >/dev/null 2>&1 && echo host-cpu >> "$lw/device" && sleep 1 \
@@ -99,7 +99,7 @@ lwfree host-cpu holder-w4; wait "$dv"; wait "$q8"
 [[ "$(paste -sd' ' "$lw/device" 2>/dev/null)" == "integ host-cpu done" ]] || fail "A301: the device step holding integ did not get host-cpu (deadlock): $(cat "$lw/device" 2>&1)"
 grep -q '^RESULT #[0-9]* Q8: MERGED' "$tmp/q8.out" || fail "A301: Q8 did not merge after the device step: $(cat "$tmp/q8.out")"
 grep -q 'Q8: integ taken again (host-cpu dropped while integ was busy)' "$lwlog" || fail "A301: Q8 did not drop host-cpu while integ was busy: $(grep ' Q8: ' "$lwlog" | tail -n 6)"
-grep -qF 'nobody waits for a lock while holding one taken later' "$here/../tools/README.md" || fail "A301: the lock rule (no hold and wait in the queue) is not written down"
+grep -qF 'nobody waits for host-cpu while holding integ' "$here/../tools/README.md" || fail "A301: the lock rule (no hold and wait in the queue) is not written down"
 # work_cap_stop ignores USR1: an alarm that fires between it and the alarm's end (before the merge, in cleanup) must not end the run
 out="$(bash -c 'source "$1"; lock_waits_total=0; work_cap_start 3600 "echo cut; exit 9"; work_cap_stop; kill -USR1 $$; sleep 0.3; echo alive' _ "$here/pipeline-lockwaits.sh" 2>&1)"; rc=$?
 [[ $rc -eq 0 && "$out" == alive ]] || fail "A301: a USR1 after work_cap_stop ended the run (rc $rc): $out"

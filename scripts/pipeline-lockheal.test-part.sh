@@ -136,13 +136,13 @@ while kill -0 "$h4a" 2>/dev/null || kill -0 "$h4b" 2>/dev/null || kill -0 "$h4c"
     k="$(grep -E " $r: (host-cpu busy .*integ released while|integ taken again)" "$lhlog" | grep -c 'integ released while')"
     (( k <= h4max )) || { h4max=$k; h4who=$r; }
   done
-  if (( h4max > 3 || SECONDS - t0 > 150 )); then kill -TERM "$h4a" "$h4b" "$h4c" 2>/dev/null; pkill -TERM -P "$h4a" 2>/dev/null; pkill -TERM -P "$h4b" 2>/dev/null; pkill -TERM -P "$h4c" 2>/dev/null; break; fi
+  if (( h4max > 3 || SECONDS - t0 > 220 )); then kill -TERM "$h4a" "$h4b" "$h4c" 2>/dev/null; pkill -TERM -P "$h4a" 2>/dev/null; pkill -TERM -P "$h4b" 2>/dev/null; pkill -TERM -P "$h4c" 2>/dev/null; break; fi
   sleep 1
 done
 wait "$h4a" "$h4b" "$h4c" 2>/dev/null
 for r in H4a H4b H4c; do
   f="$tmp/$(tr 'H' 'h' <<<"$r").out"
-  grep -q "^RESULT #[0-9]* $r: MERGED" "$f" || fail "A311: H4: $r did not merge within 150 s ($(grep -c " $r: .*\(integ released while\|integ taken again\)" "$lhlog") lines of the lock trade): $(tail -n 2 "$f")"
+  grep -q "^RESULT #[0-9]* $r: MERGED" "$f" || fail "A311: H4: $r did not merge within 220 s ($(grep -c " $r: .*\(integ released while\|integ taken again\)" "$lhlog") lines of the lock trade): $(tail -n 2 "$f")"
   for what in 'integ released while the run waits' 'integ taken again'; do
     k="$(grep -E " $r: " "$lhlog" | grep -c "$what")"
     [[ "$k" -le 3 ]] || fail "A311: H4: $r logged '$what' $k times (at most 3)"

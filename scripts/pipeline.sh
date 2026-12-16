@@ -70,9 +70,9 @@
 # phase-1 worktree's app/node_modules and every npm ci in it (the device build's and its runner's tree, A56), so a fresh start copies under nodemods
 # alone; host-cpu around the checks and builds.
 # pass (A86): a whole Opus pass, from before its number to its end, so two passes run one after the other; runs never take it.
-# Lock order: integ, then nodemods, then host-cpu, everywhere, all after the pass lock (a pass takes it first, A86); nothing holding a
-# later one waits for an earlier one (a try, which never waits, may: A301). No hold and wait on host-cpu (A301 the queue, A303 the rest):
-# under integ host-cpu is only tried; busy, the run releases integ, waits for host-cpu without it, takes integ again and repeats the
+# Lock order: integ, then nodemods, then host-cpu, everywhere, all after the pass lock (a pass takes it first, A86). No hold and wait on
+# host-cpu (A301 the queue, A303 the rest): under integ host-cpu is only tried; busy, the run releases integ, waits for host-cpu without
+# it, waits for integ keeping host-cpu (at most N62_PAIR_WAIT, 60 s, then without it: A311, so runs never trade the two) and repeats the
 # queue's entry. So do the device step (integ and nodemods released), a start's rebuild of phase-1's engine and a start's npm ci in
 # phase-1 (cpu_wait_released, pipeline-lockwaits.sh; host-cpu waits at most 7200 s in all), and the engine's promotion after a merge
 # only tries host-cpu (busy: the next start builds it). nodemods is still waited for under integ: its only holder without integ is a copy.
@@ -83,7 +83,7 @@
 # every EXIT trap kill those sessions and wait until they are empty (owned_kill) before integ, nodemods and host-cpu are dropped.
 # Starts read the package and the brief from phase-1's commit (git show), so a dirty phase-1 worktree never stops a start.
 set -euo pipefail
-export N62_LOCK_PID=$$   # A35: locks taken here (and by the agents it starts) record this pid
+export N62_LOCK_PID=$$   # A35: locks taken here record this pid; an agent gets its own session's pid instead (A311), so its locks die with it
 self_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"  # before the cd below: a relative call (night.sh's) resolves here
 # shellcheck source=scripts/pipeline-lib.sh
 source "$self_dir/pipeline-lib.sh"
@@ -186,7 +186,7 @@ setup_node_modules() {
   fi
   integ_take "pipeline-$n" "pipeline #$n $id:" || die "integ lock busy for 7200 s (node_modules)"
   nodemods_take "pipeline-$n" "pipeline #$n $id:" || die "nodemods lock busy for 7200 s (node_modules)"
-  cpu_waited=0  # A303: the npm ci's host-cpu only by a try; busy, integ and nodemods are released while the start waits for it
+  cpu_waited=0; cpu_said=0  # A303: the npm ci's host-cpu only by a try; busy, integ and nodemods are released while the start waits for it
   while phase1_nm_stale && ! host_cpu_try "pipeline-$n"; do
     cpu_wait_released "pipeline-$n" "pipeline #$n $id:" "the run's start" || die "$lock_why (node_modules)"
   done
@@ -267,7 +267,7 @@ if [[ "${1:-}" == "pass" ]]; then
   prompt="Opus pass $n of the night shift: follow \"Opus pass (instructions for the Opus agent)\" in docs/shifts/brief.md section 0c for packages $ids. Open questions from the log: $open. You run in your own worktree $wt on branch $pbranch, made from phase-1 at ${base:0:9}: run the checks there and commit your doc changes there with git commit -s and the Opus trailer (where the brief says to work in the phase-1 worktree or to commit on phase-1, this replaces it); leave nothing uncommitted (the pipeline then merges nothing); switch no branch and touch no other worktree. The log is $coord/log.md. Run any e2e with PW_PORT=$PW_PORT (exported; do not change it). After your reply the pipeline takes the integration lock (integ), merges phase-1 into your branch, runs the docs check and merges the branch into phase-1, so your FIX and QUEUE lines apply to phase-1 after that merge: do not take or release integ yourself, whatever the brief says. Reply in exactly the form the section gives (OPUS PASS, VERDICT, FIX lines, QUEUE, NOTES)."
   rm -f "$run/tokens.tsv"
   set +e
-  own_sh 'cd "$1" && shift && timeout -k 60 7200 claude "$@"' "$wt" -p --agent sofia --model "$pass_model" --effort high "${claude_common[@]}" ${pass_tools[@]+"${pass_tools[@]}"} -n "pass-$n" "$prompt" < /dev/null > "$run/reply.md" 2> "$run/stderr.log"
+  own_sh 'export N62_LOCK_PID=$$; cd "$1" && shift && timeout -k 60 7200 claude "$@"' "$wt" -p --agent sofia --model "$pass_model" --effort high "${claude_common[@]}" ${pass_tools[@]+"${pass_tools[@]}"} -n "pass-$n" "$prompt" < /dev/null > "$run/reply.md" 2> "$run/stderr.log"
   rc=$?; set -e
   claude_unwrap "$run/reply.md" sofia "$run/tokens.tsv"; log "pipeline #$job pass-$n: $(tokens_summary "$run/tokens.tsv")"  # A259
   # A85f: what she left uncommitted (untracked files too) is never merged nor deleted: the branch and the worktree are kept
@@ -363,7 +363,7 @@ if [[ "${1:-}" == "device" ]]; then
   nodemods_take "device-$n" "pipeline device $n:" || skip "nodemods lock busy"
   # A54: host-cpu after integ and nodemods, around the build only (build.sh runs npm ci, the index and vite build before its own lock).
   # A303: only tried; busy, integ and nodemods are released while the step waits for it (cpu_wait_released), so the lanes merge meanwhile
-  cpu_waited=0
+  cpu_waited=0; cpu_said=0
   until host_cpu_try "device-$n"; do cpu_wait_released "device-$n" "pipeline device $n:" "the step" || skip "$lock_why"; done
   integ_clean "$integ" || skip "phase-1 worktree not clean"; sha="$(git -C "$integ" rev-parse --short HEAD)"  # the HEAD it now holds
   t0=$SECONDS; rm -f "$run/n62.apk"
@@ -511,7 +511,7 @@ if [[ "${1:-}" == "report" ]]; then
   night_section "$coord/log.md" > "$run/input.txt"
   rm -f "$run/tokens.tsv"  # A259: a report run again the same day (after a limit) counts its own call
   report_tools=(); [[ "$(model_cap "$coord")" != sonnet ]] || report_tools=(--disallowedTools Agent)  # A262
-  rc=0; own_sh 'cd "$1" && shift && timeout -k 60 1800 claude "$@"' "$integ" -p --model sonnet --effort high "${claude_common[@]}" ${report_tools[@]+"${report_tools[@]}"} -n report "$prompt" < "$run/input.txt" > "$run/reply.md" 2> "$run/stderr.log" || rc=$?
+  rc=0; own_sh 'export N62_LOCK_PID=$$; cd "$1" && shift && timeout -k 60 1800 claude "$@"' "$integ" -p --model sonnet --effort high "${claude_common[@]}" ${report_tools[@]+"${report_tools[@]}"} -n report "$prompt" < "$run/input.txt" > "$run/reply.md" 2> "$run/stderr.log" || rc=$?
   claude_unwrap "$run/reply.md" report "$run/tokens.tsv"; log "pipeline #$job report: $(tokens_summary "$run/tokens.tsv")"  # A259
   integ_drop
   # A121: at a usage limit the CLI's message is not the report: exit 75, night.sh waits and runs the report again
@@ -710,7 +710,7 @@ if [[ $dry -eq 1 ]]; then
   echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch, A275f1; no way out, A287), docs (--budgets warn: a full shared file warns, A287), trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
   if git show-ref --verify --quiet "refs/heads/$branch"; then changed() { git diff --name-only "phase-1...$branch"; }; echo "checks for $branch as it is now: $(want_checks)"; fi
   echo "stray check (A88): before the worker and each fix or resolve round the top level of $(dirname "$main") and $main/.claude/worktrees is listed; afterwards one log line per new entry: pipeline #<n> $id: WARN new file outside the worktree: <path> (a worktree git knows is not new; warns only)"
-  echo "locks: $branch_lock for the whole run (a second run on $branch is refused); integ and host-cpu wait up to 7200 s each; lock order integ before host-cpu; in the queue host-cpu is only tried under integ: busy, integ is released while the run waits for it, then taken again and the entry repeated (A301); work cap ${N62_WORK_CAP:-21600} s of work, the lock waits not counted (A301)"
+  echo "locks: $branch_lock for the whole run (a second run on $branch is refused); integ and host-cpu wait up to 7200 s each; lock order integ before host-cpu; in the queue host-cpu is only tried under integ: busy, integ is released while the run waits for it (A301), then waited for keeping host-cpu (at most ${N62_PAIR_WAIT:-60} s, A311) and the entry repeated; work cap ${N62_WORK_CAP:-21600} s of work, the lock waits not counted (A301)"
   if [[ "$(model_cap "$coord")" == sonnet ]]; then echo "model cap (A262): sonnet for the worker and its rounds${cap_note:+ ($cap_note)}; the audit opus only for a gorge package or a diff matching $maths_re, else sonnet"; else
   [[ "$audit_model" == auto || "$audit_model" == opus ]] || { [[ "$agent" == gorge ]] && echo "audit model raised to opus: gorge package (--audit-model $audit_model is a floor)"; }
   echo "audit model: $audit_model$([[ "$audit_model" == auto ]] && { [[ "$model" == opus ]] && echo " (opus: --model opus; else opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)" || echo " (opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)"; })"; fi
@@ -756,7 +756,7 @@ if [[ $engine_managed -eq 1 ]]; then
   p1key="$(engine_key "$main" phase-1)"
   if [[ "$(engine_stamp "$engine_root/gsl")" != "$p1key" || "$(engine_stamp "$engine_root/key-$p1key")" != "$p1key" ]]; then
     integ_take "pipeline-$n" "pipeline #$n $id:" || die "integ lock busy for 7200 s (phase-1's engine)"
-    cpu_waited=0  # A303: a build's host-cpu only by a try under integ; busy, integ is released while the start waits for it
+    cpu_waited=0; cpu_said=0  # A303: a build's host-cpu only by a try under integ; busy, integ is released while the start waits for it
     while :; do
       p1key="$(engine_key "$main" phase-1)"  # phase-1 may have moved while this run waited
       engine_built "$p1key" || host_cpu_try "pipeline-$n" && break  # built (or a stamped gsl to copy): no host-cpu needed
@@ -802,7 +802,7 @@ agent_rc=0  # A146: the last agent's exit code (agent_end sets it)
 agent_t0=0  # A147: when agent_start started the agent (SECONDS), for the heartbeat
 agent_start() {  # <name> <log> <agent> <model> <effort> <stdin file> <prompt> [tool options...]
   local name="$1" out="$2" ag="$3" mdl="$4" eff="$5" input="$6" prompt="$7"; shift 7
-  own_bg 'cd "$1" && shift && timeout -k 60 14400 claude "$@"' "$wt" -p --agent "$ag" --model "$mdl" --effort "$eff" "${claude_common[@]}" "$@" -n "$name" "$prompt" < "$input" > "$out" 2> "$out.err"
+  own_bg 'export N62_LOCK_PID=$$; cd "$1" && shift && timeout -k 60 14400 claude "$@"' "$wt" -p --agent "$ag" --model "$mdl" --effort "$eff" "${claude_common[@]}" "$@" -n "$name" "$prompt" < "$input" > "$out" 2> "$out.err"
   agent_pid="$own_bg_pid"; agent_t0=$SECONDS
 }
 # A88: before an agent and after it the run lists the top level of the main checkout's parent and of .claude/worktrees/, and logs
@@ -1128,8 +1128,9 @@ first_entry=1
 queue_enter() {
   log "pipeline #$n $id: in the queue (round $rounds)"
   integ_take "pipeline-$n" "pipeline #$n $id:" || queue_stop "integ lock busy for 7200 s"
-  in_queue=1; entry_conflicts=0
+  in_queue=1; entry_conflicts=0; queue_tries=0
   while :; do entry_busy=0; queue_entry; [[ $entry_busy -eq 1 ]] || break; queue_cpu_wait; done
+  [[ $queue_tries -lt 2 ]] || log "pipeline #$n $id: integ and host-cpu held after $queue_tries waits for host-cpu"
   [[ $nowork -eq 0 || $first_entry -eq 0 ]] || { rounds=$((rounds + entry_conflicts)); counted=$((counted + entry_conflicts)); }  # review-only: its first resolve round is a fix round (A10), the only one the new counter takes (A124)
   first_entry=0
 }
