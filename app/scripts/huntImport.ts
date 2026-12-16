@@ -6,8 +6,11 @@
 // precision.yaml (home.yaml has no pending); once the golden stage lists it NOW PASSING, the status is removed.
 // G533: HUNT-2's tasks ("raw, home and cas") that have an oracle give one row per view (Home, CAS) and digits pair; their
 // `raw` and `shown` fields are Giac's and N62's answers, not a source.
+// G534: the CAS, unit-view, Solve and Function tasks go to their golden files in those files' own forms (scripts/huntViews.ts);
+// the unit rows need the Find index (`npm run index`).
 //   node scripts/huntImport.ts home      # from app/; the Home tasks
-//   node scripts/huntImport.ts raw       # HUNT-2's tasks with an oracle (the other kinds: G534)
+//   node scripts/huntImport.ts raw       # HUNT-2's tasks with an oracle
+//   node scripts/huntImport.ts views     # CAS, units, Solve, Solve's polynomials, the Function views
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,6 +18,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { oracleVenvPython, setupLine } from "./g2check.ts";
+import { isView, unitFields, viewCandidates, viewKey, type ViewCandidate, type ViewFile } from "./huntViews.ts";
 
 type Angle = "rad" | "deg";
 
@@ -25,8 +29,22 @@ export interface HuntTask {
   steps?: { input?: string; shown?: string; settings?: { angle?: Angle; digits?: number } }[];
   /** A list in the raw tasks: each input ran at every digits of it. */
   settings?: { angle?: Angle; digits?: number | number[]; decimalComma?: boolean };
-  /** N62's answer by view and digits ("cas12"): never a source, read only to see whether a CAS answer is a number. */
-  shown?: Record<string, string>;
+  /** N62's answer, by view and digits ("cas12") in a raw task: never a source, read only to see whether a CAS answer is a
+   * number and for the message of a unit refusal. */
+  shown?: Record<string, string> | string;
+  to?: string;
+  eq?: string | string[];
+  var?: string | string[];
+  guess?: string | string[];
+  f?: string;
+  g?: string;
+  x0?: string;
+  lo?: string;
+  hi?: string;
+  a?: string;
+  b?: string;
+  unc_oracle?: string;
+  unc_value?: string;
   note?: string;
   /** The digits the result was first entered with, before it was redrawn at `settings.digits`. */
   entered?: { digits: number };
@@ -40,22 +58,38 @@ export interface HuntTask {
 
 export interface GoldenRow {
   id: string;
-  kind?: "cas";
+  kind?: string;
   input?: string;
+  to?: string;
+  eq?: string | string[];
+  var?: string | string[];
+  guess?: string | string[];
+  f?: string;
+  g?: string;
+  x0?: string;
+  lo?: string;
+  hi?: string;
+  a?: string;
+  b?: string;
   steps?: { input: string; angle?: Angle }[];
   before?: string[];
   own?: boolean;
   consts?: Record<string, { value: string; unc: string }>;
-  settings?: { angle?: Angle; digits?: number };
+  settings?: { angle?: Angle; digits?: number; shown?: number };
   oracle?: string;
-  expect?: string;
+  expect?: string | string[];
   mark?: string;
+  exact?: string;
+  unc?: string;
+  unc_oracle?: string;
+  shown?: string;
+  message?: string;
   source: string;
   status?: "pending";
   note?: string;
 }
 
-type GoldenFile = "home.yaml" | "precision.yaml";
+type GoldenFile = "home.yaml" | ViewFile;
 
 /** What the golden files hold: case ids by file, and lines-at-settings (runKey) by "file:id". */
 export interface Held {
@@ -209,6 +243,7 @@ export function readHeld(repo: string): Held {
     const doc = parse(readFileSync(join(repo, "tests/golden", file), "utf8")) as { cases: (Parameters<typeof runKey>[0] & { id: string; kind?: string; beforeCas?: string[]; beforeHome?: string[]; relaunch?: boolean })[] };
     for (const c of doc.cases) {
       held.ids.set(c.id, file);
+      if (file === "units.yaml" || file === "solve.yaml" || file === "function.yaml") held.runs.set(viewKey(file, c), `${file}:${c.id}`);
       // only a plain Home or CAS run can be the same task as one of the hunt
       if ((file !== "home.yaml" && file !== "precision.yaml") || (c.kind && c.kind !== "cas") || c.beforeCas || c.beforeHome || c.relaunch) continue;
       held.runs.set(runKey(c), `${file}:${c.id}`);
@@ -265,6 +300,7 @@ function candidate(t: HuntTask): { file: GoldenFile; row: GoldenRow } | { why: s
 }
 
 const HOME_DIGITS = [12, 30] as const;
+const FILES: readonly GoldenFile[] = ["home.yaml", "precision.yaml", "units.yaml", "solve.yaml", "function.yaml"];
 
 /** A CAS answer that is one number (a list, a symbolic form or a refusal is not). */
 const NUMBER = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
@@ -328,7 +364,7 @@ function rawCandidates(t: HuntTask, held: Held): { rows: Candidate[]; why: { id:
         const said = `rule C: ${roots} distinct real root(s), as the oracle lists them${note ? `; ${note}` : ""}`;
         const row: GoldenRow = { id, kind: "cas", input: `size(${input})`, ...settings(digits), expect: String(roots), mark: "=", source: "derived", ...state(id, said) };
         rows.push({ file: "precision.yaml", row });
-      } else if (NUMBER.test(t.shown?.["cas12"] ?? "")) rows.push({ file: "precision.yaml", row: { id, kind: "cas", input, ...tail(id, digits) } });
+      } else if (NUMBER.test((typeof t.shown === "object" ? t.shown["cas12"] : undefined) ?? "")) rows.push({ file: "precision.yaml", row: { id, kind: "cas", input, ...tail(id, digits) } });
       else why.push({ id, why: "the CAS answer is no number" });
     }
   return { rows, why };
@@ -380,50 +416,85 @@ export function underHeader(text: string, lines: string[]): string {
   return `${all.join("\n")}\n`;
 }
 
+const keyOf = (file: GoldenFile, row: GoldenRow): string => (file === "units.yaml" || file === "solve.yaml" || file === "function.yaml" ? viewKey(file, row) : runKey(row as Parameters<typeof runKey>[0]));
+
+interface Wanted {
+  file: GoldenFile;
+  row: GoldenRow;
+  /** The hunt's oracle_value of each value the row expects; empty for a row with no value to compare. */
+  values: string[];
+  uncValue?: string;
+}
+
+/** Whether oracle.py's `expect` is the hunt's oracle_values, in order (an extremum's kind follows its two values). */
+function agreesRow(expect: unknown, values: string[], digits: number): boolean {
+  if (typeof expect === "string") return values.length === 1 && agrees(expect, values[0]!, digits);
+  return Array.isArray(expect) && expect.length >= values.length && values.every((v, i) => agrees(String(expect[i]), v, digits));
+}
+
+/** The units rows with what oracle.py checks but does not write: `exact` of a rational value, and a σ's `unc` and `shown`. */
+function withUnitFields(wanted: Wanted[], listed: Converted["listed"], repo: string, py: string): Wanted[] {
+  const units = wanted.filter((w) => w.file === "units.yaml" && w.row.oracle !== undefined);
+  if (!units.length) return wanted;
+  const filled = unitFields(repo, py, units.map((w) => w.row));
+  const out: Wanted[] = [];
+  for (const w of wanted) {
+    const f = filled[units.indexOf(w)];
+    if (!f) out.push(w);
+    else if (w.row.exact === undefined && f.exact === null) listed.push({ id: w.row.id, why: "no exact text written for its irrational value" });
+    else if (w.uncValue !== undefined && !agrees(f.unc12!, w.uncValue, 12)) listed.push({ id: w.row.id, why: `unc_oracle gives ${f.unc12}, unc_value is ${w.uncValue}` });
+    else out.push({ ...w, row: { ...w.row, ...(f.exact !== null ? { exact: f.exact } : {}), ...(f.unc !== undefined ? { unc: f.unc, shown: f.shown! } : {}) } });
+  }
+  return out;
+}
+
 export function convert(tasks: HuntTask[], held: Held, repo: string, py: string): Converted {
   const runs = new Map(held.runs);
   const listed: Converted["listed"] = [];
-  const wanted: { task: HuntTask; file: GoldenFile; row: GoldenRow }[] = [];
+  let wanted: Wanted[] = [];
+  const add = (id: string, c: Wanted | ViewCandidate): void => {
+    const heldIn = held.ids.get(c.row.id);
+    const key = keyOf(c.file, c.row);
+    const same = runs.get(key);
+    if (heldIn) listed.push({ id, why: `id held by ${heldIn}` });
+    else if (same) listed.push({ id, why: `input and settings held by ${same}` });
+    else {
+      runs.set(key, `${c.file}:${c.row.id}`);
+      wanted.push(c);
+    }
+  };
   for (const task of tasks) {
-    let candidates: Candidate[] = [];
+    if (isView(task)) continue;
     if (task.kind === RAW) {
       const r = rawCandidates(task, held);
-      candidates = r.rows;
       listed.push(...r.why);
+      for (const c of r.rows) add(c.row.id, { ...c, values: c.row.oracle === undefined ? [] : [task.oracle_value!] });
     } else {
       const c = candidate(task);
       if ("why" in c) listed.push({ id: task.id, why: c.why });
-      else candidates = [c];
-    }
-    for (const c of candidates) {
-      const id = task.kind === RAW ? c.row.id : task.id;
-      const heldIn = held.ids.get(c.row.id);
-      const key = runKey(c.row);
-      const same = runs.get(key);
-      if (heldIn) listed.push({ id, why: `id held by ${heldIn}` });
-      else if (same) listed.push({ id, why: `input and settings held by ${same}` });
-      else {
-        runs.set(key, `${c.file}:${c.row.id}`);
-        wanted.push({ task, ...c });
-      }
+      else add(task.id, { ...c, values: [task.oracle_value!] });
     }
   }
+  const views = viewCandidates(tasks, repo, goldenSpelling);
+  listed.push(...views.listed);
+  for (const c of views.wanted) add(c.row.id, c);
+  wanted = withUnitFields(wanted, listed, repo, py);
   const rows: Converted["rows"] = [];
-  for (const file of ["home.yaml", "precision.yaml"] as const) {
+  for (const file of FILES) {
     const group = wanted.filter((w) => w.file === file);
     if (!group.length) continue;
     runOracle(repo, py, file, group.map((w) => w.row)).forEach((out, i) => {
-      const { task, row } = group[i]!;
-      const digits = row.settings?.digits ?? 12;
+      const { row, values } = group[i]!;
+      const digits = row.settings?.shown ?? row.settings?.digits ?? 12;
       const expect = out.row.expect;
       if (out.problems.length) listed.push({ id: row.id, why: `oracle.py: ${out.problems.join("; ")}` });
-      // a count of roots has no oracle expression: expect is the row's own
+      // a count of roots or a refusal has no oracle expression: what it expects is the row's own
       else if (row.oracle === undefined) rows.push({ file, row: out.row, line: out.line });
-      else if (typeof expect !== "string" || !agrees(expect, task.oracle_value!, digits)) listed.push({ id: row.id, why: `oracle.py gives ${String(expect)}, oracle_value is ${task.oracle_value}` });
+      else if (values.length && !agreesRow(expect, values, digits)) listed.push({ id: row.id, why: `oracle.py gives ${String(expect)}, oracle_value is ${values.join(", ")}` });
       else if (row.mark && out.row.mark !== row.mark) listed.push({ id: row.id, why: `oracle.py marks ${out.row.mark}, the hunt ${row.mark}` });
       else {
         // an exact fraction is provable by hand: the oracle is its cross-check
-        const exact = EXACT.test(task.oracle_value!);
+        const exact = values.length > 0 && values.every((v) => EXACT.test(v)) && !row.unc_oracle;
         const line = exact ? out.line.replace('source: "oracle"', 'source: "derived"') : out.line;
         rows.push({ file, row: exact ? { ...out.row, source: "derived" } : out.row, line });
       }
@@ -435,17 +506,17 @@ export function convert(tasks: HuntTask[], held: Held, repo: string, py: string)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const kinds = process.argv.slice(2);
   const kind = kinds.join(" ");
-  if (kind !== "home" && kind !== "raw") {
-    console.error("usage: node scripts/huntImport.ts home|raw   (the other kinds of the hunt: G534)");
+  if (kind !== "home" && kind !== "raw" && kind !== "views") {
+    console.error("usage: node scripts/huntImport.ts home|raw|views");
     process.exit(2);
   }
   const repo = resolve(fileURLToPath(new URL("../../", import.meta.url)));
   const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: repo, encoding: "utf8" }).stdout.trim();
   const py = oracleVenvPython(repo, common ? resolve(common, "..") : repo);
   if (py === null) throw new Error(`huntImport: no oracle venv; set it up: ${setupLine}`);
-  const tasks = readHunt(repo).filter((t) => t.kind === (kind === "raw" ? RAW : undefined));
+  const tasks = readHunt(repo).filter((t) => (kind === "views" ? isView(t) : t.kind === (kind === "raw" ? RAW : undefined)));
   const { rows, listed } = convert(tasks, readHeld(repo), repo, py);
-  for (const file of ["home.yaml", "precision.yaml"] as const) {
+  for (const file of FILES) {
     const lines = rows.filter((r) => r.file === file).map((r) => r.line);
     if (!lines.length) continue;
     const path = join(repo, "tests/golden", file);
