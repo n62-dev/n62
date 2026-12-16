@@ -91,7 +91,8 @@ describe("Vars", () => {
     const cells = sheet.level.items.filter((r) => r.cell);
     expect(cells.map((r) => r.label).join("")).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
     expect(cells[0]).toMatchObject({ id: "var:A", value: "= 5", preview: "A = 5" });
-    expect(cells[1]).toMatchObject({ id: "name:B", preview: "B is free; a tap puts it on the line" }); // free: no value
+    expect(cells[1]).toMatchObject({ id: "name:B" }); // free: no value, and no line under the grid (R1041)
+    expect(cells[1]?.preview).toBeUndefined();
     expect(cells[1]?.value).toBeUndefined();
     expect(stored(sheet)).toEqual(["var:A", "userfn:area", "userfn:p", "var:b_1"]); // the cell, then the rest newest first
     expect(sheet.level.rows.every((r) => r.n === undefined)).toBe(true); // a grid has no numbers
