@@ -59,6 +59,8 @@ function failure(e: unknown): "failed" | Unavailable {
  *  settles (R701, F380). It is registered once and kept here; callers read `.plugin` off the wrapper. */
 interface Held {
   readonly plugin: N62FolderPlugin;
+  /** The web port's alone: a handle is kept, whatever its permission. */
+  kept?(): Promise<boolean>;
 }
 let held: Held | undefined;
 
@@ -75,7 +77,11 @@ async function plugin(): Promise<Held | undefined> {
   if (typeof (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker !== "function") return undefined;
   try {
     const { webFolder } = await import("./webFolder.ts");
-    return (web ??= { plugin: webFolder() });
+    if (!web) {
+      const port = webFolder();
+      web = { plugin: port, kept: () => port.kept() };
+    }
+    return web;
   } catch {
     return undefined;
   }
@@ -106,6 +112,14 @@ export async function folderName(): Promise<{ name: string } | Unavailable> {
   } catch {
     return "unavailable";
   }
+}
+
+/** Whether finished rows are queued for the folder. On Android: a folder that answers. In a browser: a kept handle, also
+ *  before its permission is given again after a restart (the queue keeps the lines until then). */
+export async function folderKept(): Promise<boolean> {
+  const h = await plugin();
+  if (h?.kept) return h.kept();
+  return (await folderName()) !== "unavailable";
 }
 
 /** Drops the kept folder and gives its grant back. */

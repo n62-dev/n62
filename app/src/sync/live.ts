@@ -109,6 +109,7 @@ export async function syncJob(job: "pick" | "now" | "stop", session: Session, sh
     if (typeof r === "object") page = undefined; // R364: another folder (or the same, looked at afresh): an empty cache
     const notice = r === "cancelled" ? dataText("sync.cancelled") : r === "unavailable" ? dataText("sync.unavailable") : dataText("sync.chosen", { name: r.name });
     say(notice);
+    if (typeof r === "object") void flushQueue(); // A231: the lines kept while the permission was not given
     if (typeof r === "object") await folder(session, shell).onStart(startUi(session, shell, kept ?? sessionStorage));
     return notice;
   }
@@ -119,6 +120,14 @@ export async function syncJob(job: "pick" | "now" | "stop", session: Session, sh
   const notice = job === "stop" ? dataText("sync.stopped") : leaveNotice(await leave(session, shell));
   say(notice);
   return notice;
+}
+
+/** Writes what the sync queue holds (the feed's chunk loads here). Never throws. */
+function flushQueue(): Promise<void> {
+  return import("./feed.ts")
+    .then((m) => m.pageFeed())
+    .then((f) => f.flush())
+    .catch(() => {});
 }
 
 /** Write now's notice for what the leave did (one file in the singular, R128f1); a backup it wrote over the cap is said

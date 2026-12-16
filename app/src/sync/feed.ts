@@ -6,6 +6,7 @@ import { appendChecked, folderList, folderModel, folderTail } from "../clipboard
 import { lazyOnce } from "../lazyOnce.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { idbKv } from "../state/storage.ts";
+import { guardWrite } from "../state/writer.ts";
 import { deviceName } from "./device.ts";
 import { filesFor, syncFilesState, type SyncFilesState } from "./files.ts";
 import { SyncQueue, type SyncQueuePort, type SyncStatus } from "./queue.ts";
@@ -64,7 +65,8 @@ export const pageFeed: () => Promise<SyncFeed> = lazyOnce(() =>
   import("virtual:about").then(
     (about) =>
       new SyncFeed({
-        appendChecked: (file, text) => appendChecked(file, text),
+        // a tab that handed the store over appends nothing more, and a hand-over waits for the append in flight (R95)
+        appendChecked: (file, text) => guardWrite(() => appendChecked(file, text), () => "unavailable" as const),
         tail: (file, n) => folderTail(file, n),
         kv: idbKv,
         names: async () => {

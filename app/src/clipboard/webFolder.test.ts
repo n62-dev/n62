@@ -6,7 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({ data: new Map<string, unknown>() }));
-vi.mock("../state/storage.ts", () => ({
+vi.mock("../state/storage.ts", async (orig) => ({
+  ...(await orig<typeof import("../state/storage.ts")>()),
   idbKv: {
     get: async (key: string) => store.data.get(key),
     set: async (key: string, value: unknown) => void store.data.set(key, value),
@@ -296,6 +297,134 @@ describe("folderTail, folderRead and folderList", () => {
   it("list: a folder that is gone is unavailable", async () => {
     dir.gone = true;
     expect(await f.folderList()).toBe("unavailable");
+  });
+});
+
+// As N62FilesPlugin: a folder removed after the pick is "unavailable", never a missing file or a failed write.
+describe("a kept folder that was removed", () => {
+  beforeEach(async () => {
+    await picked();
+    dir.put("r.jsonl", "one\n");
+    dir.gone = true;
+  });
+  it.each([
+    ["read", () => f.folderRead("r.jsonl")],
+    ["read of a new name", () => f.folderRead("none.txt")],
+    ["tail", () => f.folderTail("r.jsonl", 1)],
+    ["write", () => f.folderWrite("r.jsonl", "x")],
+    ["write of a new name", () => f.folderWrite("n62-new.json", "x")],
+    ["append", () => f.folderAppend("r.jsonl", "x")],
+    ["appendChecked", () => f.appendChecked("r.jsonl", "x")],
+  ])("%s answers unavailable", async (_, call) => {
+    expect(await call()).toBe("unavailable");
+  });
+});
+
+// The installed web app and a browser tab are two pages on one folder: each has its own port, both share the origin's locks.
+describe("two pages on one folder", () => {
+  beforeEach(async () => {
+    await picked();
+    let chain: Promise<unknown> = Promise.resolve();
+    const locks = {
+      request: <T>(_name: string, run: () => Promise<T>): Promise<T> => {
+        const r = chain.then(run);
+        chain = r.catch(() => {});
+        return r;
+      },
+    };
+    vi.stubGlobal("navigator", { locks });
+  });
+  it("two appends at once, one from each, both land", async () => {
+    const { webFolder } = await import("./webFolder.ts");
+    const [a, b] = [webFolder(), webFolder()];
+    dir.put("r.jsonl", "x".repeat(99) + "\n");
+    const got = await Promise.all([a.append({ name: "r.jsonl", text: "one\n" }), b.append({ name: "r.jsonl", text: "two\n" })]);
+    expect(got).toEqual([
+      { result: "appended", before: 100, after: 104 },
+      { result: "appended", before: 104, after: 108 },
+    ]);
+    expect(dir.text("r.jsonl")?.slice(100)).toBe("one\ntwo\n");
+  });
+});
+
+describe("the sync hook in the browser", () => {
+  let session: import("../state/session.svelte.ts").Session;
+  let hide: () => Promise<void>;
+  let shell: Parameters<typeof import("../sync/hook.ts").start>[1];
+  const rows = (): string => [...dir.entries.keys()].filter((n) => n.endsWith(".jsonl")).map((n) => dir.text(n)).join("");
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 100));
+  /** A page on the kept folder, its hook started as main.ts starts it, with the hook's own ports. */
+  async function page(writer: boolean): Promise<void> {
+    await reload();
+    const w = await import("../state/writer.ts");
+    w.claimWriter(() => {}, { request: async (_n, _o, cb) => void (writer ? cb({}) : cb(null)) });
+    const { FakeCalc } = await import("../calc/fake.ts");
+    const { fakeKv } = await import("../state/fakeKv.ts");
+    const { Session } = await import("../state/session.svelte.ts");
+    session = new Session(new FakeCalc(), fakeKv());
+    await session.restoreHistory();
+    let onHide: (() => void) | undefined;
+    const doc = { hidden: false, addEventListener: (_: string, run: () => void) => void (onHide = run) } as unknown as Document;
+    shell = { calc: new FakeCalc(), showMenu: () => {}, clip: { say: () => {} } } as unknown as typeof shell;
+    (await import("../sync/hook.ts")).start(session, shell, doc, false);
+    hide = async () => {
+      (doc as { hidden: boolean }).hidden = true;
+      onHide?.();
+      await settle();
+    };
+  }
+  beforeEach(async () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    await picked();
+    store.data.set("sync", { device: "Windows-0a3f" });
+  });
+
+  it("the writer tab: a finished row is in the file after a hide", async () => {
+    await page(true);
+    await session.submit("1+2");
+    await settle();
+    await hide();
+    await vi.waitFor(() => expect(rows()).toContain('"input":"1+2"'));
+  });
+
+  it("a tab without n62-writer: no look, no feed, no leave: nothing is read, queued or written", async () => {
+    const stored = { next: 1, lines: [{ seq: 0, file: "n62-Windows-0a3f-2026-12-16.jsonl", text: "the writer's line\n" }], gaps: {}, dropped: 0 };
+    store.data.set("sync.queue", stored);
+    dir.put("n62-Other-77aa-backup.json", "{}");
+    const lists = vi.spyOn(dir, "values");
+    await page(false);
+    await session.submit("1+2");
+    await settle();
+    await hide();
+    expect(session.home[0]?.status).toBe("done");
+    expect([...dir.entries.keys()]).toEqual(["n62-Other-77aa-backup.json"]);
+    expect(store.data.get("sync.queue")).toEqual(stored);
+    expect(lists).not.toHaveBeenCalled();
+  });
+
+  it("a row finished while the permission is prompt is queued, and the re-grant tap writes it", async () => {
+    dir.state = "prompt";
+    await page(true);
+    await session.submit("1+2");
+    await settle();
+    await hide();
+    expect(rows()).toBe("");
+    expect(JSON.stringify(store.data.get("sync.queue"))).toContain('1+2');
+    expect(dir.requests).toBe(0);
+    const { syncJob } = await import("../sync/live.ts");
+    await syncJob("pick", session, shell);
+    expect(dir.requests).toBe(1);
+    await vi.waitFor(() => expect(rows()).toContain('"input":"1+2"'));
+  });
+
+  it("after Stop syncing (no kept handle) a finished row is not queued", async () => {
+    await f.forgetFolder();
+    await page(true);
+    await session.submit("1+2");
+    await settle();
+    await hide();
+    expect(store.data.get("sync.queue")).toBeUndefined();
   });
 });
 

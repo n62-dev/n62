@@ -3,8 +3,9 @@
 // plugin N62Files, with its guarantees: the folder is picked once and its handle kept in the store (`folder.web`), names
 // are plain (validName), tail and read answer the same text, list shows files only and no staged or swap file. A write
 // or an append goes through createWritable: the browser writes a swap file and puts it in place on close(), so a
-// failure leaves the old file, and a file made for it is removed again. Only pickFolder, from a tap, may ask for the
-// permission; without it every other call answers "unavailable". Loaded by clipboard/folder.ts, never in the start chunk.
+// failure leaves the old file, and a file made for it is removed again; a Web Lock makes that one write at a time over
+// all the origin's pages. Only pickFolder, from a tap, may ask for the permission; without it, or with the folder
+// removed, every other call answers "unavailable". Loaded by clipboard/folder.ts, never in the start chunk.
 import { idbKv } from "../state/storage.ts";
 import { validName, type FolderFile, type N62FolderPlugin } from "./folder.ts";
 
@@ -32,6 +33,11 @@ interface DirHandle {
   values(): AsyncIterable<FileHandle | { readonly kind: "directory"; readonly name: string }>;
 }
 type Picker = (o: { id: string } & Mode) => Promise<DirHandle>;
+type Locks = { request<T>(name: string, run: () => Promise<T>): Promise<T> };
+export interface WebFolder extends N62FolderPlugin {
+  /** A handle is kept, whatever its permission is now: rows are queued for it. */
+  kept(): Promise<boolean>;
+}
 
 const WEB_FOLDER_KEY = "folder.web";
 const RW: Mode = { mode: "readwrite" };
@@ -50,11 +56,21 @@ function plain(name: string): void {
   if (!validName(name)) throw new Error("a plain file name is required");
 }
 
+/** The folder itself was removed: a NotFoundError alone does not say whether it was the file or the folder. */
+async function gone(dir: DirHandle): Promise<boolean> {
+  try {
+    await dir.values()[Symbol.asyncIterator]().next();
+    return false;
+  } catch (e) {
+    return is(e, "NotFoundError");
+  }
+}
+
 async function fileOf(dir: DirHandle, name: string): Promise<FileHandle | undefined> {
   try {
     return await dir.getFileHandle(name);
   } catch (e) {
-    if (is(e, "NotFoundError", "TypeMismatchError")) return undefined; // no such file, or a sub-folder of that name
+    if (is(e, "TypeMismatchError") || (is(e, "NotFoundError") && !(await gone(dir)))) return undefined; // a sub-folder of that name, or no such file
     throw e;
   }
 }
@@ -78,12 +94,19 @@ async function put(dir: DirHandle, name: string, text: string, append: boolean):
   }
 }
 
+/** Two writables on a file each start from a copy, and the later close would drop the earlier one's text: the installed
+ *  web app and a browser tab take turns over one lock. */
+function locked<T>(run: () => Promise<T>): Promise<T> {
+  const locks = (globalThis.navigator as { locks?: Locks } | undefined)?.locks;
+  return locks ? locks.request("n62-folder", run) : run();
+}
+
 function model(): string {
   const platform = (globalThis.navigator as { userAgentData?: { platform?: unknown } } | undefined)?.userAgentData?.platform;
   return typeof platform === "string" && platform !== "" ? platform : "desktop";
 }
 
-export function webFolder(): N62FolderPlugin {
+export function webFolder(): WebFolder {
   /** The kept handle; null: none. Read from the store once per page. */
   let kept: DirHandle | null | undefined;
   /** The user did not give the kept folder's permission back when asked: the next tap opens the picker. */
@@ -107,12 +130,11 @@ export function webFolder(): N62FolderPlugin {
     try {
       return await run(dir);
     } catch (e) {
-      if (is(e, "NotAllowedError", "SecurityError")) return UNAVAILABLE;
+      if (is(e, "NotAllowedError", "SecurityError") || (is(e, "NotFoundError") && (await gone(dir)))) return UNAVAILABLE;
       throw e;
     }
   }
-  /** One write or append at a time: two writables on a file each start from a copy, and the later close would drop
-   *  the earlier one's text. */
+  /** One write or append at a time in this page, also where there are no Web Locks. */
   let tail: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
     const r = tail.then(run);
@@ -121,6 +143,9 @@ export function webFolder(): N62FolderPlugin {
   };
 
   return {
+    async kept() {
+      return (await handle().catch(() => null)) !== null;
+    },
     async pickFolder() {
       const dir = await handle();
       if (dir && !refused && (await dir.queryPermission(RW).catch(() => "denied")) === "prompt") {
@@ -157,14 +182,14 @@ export function webFolder(): N62FolderPlugin {
       if (new TextEncoder().encode(name).length > WRITE_NAME_MAX) throw new Error(`a name of at most ${WRITE_NAME_MAX} bytes is required`);
       return inTurn(() =>
         within(async (dir) => {
-          await put(dir, name, text, false);
+          await locked(() => put(dir, name, text, false));
           return { result: "written" as const };
         }),
       );
     },
     async append({ name, text }) {
       plain(name);
-      return inTurn(() => within(async (dir) => ({ result: "appended" as const, ...(await put(dir, name, text, true)) })));
+      return inTurn(() => within(async (dir) => ({ result: "appended" as const, ...(await locked(() => put(dir, name, text, true))) })));
     },
     async read({ name }) {
       plain(name);

@@ -27,7 +27,9 @@ async function setup(chosen = true) {
   const add = vi.spyOn(feed.queue, "add");
   let loads = 0;
   const p: FeedPorts = {
+    writer: async () => true,
     chosen: async () => chosen,
+    kept: async () => chosen,
     feed: async () => (loads++, feed),
   };
   return { s, dir, feed, add, p, loads: () => loads };
@@ -145,7 +147,7 @@ describe("the sync hook (R182)", () => {
     let onHide: (() => void) | undefined;
     const doc = { hidden: false, addEventListener: (_: string, f: () => void) => void (onHide = f) } as unknown as Document;
     const shell = { calc: new FakeCalc(), showMenu: () => {}, clip: undefined } as unknown as Parameters<typeof start>[1];
-    start(s, shell, doc, false, { ...p, chosen: async () => true });
+    start(s, shell, doc, false, p);
     expect(onHide).toBeDefined();
     await s.submit("1+2");
     await new Promise((r) => setTimeout(r, 0));
