@@ -8,7 +8,7 @@
   import { pressFlag } from "../input/pressFlag.ts";
   import { sheetText } from "../i18n/enSheet.ts";
   import { ICONS, type IconId } from "./icons.ts";
-  import { HOUSE } from "./house.ts";
+  import { glyphIcon } from "./glyphIcons.ts";
   import MathView from "../render/Math.svelte";
   import Credits from "./Credits.svelte";
   import UncHead from "./UncHead.svelte";
@@ -25,8 +25,8 @@
   import { sheetHold } from "./sheetHold.ts";
 
   /** R157f1, R856: the home icon, the sheet's title icon and a row's glyph (the other icons are the views', in icons.ts): the
-   *  bar's house (views/house.ts, a few bytes in the start chunk with StatusLine), so the Apps sheet's Home row is the bar's. */
-  const HOME = HOUSE;
+   *  bar's house (views/glyphIcons.ts, a few bytes in the start chunk with StatusLine), so the Apps sheet's Home row is the bar's. */
+  const HOME = glyphIcon("home");
   /** R778: the corner button's drawn marks, the corners pulled apart (fill the screen) or together (back); in `--muted`, no fill. */
   const FILL =
     '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5h3.5V6M6 13.5H2.5V10M13.5 2.5 9.5 6.5M2.5 13.5l4-4"/></svg>';
@@ -291,7 +291,7 @@
             use:sheetHold={r.item.copy}
             onclick={() => ontap(r.index)}
           >
-            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile math" class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? HOME : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && dotsUnder(r.item)}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !dotsUnder(r.item)}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}<SheetRowEnd item={r.item} index={r.index} {sheet} {onoption} />
+            <span class="n">{r.n === undefined ? "" : numberFace(r.n)}</span>{#if r.item.glyph}<span class="tile" class:math={"text" in r.item.glyph} class:small={"text" in r.item.glyph && r.item.glyph.text.length > 1} data-testid="row-glyph" aria-hidden="true">{@html "icon" in r.item.glyph ? glyphIcon(r.item.glyph.icon) : r.item.glyph.text}</span>{/if}<span class="text"><span class="label">{#if r.item.latex}<MathView latex={r.item.latex} label={r.item.label} />{:else}{label}{/if}</span>{#if reason}<span class="reason">{r.item.reason}</span>{:else if r.item.hint}<span class="reason" data-testid="row-hint">{r.item.hint}</span>{:else if r.item.dots && dotsUnder(r.item)}<span class="dots under" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}</span>{#if r.item.dots && !dotsUnder(r.item)}<span class="dots" data-testid="row-dots" aria-hidden="true">{#each r.item.dots as c}<i style:background={c}></i>{/each}</span>{/if}{#if r.item.note}<span class="note" data-testid="row-note">{r.item.note}</span>{/if}<SheetRowEnd item={r.item} index={r.index} {sheet} {onoption} />
           </div>
           {/if}
         {/each}
