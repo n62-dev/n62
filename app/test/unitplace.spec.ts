@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1008: Units is a place (decisions.md "Owner answers 2026-12-11", Units; docs/05 3.2): Apps' row 5 opens it, slot 2 as it was
-// (R1029, owner 2026-12-13); the Slot 2 sheet puts it in the bar's second tab (`m/s`). Its stage is its own history above its own line. Home's line and history never change in Units or after;
+// (R1029, owner 2026-12-13); the Slot 2 sheet puts it in the bar's second tab (the ruler, R1040). Its stage is its own history above its own line. Home's line and history never change in Units or after;
 // a unit result is a row in Units only; Shift + Tmpl in Home or CAS opens Units with a copy of the typed line, the boxes laid out.
 // Replaces R707's segment (the bar names the place in slot 2 now) and R894's jump to Home (unitcas.spec.ts). Expected values
 // derived: 72 typed with k m in the slot is 72 km.
@@ -19,11 +19,13 @@ async function inPlace(page: Page, inSlot = false): Promise<void> {
   if (inSlot) {
     await expect(slot(page)).toHaveAttribute("data-place", "units");
     await expect(slot(page)).toHaveAttribute("aria-selected", "true");
-    await expect(slot(page).locator(".tile")).toHaveText("m/s");
+    await expect(slot(page).locator(".tile svg")).toHaveCount(1); // R1040: the ruler
+    await expect(slot(page).locator(".tile")).toHaveText("");
   } else {
     await expect(slot(page)).toHaveAttribute("aria-selected", "false");
     await expect(page.getByTestId("place")).toHaveAttribute("data-cur", "true");
-    await expect(page.getByTestId("place")).toContainText("m/s");
+    await expect(page.getByTestId("place").locator(".tile svg")).toHaveCount(1); // R1040: the ruler
+    await expect(page.getByTestId("place").locator(".tile:not(.grid)")).toHaveText("");
   }
   await expect(page.getByTestId("tab-home")).toHaveAttribute("aria-selected", "false");
   expect(await page.evaluate(() => window.n62.session.view)).toBe("units");

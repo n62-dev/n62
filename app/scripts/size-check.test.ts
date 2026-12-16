@@ -280,8 +280,8 @@ describe("size-check", () => {
     expect(checkSplits(fakeDist(atStart, { ...files, "assets/sheet.js": 1000 }))[0]).toContain("loaded at start");
   });
 
-  it("pins the start chunk at 62,250 B gzip with hashed names held fixed, under the budget of 63 kB (R1037, a free key draws its symbol: 62,197 B merged with G507; the earlier pins: git log -L)", () => {
-    expect(START_PIN_GZIP).toBe(62_250); // R1037, a free key's symbol, on G507's 62_120
+  it("pins the start chunk at 62,350 B gzip with hashed names held fixed, under the budget of 63 kB (R1040, Units' ruler glyph: 62.29 kB on phase-1's 62.20 kB; the earlier pins: git log -L)", () => {
+    expect(START_PIN_GZIP).toBe(62_350); // R1040, Units' ruler, on R1037's 62_250
     const { manifest } = base(0);
     const at = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 59_400 }, "assets/mathlive.js": 1000 }));
     expect(at.failures).toEqual([]); // inside the budget of 63 kB ...
