@@ -665,6 +665,18 @@ export const PATCHED_IDS = new Map([
 // until the digits agree, so the golden gate checks these cases and the regression file leaves them out. G126: the same for
 // 10^70-n*pi and 10^100-n*pi (an exact 0 at Digits 40), exp(10^-70)-1 (0 at Digits 40) and asinh(-10^-20) at 30 digits
 // (ln(x+sqrt(x^2+1)) keeps about 20 of them at Digits 40).
+// G879: n62-patched.cas read as one text (the icas way) stops at 920 pc lines in Giac's parser (921 gives a syntax error at the
+// last line, whatever the lines are; 909 were there), so the cases below are left out of the regression file; their golden rows
+// stay (the golden gate runs them). G879f1: its four rows made room for themselves: the 30-digit twins of two 12-digit rows each.
+export const WHOLE_TEXT_LEFT_OUT = new Set([
+  "g879-normal-sqrt-acosh-neg2-fourth-12",
+  "g879-normal-cbrt-acosh-neg2-sixth-12",
+  "g879-normal-cbrt-i-acosh-neg2-cubed-12",
+  "g879-normal-cbrt-acos-pi-cubed-30",
+  "g879-simplify-cbrt-acos-pi-cubed-30",
+  "g879f1-normal-cbrt-neg-i-acos-neg26-small-30",
+  "g879f1-normal-cbrt-neg-i-acos-neg26-large-30",
+]);
 export const CANCELS_IDS = new Set([
   "g116-asin-cos-30!-12",
   "g166-atan-tan-30!-30",

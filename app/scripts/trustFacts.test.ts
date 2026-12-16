@@ -166,7 +166,7 @@ describe("the sentences and the trap table", () => {
     const f = trustFacts(tmp);
     const s = trustSentences(f);
     const g = f.golden, p = f.patches;
-    expect(p).toMatchObject({ total: 101, sent: 93, reported: 56, applied: 2, waiting: 35, notSent: 8 });
+    expect(p).toMatchObject({ total: 102, sent: 93, reported: 56, applied: 2, waiting: 35, notSent: 9 });
     const n = (x: number): string => x.toLocaleString("en-US");
     expect(s).toContain(`${n(g.answers)} recorded answers, ${n(g.open)} of them open cases. ${n(g.computed)} expected values are computed independently of Giac (${n(g.mpmath)} by mpmath, ${n(g.exact)} by exact arithmetic); ${n(g.crossChecked)} more are hand-derived or reference values cross-checked by machine; the other ${n(g.handOrGuard)} are hand-derived expected results or behaviour guards.`);
     expect(s).toContain(`${n(p.total)} Giac patches. ${n(p.sent)} sent to the author: he wrote that ${n(p.reported)} should be integrated and applied ${n(p.applied)} in his 11 Dec 2026 source, with differences being resolved; ${n(p.waiting)} more wait for his answer; ${n(p.notSent)} not sent.`);
