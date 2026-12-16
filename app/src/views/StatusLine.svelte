@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script lang="ts">
   import { appEntry, isHomePlace, placeGlyph } from "../apps/registry.ts";
-  import type { AppId } from "../apps/types.ts";
+  import type { AppId, Glyph } from "../apps/types.ts";
   import type { AppShell } from "../apps/shell.svelte.ts";
   import { t } from "../i18n/index.ts";
   import { alphaLower, type Key, type Layer } from "../keyboard/keyboard.ts";
   import type { Session } from "../state/session.svelte.ts";
   import { pressFlag } from "../input/pressFlag.ts";
-  import { HOUSE } from "./house.ts";
+  import { glyphIcon } from "./glyphIcons.ts";
 
   // R97, R722: the bar on the keypad's top edge, out of App.svelte. Props in, events out; no store of its own.
   let { session, shell, busy, cas, onpress, onmode, onfold, hw = false, folded = false }: {
@@ -94,6 +94,11 @@
   };
 </script>
 
+  {#snippet tile(g: Glyph, on: boolean)}
+    <!-- a place's glyph, from our own table (registry.ts), never user text: maths-font text, or a drawn icon (glyphIcons.ts) -->
+    <span class="tile" class:math={"text" in g} class:small={"text" in g && g.text.length > 1} data-ring={on && ring} aria-hidden="true">{#if "icon" in g}{@html glyphIcon(g.icon)}{:else}{g.text}{/if}</span>
+  {/snippet}
+
   <!-- the bar (docs/05 3.2, R722): on the keypad's top edge, 28 px, its targets its full height. ⌄, APP▾ (⊞▾; an app opened
        through it shows its glyph, highlighted), the track of Home and slot 2 (R782), an app's views (the bay), the ⇧ α slot, the modes
        group (R856: `STD 12 ▾ │ RAD`, the word alone in an app), ☰; the order is the lock's `bar:` list (barItems.ts). Nothing in it
@@ -118,8 +123,7 @@
       aria-label={t("status.place", { place })}
       onclick={() => onpress(PLACE_KEY, "primary")}>
       {#if glyph}
-        <!-- the glyph is our own table's text (registry.ts), never user text -->
-        <span class="tile math" class:small={"text" in glyph && glyph.text.length > 1} data-ring={ring} aria-hidden="true">{"text" in glyph ? glyph.text : ""}</span>
+        {@render tile(glyph, true)}
       {:else}
         <span class="tile grid" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       {/if}
@@ -128,8 +132,7 @@
     <!-- R782: the recessed track: Home (fixed) and slot 2 (CAS until a second tap on it chooses another place); ◢ marks the current slot 2 -->
     <span class="track" role="tablist" aria-label={t("status.places")}>
       {#each PILLS as p (p.id)}
-        {@const g = placeGlyph(p.place)}
-        <!-- R856: Home's glyph is a house in currentColor (views/house.ts), not the logo -->
+        <!-- R856, R1040: Home's glyph is a house and Units' a ruler, in currentColor -->
         <button
           type="button"
           class="ptab"
@@ -143,7 +146,7 @@
           aria-label={p.label}
           onclick={() => onpress(p.key, "primary")}>
           <span class="pface">
-            <span class="tile math" class:small={"text" in g && g.text.length > 1} data-ring={p.cur && ring} aria-hidden="true">{#if "icon" in g}{@html HOUSE}{:else}{g.text}{/if}</span>
+            {@render tile(placeGlyph(p.place), p.cur)}
             <span class="nm" aria-hidden="true">{p.name}</span>
             {#if p.id === "slot" && p.cur}<span class="mark" data-testid="slot-mark" aria-hidden="true">◢</span>{/if}
           </span>
