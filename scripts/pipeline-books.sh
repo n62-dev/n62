@@ -31,26 +31,34 @@ books_rows_drop() {
 # books_after_merge <phase-1 worktree> <merge commit> <id> <branch> <package file or empty>: the books commit on phase-1, right after a
 # run's MERGED, under integ, before the engine promotion. A package's run (<package file> = its docs/shifts/packages/<ID>.md, A75's
 # pkg_drop) deletes that file and its brief 0c row (books_rows_drop) when it has one; a FIX id deletes the row of its base id on its
-# branch and, with it, its own package file when there is one; a FIX id with no row and a task text keep nothing (no commit). Every
-# link to a deleted file in tracked Markdown becomes its text (package_link_strip). One commit, `chore(<id>): books after the merge
+# branch with the base's package file (A293: the FIX merged the base) and its own package file when there is one; a FIX id with no row
+# and a task text keep nothing (no commit). Every link to a deleted file in tracked Markdown that stays becomes its text (package_link_strip). One commit, `chore(<id>): books after the merge
 # (A287)`, checked by `node tools/docs-check.mjs --budgets warn`. Sets books_note (what it did, or why not) and fails when the books
 # were not kept: then the worktree is reset to the merge commit. Never changes the run's result (the caller only logs).
 books_note=""
 books_after_merge() {
-  local p1="$1" mc="$2" id="$3" br="$4" pkg="$5" rows=0 f g del=() edit=() unl=0 out
+  local p1="$1" mc="$2" id="$3" br="$4" pkg="$5" rows=0 brows=0 base="" f g del=() edit=() unl=0 out
   books_note=""
   [[ -n "$pkg" ]] || fix_shaped "$id" || { books_note="none (a task text)"; return 0; }
   books_fail() { books_note="$1"; git -C "$p1" reset -q --hard "$mc" >/dev/null 2>&1 || books_note+="; reset to ${mc:0:9} failed"; return 1; }
   if [[ -f "$p1/docs/shifts/brief.md" ]]; then
+    if fix_shaped "$id"; then  # the base's rows first, counted by themselves: only they take the base's file
+      base="${id%f*}"
+      brows="$(books_rows_drop "$p1/docs/shifts/brief.md" "$base" "$br")" || { books_fail "the brief's rows could not be read"; return 1; }
+    fi
     rows="$(books_rows_drop "$p1/docs/shifts/brief.md" "$id" "$br")" || { books_fail "the brief's rows could not be read"; return 1; }
+    rows=$((rows + brows))
   fi
   [[ "$rows" -eq 0 ]] || edit+=(docs/shifts/brief.md)
   if [[ -n "$pkg" ]]; then [[ ! -f "$p1/$pkg" ]] || del+=("$pkg")
-  elif [[ "$rows" -gt 0 && -f "$p1/docs/shifts/packages/$id.md" ]]; then del+=("docs/shifts/packages/$id.md"); fi
+  elif [[ "$rows" -gt 0 ]]; then
+    [[ "$brows" -eq 0 || ! -f "$p1/docs/shifts/packages/$base.md" ]] || del+=("docs/shifts/packages/$base.md")
+    [[ ! -f "$p1/docs/shifts/packages/$id.md" ]] || del+=("docs/shifts/packages/$id.md")
+  fi
   if [[ ${#del[@]} -eq 0 && "$rows" -eq 0 ]]; then books_note="nothing to keep (no package file, no row of $id on \`$br\`)"; return 0; fi
   for g in "${del[@]}"; do
     while IFS= read -r f; do
-      [[ -n "$f" && "$f" != "$g" ]] || continue
+      [[ -n "$f" && " ${del[*]} " != *" $f "* ]] || continue  # git rm refuses a file edited here
       package_link_strip "$p1/$f" "$f" "$g" >/dev/null && { edit+=("$f"); unl=$((unl + 1)); }
     done < <(git -C "$p1" grep -lF "$(basename "$g")" -- '*.md' 2>/dev/null || true)
   done
@@ -69,7 +77,7 @@ books_after_merge() {
 books_dry() {
   if [[ -z "$3" ]] && ! fix_shaped "$1"; then echo "books (A287): none (a task text: no package file or row is touched)"; return 0; fi
   local what="$3 deleted, the links to it unlinked in every tracked Markdown file, and the brief 0c row whose What names $1 first and whose Branch is \`$2\`"
-  [[ -n "$3" ]] || what="the brief 0c row whose What names ${1%f*} or $1 first and whose Branch is \`$2\` deleted, with docs/shifts/packages/$1.md when there is one (a FIX id with no row: nothing)"
+  [[ -n "$3" ]] || what="the brief 0c row whose What names ${1%f*} or $1 first and whose Branch is \`$2\` deleted, with docs/shifts/packages/${1%f*}.md when the row is ${1%f*}'s and docs/shifts/packages/$1.md when there is one, the links to them unlinked (a FIX id with no row: nothing)"
   echo "books (A287): after MERGED, under integ in $4, before the engine promotion: one commit on phase-1, chore($1): books after the merge (A287): $what; checked by node tools/docs-check.mjs --budgets warn; a failure logs WARN books not kept: <why> and resets $4 to the merge commit (the RESULT stays MERGED). The branch itself deletes nothing (the merge's tree is the audited tree)"
 }
 
