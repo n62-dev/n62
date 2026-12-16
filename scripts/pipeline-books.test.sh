@@ -131,7 +131,7 @@ grep -qE 'B9: WARN books not kept: docs check failed: link: docs/bad.md' "$bk/.c
 # (h) the dry run names the books step; the A75 drop is gone from pipeline.sh
 grep -qF 'books (A287): after MERGED' <<<"$(bkrun ron B5 --dry-run)" || fail "(h) the dry run does not name the books step"
 grep -qF 'with docs/shifts/packages/B5.md' <<<"$(bkrun ron "a fix" --id B5f1 --branch p1/b5 --dry-run)" || fail "(h) the dry run of a FIX id does not name its base's package file"
-grep -q '^package_file_drop\|package_file_drop *#' "$script" && fail "(h) pipeline.sh still drops the package file on the branch (A75)"
+grep -q '^package_file_drop\|package_file_drop *#' "$script" "$here/pipeline-jobs.sh" "$here/pipeline-rounds.sh" && fail "(h) pipeline.sh still drops the package file on the branch (A75)"
 
 [[ $fails -eq 0 ]] && { echo "pipeline-books.test.sh: all passed"; exit 0; }
 echo "pipeline-books.test.sh: $fails failed" >&2; exit 1

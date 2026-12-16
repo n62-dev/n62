@@ -51,7 +51,7 @@ grep -qE 'H1: (waiting for host-cpu|host-cpu busy)' "$lhlog" && fail "A311: H1: 
 grep -qE '^p1/h1 integ=pipeline-[0-9]+ host-cpu=pipeline-[0-9]+$' "$lh/checks" || fail "A311: H1: the checks did not run under the run's own locks: $(cat "$lh/checks" 2>&1)"
 lhlock break host-cpu
 # every claude the pipeline starts gets the pid of its own session, not the run's
-for f in "$here/pipeline.sh" "$here/pipeline-books.sh"; do
+for f in "$here/pipeline-jobs.sh" "$here/pipeline-rounds.sh" "$here/pipeline-books.sh"; do
   n_calls="$(grep -E "(own_sh|own_bg) '.*claude" "$f" | wc -l)"
   n_own="$(grep -E "(own_sh|own_bg) 'export N62_LOCK_PID=\\\$\\\$; .*claude" "$f" | wc -l)"
   [[ "$n_calls" -gt 0 && "$n_calls" -eq "$n_own" ]] || fail "A311: ${f##*/}: $n_own of $n_calls claude calls give the agent its own N62_LOCK_PID"
