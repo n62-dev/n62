@@ -104,7 +104,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C80 | [A271](packages/A271.md) the double back at the root: its device check on the Tab One (code done on the kept branch; the rerun drops its "Needs the user" line, its report gives the docs/05 text) | annabell, Sonnet | `p1/annabell-backtwice` | – |
-| C83 | [R1041](packages/R1041.md) Vars drops the "is free" line | ron, Sonnet | `p1/ron-varsfreeline` | – |
 | C84 | [R1040](packages/R1040.md) Units' glyph is a ruler, not m/s | ron, Sonnet | `p1/ron-unitsruler` | – |
 | C68 | [G854](packages/G854.md) a later pole of a singular family refuses the integral | gorge, Sonnet | `p1/gorge-trigfamily` | – |
 | C69 | [G856](packages/G856.md) Γ next to a pole gets its value at the digits asked | gorge, Sonnet | `p1/gorge-gammapole` | – |
