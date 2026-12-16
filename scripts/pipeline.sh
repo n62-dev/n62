@@ -589,7 +589,7 @@ cleanup() {
   [[ -z "$limit_marker" || $rc -eq 75 || $rc -gt 128 ]] || rm -f "$limit_marker"
   [[ "${branch_locked:-0}" -eq 0 ]] || tools/devlock.sh release "$branch_lock" "pipeline-$$" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT
+trap cleanup EXIT; id_once  # A288: before the branch lock and any worker
 if [[ $dry -eq 0 ]]; then
   if [[ $nowork -eq 1 ]]; then git show-ref --verify --quiet "refs/heads/$branch" || die "--no-worker: branch $branch does not exist"; fi
   if [[ $sync -eq 1 ]] && git show-ref --verify --quiet "refs/heads/$branch" && [[ -z "$(git log --first-parent --merges -n1 --format=%h "phase-1..$branch")" ]]; then

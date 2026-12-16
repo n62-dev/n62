@@ -766,12 +766,13 @@ after_ids() {
       if (w ~ ("^\\[?" id "([]) ]|$)")) { a = $(NF - 1); while (match(a, /[AGRS][0-9]+[a-z0-9]*/)) { print substr(a, RSTART, RLENGTH); a = substr(a, RSTART + RLENGTH) } }
     }' "$1"
 }
-# id_merged <id> <git ref>: succeeds when the id counts as merged on the ref: a merge subject `: <id> (pipeline run` or `: <id>f<k> (pipeline run`,
-# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by the books after its merge, A287).
+# id_merged [-x] <id> <git ref>: succeeds when the id counts as merged on the ref: a merge subject `: <id> (pipeline run` or `: <id>f<k> (pipeline run`,
+# or a package-shaped id (no f<k> suffix) with no package file on the ref (merged before the subjects, or its file deleted by the books after its merge, A287). -x (A288): only a merge of the exact id (no suffix, no file rule), whose short hash it prints.
 id_merged() {
-  local s; s="$(git log "$2" --format=%s 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
-  ! grep -qE ": $1(f[0-9]+)? \(pipeline run" <<<"$s" || return 0
-  package_shaped "$1" && [[ "$(git cat-file -t "$2:docs/shifts/packages/$1.md" 2>/dev/null)" != blob ]]
+  local p='' f='(f[0-9]+)?' s; [[ "$1" != -x ]] || { p='^[0-9a-f]+ Merge .*'; f=''; shift; }
+  s="$(git log "$2" --format='%h %s' 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
+  if s="$(grep -m1 -E "$p: $1$f \(pipeline run" <<<"$s")"; then [[ -z "$p" ]] || echo "${s%% *}"; return 0; fi
+  [[ -z "$p" ]] && package_shaped "$1" && [[ "$(git cat-file -t "$2:docs/shifts/packages/$1.md" 2>/dev/null)" != blob ]]
 }
 # after_waits <brief file> <package id> <git ref>: prints the After ids of the package's row that are not merged (", " apart) and succeeds
 # when there are any.

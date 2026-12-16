@@ -121,3 +121,17 @@ pass_room() {
   pass_round room "$run/room.txt" "Room round for pass-$n on branch $pbranch in your own worktree $wt: after phase-1 was merged into the branch, node tools/docs-check.mjs fails (its lines on stdin, then the budget rule and the archive rules). Make it pass: make room as the rules on stdin say (move settled entries' full texts to the archive, keeping a short line and every rule still in force; never cut an open line or a text you cannot place), mend a broken link or index line. Run node tools/docs-check.mjs until it passes, commit with git commit -s and the Opus trailer, leave nothing uncommitted, switch no branch, take no lock. Reply in at most three lines."
   integ_clean "$wt"
 }
+
+# id_once (A288): a run whose own id a merge on phase-1 already carries ends here, before its branch lock and any worker (G622f2 named two
+# merges). Only an id of an id's shape: free text runs as "task". A dry run notes it and goes on (a FIX id's package file stays). Reads
+# pipeline.sh's id, dry and tasks; main shell only.
+id_once() {
+  local h why
+  [[ "$id" =~ ^[A-Z][0-9]+[a-z0-9]*$ ]] || return 0
+  h="$(id_merged -x "$id" phase-1)" || return 0
+  why="the id $id is already merged as $h: mint a new id"
+  if [[ $dry -eq 1 ]]; then echo "id: $why (a real run stops here: exit 1)"; return 0; fi
+  n="$(take_number "$tasks")" || die "the counter lock is busy"
+  runno="$n"; log "pipeline #$n $id: NOT MERGED ($why)"
+  echo "RESULT #$n $id: NOT MERGED ($why)"; exit 1
+}
