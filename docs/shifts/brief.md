@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N72 | [R1024](packages/R1024.md) fit History flake: wait. Pass 339: a review-only merge of the kept branch (test-only; its red was an unrelated flake that got no rerun, A312), `scripts/pipeline.sh ron "R1024" --no-worker --audit-model auto` | ron, Sonnet | `p1/ron-fithistorywait` | A312 |
 | N78 | [R1036f1](packages/R1036f1.md) R1036's late hand-over loses a fast second Shift; only the held sheet layer hands over (F566, c48; on the kept branch) | ron, Sonnet | `p1/ron-tmplbackrace` | A312 |
 | N88 | [A313](packages/A313.md) devlock slice sets its traps before it takes host-cpu | annabell, Sonnet | `p1/annabell-slicetrap` | – |
 | N84 | [R1038](packages/R1038.md) set free keys and unit-pad cells look like plain keys | ron, Sonnet | `p1/ron-userkeyedge` | – |

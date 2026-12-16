@@ -15,10 +15,6 @@ core.spec.ts › core list › c48 Android back closes the Tmpl sheet, and the n
 enginefail.spec.ts › the wasm does not load: the note says so, with Reload, and a tap on it starts the engine again
 # no fixing row
 findrows.spec.ts › a Find key builds only the rows in view plus a margin, and a hit that stays keeps its row
-# R1024
-fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 360 × 740, key 4 opens Export › (R830)
-# R1024
-fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 412 × 915, key 4 opens Export › (R830)
 # no fixing row
 fold.spec.ts › R740: unfolded, Store ▶ on a pick has no New name… row (the keys are there)
 # no fixing row
