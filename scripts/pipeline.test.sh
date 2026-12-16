@@ -2552,6 +2552,7 @@ kg="$(bwk 1 0)"; kb="$(bwk 0 0)"; km="$(bwk 0 1)"
 source "$here/pipeline-auditin.test-part.sh"  # A295: a huge file is a stat line in the audit input and the bundle
 source "$here/pipeline-lockwaits.test-part.sh"  # A301: lock waits do not count against the work cap; no hold and wait in the queue
 source "$here/pipeline-devicewaits.test-part.sh"  # A303: no hold and wait on host-cpu in the device step, a start or the promotion
+source "$here/pipeline-lockheal.test-part.sh"  # A311: a worker's host-cpu dies with the worker; no trading integ and host-cpu in a loop
 source "$here/pipeline-idonce.test-part.sh"  # A288: a run refuses an id that a merge on phase-1 already carries
 source "$here/pipeline-e2efirst.test-part.sh"  # A309: a fix round after an e2e red runs the failed specs first
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
