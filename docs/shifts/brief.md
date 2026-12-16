@@ -63,7 +63,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
 | N78 | [R1036](packages/R1036.md) back right after Tmpl stays in the app (F566, c48) | ron, Sonnet | `p1/ron-tmplbackrace` | – |
-| N83 | [R1037](packages/R1037.md) a free key draws its constant's or unit's symbol | ron, Sonnet | `p1/ron-userkeysymbol` | – |
 | N84 | [R1038](packages/R1038.md) set free keys and unit-pad cells look like plain keys | ron, Sonnet | `p1/ron-userkeyedge` | – |
 | N85 | [R1045](packages/R1045.md) under Shift or Alpha the lit layer takes the face's place | ron, Sonnet | `p1/ron-layerswap` | R1038 |
 | N86 | [R1042](packages/R1042.md) Your keys: a Keys \| Unit pad switch | ron, Sonnet | `p1/ron-yourkeyspad` | R1037, R1038 |
