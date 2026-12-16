@@ -2149,7 +2149,7 @@ grep -q 'S4: checks passed (round 0)' "$ab/.coord/log.md" && grep -q 'S4: audit 
 
 # A129: an e2e failure in a spec the branch did not change runs once more before a fix round (FLAKE line when it passes); a spec the
 # branch changed, a shared test helper, more than 5 failures, no parsed test and a count mismatch get no rerun. A sandbox with stand-in
-# npm (test:e2e fails until the fix round's file exists), npx (the rerun: FL_RERUN=pass|fail) and a worker that writes FL_WORKER's files.
+# npm (test:e2e fails until the fix round's file exists), npx (the rerun: FL_RERUN=pass|fail; it passes after the fix round, A309) and a worker that writes FL_WORKER's files.
 fl="$tmp/fl"; mkdir -p "$fl/bin" "$fl/tools" "$fl/docs/shifts" "$fl/app/scripts"; git init -q -b main "$fl"
 printf '#!/bin/sh\nexit 0\n' > "$fl/tools/devlock.sh"; echo 'process.exit(0);' > "$fl/tools/docs-check.mjs"; cp "$fl/tools/docs-check.mjs" "$fl/tools/docs-check.test.mjs"
 cp "$here/../app/scripts/pipeline-logs.ts" "$fl/app/scripts/"; : > "$fl/docs/shifts/brief.md"; echo node_modules/ > "$fl/.gitignore"
@@ -2174,6 +2174,7 @@ STUB
 cat > "$fl/bin/npx" <<STUB
 #!/bin/sh
 echo "\$*" >> "$fl/npx.log"
+[ -e "../fix-\$FL_ID.txt" ] && { echo "  1 passed"; exit 0; }  # A309: the pre-step of the round after the fix
 [ "\$FL_RERUN" = pass ] && { echo "  1 passed"; exit 0; }
 echo "  1) [chromium-phone] › test/s1.spec.ts:12:1 › case one ────────"; printf '\n  1 failed\n'; exit 1
 STUB
@@ -2188,7 +2189,7 @@ Tests: none."; echo done;;
 esac
 STUB
 # A284: s9.spec.ts imports shared.ts and nothing else of app/test/ (a module another run changes is read from the worktree)
-mkdir -p "$fl/app/test"; echo 'import "./shared.ts";' > "$fl/app/test/s9.spec.ts"; echo 'export {};' > "$fl/app/test/shared.ts"
+mkdir -p "$fl/app/test"; for i in 1 2 3 4 5 6; do echo 'export {};' > "$fl/app/test/s$i.spec.ts"; done; echo 'import "./shared.ts";' > "$fl/app/test/s9.spec.ts"; echo 'export {};' > "$fl/app/test/shared.ts"
 chmod +x "$fl/bin/"* "$fl/tools/devlock.sh"; git -C "$fl" add -A; gc "$fl" init; git -C "$fl" branch phase-1
 flrun() {  # <id> <FL_FAIL> <FL_RERUN> <FL_WORKER>: the run's output; $fl/npx.log lists the reruns
   rm -f "$fl/npx.log"; local id="$1"
@@ -2202,12 +2203,12 @@ grep -qE 'pipeline #[0-9]+ FL1: FLAKE s1.spec.ts › case one$' "$fl/.coord/log.
 ls "$fl"/.tasks/*-fl1/check-0-e2e.log.failed >/dev/null 2>&1 && grep -q 'case one' "$fl"/.tasks/*-fl1/check-0-e2e.log.failed || fail "A129: the failing log is not kept in the run directory"
 grep -q 're-run (flake) passed' "$fl"/.tasks/*-fl1/run.log || fail "A129: the run log does not say the flake rerun passed"
 out="$(flrun FL2 one fail app/src/x.ts)"
-grep -q '^RESULT #[0-9]* FL2: MERGED' <<<"$out" && flfix FL2 && [[ "$(wc -l < "$fl/npx.log")" -eq 1 ]] || fail "A129: a failure that fails again on the rerun is not one fix round after one rerun: $out"
+grep -q '^RESULT #[0-9]* FL2: MERGED' <<<"$out" && flfix FL2 && [[ "$(wc -l < "$fl/npx.log")" -eq 2 ]] || fail "A129, A309: a failure that fails again on the rerun is not one fix round after one rerun, then the pre-step: $out"
 grep -q 'FL2: FLAKE' "$fl/.coord/log.md" && fail "A129: a rerun that failed again logged a FLAKE line"
 for c in "FL3|one|app/test/s1.spec.ts|a changed spec" "FL4|many|app/src/x.ts|more than 5 failures" "FL5|none|app/src/x.ts|no parsed test" "FL6|mismatch|app/src/x.ts|a count mismatch" "FL7|imp|app/test/shared.ts|a changed test module the failing spec imports"; do
   IFS='|' read -r fid ffail fwork what <<<"$c"
   out="$(flrun "$fid" "$ffail" pass "$fwork")"
-  [[ ! -s "$fl/npx.log" ]] && flfix "$fid" || fail "A129: $what: the e2e failure was rerun or got no fix round: $(cat "$fl/npx.log" 2>/dev/null)"
+  flfix "$fid" && ! grep -q 're-run (flake)' "$fl"/.tasks/*-"${fid,,}"/run.log || fail "A129: $what: the e2e failure was rerun or got no fix round: $(cat "$fl/npx.log" 2>/dev/null)"
   grep -q "$fid: FLAKE" "$fl/.coord/log.md" && fail "A129: $what: a FLAKE line was logged"
 done
 # A284: a changed test module that no failing spec imports does not cost the rerun (run 1823: R953f1's entry-sweep modules, flakes in other specs)
@@ -2552,5 +2553,6 @@ source "$here/pipeline-auditin.test-part.sh"  # A295: a huge file is a stat line
 source "$here/pipeline-lockwaits.test-part.sh"  # A301: lock waits do not count against the work cap; no hold and wait in the queue
 source "$here/pipeline-devicewaits.test-part.sh"  # A303: no hold and wait on host-cpu in the device step, a start or the promotion
 source "$here/pipeline-idonce.test-part.sh"  # A288: a run refuses an id that a merge on phase-1 already carries
+source "$here/pipeline-e2efirst.test-part.sh"  # A309: a fix round after an e2e red runs the failed specs first
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"

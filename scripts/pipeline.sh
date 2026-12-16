@@ -90,6 +90,7 @@ source "$self_dir/pipeline-lib.sh"
 source "$self_dir/pipeline-tokens.sh"; source "$self_dir/pipeline-redfirst.sh"; source "$self_dir/pipeline-auditin.sh"  # A274: red_first; A295: huge files
 source "$self_dir/pipeline-books.sh"  # A287: the books after a merge, the resolve round's brief and prompt, the pass's two rounds
 source "$self_dir/pipeline-lockwaits.sh"  # A301: the work budget (lock waits not counted) and the queue's lock tries
+source "$self_dir/pipeline-e2efirst.sh"  # A309: the specs of an e2e red run first in the next round
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
 main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
@@ -703,7 +704,7 @@ if [[ $dry -eq 1 ]]; then
   fi
   echo "checks: $checks; merge: $merge; audit model: $audit_model; no-worker: $nowork"
   echo "checks: docs,typecheck,vitest always; + trust when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed (TRUST_RE, A279); + size when app/ or a file the build reads changed, e2e when app/ or a file the e2e specs read changed (E2E_RE, BUILD_RE: spec/, tests/core/, tests/tasks/, ...; A280); + redfirst when the package says its tests fail on phase-1 or the stock build; + golden and its stages when engine or parser changed; + shell when scripts/ or tools/*.sh changed"
-  echo "checks order (auto): docs, typecheck, size, redfirst, vitest, golden, stages, e2e, shell (A83: the cheap ones first); every queue round runs the whole list; trust follows docs when a file trust reads changed (A279)"
+  echo "checks order (auto): docs, typecheck, size, redfirst, vitest, golden, stages, e2e, shell (A83: the cheap ones first); every queue round runs the whole list, and after an e2e red first the spec files that failed, before golden, ending the round while they fail (A309); trust follows docs when a file trust reads changed (A279)"
   books_dry "$id" "$branch" "$pkg_drop" "$integ"
   echo "dead links (A140): after every merge of phase-1 into the branch (a resumed worker start, the queue entry, review-only) every link in tracked Markdown to a missing docs/shifts/packages/*.md, any id, is unlinked in a commit of its own: chore($id): drop links to deleted package files (A140)"
   echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch, A275f1; no way out, A287), docs (--budgets warn: a full shared file warns, A287), trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
@@ -940,13 +941,14 @@ own_tick() {  # <pid of the running check's session>: 0 when the audit's FIX end
   checks_stopped=1; N62_KILL_GRACE="${N62_STOP_GRACE:-30}" session_kill "$1" || true
 }
 run_checks() {  # <round>; returns 1 and writes fail-<round>.txt on failure; once the cheap checks passed, the audit runs (audit_start)
-  local round="$1" list name rc=0 why redwhy="" kind p1_engine="${N62_P1_ENGINE:-$GIAC_OUT}"
+  local round="$1" list name pre rc=0 why redwhy="" kind p1_engine="${N62_P1_ENGINE:-$GIAC_OUT}"
   [[ $engine_managed -eq 0 ]] || p1_engine="$engine_root/key-$p1key"
   list="$(want_checks)"; [[ ",$list," == *,stages,* ]] || list="${list//golden/golden,stages}"  # A25: the engine stages follow golden
   [[ -n "$list" ]] || { runlog "checks: none"; audit_start; host_cpu_drop; return 0; }  # A301: a host-cpu the queue took for the behaviour diff
   host_cpu_take "pipeline-$n" "pipeline #$n $id:" || die "host-cpu lock busy for 7200 s"
-  : > "$run/fail-$round.txt"; checks_stopped=0
+  : > "$run/fail-$round.txt"; checks_stopped=0; e2e_first_plan
   for name in ${list//,/ }; do
+    pre=0; [[ $name != e2efirst ]] || { name=e2e; pre=1; }  # A309: the pre-step is e2e on the failed spec files, its tail included
     ! long_check "$name" || [[ -n "$audit_pid" || $audit_ran -eq 1 ]] || audit_start
     if long_check "$name" && audit_fix_ready; then  # A276: the FIX came before this long check started
       checks_stopped=1; log "pipeline #$n $id: checks stopped after audit FIX (round $round; $name ran 0 s)"; host_cpu_drop; return 0
@@ -956,7 +958,7 @@ run_checks() {  # <round>; returns 1 and writes fail-<round>.txt on failure; onc
     case "$name" in
       typecheck|size|docs|trust) cheap_check "$name" "$out" || rc=1;;  # A83
       vitest)    own_sh 'cd "$1" && timeout 1800 npm run -s index && FORCE_COLOR=0 NO_COLOR=1 FIND_INDEX=required timeout 1800 npm run -s test' "$wt/app" > "$out" 2>&1 < /dev/null || rc=1;;
-      e2e)       own_sh 'cd "$1" && FORCE_COLOR=0 timeout 2700 npm run -s test:e2e' "$wt/app" > "$out" 2>&1 < /dev/null || rc=1;;
+      e2e)       e2e_run "$out" "$pre" || rc=1;;
       golden)    # A285 (A136): a module the golden gate runs that GOLDEN_RE misses fails the round before the gate runs
                  local gm="" gerr="$out.gm"  # a failing tool (golden_selected's own fallback) is logged and the gate runs
                  gm="$(golden_missing_in "$wt" 2> "$gerr")" || { runlog "A136: the closure check failed, GOLDEN_RE is unchecked: $(head -n 2 "$gerr" | tr '\n' ' ')"; gm=""; }
@@ -1001,10 +1003,12 @@ run_checks() {  # <round>; returns 1 and writes fail-<round>.txt on failure; onc
     fi
     if [[ $rc -eq 1 ]]; then
       if [[ "$name" != shell ]] && machine_failure "$out"; then machine_end "$name" "$out"; fi
+      [[ "$name" != e2e ]] || e2e_red="$round"
       { [[ "$name" != redfirst ]] || echo "checks failed: red-first (${redwhy:-every new test passes on phase-1})"; echo "## $name failed (full log: $out)"; excerpt "$out"; echo; } >> "$run/fail-$round.txt"
       runlog "check $name: FAILED"; fail_names "$name" "$out" "$run/fail-$round.names"; host_cpu_drop; return 1
     fi
-    runlog "check $name: ok"
+    [[ "$name" != e2e ]] || e2e_passed "$round" "$out" "$pre"
+    if [[ $pre -eq 1 ]]; then runlog "check e2e (the failed specs first): ok"; else runlog "check $name: ok"; fi
   done
   [[ -n "$audit_pid" || $audit_ran -eq 1 ]] || audit_start  # a list without a long check
   host_cpu_drop
