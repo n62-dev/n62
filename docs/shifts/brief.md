@@ -63,7 +63,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| L1 | [A293](packages/A293.md) a FIX's books delete its base's package file too | annabell, Sonnet | `p1/annabell-basebooks` | – |
 | L2 | [A288](packages/A288.md) the pipeline refuses an id phase-1 already carries | annabell, Sonnet | `p1/annabell-idonce` | – |
 | L3 | [A309](packages/A309.md) a fix round after an e2e red runs the failed specs first | annabell, Sonnet | `p1/annabell-e2efirst` | – |
 | L4 | [A311](packages/A311.md) a worker's host-cpu dies with it; no integ/host-cpu loop | annabell, Sonnet | `p1/annabell-lockheal` | – |
