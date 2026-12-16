@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N87 | [A312](packages/A312.md) a branch that only deletes known-flakes lines keeps the flake rerun | annabell, Sonnet | `p1/annabell-flakelistdrop` | – |
 | N72 | [R1024](packages/R1024.md) fit History flake: wait. Pass 339: a review-only merge of the kept branch (test-only; its red was an unrelated flake that got no rerun, A312), `scripts/pipeline.sh ron "R1024" --no-worker --audit-model auto` | ron, Sonnet | `p1/ron-fithistorywait` | A312 |
 | N78 | [R1036f1](packages/R1036f1.md) R1036's late hand-over loses a fast second Shift; only the held sheet layer hands over (F566, c48; on the kept branch) | ron, Sonnet | `p1/ron-tmplbackrace` | A312 |
 | N88 | [A313](packages/A313.md) devlock slice sets its traps before it takes host-cpu | annabell, Sonnet | `p1/annabell-slicetrap` | – |
@@ -77,7 +76,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B70zb | [G879](packages/G879.md) a root of a power of a non-real constant stays as typed unless its branch is proven … | gorge, Opus | `p1/gorge-constrootfold` | – |
 | B84 | [G505](packages/G505.md) Solve's and Function's info lines come from … | gorge, Opus | `p1/gorge-infocodes` | R367 |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
 | B76 | [G502](packages/G502.md) trust facts are built in one module … | gorge, Opus | `p1/gorge-trustmodule` | G407 |

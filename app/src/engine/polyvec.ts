@@ -7,6 +7,9 @@
 // returns one (POLYNOMIAL_FUNCTIONS), or a name it reads holds one (`P:=symb2poly(x^2+1)` then `P*2`), or a function of
 // the user's it calls has one in its body. One engine call reads the result's subtype at any depth and the names'
 // values together, and only when the text holds `poly1[`. If G103 reads a value's type from bridge-3, this check moves there.
+// G879 (backlog F563's family 5): Giac prints an algebraic extension it leaves in a result as `%%%{%%{poly1[-i,-1]:[1,0,-3]%%},[1]%%%}/2`
+// (`simplify((acos(pi)^3)^(1/3))` did). That text is no value a user can read: it is refused, unless the input asked for an
+// extension (`rootof`) or a name it reads holds one (unaskedExtension). The same text test, no engine call for the typed input.
 // Runs synchronously next to the engine; only erasable TypeScript syntax.
 import { type Giac } from "./numeric.ts";
 import { functionsIn, namesIn, type Quoting } from "./giacPrint.ts";
@@ -58,4 +61,22 @@ export function unaskedPoly(giac: Giac, slot: string, input: string, output: str
   // what the names hold: a polynomial there was asked for when it was stored, or a function's body asks for one
   const held = out.slice(3);
   return !printsPoly(held) && !asksPoly(held, "printed");
+}
+
+/** Giac functions that give an algebraic extension on purpose. */
+const EXTENSION_FUNCTIONS = new Set(["rootof"]);
+
+/**
+ * G879: the result `output` of `input` is Giac's internal form of an algebraic extension (`%%%{`) the input did not ask
+ * for: the input names no `rootof`, and no name it reads (or user function it calls) holds one (their printed values, one
+ * engine call made only then). A user's `r:=rootof(...)` then `normal(r)` is asked for; `simplify(root of a power)` is not.
+ */
+export function unaskedExtension(giac: Giac, input: string, output: string, userFn: (name: string) => boolean): boolean {
+  if (!output.includes("%%%{")) return false;
+  const used = [...functionsIn(input, "typed"), ...namesIn(input, "typed")];
+  if (used.some((n) => EXTENSION_FUNCTIONS.has(n))) return false;
+  const names = [...namesIn(input, "typed"), ...functionsIn(input, "typed").filter(userFn)].filter((n) => !SLOTS.has(n));
+  if (names.length === 0) return true;
+  const held = giac.eval(`string([${names.join(",")}])`);
+  return !held.includes("%%%{") && !held.includes("rootof(");
 }

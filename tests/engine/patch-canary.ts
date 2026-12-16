@@ -405,6 +405,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /vecteur _res=solve\(arg1,v\.back\(\),isolate_mode,contextptr\);\s*if \(_res\.empty\(\)/, "arg1=subst(arg1,undef,identificateur(\"undef_\"),true,contextptr);"],
   // the same patch: the sum to product shifts by pi radians in degree mode too (sin(x)=cos(2*x) had no root in DEG)
   ["0101-solve-trig-one-period.patch", "giac-2.1.0/src/solve.cc", /b=b\._SYMBptr->feuille\+cst_pi;\s*else\s*b=b\._SYMBptr->feuille;\s*if \(sina\)\s*a=a-cst_pi\/2;/, "bool cosa=a.type==_SYMB && a._SYMBptr->sommet==at_cos;"],
+  // G879, patch 0102: recursive_normal takes the d-th root of f^mult as f^(mult/d) for every factor f of the base, whatever its
+  // numeric value (normal((acos(pi)^3)^(1/3)) = acos(pi), sqrt(acosh(-2)^2-6*acosh(-2)+9) = acosh(-2)-3); the canary is that
+  // fold. The is_algebraic_EXTension line is the second cause: the kept power stayed an algebraic extension
+  ["0102-const-root-fold-branch.patch", "giac-2.1.0/src/sym2poly.cc", /if \(mult%den\.val==0\)\{\s*if \(den\.val%2==0 && is_real\(v\[i\],contextptr\)\)\s*v\[i\]=abs\(v\[i\],contextptr\);\s*base1=base1\*pow\(v\[i\],mult\*num\.val\/den\.val,contextptr\);/, "int mult=v[i+1].val;"],
+  ["0102-const-root-fold-branch.patch", "giac-2.1.0/src/sym2poly.cc", /if \( \(e\._SYMBptr->sommet==at_pow\) && \(e\._SYMBptr->feuille\._VECTptr->back\(\)\.type==_FRAC\)/, "static bool is_algebraic_EXTension(const gen & e){"],
 ];
 
 const tar = tarball(SOURCES.giac);

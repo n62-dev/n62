@@ -32,7 +32,7 @@ import { laterMembers } from "./trigFamily.ts";
  *  `overflow` and `noValue` (G78) come from novalue.ts: a value through an infinity, or a number asked for and not found;
  *  `underflow` (G84) too: a value that reads as 0 while Giac's exact answer is not 0. `notSquare` (G97) comes from
  *  nonsquare.ts: a power, inverse or division of a matrix that is not square. `listPlusNumber` (G106) comes from
- *  polyvec.ts: Giac's polynomial of a list plus a number. `listAsArguments` (G111) and `listInArgument` (R80f1) come from
+ *  polyvec.ts: Giac's polynomial of a list plus a number; `unaskedExtension` (G879) too: Giac's internal text of an algebraic extension. `listAsArguments` (G111) and `listInArgument` (R80f1) come from
  *  listargs.ts: a list read as the argument list, or answered wrongly. `lengthsDiffer` (G225) comes from nonsquare.ts:
  *  dot or cross of two vectors of different lengths. `notHere` (G174) comes from host.ts: a command N62 cannot serve (debug,
  *  stores.ts NOT_HERE_HEADS). `rootsLost` (G527) comes from rootCount.ts: a polynomial equation shown with fewer real solutions
@@ -40,7 +40,7 @@ import { laterMembers } from "./trigFamily.ts";
  *  (G229) from wordOps.ts: a word operation refusing its arguments. */
 /** The refusals a check of ours gives (all but the stats and word ones and `notInvertible`, which only errorRefusal reads;
  *  G223, G229, G809; G555's `matrixOverMatrix`, which only the shape walk gives, nonsquare.ts; and G527's `rootsLost`, rootCount.ts). */
-export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere";
+export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "unaskedExtension" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere";
 export type Refusal = StatsRefusal | WordRefusal | CheckRefusal | "notInvertible" | "matrixOverMatrix" | "rootsLost" | IndexRefusal;
 
 /** A check's answer: the result stands, it is refused, or the check could not finish (an error or Giac's timeout), in

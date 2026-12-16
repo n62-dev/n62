@@ -23,7 +23,7 @@ import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
 import { icdfForms } from "./icdfForms.ts";
 import { indexRefusal } from "./listIndex.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
-import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
+import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedExtension, unaskedPoly } from "./polyvec.ts";
 import { listAsArguments } from "./listargs.ts";
 import { backInDegrees, needsDegrees } from "./degrees.ts";
 import { floatBasePowers, principalPowers } from "./powers.ts";
@@ -587,6 +587,8 @@ export function homeEval(
   if (isError(exactOut)) return viaFloat("float-error", undefined, floatBasePowers(giac, body, exactOut)); // G576: a power past powLimit, from its base's float
   // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
   if (unaskedPoly(giac, ans, exactBody, exactOut, userFn)) return refuse("listPlusNumber", "exact");
+  // G879: Giac's internal text of an algebraic extension (`%%%{`), which the input did not ask for (simplify of a root of a power).
+  if (unaskedExtension(giac, exactBody, exactOut, userFn)) return refuse("unaskedExtension", "exact");
 
   // G39: a number for something that does not exist (a principal value, an Abel sum, a bounded_function) is refused.
   if (!once) {
