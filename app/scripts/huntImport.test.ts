@@ -232,3 +232,104 @@ describe("huntImport: raw rows of HUNT-2 (G533)", () => {
     expect(underHeader("cases:\n", ["  - { n }"])).toBe(["cases:", HEADER, "  - { n }", ""].join("\n"));
   });
 });
+
+describe("huntImport: CAS, units, Solve and the Function views (G534)", () => {
+  const tasks = (...ids: string[]): HuntTask[] => ids.flatMap(task);
+  const only = (r: ReturnType<typeof convert>, file: string): unknown => {
+    expect(r.listed).toEqual([]);
+    expect(r.rows.map((x) => x.file)).toEqual([file]);
+    return r.rows[0]!.row;
+  };
+
+  it("maps a cas row with an oracle to precision.yaml", () => {
+    expect(only(run(task("hunt-8.44")), "precision.yaml")).toEqual({ id: "hunt-8.44", kind: "cas", input: "evalf(1/3)", oracle: "mpf(1)/3", expect: "0.333333333333", mark: "≈", source: "oracle" });
+  }, SPAWN_MS);
+
+  it("writes a find still failing as pending, with its H-id and package", () => {
+    expect(only(run(task("hunt-8.40")), "precision.yaml")).toMatchObject({ kind: "cas", expect: "0.746824132812", mark: "≈", status: "pending", note: "HUNT.md H3; G526" });
+  }, SPAWN_MS);
+
+  it("maps a cas fraction to the text CAS shows, and a solve to the count of its roots", () => {
+    expect(only(run(task("hunt-10b.c13")), "precision.yaml")).toEqual({ id: "hunt-10b.c13", kind: "cas", input: "int(abs(x-1),x,0,3)", oracle: "S(str(F(5,2)))", expect: "5/2", source: "derived" });
+    expect(only(run(task("hunt-10b.e2")), "precision.yaml")).toMatchObject({ kind: "cas", input: "size(solve(x^3-x-1=0,x))", expect: "1", mark: "=", source: "derived" });
+  }, SPAWN_MS);
+
+  it("maps a unit pass to units.yaml with its exact text, its ids through the rename map", () => {
+    expect(only(run(task("hunt-2.13")), "units.yaml")).toEqual({
+      id: "hunt-2.13", input: "30*{mpg_US}", to: "k:m / L", oracle: "30*5280*F('0.3048')/1000/(231*F('0.0254')**3*1000)",
+      expect: "12.7543112229", mark: "≈", exact: "1440000/112903", source: "derived", note: "ids through find/units.yaml rename: mpg → mpg_US",
+    });
+    expect(only(run(task("hunt-2.26")), "units.yaml")).toMatchObject({ input: "10*{gal_US / min}", to: "L / s" });
+  }, SPAWN_MS);
+
+  it("gives a unit result with a σ its unc and shown from unc_oracle", () => {
+    expect(only(run(task("hunt-7.2")), "units.yaml")).toMatchObject({ expect: "21.2765957447", mark: "≈", exact: "1000/47", unc: "0.62", shown: "21.28 ± 0.62", source: "oracle" });
+  }, SPAWN_MS);
+
+  it("does not write a σ whose unc_oracle disagrees with unc_value", () => {
+    const r = run([{ ...task("hunt-7.2")[0]!, unc_value: "0.63" }]);
+    expect(r.rows).toEqual([]);
+    expect(r.listed).toEqual([{ id: "hunt-7.2", why: expect.stringContaining("unc_value is 0.63") }]);
+  }, SPAWN_MS);
+
+  it("maps a unit refusal to its message, the words a later package changed with a note", () => {
+    expect(only(run(task("hunt-W2-a")), "units.yaml")).toEqual({ id: "hunt-W2-a", input: "x*{m}", message: "Not a number: x", source: "derived" });
+    expect(only(run(task("hunt-2.14")), "units.yaml")).toMatchObject({ input: "30*{mpg_US}", to: "L / k:m", message: "Units don't match: mpg_US vs L/km (L⁻² vs L²)", source: "derived", note: expect.stringContaining("G391") });
+  }, SPAWN_MS);
+
+  it("refuses a slot or an end slot that is no Find id", () => {
+    const base = task("hunt-2.4")[0]!;
+    const r = run([{ ...base, input: "760*{nosuch}" }, { ...base, to: "k:nosuch" }]);
+    expect(r.rows).toEqual([]);
+    expect(r.listed).toEqual([{ id: "hunt-2.4", why: "{nosuch} is no Find id" }, { id: "hunt-2.4", why: "{k:nosuch} is no Find id" }]);
+  });
+
+  it("maps a solve row, one with other settings as kind one, and a system's parts as one row", () => {
+    expect(only(run(task("hunt-5.9")), "solve.yaml")).toEqual({ id: "hunt-5.9", eq: "x*exp(x)=1", var: "x", guess: "0.5", oracle: "lambertw(1)", expect: "0.56714329041", source: "oracle" });
+    expect(only(run(task("hunt-5.6d")), "solve.yaml")).toMatchObject({ kind: "one", settings: { angle: "deg" }, expect: "30" });
+    expect(only(run(tasks("hunt-5.11-a", "hunt-5.11-b")), "solve.yaml")).toEqual({ id: "hunt-5.11", kind: "system", eq: ["x^2+y^2=25", "y=x+1"], var: ["x", "y"], guess: ["2", "5"], oracle: "[F(3), F(4)]", expect: ["3", "4"], source: "derived" });
+  }, SPAWN_MS);
+
+  it("maps a solve-poly row to kind poly with a polyroots oracle", () => {
+    expect(only(run(task("hunt-5.21")), "solve.yaml")).toEqual({ id: "hunt-5.21", kind: "poly", eq: "x^4-10*x^2+9=0", var: "x", oracle: "sortroots(mp.polyroots([1, 0, -10, 0, 9], extraprec=50))", expect: ["-3", "-1", "1", "3"], source: "oracle" });
+  }, SPAWN_MS);
+
+  it("maps a root's x and y to one function.yaml row, and an extremum's with its kind", () => {
+    expect(only(run(tasks("hunt-6.1-a", "hunt-6.1-b")), "function.yaml")).toEqual({ id: "hunt-6.1", kind: "root", f: "x^3-2*x-5", x0: "2", lo: "-5", hi: "5", oracle: "[findroot(lambda x: x**3-2*x-5, 2), F(0)]", expect: ["2.09455148154", "0"], source: "oracle" });
+    expect(only(run(tasks("hunt-6.2-a", "hunt-6.2-b")), "function.yaml")).toMatchObject({ id: "hunt-6.2", kind: "extremum", expect: ["1", "0.367879441171", "max"] });
+  }, SPAWN_MS);
+
+  it("maps an area between two curves", () => {
+    expect(only(run(task("hunt-6.5")), "function.yaml")).toEqual({ id: "hunt-6.5", kind: "area", f: "x", g: "x^2", a: "0", b: "1", oracle: "F(1,6)", expect: "0.166666666667", source: "derived" });
+  }, SPAWN_MS);
+
+  it("names the view tasks that are no golden row", () => {
+    const why = (id: string): string => {
+      const r = run(task(id));
+      expect(r.rows).toEqual([]);
+      return r.listed[0]!.why;
+    };
+    expect(why("hunt-8.1")).toBe("no oracle (judged by eye or by the drawing read back)");
+    expect(why("hunt-8.4")).toBe("a drawing (casback's: casback-known.yaml has no case form)");
+    expect(why("hunt-2.33")).toBe("not a unit of the table (not reachable by keys)");
+    expect(why("hunt-7.15")).toContain("R523");
+    expect(why("hunt-5.12")).toBe("no oracle");
+    expect(why("hunt-5.3")).toContain("dropped for time");
+    expect(why("hunt-6.6-a")).toBe("no oracle");
+    expect(why("hunt-6.13")).toBe("a refusal (function.yaml has no refusal form)");
+    expect(why("hunt-6.16")).toContain("observed");
+    expect(why("hunt-3.6")).toBe("a paste (an e2e path, for the next e2e package)");
+  });
+
+  it("skips what units.yaml, solve.yaml and function.yaml already hold", () => {
+    // 2.43's line is G577's tp01 (no refusal any more); the others are the rows this converter wrote, so a second run adds nothing
+    const r = run(tasks("hunt-2.43", "hunt-2.4", "hunt-5.9", "hunt-6.5"), readHeld(repo));
+    expect(r.rows).toEqual([]);
+    expect(r.listed).toEqual([
+      { id: "hunt-2.43", why: "input and settings held by units.yaml:tp01" },
+      { id: "hunt-2.4", why: "id held by units.yaml" },
+      { id: "hunt-5.9", why: "id held by solve.yaml" },
+      { id: "hunt-6.5", why: "id held by function.yaml" },
+    ]);
+  });
+});

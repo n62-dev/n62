@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* R743: the strip a swipe left uncovers at the history row's (R813: a sheet row's) right (rowSwipe.ts draws it in the row, just past its right edge, so it moves with the row and fills the space it
    leaves; with this file, the gesture's own chunk: the start chunk does not carry it): as wide as the offset (`--swipe-x` on the row); the label dims
-   until armed (past 40 %, data-armed). */
+   until armed (past 30 %, data-armed). */
 :is(.item, .row) > .swipe-del {
   position: absolute;
   top: 0;

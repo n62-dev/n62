@@ -23,6 +23,7 @@ const clip = {
   "clip.clear": "Clear history",
   "clip.toHome": "The number into Home", // R1008: ☰ row 6 on a picked Units row (as the unit view's Tools row, units.tool.number)
   "clip.csv": "Copy table as CSV",
+  "back.again": "Press back again to leave",
   "clip.copied": "Copied",
   "clip.copiedWhat": "Copied: {what}",
   "clip.copiedDigits": "Copied {n} digits: {what}",

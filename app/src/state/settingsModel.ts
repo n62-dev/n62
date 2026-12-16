@@ -41,11 +41,13 @@ export interface Settings extends CalcSettings {
   look: Look;
   /** R782: the bar's second place beside Home: CAS, or an app (a second tap on it chooses; views/StatusLine.svelte). */
   barSlot: BarSlot;
+  /** R1039: the bar's `STD 12 ▾` is two buttons, the word (Mode on Format) and the number (the digits list, R977); off, the default, it is one button that opens Mode on Format. */
+  chipSplit: boolean;
 }
 /** The stored settings' version (docs/04 6.2): 1 = no field (digits ≤ 15, formats std/sci/eng), 2 = digits ≤ 30, pfx, 3 = `look`
- *  (R50e), 4 = the decimal mark (R57), 5 = `barSlot` (R782), 6 = `look.findFull`, `look.hand`, `uncertainty: "round"` (R966), 7 = `barSlot: "units"` (R1008). An
+ *  (R50e), 4 = the decimal mark (R57), 5 = `barSlot` (R782), 6 = `look.findFull`, `look.hand`, `uncertainty: "round"` (R966), 7 = `barSlot: "units"` (R1008), 8 = `chipSplit` (R1039). An
  *  added field or accepted value raises it (settingsShape.test.ts), and DATA_VERSION with it (storage.ts SETTINGS_SINCE, R94). */
-export const SETTINGS_SCHEMA = 7;
+export const SETTINGS_SCHEMA = 8;
 /** Most significant digits the setting allows (docs/04 2.5). */
 export const MAX_DIGITS = 30;
 export const defaultSettings: Settings = {
@@ -62,6 +64,7 @@ export const defaultSettings: Settings = {
   haptics: { on: false, strength: 50, ms: 15, click: false },
   look: defaultLook(),
   barSlot: "cas",
+  chipSplit: false,
 };
 
 export const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, Math.round(n)));
@@ -106,6 +109,7 @@ export function migrateSettings(saved: unknown, firstLook: Look = defaultSetting
   s.haptics = hapticsOf((x["haptics"] ?? {}) as Partial<HapticsSettings>); // (no record, or one from before A66: the defaults, click off)
   s.look = validLook(x["look"], firstLook);
   if (isBarSlot(x["barSlot"])) s.barSlot = x["barSlot"]; // R782: an id this build does not know (an older or newer build) is CAS
+  s.chipSplit = x["chipSplit"] === true; // R1039: a record without it reads false
   const newer = typeof x["schema"] === "number" && x["schema"] > SETTINGS_SCHEMA;
   return { settings: s, migrated: !newer && x["schema"] !== SETTINGS_SCHEMA, newer };
 }

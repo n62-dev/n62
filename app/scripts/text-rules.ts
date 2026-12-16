@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G88: the ratchet on text matches (P20). Lines that read text with a pattern or a hand-written bracket loop are counted per
-// file under src/engine, src/units and (G365) src/apps against scripts/text-baseline.json; a rising count fails the gate's
-// `rules` stage. The apps run on the main thread, where a read of Giac's print would sit beside our own text's.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// file under every folder of src/ (G407; a new folder is counted at once; TEXT_EXEMPT_DIRS names the ones left out) against
+// scripts/text-baseline.json; a rising count, or a new file with a match, fails the gate's `rules` stage. The main thread's
+// folders are counted too: a read of Giac's print there (clipboard/python.ts's valueOut) would sit beside our own text's.
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 /** What counts: a pattern method over text, a RegExp, an indexOf over a string literal, a bracket compare or depth counter. */
@@ -57,24 +58,23 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-export const TEXT_DIRS = ["src/engine", "src/units", "src/apps"];
+/** Folders of src/ the ratchet leaves out, each with its reason. G407: none; a folder here is a decision, so it is named. */
+export const TEXT_EXEMPT_DIRS: Readonly<Record<string, string>> = {};
 /** Where the Giac API's `.eval(` may be called (G365 left this rule's scope as it was: src/apps counts text, never evaluates). */
 export const EVAL_DIRS = ["src/engine", "src/units"];
 export type Baseline = Record<string, number>;
 
-/** Counts per file (relative to app/) of the text lines under the counted directories. */
+/** Counts per file (relative to app/) of the text lines under src/, the exempt folders left out. */
 export function countAll(app: string): { counts: Baseline; hits: Record<string, Hit[]> } {
   const counts: Baseline = {};
   const hits: Record<string, Hit[]> = {};
-  for (const d of TEXT_DIRS) {
-    if (!existsSync(join(app, d))) continue;
-    for (const f of walk(join(app, d))) {
-      const h = textLines(readFileSync(f, "utf8"));
-      if (h.length > 0) {
-        const rel = relative(app, f);
-        counts[rel] = h.length;
-        hits[rel] = h;
-      }
+  const files = walk(join(app, "src")).filter((f) => !Object.keys(TEXT_EXEMPT_DIRS).some((d) => relative(app, f).startsWith(`${d}/`)));
+  for (const f of files) {
+    const h = textLines(readFileSync(f, "utf8"));
+    if (h.length > 0) {
+      const rel = relative(app, f);
+      counts[rel] = h.length;
+      hits[rel] = h;
     }
   }
   return { counts, hits };
@@ -131,10 +131,12 @@ export function writeBaseline(app: string, counts: Baseline): void {
   writeFileSync(baselinePath(app), `${JSON.stringify(sorted, null, 2)}\n`);
 }
 
-/** The baseline's total per directory. */
+/** The counts' total per folder of src/ ("src" for the files directly in it). */
 export function totals(counts: Baseline): Record<string, number> {
   const t: Record<string, number> = {};
-  for (const d of TEXT_DIRS) t[d] = 0;
-  for (const [f, n] of Object.entries(counts)) for (const d of TEXT_DIRS) if (f.startsWith(`${d}/`)) t[d] = (t[d] ?? 0) + n;
+  for (const [f, n] of Object.entries(counts)) {
+    const d = f.split("/").slice(0, f.split("/").length > 2 ? 2 : 1).join("/");
+    t[d] = (t[d] ?? 0) + n;
+  }
   return t;
 }

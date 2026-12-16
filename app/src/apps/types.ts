@@ -48,8 +48,8 @@ export interface AppHost {
   slot?(name: string, giac: string): Promise<void>;
 }
 
-/** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house). */
-export type Glyph = { readonly text: string } | { readonly icon: "home" };
+/** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house, Units' ruler). */
+export type Glyph = { readonly text: string } | { readonly icon: "home" | "units" };
 
 /** One value of a setting drawn as a button in its row (R86: Mode's Angle, Format and Entry). */
 export interface ValueOption {
@@ -97,7 +97,7 @@ export interface MenuItem {
   readonly options?: readonly ValueOption[];
   /** R876: the buttons are drawn tighter (Uncertainty's three words beside its label at 360 px); every other row keeps the normal ones. */
   readonly denseOptions?: boolean;
-  /** R813: a swipe left on the row (past 40 % of its width, views/rowSwipe.ts) runs this; the row then slides out behind the
+  /** R813: a swipe left on the row (armed past 30 % of its width, the row stops softly at a third, views/rowSwipe.ts) runs this on the lift; the row then slides out behind the
    *  red strip. Memory's name rows delete the name (with R314's Undo row). A right swipe and a short one do nothing. */
   swipe?(): void;
   /** R815: a hold on the row and the Copy key (Shift + Select) on the highlighted row run this: what they copy is the row's value (a

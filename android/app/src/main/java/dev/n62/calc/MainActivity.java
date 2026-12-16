@@ -57,8 +57,13 @@ public class MainActivity extends BridgeActivity {
     /**
      * Android back acts as Esc for the open layer (R21b, backlog C8). Capacitor has no back handling of its own: the page
      * pushes a history entry while Settings or a sheet is open (app/src/input/backLayer.ts), and back pops it with the
-     * WebView's goBack(); with nothing open canGoBack() is false and the default runs, so the app leaves.
+     * WebView's goBack(). With nothing open (Home or CAS, both roots) canGoBack() is false and the page is asked
+     * (A271): window.n62RootBack() answers "stay" (it showed "Press back again to leave" and opened its 2 s window) or
+     * "leave" (a second back inside it). The page holds the window, so the notice is never skipped; it lives in the
+     * clipboard chunk, so until that has loaded, and on no answer within ROOT_ASK_MS or an error, back leaves as before.
      */
+    private static final long ROOT_ASK_MS = 400;
+
     private void installBack() {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -68,6 +73,31 @@ public class MainActivity extends BridgeActivity {
                     wv.goBack();
                     return;
                 }
+                if (wv == null) {
+                    leave();
+                    return;
+                }
+                final boolean[] done = {false};
+                final Runnable fallback = () -> {
+                    if (!done[0]) {
+                        done[0] = true;
+                        leave();
+                    }
+                };
+                wv.postDelayed(fallback, ROOT_ASK_MS);
+                try {
+                    wv.evaluateJavascript("window.n62RootBack?.()", answer -> {
+                        if (done[0]) return;
+                        done[0] = true;
+                        wv.removeCallbacks(fallback);
+                        if (!"\"stay\"".equals(answer)) leave();
+                    });
+                } catch (RuntimeException e) {
+                    fallback.run();
+                }
+            }
+
+            private void leave() {
                 // Re-enable afterwards: since Android 12 back on the root activity only moves the task to the
                 // background, so the activity lives on and must handle back again after it returns from recents.
                 setEnabled(false);
