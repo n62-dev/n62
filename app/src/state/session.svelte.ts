@@ -453,6 +453,7 @@ export class Session {
     let named: ChipTable | undefined;
     let consts: ConstTable | undefined;
     let pairs: NamePair[] | undefined;
+    let line: string | undefined;
     const items = prefetchItems(); // R155f2: loaded beside the parser, and awaited before the engine is sent anything
     const draw = loadDraw(); // R965: the row's drawing, beside it
     try {
@@ -473,6 +474,7 @@ export class Session {
         if (p.inexact) live.inexactInput = true;
         if (p.unitDropped) live.unitDropped = true; // R63: a chip's unit (Ans's too) dropped; G782: a ratio's never is, its chip is its pure number
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
+        line = latex;
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
       }
     } catch (e) {
@@ -495,7 +497,7 @@ export class Session {
       return;
     }
     if (live.status !== "pending") return;
-    await m.runJob(this, live, view, giac, defines, named, consts, pairs); // R930: the engine call and the result, in the item chunk (state/jobRun.ts)
+    await m.runJob(this, live, view, giac, defines, named, consts, pairs, line); // R930: the engine call and the result, in the item chunk (state/jobRun.ts); G507: `line`, the LaTeX `giac` was parsed from
   }
 
   /** Stop the running job. History and variables survive; the engine restarts underneath. */

@@ -55,6 +55,15 @@ describe("Mode sheet", () => {
     expect(byId(s, "digits")?.value).toBe("12");
     expect(byId(s, "settings")).toBeUndefined(); // R927: Mode is Settings' row 1, not the other way round
   });
+  it("the last row is a switch for the chip's split (R1039): off by default, a tap toggles it and the sheet stays", () => {
+    const s = mode();
+    const row = s.level.items.at(-1);
+    expect([row?.id, row?.kind, row?.keep, row?.selected, session.settings.chipSplit]).toEqual(["chipSplit", "switch", true, false, false]);
+    row?.run?.();
+    expect([session.settings.chipSplit, row?.selected]).toEqual([true, true]);
+    row?.run?.();
+    expect(session.settings.chipSplit).toBe(false);
+  });
   it("a tap on a value button sets it and closes the sheet; a digit still steps the row forward; Enter closes", () => {
     const s = mode("format");
     const p = s.pickOption(at(s, "format"), "pfx");
@@ -112,7 +121,7 @@ describe("Mode sheet", () => {
     expect(s.level.current?.id).toBe("mode");
     expect(s.enter()).toEqual({ kind: "stay" });
     expect(s.path).toBe("Settings › Mode");
-    expect(s.level.items.map((x) => x.id)).toEqual(["preset", "angle", "format", "digits", "entry"]); // R927: Preset first, no Settings row
+    expect(s.level.items.map((x) => x.id)).toEqual(["preset", "angle", "format", "digits", "entry", "chipSplit"]); // R927: Preset first, no Settings row
     expect(s.level.current?.id).toBe("angle");
     expect(s.back()).toBe(true);
     expect(s.level.current?.id).toBe("mode");
@@ -406,7 +415,7 @@ describe("Settings, a level of the sheet (R49)", () => {
     };
     expect(s.level.items.map((x) => x.id)).toEqual(["mode", "appearance", "numbers", "vibration", "keys", "data", "counters", "help"]); // R927: Mode and the seven sections
     for (const i of s.level.items) if (i.submenu && i.id !== "keys" && i.id !== "mode") walk(`Settings › ${i.submenu.title}`, i.submenu.items, 1);
-    expect(byId(s, "mode")?.submenu?.items).toHaveLength(5); // (Mode's Digits list is a list of values, nine of them)
+    expect(byId(s, "mode")?.submenu?.items).toHaveLength(6); // (Mode's Digits list is a list of values, nine of them)
     expect(over).toEqual([]);
     expect(byId(s, "numbers")?.submenu?.items.map((x) => x.id)).toContain("uncertainty"); // with R40's row
     expect(byId(s, "numbers")?.submenu?.items.map((x) => x.id)).toContain("marks"); // and R124's

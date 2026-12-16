@@ -2105,6 +2105,39 @@ Digits:=40:; pc("g872f1-subst-tsimplify-ln-sin-minus-2-1-30",'(subst(tsimplify(l
 // patch 0098-tsimplify-root-branch.patch
 // g872f1-subst-tsimplify-ln-cos-minus-2-1-30 (precision.yaml, oracle)
 Digits:=40:; pc("g872f1-subst-tsimplify-ln-cos-minus-2-1-30",'(subst(tsimplify(ln(cos(x)-2)),x=1))',(378229355466814997093941509253/10^30)+(314159265358979323846264338328/10^29)*i,5/10^31+5/10^30);
+// patch 0102-const-root-fold-branch.patch
+// g879-normal-cbrt-acos-pi-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879-normal-cbrt-acos-pi-cubed-12",'(normal((acos(pi)^3)^(1/3)))',(156882777157/10^11)-(90576313623/10^11)*i,5/10^12+5/10^13);
+// patch 0102-const-root-fold-branch.patch
+// g879-normal-cbrt-acosh-neg2-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879-normal-cbrt-acosh-neg2-cubed-12",'(normal((acosh(-2)^3)^(1/3)))',(206222009789/10^11)-(271131532125/10^11)*i,5/10^12+5/10^12);
+// patch 0102-const-root-fold-branch.patch
+// g879-normal-cbrt-acosh-neg2-cubed-30 (precision.yaml, oracle)
+Digits:=40:; pc("g879-normal-cbrt-acosh-neg2-cubed-30",'(normal((acosh(-2)^3)^(1/3)))',(206222009788891842157859421281/10^29)-(271131532124631614052796307396/10^29)*i,5/10^30+5/10^30);
+// patch 0102-const-root-fold-branch.patch
+// g879-normal-cbrt-asin-2-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879-normal-cbrt-asin-2-cubed-12",'(normal((asin(2)^3)^(1/3)))',(157079632679/10^11)-(131695789692/10^11)*i,5/10^12+5/10^12);
+// patch 0102-const-root-fold-branch.patch
+// g879-normal-cbrt-asin-2-cubed-30 (precision.yaml, oracle)
+Digits:=40:; pc("g879-normal-cbrt-asin-2-cubed-30",'(normal((asin(2)^3)^(1/3)))',(157079632679489661923132169164/10^29)-(131695789692481670862504634731/10^29)*i,5/10^30+5/10^30);
+// patch 0102-const-root-fold-branch.patch
+// g879-normal-sqrt-acosh-neg2-minus3-sq-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879-normal-sqrt-acosh-neg2-minus3-sq-12",'(normal(sqrt(acosh(-2)^2-6*acosh(-2)+9)))',(168304210308/10^11)-(314159265359/10^11)*i,5/10^12+5/10^12);
+// patch 0102-const-root-fold-branch.patch
+// g879-normal-sqrt-acosh-neg2-minus3-sq-30 (precision.yaml, oracle)
+Digits:=40:; pc("g879-normal-sqrt-acosh-neg2-minus3-sq-30",'(normal(sqrt(acosh(-2)^2-6*acosh(-2)+9)))',(168304210307518329137495365269/10^29)-(314159265358979323846264338328/10^29)*i,5/10^30+5/10^30);
+// patch 0102-const-root-fold-branch.patch
+// g879-simplify-cbrt-acos-pi-cubed-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879-simplify-cbrt-acos-pi-cubed-12",'(simplify((acos(pi)^3)^(1/3)))',(156882777157/10^11)-(90576313623/10^11)*i,5/10^12+5/10^13);
+// patch 0102-const-root-fold-branch.patch
+// g879-subst-normal-cbrt-8-x-cubed-neg1-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879-subst-normal-cbrt-8-x-cubed-neg1-12",'(subst(normal((8*x^3)^(1/3)),x=-1))',1+(173205080757/10^11)*i,5/10^12+5/10^12);
+// patch 0102-const-root-fold-branch.patch
+// g879f1-normal-cbrt-neg-i-acos-neg26-small-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879f1-normal-cbrt-neg-i-acos-neg26-small-12",'(normal((-i*(acos(-26)/10^10)^3)^(1/3)))',(395087369077/10^21)+(314159265359/10^21)*i,5/10^22+5/10^22);
+// patch 0102-const-root-fold-branch.patch
+// g879f1-normal-cbrt-neg-i-acos-neg26-large-12 (precision.yaml, oracle)
+Digits:=40:; pc("g879f1-normal-cbrt-neg-i-acos-neg26-large-12",'(normal((-i*(acos(-26)*10^150)^3)^(1/3)))',(395087369077*10^139)+(314159265359*10^139)*i,5*10^138+5*10^138);
 // patch 0018-pow-of-pow-branch.patch
 // g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)
 Digits:=40:; pc("g149-cas-keep-forms",'when(string(acosh(-2))=="ln(-2+sqrt(-2+1)*sqrt(-2-1))" and string(ln((-pi)^(3/2)))=="ln(-sqrt(-pi)*pi)" and string(sqrt((-pi)^3))=="sqrt((-pi)^3)" and string(sqrt(acosh(-1/2)^2))=="sqrt(ln(-1/2+sqrt(-1/2+1)*sqrt(-1/2-1))^2)" and string((-1-i/10^20)^(1/2))=="sqrt((-100000000000000000000-i)/100000000000000000000)" and string(asinh(-10^300))=="-ln(1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000+sqrt((-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)^2+1))",1,0)',1,1/10^30);

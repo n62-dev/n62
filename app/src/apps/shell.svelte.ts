@@ -9,6 +9,7 @@ import type { ActionBody } from "../keyboard/keyboard.ts";
 import type { RouteCtx } from "../keyboard/route.ts";
 import type { Kv } from "../state/storage.ts";
 import type { Session } from "../state/session.svelte.ts";
+import { putBoxes, type Boxes } from "../units/kept.ts";
 import type { CreditBlock, Picked, Sheet, UncHead } from "../views/sheet.svelte.ts";
 import { loadSheetModel, sheetChunk } from "../views/sheetView.svelte.ts";
 import type * as ShellOpenCode from "./shellOpen.ts";
@@ -86,6 +87,9 @@ export class AppShell {
   /** R270: Home's unentered line while an app is open (the shared Home/CAS line): put back on the line by `close`, stored by
    *  main.ts as the kept line (R34). Null: nothing set aside. */
   aside: { readonly latex: string; readonly chips: ChipTable } | null = null;
+  /** F561 (R1035): the unit boxes record (units/kept.ts) set aside with the line, while an app is open: an app's own line never
+   *  reads or drops it, and `close` puts it back. Null: none taken (no app view has taken the line yet). */
+  asideBoxes: { readonly boxes: Boxes | undefined } | null = null;
   /** R302: the line an edit on the entry line set aside (a matrix cell's, views/matrixGrid.svelte.ts), while it runs: in
    *  Home and CAS the one a hide keeps and a clear leaves (R34), as the name prompt's `aside` (R123). Null: no such edit. */
   editAside: { readonly latex: string; readonly chips: ChipTable } | null = null;
@@ -193,6 +197,8 @@ export class AppShell {
     if (back) this.entry.set(back.latex, back.chips); // R270: Home's line comes back (what the app had on the line is not carried)
     // What the app put on the line (a value, a root, an equation) stays with the app; only the user's typing follows (R34, R76).
     else if (!this.entryEdited) this.entry.clear();
+    if (this.asideBoxes) putBoxes(this.asideBoxes.boxes); // F561: after the line (a set drops the record): Units' boxes come back with it
+    this.asideBoxes = null;
     this.homeLine = true;
     this.entryBase = "";
     this.save();

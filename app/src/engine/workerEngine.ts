@@ -108,6 +108,8 @@ export class WorkerEngine implements MathEngine {
   private readonly store: DefsStore | undefined;
   /** G863: the page's compiled wasm, kept for every restart. */
   private readonly module: ReturnType<typeof compileWasm> | undefined;
+  /** The page's module promise has settled (compiled, or failed). */
+  private moduleSettled = false;
   /** The messages for a worker that waits for the module, its `init` first; null once they went out. */
   private held: Request[] | null = null;
   /** Saving is on once the stored log was read (a store that timed out is never overwritten with a partial log). */
@@ -139,7 +141,7 @@ export class WorkerEngine implements MathEngine {
     this.baseUrl = opts.baseUrl ?? defaultBaseUrl();
     this.createWorker = opts.createWorker ?? defaultWorker;
     this.store = opts.defs;
-    if (!opts.createWorker) this.module = compileWasm(`${this.baseUrl}engine/${__GIAC_WASM__}`);
+    if (!opts.createWorker) this.module = compileWasm(`${this.baseUrl}engine/${__GIAC_WASM__}`).finally(() => void (this.moduleSettled = true));
     // The worker starts at once (the wasm loads while the store is read); the stored definitions follow as their own
     // message, posted before any call (calls wait for the gate, and this callback is the gate's first).
     this.start();
@@ -250,14 +252,14 @@ export class WorkerEngine implements MathEngine {
     }
   }
 
-  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): Promise<HomeResult> {
-    const r = await this.ask({ type: "home", input, settings, valueOnly, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}) }, timedOut());
+  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): Promise<HomeResult> {
+    const r = await this.ask({ type: "home", input, settings, valueOnly, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}), src }, timedOut());
     this.keep(r.defs);
     return r.result;
   }
 
-  async cas(input: string, settings: CasSettings): Promise<CasResult> {
-    const r = await this.ask({ type: "cas", input, settings });
+  async cas(input: string, settings: CasSettings, src?: string): Promise<CasResult> {
+    const r = await this.ask({ type: "cas", input, settings, src });
     this.keep(r.defs);
     return r.result;
   }
@@ -344,6 +346,7 @@ export class WorkerEngine implements MathEngine {
 
   private start(w = this.createWorker(), standIn = false): void {
     const t0 = performance.now();
+    const first = !this.worker;
     this.startedAt = t0;
     this.worker = w;
     this.reached = false;
@@ -370,7 +373,9 @@ export class WorkerEngine implements MathEngine {
       if (this.worker === w) this.restart(new (this.reached || ev.message?.includes("memory") ? EngineMemoryError : EngineLoadError)(ev.message), true);
     };
     let waited = 0; // G863: for the module, part of instantiateMs
-    const held: Request[] | null = (this.held = this.module && !standIn ? [] : null);
+    // Only the first start waits for a module that is still coming (its way out is the user's Cancel). A restart before
+    // it settles (a stalled fetch) posts init at once without it: the worker fetches its own, as after a failed fetch.
+    const held: Request[] | null = (this.held = this.module && !standIn && (first || this.moduleSettled) ? [] : null);
     if (held)
       void this.module!.then((module) => {
         if (this.held !== held) return; // stopped since

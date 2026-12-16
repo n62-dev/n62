@@ -7,6 +7,7 @@
 // (keyboard/route.ts).
 import raw from "../../../spec/unit-pad.yaml";
 import { unitText } from "../i18n/enUnits.ts";
+import { faceNodes } from "../keyboard/keyFace.ts";
 import type { Action, Key } from "../keyboard/keyboard.ts";
 import type { Mods, RouteCtx } from "../keyboard/route.ts";
 import { padUnitCells, type PadUnitCell } from "./padCells.ts";
@@ -124,8 +125,7 @@ export class UnitPad {
    *  undefined, and Keypad draws the legend as any other. */
   legend(s: string, k: Key): (string | HTMLElement)[] | undefined {
     const runs = k.pad === "unit" || k.pad === "user" ? unitRuns(s) : [];
-    const sub = (t: string): HTMLElement => Object.assign(document.createElement("sub"), { textContent: t, style: "font-size:.7em;line-height:0;vertical-align:-.25em" });
-    return runs.some((r) => r.sub) ? runs.map((r) => (r.sub ? sub(r.t) : r.t)) : undefined;
+    return runs.some((r) => r.sub) ? faceNodes(runs) : undefined;
   }
 
   cell(key: string): PadCell | undefined {

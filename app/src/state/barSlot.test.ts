@@ -12,11 +12,11 @@ import { defaultSettings, migrateSettings, Session, SETTINGS_SCHEMA } from "./se
 import { DATA_VERSION, idbKv, SETTINGS_SINCE } from "./storage.ts";
 
 describe("Settings.barSlot holds Units (R1008)", () => {
-  it("is kept, checked in a backup, and came with schema 7 (data version 10)", () => {
+  it("is kept, checked in a backup, and came with schema 7 (data version 10; R1039's schema 8 is the next)", () => {
     expect(migrateSettings({ schema: SETTINGS_SCHEMA, barSlot: "units" }).settings.barSlot).toBe("units");
     expect(SETTING_RULES["barSlot"]?.("units")).toBe(true);
     expect(VALIDATORS["settings"]?.({ schema: SETTINGS_SCHEMA, ...migrateSettings({ barSlot: "units" }).settings })).toBe(true);
-    expect(SETTINGS_SCHEMA).toBe(7);
+    expect(SETTINGS_SCHEMA).toBeGreaterThanOrEqual(7); // (R1039's schema 8 has the next)
     expect(SETTINGS_SINCE[7]).toBe(10);
     expect(DATA_VERSION).toBeGreaterThanOrEqual(10);
     expect(migrateSettings({ schema: 6, barSlot: "units" })).toMatchObject({ migrated: true, newer: false, settings: { barSlot: "units" } });

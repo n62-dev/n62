@@ -140,3 +140,42 @@ test("a file with a part from a newer version is refused with its message, and n
   await dataSection(page);
   await expect(page.getByTestId("menu").locator('[data-id="undo"]')).toHaveCount(0);
 });
+
+// G507: a function keeps the line that defined it (`src`), and the backup carries it to a fresh profile.
+test("a function's defining line (src) survives a backup and a restore on a fresh profile", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const SRC = "f\\left(x\\right):=3\\cdot x^{2}";
+  const srcOf = (p: Page): Promise<Record<string, string | undefined>> =>
+    p.evaluate(async () => {
+      const url = "/src/state/storage.ts";
+      const { kvGet } = (await import(/* @vite-ignore */ url)) as typeof import("../src/state/storage.ts");
+      const r = await kvGet<{ name: string; kind: string; src?: string }[]>("defs");
+      return Object.fromEntries((r.kind === "value" ? r.value : []).map((e) => [`${e.name}:${e.kind}`, e.src]));
+    });
+  await page.setViewportSize({ width: 412, height: 915 });
+  await savePicker(page, "none");
+  await open(page, "");
+  await ready(page);
+  await page.evaluate((l) => window.n62.session.submit(l), SRC);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await tap(page, ["d5", "shift", "emark", "alpha", "vars", "enter"]); // 5▶A: a variable, no src
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+  await expect.poll(async () => (await srcOf(page))["f:fn"], { timeout: 8000 }).toBe(SRC);
+  expect((await srcOf(page))["A:var"]).toBeUndefined();
+  await dataSection(page);
+  const download = page.waitForEvent("download");
+  await page.getByTestId("menu").locator('[data-id="backup"]').tap();
+  const path = (await (await download).path()) as string;
+
+  const ctx = await browser.newContext({ ...devices["Pixel 7"], baseURL: new URL(page.url()).origin });
+  const other = await ctx.newPage();
+  await open(other, "");
+  await ready(other);
+  expect(await srcOf(other)).toEqual({});
+  await pick(other, path);
+  await expect(other.getByTestId("sheet-title")).toHaveText("Restore from a file");
+  await reloadingTap(other, "restore");
+  await expect.poll(async () => (await srcOf(other))["f:fn"], { timeout: 8000 }).toBe(SRC);
+  expect((await srcOf(other))["A:var"]).toBeUndefined();
+  await ctx.close();
+});
