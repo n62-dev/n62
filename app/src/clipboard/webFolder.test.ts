@@ -347,15 +347,26 @@ describe("two pages on one folder", () => {
   });
 });
 
-describe("the sync hook in the browser", () => {
+describe("the sync hook in the browser", { timeout: 30_000 }, () => {
   let session: import("../state/session.svelte.ts").Session;
   let hide: () => Promise<void>;
   let shell: Parameters<typeof import("../sync/hook.ts").start>[1];
   const rows = (): string => [...dir.entries.keys()].filter((n) => n.endsWith(".jsonl")).map((n) => dir.text(n)).join("");
-  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 100));
+  /** The lazy chunks asked for so far, and a moment for what follows them. A positive outcome is waited for itself
+   *  (`eventually`): how long a chunk takes to load depends on the machine's load. */
+  const settle = async (): Promise<void> => {
+    await vi.dynamicImportSettled();
+    await new Promise((r) => setTimeout(r, 100));
+  };
+  const eventually = (check: () => void): Promise<void> => vi.waitFor(check, { timeout: 15_000 });
   /** A page on the kept folder, its hook started as main.ts starts it, with the hook's own ports. */
-  async function page(writer: boolean): Promise<void> {
+  async function page(writer: boolean, chunkMs = 0): Promise<void> {
     await reload();
+    if (chunkMs > 0)
+      vi.doMock("../sync/feed.ts", async (orig) => {
+        await new Promise((r) => setTimeout(r, chunkMs));
+        return orig();
+      });
     const w = await import("../state/writer.ts");
     w.claimWriter(() => {}, { request: async (_n, _o, cb) => void (writer ? cb({}) : cb(null)) });
     const { FakeCalc } = await import("../calc/fake.ts");
@@ -380,12 +391,15 @@ describe("the sync hook in the browser", () => {
     store.data.set("sync", { device: "Windows-0a3f" });
   });
 
-  it("the writer tab: a finished row is in the file after a hide", async () => {
-    await page(true);
+  // a loaded machine: the feed's chunk takes longer to load than any fixed wait
+  afterEach(() => vi.doUnmock("../sync/feed.ts"));
+
+  it.each([0, 1500])("the writer tab: a finished row is in the file after a hide (chunk after %i ms)", async (chunkMs) => {
+    await page(true, chunkMs);
     await session.submit("1+2");
     await settle();
     await hide();
-    await vi.waitFor(() => expect(rows()).toContain('"input":"1+2"'));
+    await eventually(() => expect(rows()).toContain('"input":"1+2"'));
   });
 
   it("a tab without n62-writer: no look, no feed, no leave: nothing is read, queued or written", async () => {
@@ -403,19 +417,19 @@ describe("the sync hook in the browser", () => {
     expect(lists).not.toHaveBeenCalled();
   });
 
-  it("a row finished while the permission is prompt is queued, and the re-grant tap writes it", async () => {
+  it.each([0, 1500])("a row finished while the permission is prompt is queued, and the re-grant tap writes it (chunk after %i ms)", async (chunkMs) => {
     dir.state = "prompt";
-    await page(true);
+    await page(true, chunkMs);
     await session.submit("1+2");
     await settle();
     await hide();
+    await eventually(() => expect(JSON.stringify(store.data.get("sync.queue") ?? null)).toContain('1+2'));
     expect(rows()).toBe("");
-    expect(JSON.stringify(store.data.get("sync.queue"))).toContain('1+2');
     expect(dir.requests).toBe(0);
     const { syncJob } = await import("../sync/live.ts");
     await syncJob("pick", session, shell);
     expect(dir.requests).toBe(1);
-    await vi.waitFor(() => expect(rows()).toContain('"input":"1+2"'));
+    await eventually(() => expect(rows()).toContain('"input":"1+2"'));
   });
 
   it("after Stop syncing (no kept handle) a finished row is not queued", async () => {
