@@ -14,11 +14,11 @@ import { reportStatus } from "../sync/status.ts";
 
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
-function setup(native: boolean, name: string | null = "Sync", files: string[] = []) {
+function setup(supported: boolean, name: string | null = "Sync", files: string[] = []) {
   const jobs: string[] = [];
   const kv = memKv();
   const clip = { syncJob: async (j: string) => void jobs.push(j) } as unknown as ClipActions;
-  const deps: SyncDeps = { native, kv, folderName: async () => name, fileNames: async () => files };
+  const deps: SyncDeps = { supported, kv, folderName: async () => name, fileNames: async () => files };
   const row = syncSection({ data: (run) => void run(clip) }, () => deps);
   return { row, jobs, kv };
 }
@@ -36,6 +36,16 @@ describe("Settings › Data › Sync folder (R128)", () => {
     const sub = setup(false).row.submenu;
     expect(sub?.items.map((r) => r.label)).toEqual([dataText("sync.web")]);
     expect(sub?.note).toBeUndefined();
+  });
+  it("in a desktop browser with a folder picker the row that picks the folder shows (A231)", () => {
+    const sub = (): MenuItem["submenu"] => syncSection({ data: () => {} }).submenu;
+    expect(sub()?.items.map((r) => r.id)).toEqual(["web"]);
+    vi.stubGlobal("showDirectoryPicker", () => Promise.reject(new Error("no dialog outside a tap")));
+    try {
+      expect(sub()?.items.map((r) => r.id)).toEqual(["choose", "status", "device", "mode", "now", "stop"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it("on Android: Choose folder (its name), Status, Device name, On start (Offer, Restore silently), Write now, Stop syncing, and the line under them", async () => {
     const { row, kv } = setup(true);
@@ -132,7 +142,7 @@ describe("Settings › Data › Sync folder (R128)", () => {
     const kv = memKv();
     await kv.set("sync", { device: "Pixel-7-0a3f" });
     const clip = { say: (m: string) => void notices.push(m) } as unknown as ClipActions;
-    const deps: SyncDeps = { native: true, kv, folderName: async () => "Sync", fileNames: async () => ["n62-Pixel-7-77aa-backup.json", "n62-Pixel-7-0a3f-backup.json"] };
+    const deps: SyncDeps = { supported: true, kv, folderName: async () => "Sync", fileNames: async () => ["n62-Pixel-7-77aa-backup.json", "n62-Pixel-7-0a3f-backup.json"] };
     const sub = syncSection({ shell, entry, data: (run) => void run(clip) }, () => deps).submenu;
     sub?.items;
     await tick();

@@ -204,14 +204,16 @@ test.describe("by touch", () => {
   });
 });
 
-test("Settings › Data › Sync folder (R128): its own level, opened from Data; on the web it says Android only and holds nothing else", async ({ page }) => {
+test("Settings › Data › Sync folder (R128): its own level, opened from Data; in a browser with no folder picker it says so and holds nothing else", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "showDirectoryPicker", { value: undefined })); // Safari, Firefox
+  await open(page);
   await tap(page, ["help", "d6"]);
   await expect(title(page)).toHaveText("Settings › Data");
   expect(await rowIds(page)).toEqual(["backup", "restore", "library", "sync", "store"]);
   await row(page, "sync").tap();
   await expect(title(page)).toHaveText(/Settings › Data › Sync folder$/);
   expect(await rowIds(page)).toEqual(["web"]);
-  await expect(row(page, "web")).toHaveText(/Android only/);
+  await expect(row(page, "web")).toHaveText(/Android, Chrome and Edge only/);
   await tap(page, ["esc"]);
   await expect(title(page)).toHaveText("Settings › Data");
   await expect(active(page)).toHaveAttribute("data-id", "sync");
@@ -232,6 +234,59 @@ test("Settings › Data › Sync folder (R183): on Android it lists the device n
   await expect(row(page, "device")).toHaveText(/Device name/);
   await expect(row(page, "status").getByTestId("sheet-value")).toHaveText("ok");
   await expect(row(page, "choose")).toHaveText(/a sub-folder of Download works/);
+});
+
+test("Settings › Data › Sync folder (A231): in Chromium a picked folder gets the files, and is kept over a reload", async ({ page }) => {
+  // the picker answers with a directory of the origin's private file system: the browser's own handles and writables
+  await page.addInitScript(() => {
+    const pick = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Desk", { create: true });
+    Object.defineProperty(window, "showDirectoryPicker", { value: pick });
+  });
+  /** The folder's files: name to text. */
+  const files = (): Promise<Record<string, string>> =>
+    page.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("Desk", { create: true });
+      const out: Record<string, string> = {};
+      for await (const e of (dir as unknown as { values(): AsyncIterable<FileSystemHandle> }).values()) {
+        if (e.kind === "file") out[e.name] = await (await (e as FileSystemFileHandle).getFile()).text();
+      }
+      return out;
+    });
+  const lines = async (): Promise<number> =>
+    Object.entries(await files())
+      .filter(([name]) => name.endsWith(".jsonl"))
+      .reduce((n, [, text]) => n + text.split("\n").filter(Boolean).length, 0);
+  await open(page);
+  await tap(page, ["help", "d6"]);
+  await row(page, "sync").tap();
+  expect(await rowIds(page)).toEqual(["choose", "status", "device", "mode", "now", "stop"]);
+  await expect(row(page, "choose").getByTestId("sheet-value")).toHaveText("None");
+  await row(page, "choose").tap();
+  await expect.poll(() =>
+    page.evaluate(
+      () =>
+        new Promise<string | undefined>((resolve) => {
+          const req = indexedDB.open("n62");
+          req.onsuccess = () => {
+            const r = req.result.transaction("kv").objectStore("kv").get("folder.web");
+            r.onsuccess = () => {
+              req.result.close();
+              resolve((r.result as { value?: { name?: string } } | undefined)?.value?.name);
+            };
+          };
+        }),
+    ),
+  ).toBe("Desk");
+  await open(page);
+  await tap(page, ["help", "d6"]);
+  await row(page, "sync").tap();
+  await expect(row(page, "choose").getByTestId("sheet-value")).toHaveText("Desk");
+  await tap(page, ["esc", "esc", "esc", "d1", "add", "d2", "enter"]);
+  await expect.poll(lines, { timeout: 15_000 }).toBe(1);
+  await open(page);
+  await tap(page, ["d3", "add", "d4", "enter"]);
+  await expect.poll(lines, { timeout: 15_000 }).toBe(2);
+  expect(Object.keys(await files()).filter((name) => name.endsWith(".crswap"))).toEqual([]);
 });
 
 test.describe("Android back (history.back())", () => {

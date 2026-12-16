@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R128: the seam main.ts reaches for the sync folder, once the history is in: a chunk with no imports of its own, so the
-// start chunk names this one file, not the list of sync/live.ts's chunks (the backup, the restore, the folder port). On
-// the web (no folder can be chosen there) it does nothing and live.ts never loads.
+// start chunk names this one file, not the list of sync/live.ts's chunks (the backup, the restore, the folder port). In a
+// browser that cannot pick a folder it does nothing; in one that can (A231) live.ts loads only once a folder is chosen.
 // R182: the hook of the sync queue sits here too, so neither the session nor main.ts (the start chunk) gains a line:
 // every finished row ends in `session.saveHistory()` (submit's end, the Ans-too-long line, units/row.ts putRow, which
 // puts a later result of a unit visit in its row's place), so the hook wraps that call and hands each row finished in
@@ -27,6 +27,8 @@ const ports: FeedPorts = {
 };
 
 const native = (): boolean => (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true;
+/** A browser that can pick a sync folder (clipboard/webFolder.ts). */
+const picker = (): boolean => typeof (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker === "function";
 const live = (run: (m: typeof import("./live.ts")) => Promise<unknown>): void => void import("./live.ts").then(run).catch(() => {});
 /** When this page started: a row that finished before it (a restored one) is not handed again. */
 const pageStart = Date.now() - performance.now();
@@ -35,13 +37,14 @@ const pageStart = Date.now() - performance.now();
  *  finished row goes to the sync queue (a folder chosen), and each hide flushes the queue and writes this device's
  *  files (sync/live.ts leave), after main.ts's own hide handler has flushed the store. */
 export function start(session: Session, shell: Shell, doc: Document = document, android: boolean = native(), p: FeedPorts = ports): void {
-  if (!android) return;
-  live((m) => m.onStart(session, shell));
+  if (!android && !picker()) return;
+  const whenChosen = (run: Parameters<typeof live>[0]): void => (android ? live(run) : void p.chosen().then((yes) => yes && live(run), () => {}));
+  whenChosen((m) => m.onStart(session, shell));
   const flush = hookRows(session, p);
   doc.addEventListener("visibilitychange", () => {
     if (!doc.hidden) return;
     void flush();
-    live((m) => m.leave(session, shell));
+    whenChosen((m) => m.leave(session, shell));
   });
 }
 

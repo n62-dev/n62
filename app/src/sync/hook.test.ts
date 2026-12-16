@@ -36,7 +36,10 @@ async function setup(chosen = true) {
 const added = (add: { mock: { calls: unknown[][] } }): QueueText[][] => add.mock.calls.map((c) => c[0] as QueueText[]);
 const lineOf = (texts: QueueText[]): Record<string, unknown> => JSON.parse((texts.find((t) => t.file.endsWith(".jsonl")) as QueueText).text) as Record<string, unknown>;
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("the sync hook (R182)", () => {
   it("a finished Home row reaches queue.add once, with its line and its cell; a later save adds nothing", async () => {
@@ -131,6 +134,21 @@ describe("the sync hook (R182)", () => {
     await s.submit("1+2");
     await new Promise((r) => setTimeout(r, 0));
     expect(dir.calls).toEqual([]); // queued: the 2 s burst timer has not run
+    (doc as { hidden: boolean }).hidden = true;
+    onHide?.();
+    await vi.waitFor(() => expect(dir.calls.length).toBe(2));
+  });
+
+  it("a desktop browser that can pick a folder is hooked as Android is (A231)", async () => {
+    vi.stubGlobal("showDirectoryPicker", () => Promise.reject(new Error("no dialog outside a tap")));
+    const { s, dir, p } = await setup();
+    let onHide: (() => void) | undefined;
+    const doc = { hidden: false, addEventListener: (_: string, f: () => void) => void (onHide = f) } as unknown as Document;
+    const shell = { calc: new FakeCalc(), showMenu: () => {}, clip: undefined } as unknown as Parameters<typeof start>[1];
+    start(s, shell, doc, false, { ...p, chosen: async () => true });
+    expect(onHide).toBeDefined();
+    await s.submit("1+2");
+    await new Promise((r) => setTimeout(r, 0));
     (doc as { hidden: boolean }).hidden = true;
     onHide?.();
     await vi.waitFor(() => expect(dir.calls.length).toBe(2));
