@@ -16,9 +16,9 @@ export interface AppEntry {
 }
 
 /** Home, CAS and Units have no app entry; their glyphs stand beside the apps' so all places are in one table. Home's icon is the
- *  house (views/house.ts, R856), on the bar and in the Apps sheet. R1008: Units is a place as CAS is (a View, not an AppId),
- *  its glyph R707's `m/s`. */
-export const HOME_GLYPHS: Readonly<Record<"home" | "cas" | "units", Glyph>> = { home: { icon: "home" }, cas: { text: "∫" }, units: { text: "m/s" } };
+ *  house (R856) and Units' a small ruler (R1040), both drawn by views/glyphIcons.ts on the bar and in the Apps sheet. R1008: Units
+ *  is a place as CAS is (a View, not an AppId). */
+export const HOME_GLYPHS: Readonly<Record<"home" | "cas" | "units", Glyph>> = { home: { icon: "home" }, cas: { text: "∫" }, units: { icon: "units" } };
 /** The places that are no app: Home, CAS and Units (R1008), each a session View. */
 export type HomePlace = keyof typeof HOME_GLYPHS;
 export const isHomePlace = (p: string): p is HomePlace => p === "home" || p === "cas" || p === "units";

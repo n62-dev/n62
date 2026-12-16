@@ -80,7 +80,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | B70zb | [G879](packages/G879.md) a root of a power of a non-real constant stays as typed unless its branch is proven … | gorge, Opus | `p1/gorge-constrootfold` | – |
 | B84 | [G505](packages/G505.md) Solve's and Function's info lines come from … | gorge, Opus | `p1/gorge-infocodes` | R367 |
 | B70p | [G844](packages/G844.md) Solve's and the Plot's info lines say wh … | gorge, Opus | `p1/gorge-solvecorners` | G505, G838 |
-| B74 | [A161](packages/A161.md) `size-check.ts` keeps the rule and the newest raise; the raise history stays in git … | annabell, Sonnet | `p1/annabell-pinlog` | – |
 | B76 | [G502](packages/G502.md) trust facts are built in one module … | gorge, Opus | `p1/gorge-trustmodule` | G407 |
 | B76a | [G829](packages/G829.md) split `app/src/engine/host.ts` under 800 lines, part 2 … | gorge, Opus | `p1/gorge-splithost2` | – |
 | B77 | [G500](packages/G500.md) Solve's unit job builder: equations with uni … | gorge, Opus | `p1/gorge-solvejob` | – |
@@ -103,7 +102,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C84 | [R1040](packages/R1040.md) Units' glyph is a ruler, not m/s | ron, Sonnet | `p1/ron-unitsruler` | – |
 | C85 | [A231](packages/A231.md) the sync folder in a desktop browser (File System Access) | annabell, Sonnet | `p1/annabell-webfolder` | – |
 | C68 | [G854](packages/G854.md) a later pole of a singular family refuses the integral | gorge, Sonnet | `p1/gorge-trigfamily` | – |
 | C69 | [G856](packages/G856.md) Γ next to a pole gets its value at the digits asked | gorge, Sonnet | `p1/gorge-gammapole` | – |
