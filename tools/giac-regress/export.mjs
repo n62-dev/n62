@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { KNOWN_RULES, KNOWN_IDS, KNOWN_LINES, PATCHED_IDS, CANCELS_IDS, knownReason, patchOf } from "./ids.mjs";
+import { KNOWN_RULES, KNOWN_IDS, KNOWN_LINES, PATCHED_IDS, CANCELS_IDS, WHOLE_TEXT_LEFT_OUT, knownReason, patchOf } from "./ids.mjs";
 
 const here = new URL(".", import.meta.url);
 const { toExactLiterals, ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES } = await import(new URL("../../app/src/engine/homeEval.ts", import.meta.url).href);
@@ -101,6 +101,7 @@ export function caseLine(c, file) {
   if (c.mark === "⚠" && /(?<![A-Za-z_0-9])int\(/.test(c.input) && !patchOf(c)) return { leftOut: "shown value from Home's numeric integration (G90), not Giac's answer" };
   // G111: Home shows the double of a function with no MPFR path (igamma), which Giac keeps unevaluated at Digits 40 (G848's controls: past 2x <= a+1)
   if (/^g(111|848)-/.test(c.id) && c.mark === "⚠" && /no MPFR path/.test(c.note ?? "")) return { leftOut: "a double of a function with no MPFR path (Home's value, G111)" };
+  if (WHOLE_TEXT_LEFT_OUT.has(c.id)) return { leftOut: "over the 920 pc lines Giac parses as one text (G879)" };
   if (CANCELS_IDS.has(c.id)) return { leftOut: "an exact answer whose evalf at Digits 40 cancels (a large k*pi: Home raises the precision, G122; G325f1)" };
   if (c.expect === undefined) return { leftOut: "mark only (no value)" };
   if (partsOf(c.expect) === null) return { leftOut: "not a number (refusal, text, list or truth value)" };
@@ -121,7 +122,7 @@ const PREAMBLE = [
 ];
 
 // The id registers (G374: ids.mjs), re-exported for the tests and the scripts that import them from here.
-export { KNOWN_RULES, KNOWN_IDS, PATCHED_IDS, CANCELS_IDS, knownReason, patchOf };
+export { KNOWN_RULES, KNOWN_IDS, PATCHED_IDS, CANCELS_IDS, WHOLE_TEXT_LEFT_OUT, knownReason, patchOf };
 
 function header(title) {
   return [

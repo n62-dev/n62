@@ -7,7 +7,8 @@ import { EngineHost, type GiacApi } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { defaultCasSettings } from "./types.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
-import { asksPoly, printsPoly, unaskedPoly } from "./polyvec.ts";
+import type { Giac } from "./numeric.ts";
+import { asksPoly, printsPoly, unaskedExtension, unaskedPoly } from "./polyvec.ts";
 
 const MESSAGE = "A list plus a number: use .+ or add a list of the same length";
 
@@ -18,6 +19,20 @@ describe("text tests", () => {
     expect(asksPoly("symb2poly(x^2+1)*2", "typed")).toBe(true);
     expect(asksPoly("[1,4]+1", "typed")).toBe(false);
     expect(asksPoly("[1,4]+1+diff(x,x)*0", "typed")).toBe(false);
+  });
+});
+
+describe("G879: Giac's internal text of an algebraic extension", () => {
+  const LEAK = "%%%{%%{poly1[-i,-1]:[1,0,-3]%%},[1]%%%}/2";
+  const giacHolding = (held: string) => ({ eval: () => held }) as unknown as Giac; // only eval is read
+  const noUserFn = () => false;
+  it("refuses it unless the input or a name it reads holds an extension", () => {
+    expect(unaskedExtension(giacHolding('"[]"'), "simplify((acos(pi)^3)^(1/3))", LEAK, noUserFn)).toBe(true);
+    expect(unaskedExtension(giacHolding('"[x]"'), "simplify(x)", LEAK, noUserFn)).toBe(true);
+    expect(unaskedExtension(giacHolding('"[]"'), "simplify(rootof([1,0,-3],[1,0,0,-2])^2)", LEAK, noUserFn)).toBe(false);
+    expect(unaskedExtension(giacHolding('"[rootof([1,0,-3],[1,0,0,-2])]"'), "simplify(r^2)", LEAK, noUserFn)).toBe(false);
+    expect(unaskedExtension(giacHolding('"[1]"'), "2", "2", noUserFn)).toBe(false);
+    expect(unaskedExtension(giacHolding('"[]"'), "simplify(x)", "rootof([1,0,-3],[1,0,0,-2])", noUserFn)).toBe(false); // no %%%{ in the text
   });
 });
 
@@ -114,5 +129,17 @@ describe.skipIf(!giacAvailable())("G106 on the real engine", () => {
     calls = 0;
     home("[1,4]+1");
     expect(calls).toBeLessThanOrEqual(5 + 1);
+  });
+  // G879: simplify of a root of a power of a sum with i leaves Giac's internal text of an algebraic extension
+  const EXTENSION_MESSAGE = "Giac answered in an internal form: use evalf for a value";
+  it("refuses Giac's internal text of an extension, in Home and CAS", () => {
+    expect(home("simplify((ln(-2)^3)^(1/3))")).toMatchObject({ ok: false, error: "unaskedExtension", display: EXTENSION_MESSAGE });
+    expect(cas("simplify((ln(-2)^3)^(1/3))")).toMatchObject({ ok: false, error: "unaskedExtension", text: EXTENSION_MESSAGE });
+  });
+
+  it("keeps an extension the input asked for, and a root of a power as typed", () => {
+    expect(home("normal(rootof([1,0,-3],[1,0,0,-2])*2)")).toMatchObject({ ok: true });
+    expect(home("(acos(pi)^3)^(1/3)")).toMatchObject({ ok: true, display: "1.56882777157-0.90576313623*i" });
+    expect(home("simplify((acos(pi)^3)^(1/3))")).toMatchObject({ ok: true, display: "1.56882777157-0.90576313623*i" });
   });
 });

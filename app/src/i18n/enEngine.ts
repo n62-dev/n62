@@ -19,6 +19,7 @@ export const enEngineShown = {
   "error.lengthsDiffer": "The sizes do not match",
   "error.vectorsOnly": "Dot and cross take two vectors",
   "error.listPlusNumber": "A list plus a number: use .+ or add a list of the same length",
+  "error.unaskedExtension": "Giac answered in an internal form: use evalf for a value",
   "error.listAsArguments": "This function reads a list as its arguments: give it one value at a time",
   "error.listInArgument": "This function answers a list wrongly: give it one value at a time",
   "error.undecided": "undecided: the value sits on a cut Giac cannot decide",
