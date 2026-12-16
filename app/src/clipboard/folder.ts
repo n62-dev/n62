@@ -3,6 +3,8 @@
 // our local plugin N62Files keeps the grant across restarts, so the app writes and reads files there with no dialog (a
 // folder Syncthing syncs, say). No storage permission. On the web, with no folder picked, or after the user revoked the
 // grant or removed the folder, every call answers "unavailable". Never throws. Load lazily (never in the start chunk).
+// A231: in a desktop browser with `showDirectoryPicker` the same calls go to clipboard/webFolder.ts (lazy); a browser
+// without it (Safari, Firefox) answers "unavailable".
 // A100: folderAppend adds text to the end of a file ("wa"), never rewriting it, so a crash can't lose its earlier lines.
 // A137: folderWrite replaces a file whole: the new text goes under a staged name, is checked, then takes the name, so a
 // kill or an I/O error leaves the old file or the new one, never a cut file (N62FilesPlugin.write has the order).
@@ -29,7 +31,7 @@ export type AppendResult = { result: "appended"; before: number; after: number }
 export type CheckedAppend = "appended" | "cantAppend" | Unavailable;
 
 type Answer<T extends string, X = object> = Promise<({ result: T } & X) | { result: "unavailable" }>;
-interface N62FolderPlugin {
+export interface N62FolderPlugin {
   pickFolder(): Answer<"picked" | "cancelled", { name?: string }>;
   folder(): Answer<"ok", { name: string }>;
   forget(): Promise<{ result: "ok" }>;
@@ -60,11 +62,20 @@ interface Held {
 }
 let held: Held | undefined;
 
+let web: Held | undefined;
+
+/** The native plugin, else the web port where the browser can pick a folder, else nothing. */
 async function plugin(): Promise<Held | undefined> {
   try {
     const { Capacitor, registerPlugin } = await import("@capacitor/core");
-    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("N62Files")) return undefined;
-    return (held ??= { plugin: registerPlugin<N62FolderPlugin>("N62Files") });
+    if (Capacitor.isNativePlatform()) return Capacitor.isPluginAvailable("N62Files") ? (held ??= { plugin: registerPlugin<N62FolderPlugin>("N62Files") }) : undefined;
+  } catch {
+    // no Capacitor: the web
+  }
+  if (typeof (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker !== "function") return undefined;
+  try {
+    const { webFolder } = await import("./webFolder.ts");
+    return (web ??= { plugin: webFolder() });
   } catch {
     return undefined;
   }
@@ -182,7 +193,7 @@ export async function appendChecked(name: string, text: string, port?: AppendPor
   return typeof end === "object" && end.text === sent ? "appended" : "cantAppend";
 }
 
-/** The device's model name (Android's Build.MODEL), or "unavailable" on the web or with an older APK. */
+/** The device's model name (Android's Build.MODEL; a desktop browser's platform), or "unavailable" with no folder port or an older APK. */
 export async function folderModel(): Promise<string | Unavailable> {
   const h = await plugin();
   if (!h) return "unavailable";
