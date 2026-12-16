@@ -156,7 +156,7 @@ grep -qE '^- [0-9]{2}:[0-9]{2} \[B\] pipeline selftest: PASSED' "$pl/.coord/log.
   || fail "pipeline.sh: N62_LANE=B does not start its log line with [B], or no lane adds a tag: $(cat "$pl/.coord/log.md" 2>&1)"
 (cd "$pl" && unset N62_COORD && N62_LANE=C N62_SELFTEST_TESTS="$tmp/ok.sh" "$dir/pipeline.sh" selftest >/dev/null 2>&1)
 grep -qE '^- [0-9]{2}:[0-9]{2} \[C\] pipeline selftest: PASSED' "$pl/.coord/log.md" || fail "A286: pipeline.sh with N62_LANE=C does not start its log line with [C]: $(cat "$pl/.coord/log.md" 2>&1)"
-grep -qF 'echo "- $(date +%H:%M) $(lane_tag)Opus pass $n reply:"' "$dir/pipeline.sh" || fail "pipeline.sh: the pass reply line has no lane tag"
+grep -qF 'echo "- $(date +%H:%M) $(lane_tag)Opus pass $n reply:"' "$dir/pipeline-jobs.sh" || fail "pipeline.sh: the pass reply line has no lane tag"
 # the report reads the night from its header (both lanes), never less than the last 400 lines
 printf 'old\n## 2026-10-30 night, 07:00 (lane A)\n- 07:00 [A] a\n- 07:01 [B] b\n' > "$tmp/sec.md"
 (source "$dir/pipeline-lib.sh"; night_section "$tmp/sec.md") > "$tmp/sec.out" 2>/dev/null
@@ -164,9 +164,9 @@ grep -q '\[A\] a' "$tmp/sec.out" && grep -q '\[B\] b' "$tmp/sec.out" && grep -q 
 { for i in $(seq 1 500); do echo "x$i"; done; echo '## 2026-10-30 night, 07:00'; for i in $(seq 1 600); do echo "- 07:00 [B] y$i"; done; } > "$tmp/sec2.md"
 (source "$dir/pipeline-lib.sh"; night_section "$tmp/sec2.md") > "$tmp/sec2.out" 2>/dev/null
 grep -q '^## 2026-10-30 night' "$tmp/sec2.out" && ! grep -q '^x500$' "$tmp/sec2.out" || fail "night_section: a long night does not start at its header"
-grep -qF 'night_section "$coord/log.md" > "$run/input.txt"' "$dir/pipeline.sh" && grep -qF -- '-n report "$prompt" < "$run/input.txt"' "$dir/pipeline.sh" || fail "pipeline.sh report: the writer does not read the night section"  # A54: a file, not a pipe: the writer runs in an owned session
+grep -qF 'night_section "$coord/log.md" > "$run/input.txt"' "$dir/pipeline-jobs.sh" && grep -qF -- '-n report "$prompt" < "$run/input.txt"' "$dir/pipeline-jobs.sh" || fail "pipeline.sh report: the writer does not read the night section"  # A54: a file, not a pipe: the writer runs in an owned session
 # night.sh calls `scripts/pipeline.sh selftest` by a relative path: the tests must be the ones next to that script, not the main checkout's
-grep -q 'here="$(cd "$self_dir/.." && pwd)"' "$dir/pipeline.sh" && [[ "$(grep -n 'self_dir=' "$dir/pipeline.sh" | head -n1 | cut -d: -f1)" -lt "$(grep -n '^cd "$main"' "$dir/pipeline.sh" | head -n1 | cut -d: -f1)" ]] || fail "pipeline.sh selftest: the script dir is resolved after cd main"
+grep -q 'here="$(cd "$self_dir/.." && pwd)"' "$dir/pipeline-jobs.sh" && [[ "$(grep -n 'self_dir=' "$dir/pipeline.sh" | head -n1 | cut -d: -f1)" -lt "$(grep -n '^cd "$main"' "$dir/pipeline.sh" | head -n1 | cut -d: -f1)" ]] || fail "pipeline.sh selftest: the script dir is resolved after cd main"
 
 # ---- 3. the sandbox: a repo whose phase-1 holds a stub pipeline.sh, a stub henri on PATH ----
 sb="$tmp/sb"; mkdir -p "$sb/bin" "$sb/scripts"; git init -q -b main "$sb"
