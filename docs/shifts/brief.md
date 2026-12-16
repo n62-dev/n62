@@ -63,7 +63,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| L4 | [A311](packages/A311.md) a worker's host-cpu dies with it; no integ/host-cpu loop | annabell, Sonnet | `p1/annabell-lockheal` | – |
 | L5 | [A290](packages/A290.md) split `scripts/pipeline.sh` and its test under 800 lines (last: it splits the others' changes too) | annabell, Sonnet | `p1/annabell-splitpipeline` | A288, A309, A311 |
 | N72 | [R1024](packages/R1024.md) fit History flake: wait | ron, Sonnet | `p1/ron-fithistorywait` | – |
 | N78 | [R1036](packages/R1036.md) back right after Tmpl stays in the app (F566, c48) | ron, Sonnet | `p1/ron-tmplbackrace` | – |
