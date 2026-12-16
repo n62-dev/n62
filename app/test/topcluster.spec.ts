@@ -165,7 +165,7 @@ test("Home ↔ CAS: the place name and its sheet, by touch and by keys (the shee
   await expect(appsSheet(page)).toHaveCount(0);
   // the Apps sheet lists Home and CAS first (S2 point 4), Units last (R1008)
   await place(page).tap();
-  await expect(appsSheet(page).locator('[role^="menuitem"]')).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/, /^5\s*m\/s\s*Units$/]);
+  await expect(appsSheet(page).locator('[role^="menuitem"]')).toHaveText([/^1\s*Home$/, /^2\s*∫\s*CAS$/, /^3\s*ƒ\s*Function$/, /^4\s*x=\?\s*Solve$/, /^5\s*Units$/]); // Home's house and Units' ruler are drawn, so no glyph text (R856, R1040)
   await tap(page, ["d2"]);
   expect(await view(page)).toBe("cas");
   await tap(page, ["@place", "d1"]);
