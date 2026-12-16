@@ -475,6 +475,73 @@ describe("rerunnable: known flaky tests (A308)", () => {
   });
 });
 
+// A312: a package that fixes a flake deletes its line (A308), so a branch whose list only lost lines keeps the rerun for an
+// unrelated flake (R1024, run 2316; R1036, run 2323). A line phase-1's copy does not hold still blocks: a branch must not list its own red.
+describe("rerunnable: a branch that only deletes lines of known-flakes.txt (A312)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "a312-"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const LIST = "app/test/known-flakes.txt";
+  const header = "# the header\n";
+  const base = `${header}# R1024\nfit.spec.ts › five rows\n# no fixing row\na.spec.ts › one\n`;
+  const cut = `${header}# no fixing row\na.spec.ts › one\n`;
+  const git = (...args: string[]): void => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+    const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null", ...args], { cwd: dir, encoding: "utf8", env });
+    if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  };
+  const put = (rel: string, text: string): void => {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  };
+  git("init", "-q", "-b", "phase-1");
+  put("app/test/plainexact.spec.ts", "export {};\n");
+  put("app/test/fit.spec.ts", "export {};\n");
+  put(LIST, base);
+  git("add", "-A");
+  git("commit", "-qm", "init");
+  git("checkout", "-q", "-b", "p1/x");
+  /** The CLI as pipeline-lib.sh calls it, with `list` as the worktree's known-flakes.txt. */
+  const run = (list: string, changed: string[], spec = "plainexact.spec.ts"): number => {
+    put(LIST, list);
+    put("e2e.log", `  1) [chromium-phone] › test/${spec}:12:1 › (a) CAS: 5/6 ────────────\n\n  1 failed\n  300 passed\n`);
+    return spawnSync("node", [join(dirname(fileURLToPath(import.meta.url)), "pipeline-logs.ts"), "rerunnable", "e2e", join(dir, "e2e.log"), dir], { input: `${changed.join("\n")}\n`, encoding: "utf8" }).status ?? -1;
+  };
+
+  it("lines only deleted, the failing test in no list and no changed spec: rerunnable", () => {
+    expect(run(cut, [LIST])).toBe(0);
+    expect(run(header, [LIST, "app/src/x.ts"])).toBe(0);
+  });
+  it("a test-only branch that also changed another spec: rerunnable", () => {
+    expect(run(cut, [LIST, "app/test/fit.spec.ts"])).toBe(0);
+  });
+  it("a line phase-1's copy does not hold blocks, the failing test's own or any other", () => {
+    expect(run(`${base}plainexact.spec.ts › (a) CAS: 5/6\n`, [LIST])).toBe(1);
+    expect(run(`${cut}b.spec.ts › two\n`, [LIST])).toBe(1);
+    expect(run(base.replace("a.spec.ts › one", "a.spec.ts › one more"), [LIST])).toBe(1);
+  });
+  it("the other blocks stay: the failing spec changed, the reporter, the config, a file that is not a .ts", () => {
+    expect(run(cut, [LIST, "app/test/plainexact.spec.ts"])).toBe(1);
+    for (const p of ["app/test/core-reporter.ts", "app/playwright.config.ts", "app/test/gallery/index.html"]) expect(run(cut, [LIST, p]), p).toBe(1);
+  });
+  it("every failing test listed still passes the A308 rule beside a deletion", () => {
+    put("app/test/helpers.ts", "export {};\n");
+    put("app/test/a.spec.ts", 'import "./helpers.ts";\n');
+    const changed = [LIST, "app/test/helpers.ts"];
+    put(LIST, cut);
+    put("e2e.log", "  1) [chromium-phone] › test/a.spec.ts:12:1 › one ────────────\n\n  1 failed\n  300 passed\n");
+    const r = spawnSync("node", [join(dirname(fileURLToPath(import.meta.url)), "pipeline-logs.ts"), "rerunnable", "e2e", join(dir, "e2e.log"), dir], { input: `${changed.join("\n")}\n`, encoding: "utf8" });
+    expect(r.status).toBe(0);
+  });
+  it("no phase-1 copy to compare with: it blocks", () => {
+    git("branch", "-m", "phase-1", "elsewhere");
+    try {
+      expect(run(cut, [LIST])).toBe(1);
+    } finally {
+      git("branch", "-m", "elsewhere", "phase-1");
+    }
+  });
+});
+
 describe("app/test/known-flakes.txt (A308)", () => {
   const repo = join(dirname(fileURLToPath(import.meta.url)), "../..");
   /** The `id` and `title` pairs of the data files a spec builds its titles from, named in its text (tests/tasks, tests/core). */
