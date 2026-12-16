@@ -136,6 +136,52 @@ test.describe("Vars", () => {
     });
   }
 
+  // R1041 (owner, 2026-12-15): a free letter has no line under the grid, but the line keeps its height: nothing under the finger moves.
+  for (const [w, h] of [[412, 915], [360, 740]] as const)
+    test(`R1041: a picked free letter says nothing under the grid, and cell A and the list stay put (${w} × ${h})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await start(page);
+      await store(page, "d5", "vars", 1);
+      await tap(page, ["vars"]);
+      const preview = find(page).getByTestId("find-preview");
+      const box = async () => ({ a: (await row(page, "var:A").boundingBox())?.y, list: await find(page).locator(".list").first().boundingBox(), sheet: await find(page).locator('[role="menu"]').boundingBox() });
+      await tap(page, ["right", "left"]); // A picked (the newest name is the highlight when it opens)
+      await expect(active(page)).toHaveAttribute("data-id", "var:A");
+      await expect(preview).toHaveText("A = 5");
+      const withA = await box();
+      await tap(page, ["right"]);
+      await expect(active(page)).toHaveAttribute("data-id", "name:B");
+      await expect(preview).toHaveText("");
+      await expect(find(page)).not.toContainText("is free");
+      expect(await box()).toEqual(withA);
+    });
+
+  // R1041: only Vars' letter grid keeps a blank details line; Find and Memory draw a line only for a row that has details, never an empty one.
+  test("R1041: Find and Memory keep their boxes between rows with details and draw no empty details line", async ({ page }) => {
+    await start(page);
+    await store(page, "d5", "vars", 1);
+    await store(page, "d7", "math", 2);
+    const sheetBox = async (id: string) => (await page.getByTestId(id).locator('[role="menu"]').boundingBox());
+    await tap(page, ["shift", "math"]); // Memory: B (newest) and A, each with a details line
+    await expect(title(page)).toHaveText("Memory");
+    await expect(page.getByTestId("find-preview")).toHaveText("B = 7");
+    const memory = await sheetBox("find");
+    await tap(page, ["down"]);
+    await expect(active(page)).toHaveAttribute("data-id", "var:A");
+    await expect(page.getByTestId("find-preview")).toHaveText("A = 5");
+    expect(await sheetBox("find")).toEqual(memory);
+    await expect(find(page).locator('[data-testid="find-preview"]:empty')).toHaveCount(0);
+    await tap(page, ["esc"]);
+    await tap(page, ["math", "tmpl"]); // Find: c, then the next row
+    await expect(find(page).getByTestId("find-preview")).toContainText("299792458");
+    const first = await sheetBox("find");
+    await tap(page, ["down"]);
+    await expect(find(page).getByTestId("find-preview")).not.toContainText("299792458");
+    expect(await sheetBox("find")).toEqual(first);
+    await expect(find(page).getByTestId("find-preview")).not.toHaveText("");
+    await expect(find(page).locator('[data-testid="find-preview"]:empty')).toHaveCount(0);
+  });
+
   test("by touch: a tap on a row inserts the name", async ({ page }) => {
     await start(page);
     await store(page, "d5", "vars", 1);
