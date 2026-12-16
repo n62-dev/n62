@@ -7,6 +7,8 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **A231, the sync folder in Edge (hand check on win99):** not run: the worker is headless, and installing the web app and picking a folder in the system dialog need a person. The e2e runs the same steps in Playwright's Chromium on a private-file-system folder, which never loses its permission. To do once it is deployed: install the web app in Edge, Settings › Data › Sync folder › Choose folder, enter `1+2`, close and reopen, enter `3+4`; expect two lines in the `.jsonl`, no `.crswap` file, and note Edge's version and whether Choose folder still shows the folder's name (None: Edge dropped the permission; one tap on Choose folder asks again).
+
 - **G507, a stored `src` past 2,000 characters:** the host never writes one (a line over the cap keeps no `src`: a cut line could parse as another function), but `validDefs` cuts a stored one at 2,000 as the package says (a file edited by hand, a later version's). Recommended: drop it instead of cutting, so a missing `src` claims nothing; one line in `defsCheck.ts` and its test. Would change if: the owner wants the cut kept.
 
 - **G873f1, a condition past the period:** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, as before, though 3π/2 is a root: the rule filters G873's period set (−π, π] by the condition. Recommended: for a half-line that no root of the set reaches, a later package takes the set one period further (a condition bounded on both sides already lists every root).
