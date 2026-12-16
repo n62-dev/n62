@@ -314,6 +314,7 @@ describe("huntImport: CAS, units, Solve and the Function views (G534)", () => {
     expect(why("hunt-2.33")).toBe("not a unit of the table (not reachable by keys)");
     expect(why("hunt-7.15")).toContain("R523");
     expect(why("hunt-5.12")).toBe("no oracle");
+    expect(why("hunt-5.3")).toContain("dropped for time");
     expect(why("hunt-6.6-a")).toBe("no oracle");
     expect(why("hunt-6.13")).toBe("a refusal (function.yaml has no refusal form)");
     expect(why("hunt-6.16")).toContain("observed");

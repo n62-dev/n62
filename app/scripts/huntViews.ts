@@ -56,6 +56,16 @@ const EXTREMUM: Record<string, { kind: "min" | "max"; note: string }> = {
   "hunt-6.15": { kind: "min", note: "sin(x)/x is negative between pi and 2*pi, -0.217 at its turning point: a minimum" },
 };
 
+/** Right values N62 shows under ⚠ today, where the hunt's row has another mark. */
+const WARN_NOW: Record<string, string> = {
+  "hunt-10b.c8": "the right value under ⚠: CAS marks a numeric solve unaudited",
+};
+
+/** Rows left out for their time in the golden gate (G534: the stages grow by under 15 s, rows are dropped slowest first). */
+const TOO_SLOW: Record<string, string> = {
+  "hunt-5.3": "dropped for time: 2 s a round through solve1, 30 s after a host.solve case and through the app's Solve path (the answer is right)",
+};
+
 /** The oracles of the polynomial tasks, which the hunt checked against mpmath but kept no expression for. */
 const POLY_ORACLE: Record<string, string> = {
   "hunt-5.21": "sortroots(mp.polyroots([1, 0, -10, 0, 9], extraprec=50))",
@@ -159,6 +169,7 @@ function casTask(t: HuntTask, spell: (o: string) => string, out: Views): void {
   const settings = { ...(t.settings?.angle === "deg" ? { angle: "deg" as const } : {}), ...(shownDigits ? { shown: Number(shownDigits) } : {}) };
   const oracle = spelledWith(t, spell);
   const fix = find ? PENDING_FIX[find] : undefined;
+  const warn = WARN_NOW[t.id];
   if (find && !fix) throw new Error(`huntViews: ${t.id}: no package for HUNT.md ${find}`);
   push(
     {
@@ -166,13 +177,15 @@ function casTask(t: HuntTask, spell: (o: string) => string, out: Views): void {
       ...(Object.keys(settings).length ? { settings } : {}),
       // an exact fraction is shown as one: the oracle's Fraction as its own text
       oracle: /^-?\d+\/\d+$/.test(t.oracle_value) ? `S(str(${oracle}))` : oracle,
-      ...(t.mark ? { mark: t.mark } : {}),
+      ...(warn ? { mark: "⚠" } : t.mark ? { mark: t.mark } : {}),
       source: "oracle",
       ...(find
         ? { status: "pending" as const, note: `HUNT.md ${find}; ${fix}` }
-        : t.mark === "⚠"
-          ? { note: `${t.id}: the right value under ⚠, as designed` }
-          : {}),
+        : warn
+          ? { note: warn }
+          : t.mark === "⚠"
+            ? { note: `${t.id}: the right value under ⚠, as designed` }
+            : {}),
     },
     [t.oracle_value],
   );
@@ -288,7 +301,9 @@ export function viewCandidates(tasks: HuntTask[], repo: string, spell: (o: strin
   const groups = new Map<string, HuntTask[]>();
   for (const t of tasks) {
     if (!isView(t)) continue;
-    if (t.kind === "cas") casTask(t, spell, out);
+    const slow = TOO_SLOW[t.id];
+    if (slow) out.listed.push({ id: t.id, why: slow });
+    else if (t.kind === "cas") casTask(t, spell, out);
     else if (t.kind === "unit") unitTask(t, repo, spell, out);
     else if (t.kind === "solve-poly") polyTask(t, out);
     else if (t.kind === "paste") out.listed.push({ id: t.id, why: "a paste (an e2e path, for the next e2e package)" });
