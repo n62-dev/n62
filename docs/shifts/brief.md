@@ -103,7 +103,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C80 | [A271](packages/A271.md) the double back at the root: a review-only merge of the kept branch (pass 338: code, docs/05 and the Tab One check done at 6af8f3d62; the reds of run 2324 were load), `scripts/pipeline.sh annabell "A271" --no-worker --audit-model auto` | annabell, Sonnet | `p1/annabell-backtwice` | – |
 | C84 | [R1040](packages/R1040.md) Units' glyph is a ruler, not m/s | ron, Sonnet | `p1/ron-unitsruler` | – |
 | C85 | [A231](packages/A231.md) the sync folder in a desktop browser (File System Access) | annabell, Sonnet | `p1/annabell-webfolder` | – |
 | C68 | [G854](packages/G854.md) a later pole of a singular family refuses the integral | gorge, Sonnet | `p1/gorge-trigfamily` | – |
