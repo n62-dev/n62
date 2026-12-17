@@ -70,3 +70,38 @@ export function jumpAt(ev: Ev, v: string, [a, b]: [number, number], den: ReturnT
   }
   return undefined;
 }
+
+/** G844f1: the two distances from a corner c (10^-k of max(|c|, 1)) at which its kind is read, and the Digits they are
+ *  read at (f(c ± d) − f(c) cancels about 42 digits and more). */
+const CORNER_AT = [30, 42];
+const CORNER_DIGITS = 100;
+/** G844f1: |f′| at the nearer distance is at least this share of |f′| at the farther one. */
+const CORNER_HOLDS = 0.9;
+
+/** G844f1. The kind of f's corner at the exact point `c`, where f′ has no value: "min" when f′ is − then + and f is
+ *  higher on both sides, "max" when f′ is + then − and f is lower on both sides, at both distances of CORNER_AT. A
+ *  turning point of f between them turns a sign; one nearer to c leaves f′ falling to it as the distance shrinks, so
+ *  |f′| must hold towards c (a cusp's grows). Undefined otherwise, and when a value has no number. Leaves Digits at `back`. */
+export function cornerKind(ev: Ev, v: string, f: string, c: string, back: number, num: (s: string) => number | undefined): "min" | "max" | undefined {
+  ev(`Digits:=${CORNER_DIGITS}`);
+  try {
+    ev(`pascd:=diff((${f}),${v})`);
+    const val = (e: string) => num(ev(`evalf(${e},${CORNER_DIGITS})`));
+    const read = CORNER_AT.map((k) => {
+      const [l, r] = ["-", "+"].map((side) => {
+        const p = `(${c})${side}max(abs(${c}),1)*10^(-${k})`;
+        return { rise: val(`subst((${f}),${v}=${p})-subst((${f}),${v}=(${c}))`), slope: val(`subst(pascd,${v}=${p})`) };
+      });
+      const all = [l!.rise, l!.slope, r!.rise, r!.slope];
+      if (all.some((x) => x === undefined)) return undefined;
+      const [fl, sl, fr, sr] = (all as number[]).map(Math.sign);
+      const kind = sl! < 0 && sr! > 0 && fl! > 0 && fr! > 0 ? ("min" as const) : sl! > 0 && sr! < 0 && fl! < 0 && fr! < 0 ? ("max" as const) : undefined;
+      return kind && { kind, slopes: [Math.abs(l!.slope!), Math.abs(r!.slope!)] };
+    });
+    const [far, near] = read;
+    if (!far || !near || far.kind !== near.kind) return undefined;
+    return near.slopes.every((s, i) => s >= CORNER_HOLDS * far.slopes[i]!) ? near.kind : undefined;
+  } finally {
+    ev(`Digits:=${back}`);
+  }
+}
