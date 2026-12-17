@@ -6,7 +6,9 @@
 // apart, in a different order each round, the real engine, a fresh page each time.
 import { expect, test, type Page } from "@playwright/test";
 import { engineReady } from "./core-lib.ts";
-import { lastResult, open, sheet, tap } from "./helpers.ts";
+import { entryValue, lastResult, open, setClipboard, sheet, tap } from "./helpers.ts";
+
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const CHUNKS = [
   /\/src\/views\/(Sheet\.svelte|sheet\.svelte\.ts)(\?|$)/,
@@ -110,3 +112,28 @@ for (let round = 0; round < 10; round++)
     await expect(lastResult(page)).toHaveAttribute("data-text", "4");
     expect(page.url()).toBe(url);
   });
+
+// R1036f1: only the held sheet layer waits a task before it gives its entry back. Shift's layer, which Select or Deselect releases,
+// asks for its history.go(-1) in the press's own task, so the traversal is under way before the next press (given back a task later,
+// the next Shift could come first; with the traversal at once, Playwright's tap waits for it, as the specs around expect).
+test("Shift + Select, then at once Shift + Deselect with the clipboard holding 7: the line holds 7, and each Shift's entry is asked back in the press's own task", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __goes: string[] };
+    w.__goes = [];
+    let inPress = false;
+    for (const e of ["pointerdown", "pointerup"])
+      window.addEventListener(e, () => ((inPress = true), void setTimeout(() => (inPress = false))), true);
+    const go = history.go.bind(history);
+    history.go = (d?: number): void => (w.__goes.push(`go(${d}) ${inPress ? "in the press's task" : "a task later"}`), go(d));
+  });
+  await open(page, "");
+  await engineReady(page);
+  await page.evaluate(async () => {
+    const path = "/src/input/backLayerFront.ts";
+    await ((await import(path)) as { loadBackLayer: () => Promise<unknown> }).loadBackLayer(); // (before it, a layer's entry is the front's guard)
+  });
+  await setClipboard(page, "7"); // nothing to copy: Shift + Select leaves it
+  await tap(page, ["shift", "select", "shift", "deselect"]);
+  await expect.poll(() => entryValue(page)).toBe("7");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __goes: string[] }).__goes)).toEqual(["go(-1) in the press's task", "go(-1) in the press's task"]);
+});
