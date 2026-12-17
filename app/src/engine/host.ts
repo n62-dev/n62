@@ -5,16 +5,7 @@
 import type { GiacBridge, GiacParse, GiacValue } from "./bridge.ts";
 import type { Request, Response } from "./protocol.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, StoredRead, TableRequest } from "./types.ts";
-import {
-  ENGINE_DEFINITIONS,
-  WORKER_DEFINITION_NAMES,
-  homeEval,
-  homeSetupCommands,
-  angleCommand,
-  pasdegCommand,
-  safePrecision,
-  toExactLiterals,
-} from "./homeEval.ts";
+import { ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES, homeEval, homeSetupCommands, angleCommand, pasdegCommand, safePrecision, toExactLiterals } from "./homeEval.ts";
 import { askedLiterals } from "./asked.ts";
 import { mayCombineLists, mayPowerMatrix, nonSquarePower, type Bodies, type KnownBody } from "./nonsquare.ts";
 import { mayApproxRange } from "./novalue.ts";
