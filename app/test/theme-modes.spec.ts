@@ -75,14 +75,17 @@ test("Plain keys: the ⚠ mark and error text keep their colour; a sheet number 
   expect(n.c).toBe(text);
 });
 
-test("High contrast: a one-shot Shift rings the Shift key's face, a locked one fills it; the key keeps its outline (R729)", async ({ page }) => {
+test("High contrast: a one-shot Shift outlines the Shift key in its colour, a locked one fills the key; the key keeps its outline (R729, R1045)", async ({ page }) => {
   await open(page);
   await set(page, "colour", "high");
   await tap(page, ["shift"]);
-  const face = page.locator('[data-key="shift"] .main');
-  const look = () => face.evaluate((el) => { const c = getComputedStyle(el); return { ring: c.boxShadow.includes("inset"), bg: c.backgroundColor, c: c.color }; });
+  const key = page.locator('[data-key="shift"]');
+  const look = () => key.evaluate((el) => {
+    const c = getComputedStyle(el);
+    return { ring: /0px 0px 0px 2px/.test(c.boxShadow), bg: c.backgroundColor, c: getComputedStyle(el.querySelector(".main") as Element).color };
+  });
   expect((await style(page, '[data-key="shift"]')).o).toMatch(/^1(\.5)?px$/);
-  expect(await look()).toEqual({ ring: true, bg: "rgba(0, 0, 0, 0)", c: await token(page, "--key-shift") });
+  expect(await look()).toEqual({ ring: true, bg: await token(page, "--key-ctl"), c: await token(page, "--key-shift") });
   await page.evaluate(() => window.n62.session.releaseModifiers()); // off (a second Shift tap would lock it, R726)
   const box = (await page.locator('[data-key="shift"]').boundingBox())!;
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
