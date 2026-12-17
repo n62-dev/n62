@@ -63,7 +63,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N82 | [R502](packages/R502.md) a Solve Num row takes a unit | ron, Sonnet | `p1/ron-solverowunit` | – |
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
-| N89 | [R1046](packages/R1046.md) keys after Shift + 9 wait for the palette (F572) | ron, Sonnet | `p1/ron-palettehold` | – |
 | N90 | [R1047](packages/R1047.md) a digit or Enter on a disabled sheet row buzzes "no" | ron, Sonnet | `p1/ron-deadrow` | – |
 | N91 | [A314](packages/A314.md) the Docs-step lint skips a path a package names as an option | annabell, Sonnet | `p1/annabell-docsoption` | – |
 
