@@ -285,9 +285,9 @@ for (const width of [360, 412])
     const face = await fits('[data-fit="face"]');
     expect(face).toMatchObject({ text: "\u2699\uFE0E", cut: false });
     expect(face.px).toBeGreaterThanOrEqual(Math.round(escPx));
-    await tap(page, ["shift"]); // (R729: the face stays ⚙, the lit legend Help, ring and all, is not cut)
-    expect(await fits('[data-fit="face"]')).toMatchObject({ text: "\u2699\uFE0E", cut: false });
-    expect(await fits(".shiftlegend")).toMatchObject({ text: "Help", cut: false });
+    await tap(page, ["shift"]); // (R1045: Help takes the face's place and ⚙ the legend's corner; neither is cut)
+    expect(await fits('[data-fit="face"]')).toMatchObject({ text: "Help", cut: false });
+    expect(await fits(".main")).toMatchObject({ text: "\u2699\uFE0E", cut: false });
   });
 
 // R723, R863: the faces ⚙ (with its ▾ mark), Select and Deselect, and Shift's "Help", "Copy" and "Paste", fit their cluster keys at 360 and 412 px

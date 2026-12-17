@@ -34,7 +34,7 @@
 :root[data-keys="plain"] .error {
   color: var(--error);
 }
-/* R729: the Shift and Alpha keys keep their outline in every state (the ring and the fill are on their faces) */
+/* R729, R1045: the Shift and Alpha keys keep their outline in every state (the armed outline is a shadow outside it, the lock a fill under it) */
 :root[data-contrast="high"] .key:not([data-zone="true"]):not(:focus-visible),
 :root[data-contrast="high"] .trackpad:not(:focus-visible) {
   outline-width: 1.5px;
