@@ -611,6 +611,12 @@ Digits:=40:; pc("g90-keep-int-gauss01",'(int(exp(-x^2),x,0,1))',(746824132812/10
 Digits:=40:; pc("g621-keep-int-cot",'(int(cot(x),x,1,2))',(775207101739/10^13),5/10^14);
 // g621-keep-int-x-tan-x2 (home.yaml, oracle)
 Digits:=40:; pc("g621-keep-int-x-tan-x2",'(int(x*tan(x^2),x,0,1))',(307813235193/10^12),5/10^13);
+// g854-keep-int-cos-x2 (home.yaml, derived)
+Digits:=40:; pc("g854-keep-int-cos-x2",'(int(2*x*cos(x^2)+1/(x+1)^2,x,0,10))',(402725267981/10^12),5/10^13);
+// g854-keep-int-sin-x2 (home.yaml, derived)
+Digits:=40:; pc("g854-keep-int-sin-x2",'(int(2*x*sin(x^2)+1/(x+1)^2,x,0,8))',(149703165846/10^11),5/10^12);
+// g854-keep-int-cos-exp (home.yaml, derived)
+Digits:=40:; pc("g854-keep-int-cos-exp",'(int(exp(x)*cos(exp(x))+1/(x+1)^2,x,0,5))',-(695829063169/10^12),5/10^13);
 // g97-keep-flat-pow-2 (home.yaml, derived)
 Digits:=40:; pc("g97-keep-flat-pow-2",'([1,2]^2)',5,5/10^12);
 // g169-normald-cdf-scalar (home.yaml, oracle)

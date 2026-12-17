@@ -14,7 +14,7 @@
 // Runs synchronously next to the engine (inside the Giac worker, or in Node for tests). Only
 // erasable TypeScript syntax, so Node runs this file directly.
 import { noValueOf, type GiacValue } from "./bridge.ts";
-import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, singularCheck, unplacedSingularities, type Refusal } from "./converge.ts";
+import { errorRefusal, floatBounds, invertRefusal, listForScalar, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, singularCheck, unplacedSingularities, type Refusal } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
@@ -463,6 +463,8 @@ export function homeEval(
     const refused = once ? null : refusalOf(giac, exactBody, giac.eval(ans), Math.trunc(s.digits));
     if (refused === "unchecked") unverified = true;
     else if (refused) return refuse(refused, path);
+    // G854: Giac's float [exact, numeric] pair of a scalar integral is no list
+    if (!once && f.shape.kind !== "scalar" && listForScalar(giac, exactBody)) return refuse("noValue", path);
     store();
     if (f.undecided) undecided = true;
     const b = build(f.facts, f.shape, s.digits, path, true);

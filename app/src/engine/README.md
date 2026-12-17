@@ -70,6 +70,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `constUnc.ts` | G26: constants sent by name (`pasc_<id>`) with CODATA values and σ; the first-order σ of a Home result and its `uncDigits`; called by `host.ts` |
 | `constBasis.ts` | G81: an inexact constant's basis (value over its measured leaves); called by `constUnc.ts`, `units/` |
 | `converge.ts` | G39: refusals for a divergent integral or series and a limit that does not exist; called by `homeEval.ts`, `host.ts`, `analysis.ts` |
+| `trigFamily.ts` | G854: the later members in [a, b] of a singular family whose trig argument is not linear (tan(1/x)/x² at 2/(3π)), from the bridge's tree of f, for the integral check's points; called by `converge.ts` |
 | `zeroIntegral.ts` | G841: a whole definite integral whose exact run timed out is exactly 0 when simplify makes its integrand 0 and romberg's value at P and P + 20 is 0 within 10^(10−d) and shrinks; called by `homeEval.ts` |
 | `icdf.ts` | G44: inverse distributions polished by substituting back; called by `homeEval.ts`, `numeric.ts` |
 | `icdfForms.ts` | G847: `icdf(law(args),p)` as `law_icdf(args,p)` and a user function that reaches a polished call as its program, before the run, so the polish reads them (G847f2: one passed uncalled, `map([p],f)`, is ⚠); called by `homeEval.ts`, `host.ts` |
