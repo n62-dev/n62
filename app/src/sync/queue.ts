@@ -99,6 +99,8 @@ export class SyncQueue {
   private dropped = 0;
   private failed: "cantAppend" | "unavailable" | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** clear() calls not yet done: a write before them appends nothing more. */
+  private clearing = 0;
   /** Every store write and every append, one after another. */
   private chain: Promise<void> = Promise.resolve();
 
@@ -165,6 +167,25 @@ export class SyncQueue {
     return this.run(() => this.write());
   }
 
+  /** A231f1: empties the queue, its lines and gap counts, in memory and in the store (the folder they were for is being
+   *  left). A write in flight ends after the append it is in; resolves then, and rejects when the store refuses. */
+  clear(): Promise<void> {
+    if (this.timer !== undefined) clearTimeout(this.timer);
+    this.timer = undefined;
+    this.clearing++;
+    const done = this.chain
+      .then(() => {
+        this.lines = [];
+        this.gaps = {};
+        this.failed = undefined;
+        this.report();
+        return this.save();
+      })
+      .finally(() => this.clearing--);
+    this.chain = done.catch(() => {});
+    return done;
+  }
+
   /** Resolves when every store write and append started so far is done. */
   idle(): Promise<void> {
     return this.run(async () => {});
@@ -195,13 +216,15 @@ export class SyncQueue {
     const files = [...new Set([...Object.keys(this.gaps).filter((f) => !this.lines.some((l) => l.file === f)), ...this.lines.map((l) => l.file)])];
     let failed: "cantAppend" | "unavailable" | undefined;
     let changed = false;
-    for (const file of files) if (await this.landed(file)) changed = true;
+    for (const file of files) if (!this.clearing && (await this.landed(file))) changed = true;
+    if (this.clearing) return;
     if (this.lines.some((l) => !l.sent)) {
       for (const l of this.lines) l.sent = true;
       // the marks are stored before the appends; a store that fails leaves the write at least once
       await this.save().catch(() => {});
     }
     for (const file of files) {
+      if (this.clearing) return;
       const batch = this.lines.filter((l) => l.file === file);
       const gap = this.gaps[file] ?? 0;
       if (!batch.length && !gap) continue;
