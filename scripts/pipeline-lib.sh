@@ -566,6 +566,8 @@ preflight_lint() {
 # The step is the first task-section line that starts with an optional "N. " or "- " and **Docs:**, else the sentence after `Docs:` in the task text.
 # `docs/NN` (a :line, 's or a section after it; with or without -<name>.md) is the one docs/NN-*.md, `docs/<path>.md` itself, a bare
 # decisions.md docs/decisions.md; docs/backlog.md (a tick waits for the pass when the file is full) and a name that is no file are skipped.
+# A314: a path in a clause (between ";" or a sentence end ". ") that holds the words "only if" or "unless" is optional and not asked of the branch;
+# a plain "if" or "when" does not make it so, and a clause without those words is as strict as before.
 # Prints one "lint: ..." line per missing file; exit 1 when there is one. Its own pre-flight check, `docsstep`: docs_size_only counts it as docs.
 docs_step_text() {  # <bundle>: the Docs step's text (the task section only), or nothing
   local t l
@@ -575,16 +577,21 @@ docs_step_text() {  # <bundle>: the Docs step's text (the task section only), or
   printf '%s\n' "$l"
 }
 docs_step_files() {  # <worktree> <bundle>: the docs files the step names, one path a line, sorted
-  local wt="$1" t tok m
+  local wt="$1" t tok m clause
   t="$(docs_step_text "$2")"; [[ -n "$t" ]] || return 0
   ! grep -qiE '^(- |[0-9]+\. )?(\*\*)?Docs:(\*\*)? *none([^A-Za-z]|$)' <<<"$t" || return 0  # "none (docs/04 already says it)" names nothing to change
   {
-    grep -oE 'docs/[A-Za-z0-9_./-]+' <<<"$t" | sed -E 's/[.-]+$//' | while IFS= read -r tok; do
-      if [[ "$tok" =~ ^docs/[0-9][0-9]$ ]]; then
-        m=( "$wt/$tok"-*.md ); [[ ${#m[@]} -eq 1 && -f "${m[0]}" ]] && echo "${m[0]#"$wt"/}"
-      elif [[ "$tok" == *.md && -f "$wt/$tok" ]]; then echo "$tok"; fi
-    done
-    grep -qE '(^|[^A-Za-z0-9_/.-])decisions\.md' <<<"$t" && echo docs/decisions.md
+    # A314: a clause (the text between ";" or a sentence end ". " and the next) holding the whole words "only if" or "unless" names optional
+    # paths: they are left out; a plain "if" or "when" describes content and stays required, and a path named in another clause stays so
+    while IFS= read -r clause; do
+      ! grep -qE '(^|[^A-Za-z])([Oo]nly if|[Uu]nless)([^A-Za-z]|$)' <<<"$clause" || continue
+      grep -oE 'docs/[A-Za-z0-9_./-]+' <<<"$clause" | sed -E 's/[.-]+$//' | while IFS= read -r tok; do
+        if [[ "$tok" =~ ^docs/[0-9][0-9]$ ]]; then
+          m=( "$wt/$tok"-*.md ); [[ ${#m[@]} -eq 1 && -f "${m[0]}" ]] && echo "${m[0]#"$wt"/}"
+        elif [[ "$tok" == *.md && -f "$wt/$tok" ]]; then echo "$tok"; fi
+      done
+      ! grep -qE '(^|[^A-Za-z0-9_/.-])decisions\.md' <<<"$clause" || echo docs/decisions.md
+    done < <(sed -E 's/;/\n/g; s/\. +/\n/g' <<<"$t")
   } | { grep -vxE 'docs/backlog\.md|docs/shifts/packages/.*' || true; } | sort -u
 }
 docs_step_lint() {  # <worktree> <bundle>
