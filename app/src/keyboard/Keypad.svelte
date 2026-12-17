@@ -118,15 +118,13 @@
   const letterRows = new Set(keyboard.keys.filter((k) => k.label.alpha).map((k) => k.row));
   // (a lower-case lock holds Shift on with it: the Shift key is filled too)
   const locked = (k: Key): boolean => (k.id === "alpha" && alphaLock) || (k.id === "shift" && (shiftLock || (alphaLock && capsLock)));
-  /** What a tap on the key does in the current layer. */
-  const act = (k: Key) => actionFor(k, shift, alpha, false, cas);
   /** A key that does nothing in the current layer (a key we don't have yet, or a layer it has no function in). */
   const dead = (k: Key): boolean => {
     // (not drawn dead before the sheet's code is in; R820: the keys that do nothing there, from the function that routes the tap)
     if (sheet) return sheetOf(k)?.dead === true;
     const p = k.actions.primary;
     if (p?.kind === "special" && (p.name === "shift" || p.name === "alpha")) return false; // the modifiers work in every layer
-    const a = act(k);
+    const a = actionFor(k, shift, alpha, false, cas);
     return !a || (a.kind === "special" && a.name === "none") ? !k.user : app && a.kind === "insert" && a.units === true; // R705: an empty free key opens its row in Your keys
   };
 
@@ -146,9 +144,9 @@
 
   // Every face and legend is shrunk until it fits its key: never cut, never overlapping (U0, docs/05 3.7).
   $effect(() => {
-    // re-fit per view (the letters' case), when the pad's width changes, and with Shift and Alpha (R1045: a swapped legend is fitted as the
+    // re-fit per view (the letters' case; Units comes through `keys`), when the pad's width changes, and with Shift and Alpha (R1045: a swapped legend is fitted as the
     // face, its face as the legend; Find's `sin`: g, Shift sin); R820: when a sheet opens or closes, its code comes in, its query empties or fills; R821: when a free key's slot is set or the Alpha switch turns (its letter line comes or goes)
-    void [shift, alpha, cas, units, sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, keys, faceCode];
+    void [shift, alpha, cas, sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, keys, faceCode];
     if (!padEl) return;
     const pad = padEl;
     fitLegends(pad);
@@ -196,7 +194,7 @@
   role="presentation"
 >
   {#if padArea}<div class="trackpad" data-trackpad style:grid-row={padArea.rows} style:grid-column={padArea.cols}>
-      <svg class="arrows" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true"><path data-arrow="up" d="M50 12l5 10H45z" /><path data-arrow="down" d="M50 88l5-10H45z" />
+      <svg class="arrows" viewBox="0 0 100 100" aria-hidden="true"><path data-arrow="up" d="M50 12l5 10H45z" /><path data-arrow="down" d="M50 88l5-10H45z" />
         <path data-arrow="left" d="M12 50l10-5v10z" /><path data-arrow="right" d="M88 50l-10-5v10z" /></svg>
     </div>{/if}
   {#each keys as key (key.id)}
@@ -210,18 +208,18 @@
       data-key={key.id}
       tabindex="-1"
       aria-pressed={key.id === "shift" ? shift : key.id === "alpha" ? alpha : undefined}
-      data-locked={locked(key) ? "true" : undefined}
+      data-locked={locked(key) || undefined}
       style:grid-row={key.row + 1}
       style:grid-column={`${place.start} / span ${place.span}`}
       style:--hand-col={handed && `${handed.start} / span ${handed.span}`}
       data-run={handed && "true"}
-      data-dead={dead(key) ? "true" : undefined} aria-disabled={dead(key) && quiet(key, true) && key.pad !== "user" && key.pad !== "empty" ? "true" : undefined}
-      data-fallback={fallsBack(key) ? "true" : undefined}
-      data-zone={isPadKey(key) ? "true" : undefined}
+      data-dead={dead(key) || undefined} aria-disabled={dead(key) && quiet(key, true) && key.pad !== "user" && key.pad !== "empty" ? "true" : undefined}
+      data-fallback={fallsBack(key) || undefined}
+      data-zone={isPadKey(key) || undefined}
       data-mod={isMod(key) || undefined}
       data-letters={lettered ? "true" : undefined}
       data-user={key.user ? (userKeys.isEmpty(key) ? "empty" : "set") : undefined}
-      data-lift={(key.user && userKeys.isEmpty(key) && hint(key) === "") || undefined}
+      data-lift={(key.user && userKeys.isEmpty(key) && !hint(key)) || undefined}
       data-pad={key.pad}
       data-v={varsOf(key)}
     >
@@ -556,6 +554,7 @@
     isolation: isolate;
   }
   .arrows {
+    fill: currentColor;
     position: absolute;
     inset: 0;
     z-index: 1;
