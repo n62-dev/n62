@@ -40,8 +40,8 @@ export class EngineCalc implements Calc {
   async ready(): Promise<{ safeStart?: { skipped: number } }> {
     const t = await mapCancel(this.engine.ready());
     // measurement builds only (marks.ts): what tools/device_run.py reads as instantiateMs, initMs and replayMs
-    mark("engine-timings", { instantiateMs: t.instantiateMs, initMs: t.initMs, replayMs: t.replayMs, readyMs: t.readyMs });
-    return t.safeStart ? { safeStart: t.safeStart } : {};
+    if (import.meta.env.VITE_MEASURE === "1") mark("engine-timings", { instantiateMs: t.instantiateMs, initMs: t.initMs, replayMs: t.replayMs, readyMs: t.readyMs });
+    return t;
   }
 
   home(giac: string, s: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean, src?: string): Promise<HomeOutcome> {
@@ -64,6 +64,10 @@ export class EngineCalc implements Calc {
     return mapCancel(this.engine.unknowns(equations));
   }
 
+  unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
+    return mapCancel(this.engine.unitDims(equations, unknowns));
+  }
+
   analyze(req: AnalysisRequest, s: CalcSettings): Promise<AnalysisResult> {
     return mapCancel(this.word().then(([w, , e]) => e.analyze(req, w.home(s))));
   }
@@ -77,10 +81,6 @@ export class EngineCalc implements Calc {
   units(req: UnitRequest, s: CalcSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
     // The builder and the factor table load with the unit view, never in the start chunk (docs/04 4.4).
     return mapCancel(Promise.all([import("../units/calc.ts"), this.word()]).then(([m, [w, , e]]) => m.evaluateUnits(e, this.findIndex, req, w.home(s))));
-  }
-
-  unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
-    return mapCancel(this.word().then(([, , e]) => e.unitDims(equations, unknowns)));
   }
 
   /** R194: the settings of every request (Home's, CAS's) come from the lazy word store (state/wordStore.svelte.ts, in the

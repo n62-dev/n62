@@ -265,33 +265,28 @@ export class WorkerEngine implements MathEngine {
     return r.result;
   }
 
-  solve(req: SolveRequest, settings: HomeSettings): Promise<SolveOutcome> {
-    return this.got({ type: "solve", req, settings });
+  async solve(req: SolveRequest, settings: HomeSettings): Promise<SolveOutcome> {
+    return (await this.ask({ type: "solve", req, settings })).result;
   }
 
-  unknowns(equations: string[]): Promise<string[]> {
-    return this.got({ type: "unknowns", equations });
+  async unknowns(equations: string[]): Promise<string[]> {
+    return (await this.ask({ type: "unknowns", equations })).result;
   }
 
-  analyze(req: AnalysisRequest, settings: HomeSettings): Promise<AnalysisResult> {
-    return this.got({ type: "analyze", req, settings });
+  async analyze(req: AnalysisRequest, settings: HomeSettings): Promise<AnalysisResult> {
+    return (await this.ask({ type: "analyze", req, settings })).result;
   }
 
-  table(req: TableRequest, settings: HomeSettings): Promise<HomeResult[][]> {
-    return this.got({ type: "table", req, settings });
+  async table(req: TableRequest, settings: HomeSettings): Promise<HomeResult[][]> {
+    return (await this.ask({ type: "table", req, settings })).result;
   }
 
   async units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
     return (await this.ask({ type: "units", job, settings }, { error: "engine", detail: "timeout" })).result;
   }
 
-  unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
-    return this.got({ type: "unitDims", equations, unknowns });
-  }
-
-  /** The result of a call that answers with its request's own type. */
-  private got<R>(body: Extract<RequestBody, { type: "solve" | "unknowns" | "analyze" | "table" | "unitDims" }>): Promise<R> {
-    return this.ask(body).then((r) => (r as { result: unknown }).result as R);
+  async unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
+    return (await this.ask({ type: "unitDims", equations, unknowns })).result;
   }
 
   /** A call whose answer has the type `want` (the request's own but for eval's "result"). `late`: the result it gives
