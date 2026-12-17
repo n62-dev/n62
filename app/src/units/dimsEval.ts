@@ -84,7 +84,7 @@ const holdsName = (text: string, name: string): boolean => [...names(text, "type
 /** The function (as typed: sin, not pasusin) whose argument holds `name` in `text`, or null. */
 function functionAround(text: string, name: string): string | null {
   const c = callsOf(text, [...PURE_CALLS, ...ANGLE_CALLS], "typed").find((x) => x.close >= 0 && holdsName(text.slice(x.open + 1, x.close), name));
-  return c ? c.name.replace(/^pasu/, "") : null;
+  return c ? (c.name.startsWith("pasu") ? c.name.slice(4) : c.name) : null;
 }
 
 /** A row of exponents as numbers' texts, or null when one of them is not a number. */

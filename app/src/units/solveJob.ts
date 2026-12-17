@@ -5,11 +5,13 @@
 // Pure but for the one engine call (the dimensions, units/dimsEval.ts). Loaded by Solve's chunk only.
 import type { KnownValue, SolveRequest } from "../engine/types.ts";
 import { decimalFromString } from "../engine/format.ts";
-import { closing, mapNames, names, unbracket } from "../engine/giacPrint.ts";
+import { mapNames, names, outerGroups, unbracket } from "../engine/giacPrint.ts";
+import { rationalValue } from "../engine/numeric.ts";
+import { confirmed } from "../engine/trust.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { buildJob, dimensionForm, isAffine, isInterval, isLog, powerKinds, shownUnits, slotDim, slotGiac, slotText, specialIn, sumMixesPowers, tempDifference } from "./build.ts";
-import { dimSymbols, parseDimKey, siUnit } from "./dims.ts";
+import { dimSymbols, isExponent, parseDimKey, siUnit } from "./dims.ts";
 import { equationSides, sideRequest } from "./equationJob.ts";
 import type { FactorTable } from "./factors.ts";
 import { unitErrorMessage } from "./messages.ts";
@@ -75,8 +77,6 @@ function withRad(factor: string, dim: string): string {
   return factor === "1" ? rad : `(${factor})*${rad}`;
 }
 
-const RATIONAL = /^(\d+)(?:\/(\d+))?$/;
-
 /** A slot's factor to SI without its dimension, exact: one fraction when its units' factors are rational and its powers
  *  whole ("5/18"), else Giac text of the product ("pi/180"). °C and °F count as an interval (their a of a·x + b). */
 function factorOf(slot: UnitSlot, table: FactorTable): string {
@@ -90,13 +90,13 @@ function factorOf(slot: UnitSlot, table: FactorTable): string {
     const si = table.units.get(t.unit)!.si!.split("+")[0]!;
     for (const f of t.prefix !== undefined ? [table.prefixes.get(t.prefix)!.si, si] : [si]) {
       text.push(power === "1" ? `(${f})` : `(${f})^(${power})`);
-      const m = RATIONAL.exec(f);
-      if (!m || !/^-?\d+$/.test(power)) {
+      const r = rationalValue(f);
+      if (!r || !isExponent(power) || power.includes("/")) {
         exact = false;
         continue;
       }
       const e = BigInt(power);
-      const [a, b] = [BigInt(m[1]!), BigInt(m[2] ?? "1")];
+      const [a, b] = [r.p, r.q];
       [p, q] = e < 0n ? [p * b ** -e, q * a ** -e] : [p * a ** e, q * b ** e];
     }
   }
@@ -106,33 +106,40 @@ function factorOf(slot: UnitSlot, table: FactorTable): string {
   return q / x === 1n ? `${p / x}` : `${p / x}/${q / x}`;
 }
 
-const INTEGER = /^\d+$/;
+const isDigits = (t: string): boolean => t !== "" && [...t].every((c) => c >= "0" && c <= "9");
 
 /** `text` with every use of the name `name` multiplied by `factor` (`X` → `X*(5/18)`), bracketed where a ÷ or a power
  *  would take only a part of the product. */
 function scaled(text: string, name: string, factor: string): string {
   if (factor === "1") return text;
-  const by = INTEGER.test(factor) ? factor : `(${factor})`;
+  const by = isDigits(factor) ? factor : `(${factor})`;
   return mapNames(text, (w) => {
     if (w.call || w.name !== name) return null;
     const before = text.slice(0, w.at).trimEnd();
     const after = text.slice(w.at + name.length).trimStart();
     const product = `${name}*${by}`;
-    return /[/^]$/.test(before) || /^[\^!]/.test(after) ? `(${product})` : product;
+    return ["/", "^"].some((c) => before.endsWith(c)) || ["^", "!"].some((c) => after.startsWith(c)) ? `(${product})` : product;
   }, "typed");
+}
+
+/** The kind and number of a placeholder's name (`pasu2`, `pask1`), or null. */
+function placeholder(name: string): { kind: "u" | "k"; n: number } | null {
+  const kind = name.startsWith("pasu") ? "u" : name.startsWith("pask") ? "k" : null;
+  return kind && isDigits(name.slice(4)) ? { kind, n: Number(name.slice(4)) } : null;
 }
 
 /** `text` with each slot and constant replaced by its factor; a factor of 1 goes with its `*`. */
 function withFactors(text: string, factor: (kind: "u" | "k", n: number) => string): string {
   let t = text;
   for (const w of [...names(text, "typed")].reverse()) {
-    const m = w.call ? null : /^pas([uk])(\d+)$/.exec(w.name);
-    if (!m) continue;
-    const f = factor(m[1] as "u" | "k", Number(m[2]));
-    let [before, after] = [t.slice(0, w.at), t.slice(w.at + w.name.length)];
-    if (f !== "1") t = before + (INTEGER.test(f) ? f : `(${f})`) + after;
-    else if (/\*\s*$/.test(before) && !/^\s*\^/.test(after)) t = before.replace(/\s*\*\s*$/, "") + after;
-    else if (/(^|[(,=+-])\s*$/.test(before) && /^\s*\*/.test(after)) t = before + after.replace(/^\s*\*\s*/, "");
+    const p = w.call ? null : placeholder(w.name);
+    if (!p) continue;
+    const f = factor(p.kind, p.n);
+    const [before, after] = [t.slice(0, w.at).trimEnd(), t.slice(w.at + w.name.length).trimStart()];
+    const starts = before === "" || ["(", ",", "=", "+", "-"].some((c) => before.endsWith(c));
+    if (f !== "1") t = before + (isDigits(f) ? f : `(${f})`) + after;
+    else if (before.endsWith("*") && !after.startsWith("^")) t = before.slice(0, -1).trimEnd() + after;
+    else if (starts && after.startsWith("*")) t = before + after.slice(1).trimStart();
     else t = `${before}1${after}`;
   }
   return bareNumbers(t);
@@ -140,14 +147,17 @@ function withFactors(text: string, factor: (kind: "u" | "k", n: number) => strin
 
 /** `text` without the brackets around a lone number (`X*(2)` → `X*2`); a call keeps its own. */
 function bareNumbers(text: string): string {
-  let t = text;
-  for (let i = t.length - 1; i >= 0; i--) {
-    if (t.charAt(i) !== "(" || /[\w.)\]]\s*$/.test(t.slice(0, i))) continue;
-    const close = closing(t, i, "typed");
-    const inside = close < 0 ? "" : t.slice(i + 1, close);
-    if (/^\d+(\.\d+)?$/.test(inside) && !/^[\w.(]/.test(t.slice(close + 1))) t = t.slice(0, i) + inside + t.slice(close + 1);
+  let out = "";
+  let i = 0;
+  for (const g of outerGroups(text, "typed")) {
+    if (g.close < 0) break;
+    const inside = text.slice(g.open + 1, g.close);
+    const parts = inside.split(".");
+    const bare = g.caller === "" && text.startsWith("(", g.open) && parts.length <= 2 && parts.every(isDigits);
+    out += text.slice(i, g.open) + (bare ? inside : text.charAt(g.open) + bareNumbers(inside) + text.charAt(g.close));
+    i = g.close + 1;
   }
-  return t;
+  return out + text.slice(i);
 }
 
 /** A slot that is one absolute temperature (°C, °F), or null. */
@@ -238,7 +248,8 @@ function dimensionTexts(eqs: readonly Equation[], input: SolveJobInput, slotOf: 
   const to = new Map([...ours.target, ...ours.known]);
   const units = new Map([...slotOf].map(([name, s]) => [to.get(name)!, slotGiac(s, table, dimSymbols, true)]));
   const n = { k: 0, sum: false };
-  const holds = (f: string): boolean => [...names(f, "typed")].some((w) => !w.call && /^pas(?:[uk]\d|y[utk]\d)/.test(w.name));
+  const dimensional = new Set([...to.values()]);
+  const holds = (f: string): boolean => [...names(f, "typed")].some((w) => !w.call && (dimensional.has(w.name) || placeholder(w.name) !== null));
   return eqs.map((e) =>
     e.sides
       .map((side) => {
@@ -300,7 +311,7 @@ function constantText(id: string, table: FactorTable, extra: Map<string, KnownVa
   if (!known) {
     const [v, s] = [decimalFromString(c.value.replace("E", "e")), decimalFromString(c.unc.replace("E", "e"))];
     const digits = v && s ? Math.max(0, v.exp - s.exp) : 0;
-    extra.set(id, (known = { name: `paskc${extra.size + 1}`, value: c.value, facts: { exact: false, reliableDigits: digits } }));
+    extra.set(id, (known = { name: `paskc${extra.size + 1}`, value: c.value, facts: confirmed(digits) }));
   }
   return withRad(known.name, c.dim!);
 }

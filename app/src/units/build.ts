@@ -4,7 +4,7 @@
 // Find index times the dimension symbols of dims.ts. Main thread, plain TS, no engine.
 import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, siSlot, unitProduct } from "./dims.ts";
 import { isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
-import { balanced, callsOf, closing, isName, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
+import { balanced, callsOf, closing, isName, isNameChar, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
 import { isChipName } from "../engine/ourNames.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
@@ -626,7 +626,8 @@ function insideBrackets(f: string, n: { k: number; sum: boolean }, holds: (f: st
     const close = closing(f, i, "typed");
     if (close < 0) return f;
     // a power's and a call's brackets keep their pure terms
-    out += c + dimensionForm(f.slice(i + 1, close), n, holds, all && !/[\w^]\s*$/.test(f.slice(0, i))) + f.charAt(close);
+    const last = f.slice(0, i).trimEnd().slice(-1);
+    out += c + dimensionForm(f.slice(i + 1, close), n, holds, all && last !== "^" && !isNameChar(last)) + f.charAt(close);
     i = close;
   }
   return out;
