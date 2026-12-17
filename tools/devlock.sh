@@ -139,8 +139,7 @@ case "$cmd" in
     name="${2:?name}"; shift 2
     (( $# )) || { echo "usage: devlock.sh slice <name> <cmd...>" >&2; exit 2; }
     max="${N62_SLICE_MAX:-600}"; swait="${N62_SLICE_WAIT:-1800}"; self="$(readlink -f "${BASH_SOURCE[0]}")"
-    N62_LOCK_PID=$$ "$self" acquire host-cpu "$name" "$swait" >&2 || exit 1
-    cp=""; rc=0
+    cp=""; rc=0; took=""; term=""
     # after the release, a live waiter (marker .waiting-host-cpu.<pid>, A58) gets the lock before this slice returns: waiters poll every 5 s,
     # so a loop of slices would take it back within milliseconds; wait (at most 12 s) until someone holds it
     handoff() {
@@ -149,8 +148,14 @@ case "$cmd" in
       (( any )) || return 0
       while [[ ! -d "$LOCKS/host-cpu" ]] && (( w < 120 )); do sleep 0.1; w=$((w + 1)); done
     }
-    trap '[[ -z "$cp" ]] || { kill -TERM "$cp" 2>/dev/null; wait "$cp" 2>/dev/null || true; }; "$self" release host-cpu "$name" >&2 || true; handoff' EXIT
+    # A313: the traps are set before the acquire. Until it has returned a TERM is only noted: bash runs a trap after the foreground
+    # command, so an exiting one would run before took=1. took: only a lock this slice took is released (the owner name may be shared).
+    trap '[[ -z "$cp" ]] || { kill -TERM "$cp" 2>/dev/null; wait "$cp" 2>/dev/null || true; }; [[ -z "$took" ]] || { "$self" release host-cpu "$name" >&2 || true; handoff; }' EXIT
+    trap 'term=1' TERM HUP INT
+    N62_LOCK_PID=$$ "$self" acquire host-cpu "$name" "$swait" >&2 || exit 1
+    took=1
     trap 'exit 143' TERM HUP INT
+    [[ -z "$term" ]] || exit 143
     timeout -k 30 "$max" "$@" <&0 & cp=$!   # <&0: a background job would get /dev/null; the measurement may read a pipe
     wait "$cp" || rc=$?
     cp=""
