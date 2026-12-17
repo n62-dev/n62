@@ -474,7 +474,13 @@ interface Factor {
   power: bigint;
 }
 
-const RATIONAL = /^(\d+)(?:\/(\d+))?$/;
+/** `rat` times a unit's or prefix's factor to SI to the power `e`, unreduced; null for a factor that is no fraction (pi/180). */
+export function rationalTimes(rat: { p: bigint; q: bigint } | null, si: string | undefined, e: bigint): { p: bigint; q: bigint } | null {
+  const m = /^(\d+)(?:\/(\d+))?$/.exec(si ?? "");
+  if (!rat || !m) return null;
+  const [a, b] = [BigInt(m[1]!), BigInt(m[2] ?? "1")];
+  return e > 0n ? { p: rat.p * a ** e, q: rat.q * b ** e } : { p: rat.p * b ** -e, q: rat.q * a ** -e };
+}
 
 /** G389f1: Find's m² and m³ ids, m to the power 2 and 3. */
 const FIND_M_POWERS: ReadonlyMap<string, bigint> = new Map([["m^2", 2n], ["m^3", 3n]]);
@@ -518,14 +524,7 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
     }
     const sis = pfx ? [pfx.si, u.si] : [u.si];
     giac.push(`(${sis.map((x) => `(${x})`).join("*")})^(${f.power})`);
-    const rs = sis.map((x) => RATIONAL.exec(x));
-    if (rat && rs.every((m) => m)) {
-      for (const m of rs) {
-        const [a, b] = [BigInt(m![1]!), BigInt(m![2] ?? "1")];
-        const [n, d] = f.power > 0n ? [a ** f.power, b ** f.power] : [b ** -f.power, a ** -f.power];
-        rat = { p: rat.p * n, q: rat.q * d };
-      }
-    } else rat = null;
+    for (const x of sis) rat = rationalTimes(rat, x, f.power);
   }
   const one = rat !== null && rat.p === rat.q;
   if (!accept(factors.length, one, factors.filter((f) => f.token.prefix !== undefined).length)) return null;

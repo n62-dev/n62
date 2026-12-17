@@ -9,7 +9,7 @@ import { mapNames, names, outerGroups, unbracket } from "../engine/giacPrint.ts"
 import { confirmed } from "../engine/trust.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { buildJob, dimensionForm, isAffine, isInterval, isLog, powerKinds, shownUnits, slotDim, slotFactor, slotGiac, slotText, specialIn, sumMixesPowers, tempDifference } from "./build.ts";
+import { buildJob, dimensionForm, isAffine, isInterval, isLog, powerKinds, rationalTimes, shownUnits, slotDim, slotFactor, slotGiac, slotText, specialIn, sumMixesPowers, tempDifference } from "./build.ts";
 import { dimSymbols, parseDimKey, siUnit } from "./dims.ts";
 import { equationSides, sideRequest } from "./equationJob.ts";
 import type { FactorTable } from "./factors.ts";
@@ -78,52 +78,25 @@ function withRad(factor: string, dim: string): string {
 
 const isDigits = (t: string): boolean => t !== "" && [...t].every((c) => c >= "0" && c <= "9");
 
-/** `text` as a fraction of whole numbers when it is a product of them (`*`, `/`, brackets, whole powers), else null. */
-function fraction(text: string): { p: bigint; q: bigint } | null {
-  let i = 0;
-  const eat = (c: string): boolean => text.charAt(i) === c && ++i > 0;
-  const whole = (): bigint | null => {
-    const from = i;
-    while (isDigits(text.charAt(i))) i++;
-    return i > from ? BigInt(text.slice(from, i)) : null;
-  };
-  const atom = (): { p: bigint; q: bigint } | null => {
-    if (eat("(")) {
-      const v = product();
-      return eat(")") ? v : null;
-    }
-    const n = whole();
-    return n === null ? null : { p: n, q: 1n };
-  };
-  const power = (): { p: bigint; q: bigint } | null => {
-    const b = atom();
-    if (!b || !eat("^")) return b;
-    if (!eat("(")) return null;
-    const minus = eat("-");
-    const e = whole();
-    if (e === null || !eat(")")) return null;
-    return minus ? { p: b.q ** e, q: b.p ** e } : { p: b.p ** e, q: b.q ** e };
-  };
-  function product(): { p: bigint; q: bigint } | null {
-    let v = power();
-    while (v) {
-      const over = text.charAt(i) === "/";
-      if (!over && text.charAt(i) !== "*") break;
-      i++;
-      const f = power();
-      v = f && (over ? { p: v.p * f.q, q: v.q * f.p } : { p: v.p * f.p, q: v.q * f.q });
-    }
-    return v;
+/** A slot's factor to SI as an unreduced fraction, from the table by shownUnits' rule, °C and °F as an interval; null
+ *  where it is none (pi/180, a power not whole). */
+function slotRational(slot: UnitSlot, table: FactorTable): { p: bigint; q: bigint } | null {
+  let rat: { p: bigint; q: bigint } | null = { p: 1n, q: 1n };
+  for (const [i, t] of slot.tokens.entries()) {
+    const power = t.power ?? "1";
+    if (power.includes("/")) return null;
+    const e = i >= (slot.per ?? slot.tokens.length) ? -BigInt(power) : BigInt(power);
+    if (t.prefix !== undefined) rat = rationalTimes(rat, table.prefixes.get(t.prefix)?.si, e);
+    rat = rationalTimes(rat, table.units.get(t.unit)?.si?.split("+")[0], e);
   }
-  const v = product();
-  return v && i === text.length && v.q !== 0n ? v : null;
+  return rat;
 }
 
 /** A slot's factor to SI without its dimension: build.ts's slotFactor (°C and °F as an interval), as one reduced fraction
  *  where it is one ("5/18"), else as it is ("pi/180"). The equations' divisors come from here too. */
 export function factorOf(slot: UnitSlot, table: FactorTable): string {
-  const text = slotFactor(slot, table);
-  const r = fraction(text);
+  const text = slotFactor(slot, table); // first: it refuses a slot with no factor
+  const r = slotRational(slot, table);
   if (!r) return unbracket(text, "typed");
   let [x, y] = [r.p, r.q];
   while (y) [x, y] = [y, x % y];
