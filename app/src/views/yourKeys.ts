@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings › Your keys (R4b, docs/05 3.4): one window (R849, the owner 2026-11-22). The bar's slot 2 and the free keys U1–U6 sit in their
-// keypad places as a grid of cells (each with its face, its Shift legend and, R821 with its switch on, its Alpha legend; a set key has the set edge, an
+// keypad places as a grid of cells (each with its face, its Shift legend and, R821 with its switch on, its Alpha legend; a set key is drawn as any key, an
 // empty one is a +); the picked key has a ring and its slots as rows under the grid: Tap, Shift ⇧ and, with the switch on, Alpha α. A tap on a cell, its digit
 // 1–6 or the real key on the keypad picks it (route.ts, Sheet.goKey); the window stays open. A slot row opens Find for it (R847: the pick sets the slot and comes
 // back here; Places inside Find are Home, CAS, Apps, Menu, Mode and Settings, find/slotPlaces.ts); a set slot has an Empty button on its row, and Clear empties the
