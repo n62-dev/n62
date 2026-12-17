@@ -51,16 +51,23 @@ export const TEST_REL = { eq: "==", ne: "!=" } as const;
 /** G377: how every block starts (its two sides' parameters); writeTests finds a block by it. */
 const BLOCK_OPENER = "((a_,b_)->";
 
-export function equalityBlock(a: string, b: string, negate: boolean, kept: string): string {
+/** `early`: the text as written before G905, which stored definitions still hold (the export reads both). */
+export function equalityBlock(a: string, b: string, negate: boolean, kept: string, early = false): string {
   const [yes, no] = negate ? ["false", "true"] : ["true", "false"];
   const k = `'${kept}'`;
   const big = (v: string): string => `max(abs(evalf(${v},30)))`;
   const float = "string(exact(d_))!=string(d_)";
+  // G905 (F554): a difference that is only rounding shrinks with the precision, so "not equal" needs two precisions that
+  // agree on it (the second pair for a value 30 digits do not reach: sin(10^70)); and Giac's own == may now stay open
+  const holds = (p: number, q: number): string => `max(abs(evalf(d_,${q})-evalf(d_,${p})))<max(abs(evalf(d_,${q})))/2`;
+  const zero = early ? "simplify(d_)==0*d_" : "string(simplify(d_)==0*d_)==string(true)";
+  const large = `${big("d_")}>10^-20*max(${big("a_")},${big("b_")})`;
+  const apart = early ? large : `(${large} and (${holds(30, 60)} or ${holds(120, 240)}))`;
   const test =
     `{if(${float}){sto(1,${EQ_INEXACT_FLAG});sto(d_,${EQ_DIFF})};` +
     `when(${float},when(${EQ_VERDICT}==0,${yes},when(${EQ_VERDICT}==1,${no},${k})),` +
-    `when(simplify(d_)==0*d_,${yes},when(lname(d_)==[] and (type(d_)==integer or type(d_)==rational or ` +
-    `${big("d_")}>10^-20*max(${big("a_")},${big("b_")})),${no},${k})))}`;
+    `when(${zero},${yes},when(lname(d_)==[] and (type(d_)==integer or type(d_)==rational or ` +
+    `${apart}),${no},${k})))}`;
   return `${BLOCK_OPENER}((d_)->${test})(a_-b_))(${a},${b})`;
 }
 
@@ -72,18 +79,19 @@ export function testSides(input: string): string {
 
 /** G377: equalityBlock's fixed text around its slots, read from the block itself: the head up to the first `kept`,
  *  the part between the two, and the tail from the second up to the sides' `(`. */
-const blockShape = (negate: boolean): { head: string; mid: string; tail: string } => {
+const blockShape = (negate: boolean, early: boolean): { head: string; mid: string; tail: string } => {
   const slot = (c: string): string => `\u0000${c}`;
-  const [head = "", mid = "", rest = ""] = equalityBlock(slot("a"), slot("b"), negate, slot("k")).split(slot("k"));
+  const [head = "", mid = "", rest = ""] = equalityBlock(slot("a"), slot("b"), negate, slot("k"), early).split(slot("k"));
   return { head, mid, tail: rest.slice(0, rest.indexOf(slot("a"))) };
 };
-let shapes: ({ negate: boolean } & ReturnType<typeof blockShape>)[] | undefined;
-/** Both shapes, made at first use (the names they hold are declared below). */
-const SHAPES = (): NonNullable<typeof shapes> => (shapes ??= [false, true].map((negate) => ({ negate, ...blockShape(negate) })));
+let shapes: ({ negate: boolean; early: boolean } & ReturnType<typeof blockShape>)[] | undefined;
+/** The shapes (== and ≠, today's and G905's earlier one), made at first use (the names they hold are declared below). */
+const SHAPES = (): NonNullable<typeof shapes> =>
+  (shapes ??= [false, true].flatMap((early) => [false, true].map((negate) => ({ negate, early, ...blockShape(negate, early) }))));
 
 /** The block that starts at `at` in `text`, if one does: where it ends and what it keeps. */
 function blockAt(text: string, at: number): { end: number; kept: string } | null {
-  for (const { negate, head, mid, tail } of SHAPES()) {
+  for (const { negate, early, head, mid, tail } of SHAPES()) {
     if (!text.startsWith(head, at)) continue;
     const from = at + head.length;
     const to = text.indexOf(mid, from);
@@ -93,7 +101,7 @@ function blockAt(text: string, at: number): { end: number; kept: string } | null
     if (!text.startsWith(kept + tail, to + mid.length)) continue;
     const close = closing(text, open, "typed");
     const sides = close < 0 ? [] : topLevelArgs(text.slice(open + 1, close), "typed");
-    if (sides.length === 2 && equalityBlock(sides[0]!, sides[1]!, negate, kept) === text.slice(at, close + 1)) return { end: close + 1, kept };
+    if (sides.length === 2 && equalityBlock(sides[0]!, sides[1]!, negate, kept, early) === text.slice(at, close + 1)) return { end: close + 1, kept };
   }
   return null;
 }
