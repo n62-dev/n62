@@ -557,9 +557,22 @@ test.describe("Solve Num: a row takes a unit (R502)", () => {
     const b = await boxes(page);
     expect(b.ids).toEqual(["u1"]);
     expect(b.latex.match(/\\placeholder/g)).toHaveLength(1);
+    expect(b.latex).toMatch(/^\\left\(1\+1\\right\)/);
     await tap(page, ["d3", "enter"]);
     await down(page);
     await expect(value(page, "T")).toHaveText("2 s");
+  });
+
+  test("a single term gets no brackets: 2, and a number with a negative ᴇ part or a leading minus", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    for (const line of ["2", "-2", "2\\times3", "2\\emark-3"]) {
+      await page.evaluate((l) => window.n62.entry.set(l), line);
+      const typed = await entryValue(page);
+      await units(page);
+      expect((await boxes(page)).latex, line).toBe(`${typed}\\,\\placeholder[u1]{}`);
+      await tap(page, ["esc"]);
+      await page.waitForFunction(() => !window.n62.unitView);
+    }
   });
 
   test("Esc in the box: back on the line, the row unchanged", async ({ page }) => {

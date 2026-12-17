@@ -175,6 +175,23 @@ describe("R502: a Num row's unit in the record", () => {
     await bad.app.restore();
     expect(bad.app.units).toEqual({});
   });
+  it.each([
+    ["per past the tokens", { tokens: [{ unit: "m" }], per: 5 }],
+    ["a negative per", { tokens: [{ unit: "m" }], per: -1 }],
+    ["a power that is no number", { tokens: [{ unit: "m", power: "x" }] }],
+    ["a prefix with braces", { tokens: [{ unit: "m", prefix: "{k}" }] }],
+  ])("a damaged slot restores no unit: %s", async (_why, slot) => {
+    const slots = { latex: ["X\\cdot T=6"], on: [true], selected: 0 };
+    const { app } = make({ slots, values: { T: "2" }, selected: "T", units: { T: slot }, unitTexts: { T: "m" } });
+    await app.restore();
+    expect(app.units).toEqual({});
+  });
+  it("only the fields of a slot that are read are kept", async () => {
+    const slots = { latex: ["X\\cdot T=6"], on: [true], selected: 0 };
+    const { app } = make({ slots, values: { T: "2" }, selected: "T", units: { T: { tokens: [{ unit: "s", junk: 1 }], more: true } }, unitTexts: { T: "s" } });
+    await app.restore();
+    expect(app.units["T"]).toStrictEqual({ slot: { tokens: [{ unit: "s" }] }, text: "s" });
+  });
   it("an empty box removes the unit", () => {
     const { app } = make();
     set(app, "2", { slot: s, text: "s" });

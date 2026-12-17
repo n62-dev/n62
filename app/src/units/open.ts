@@ -20,6 +20,7 @@ import type { MathfieldElement } from "mathlive";
 import { lazyOnce } from "../lazyOnce.ts";
 import { lazy, type RouteCtx } from "../keyboard/route.ts";
 import { followCaret } from "../entry/field.ts";
+import { sumBoxed } from "../entry/term.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
 import { isFormula, type UnitSlot } from "./types.ts";
@@ -39,7 +40,7 @@ import { guardTaps } from "../input/tapGuard.ts";
 import { alternatives, readTargets, writeTarget } from "./alternatives.ts";
 import { readLetters, writeLetters } from "./letters.ts";
 import { storeChip } from "./chip.ts";
-import { constUnits, isLog, slotText } from "./build.ts";
+import { constUnits, isLog, slotText, specialIn } from "./build.ts";
 import { unitErrorMessage } from "./messages.ts";
 import { factorTable } from "./factors.ts";
 import { userUnitCells } from "./padCells.ts";
@@ -299,9 +300,9 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     /** R502: Enter in a row's box: the view leaves and the row takes the unit, but none that converts only (dB). */
     const commit = (slot: UnitSlot | undefined): void => {
       if (current?.view !== view || !box) return c.dead();
-      const log = slot?.tokens.map((t) => [t.unit, table.units.get(t.unit)] as const).find(([id, u]) => u && isLog(id, u))?.[1];
+      const s = slot && specialIn(slot, table);
       close();
-      if (log) box.refuse(unitErrorMessage({ error: "logarithmic", unit: log.symbol }));
+      if (s && isLog(s.id, s.u)) box.refuse(unitErrorMessage({ error: "logarithmic", unit: s.u.symbol }));
       else box.set(slot ? { slot, text: slotText(slot, table) } : null);
     };
     /** R92: a constant from the units menu goes on Units' line at its cursor (Find's own pick path); the view leaves
@@ -380,7 +381,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     const panel = makePanel(() => made, () => session.settings.marks, { run: store, said: () => (said && made?.shown === said.on ? said.text : undefined) }, copy);
     const cat = slotCatalogue(index.items);
     const table = factorTable(index.items);
-    const view = new UnitView(cat, box ? box.latex : line, parseChips, host, box ? (box.slot ? { u1: box.slot } : {}) : seed, letters);
+    const view = new UnitView(cat, box ? sumBoxed(c.entry.field, box.latex) : line, parseChips, host, box ? (box.slot ? { u1: box.slot } : {}) : seed, letters);
     made = view;
     entryEl.insertBefore((shown = panel.element), fieldEl);
     fieldEl.style.display = "none";
