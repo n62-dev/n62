@@ -54,7 +54,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F252:** [G537](shifts/packages/G537.md) holds the evidence (S20; pass 302 folded it).
 - **F312's and F435's rests (from 12-04):** [the 12-08 note](research/night-review-2026-12-08.md) section 5.
 - **F560 (G871).** Raw Giac at Digits 12: the rootof of `normal((i*sqrt(2))^(1/3))` evaluates to 0.972080648623+0.56123102416·i (right 0.972080648620+0.561231024155·i), digits lost in doubles; the app confirms 10 of 12 digits. `tools/giac-regress` `g871-evalf-normal-cbrt-i-sqrt2-double`, golden `g871-normal-cbrt-i-sqrt2-12` (pending). Family 5.
-- **F567 (G533's two `pending` rows, pass 335; no package):** `int(abs(x^3-2*x-5),x,0,3)` at 30 digits ⚠ 16.34628202041 claims 13 digits, the 13th is wrong (16.34628202039…); `floor(asin(1)*2/pi)` is refused as undecided (the value is 1; raw Giac says 0).
+- **F567 (G533's `pending` row, pass 335; no package):** `floor(asin(1)*2/pi)` is refused as undecided (the value is 1; raw Giac says 0).
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
 - **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** Open: F358, R579.
 

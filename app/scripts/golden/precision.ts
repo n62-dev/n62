@@ -50,6 +50,7 @@ export async function stagePrecision(): Promise<void> {
         const want = /^⚠\d+$/.test(c.mark) ? markText(mark) : mark?.mark;
         if (!mark || want !== c.mark) problems.push(`mark ${markText(mark) ?? "none"}, expect ${c.mark}`);
       }
+      if (c.bare && mark?.n !== undefined) problems.push(`mark ${markText(mark)}, expect ${c.mark} without a count`);
       return { problems };
     };
     // a time-only miss runs once more on the same engine (decisions.md "Owner answers of 2026-10-25, afternoon"); the rerun stands
