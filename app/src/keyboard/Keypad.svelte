@@ -395,7 +395,7 @@
     background: var(--key-nav);
     font-size: var(--fs-ui);
   }
-  /* a free key (U1–U6, R15b, R15c): an empty one is an outlined slot, a set one has a thin edge (the user's own key) */
+  /* a free key (U1–U6, R15b, R15c): an empty one is an outlined slot, a set one is drawn as any key, with no ring (R1038) */
   .key[data-user="empty"] {
     background: transparent;
     box-shadow: inset 0 0 0 var(--stroke-thin) var(--line);
@@ -405,9 +405,6 @@
      legend keeps the face below it (P7 point 2) */
   .key[data-lift="true"] .main {
     translate: 0 calc((var(--sp-05) - var(--legend-h)) / 2);
-  }
-  .key[data-user="set"] {
-    box-shadow: inset 0 0 0 var(--stroke-thin) var(--key-muted), var(--key-drop);
   }
   /* R865 (owner, 2026-11-22, way A): Find (the Math place's tap, the same key in the unit view) stands out without a fill (Enter's)
      or a ring (armed, R729): a lens in its free top-right corner and a bar along its foot, in --ring, 3:1 on --key-fn in every
@@ -470,12 +467,10 @@
   :global(:root[data-contrast="high"]) .key[data-pad="prefix"] {
     box-shadow: inset 0 0 0 var(--stroke-thin) var(--line), var(--key-drop);
   }
-  .key[data-pad="user"] {
-    box-shadow: inset 0 0 0 var(--stroke-thin) var(--key-muted), var(--key-drop);
-  }
-  /* R906: a key with its own outline (a free key, a unit U cell) drops its Shift legend off it in every look, as High
-     contrast drops every one (R792, theme/modes.css, a lazy sheet: so here). A translate: no box, face or Alpha legend moves */
-  .key:is([data-user], [data-pad="user"]) .shiftlegend {
+  /* R906, R1038: only an outlined key, an empty free key or unit U cell (a set one is drawn as any key), drops its Shift legend off
+     that outline in every look, as High contrast drops every one (R792, theme/modes.css, a lazy sheet: so here). A translate: no
+     box, face or Alpha legend moves */
+  .key:is([data-user="empty"], [data-pad="empty"]) .shiftlegend {
     translate: 0 var(--legend-drop);
   }
   /* a user cell with a flick down has the letter line in the cluster too, and a free key while the Alpha switch is on (R821): the face's track may shrink to what is left of

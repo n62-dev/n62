@@ -5,7 +5,7 @@
 // ink may change with the outline. Ink, not the whole box: the box's top-left corner meets the outline's rounded corner,
 // which is the key's ground. Controls: no key face or Alpha legend moves with High contrast, a Shift legend moves only
 // down and its ink meets no face's ink. 412 and 360 px, n62 Dark and Light.
-// R906 (hunt 2026-11-23, h1 #5): a key that draws its own 1 px inset outline (a user key U1–U6, the unit view's U cells)
+// R906 (hunt 2026-11-23, h1 #5): a key that draws its own 1 px inset outline (R1038: only an empty slot; a set one has none)
 // had the same crossing in normal contrast: the same ink test there, with that outline removed (--stroke-thin 0).
 import { expect, test, type Page } from "@playwright/test";
 import { open, unitsKey } from "./helpers.ts";
@@ -120,7 +120,7 @@ for (const width of [412, 360]) {
 /** R906: the inset outline of the user keys and the unit view's cells, gone; their drop shadow stays. */
 const NO_KEY_OUTLINE = ".pad .key { --stroke-thin: 0px !important; }";
 /** The Shift legends of the keys that draw that outline. */
-const OUTLINED = '.shiftlegend:is(.key[data-user] > *, .key[data-pad="user"] > *)';
+const OUTLINED = '.shiftlegend:is(.key[data-user="empty"] > *, .key[data-pad="empty"] > *)';
 
 /** No ink of an outlined key's Shift legend changes with its outline, and that legend's ink meets no face's ink. */
 async function clear(page: Page, n: number): Promise<void> {
@@ -137,11 +137,10 @@ for (const width of [412, 360]) {
       await open(page);
       await set(page, brightness, "normal");
       await page.evaluate(() => {
-        window.n62.userKeys.set("u1", "primary", { label: "sinh", action: { insert: "\\sinh\\left(#0\\right)" } });
         window.n62.userKeys.set("u1", "shift", { label: "asinh", action: { insert: "\\operatorname{asinh}\\left(#0\\right)" } });
         window.n62.userKeys.set("u2", "shift", { label: "acosh", action: { insert: "\\operatorname{acosh}\\left(#0\\right)" } });
       });
-      await expect(page.locator('[data-key="u1"]')).toHaveAttribute("data-user", "set");
+      await expect(page.locator('[data-key="u1"]')).toHaveAttribute("data-user", "empty");
       await expect(page.locator('[data-key="u2"]')).toHaveAttribute("data-user", "empty");
       await expect(page.locator('[data-key="u1"] .shiftlegend')).toHaveText("asinh");
       await expect(page.locator('[data-key="u2"] .shiftlegend')).toHaveText("acosh");
@@ -153,9 +152,16 @@ for (const width of [412, 360]) {
       await open(page, "");
       await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
       await set(page, brightness, "normal");
+      // (R1038: only an empty cell is outlined: these three lose their tap and keep their flick up)
+      await page.evaluate(async () => {
+        const url = "/src/units/userCells.svelte.ts";
+        const m = (await import(/* @vite-ignore */ url)) as typeof import("../src/units/userCells.svelte.ts");
+        await m.unitCells.restore();
+        for (const key of ["u3", "u4", "u6"]) m.unitCells.set(key, "tap", null);
+      });
       await unitsKey(page);
       for (const [id, text] of [["u3", "l ton"], ["u4", "eV"], ["u6", "St"]])
-        await expect(page.locator(`.pad [data-key="${id}"][data-pad="user"] .shiftlegend`)).toHaveText(text!);
+        await expect(page.locator(`.pad [data-key="${id}"][data-pad="empty"] .shiftlegend`)).toHaveText(text!);
       await clear(page, 3);
     });
   }
