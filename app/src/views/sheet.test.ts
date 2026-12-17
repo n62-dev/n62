@@ -31,7 +31,7 @@ describe("Sheet: picking", () => {
   it("a digit picks the row with that number; disabled rows keep their place and number, and do nothing", () => {
     const s = new Sheet("t", "Menu", plot);
     expect(s.level.rows.map((r) => r.n)).toEqual([1, 2, 3, 4]);
-    expect(s.pickNumber(2)).toEqual({ kind: "stay" });
+    expect(s.pickNumber(2)).toMatchObject({ kind: "stay", dead: true });
     expect(s.pickNumber(4)).toMatchObject({ kind: "run", item: { id: "Slope" } });
   });
 
@@ -49,7 +49,7 @@ describe("Sheet: picking", () => {
     s.level.move(1);
     s.level.move(1);
     expect(s.level.current?.id).toBe("Extremum");
-    expect(s.enter()).toEqual({ kind: "stay" });
+    expect(s.enter()).toMatchObject({ kind: "stay", dead: true });
   });
 
   it("a submenu opens on top (digit, Enter or ▶), the path is in the title; back returns, false at the root", () => {
@@ -94,6 +94,38 @@ describe("Sheet: picking", () => {
     s.level.filter = "i1";
     expect(s.level.rows.map((r) => [r.item.id, r.n])).toEqual([["i1", 1], ["i10", 2], ["i11", 3], ["i12", 4]]);
     expect(s.level.numbered).toBe(4);
+  });
+});
+
+// R1047 (docs/05 3.7): a digit or Enter on a disabled row is a dead press; everything else that stays is a plain stay.
+describe("Sheet: a dead press on a disabled row (R1047)", () => {
+  const rows = (): MenuItem[] => [
+    item("off", { disabled: true, reason: "No result yet" }),
+    item("sub", { submenu: { title: "S", items: [item("x")] } }),
+    item("ask", { confirm: { cell: "Ask", note: "Sure?" } }),
+    item("on"),
+  ];
+  it("a digit and Enter on a disabled row report a refusal with the row's reason", () => {
+    const s = new Sheet("t", "Menu", rows);
+    expect(s.pickNumber(1)).toEqual({ kind: "stay", dead: true, why: "No result yet" });
+    s.level.highlight = 0;
+    expect(s.enter()).toEqual({ kind: "stay", dead: true, why: "No result yet" });
+    const plain = new Sheet("t", "Menu", () => [item("off", { disabled: true })]);
+    expect(plain.pickNumber(1)).toEqual({ kind: "stay", dead: true });
+  });
+  it("an enabled row, a submenu, an armed first pick and a digit past the last row stay what they are", () => {
+    const s = new Sheet("t", "Menu", rows);
+    expect(s.pickNumber(4)).toMatchObject({ kind: "run", item: { id: "on" } });
+    expect(s.pickNumber(2)).toEqual({ kind: "stay" });
+    expect(s.depth).toBe(2);
+    s.back();
+    expect(s.pickNumber(3)).toEqual({ kind: "stay" }); // armed, R281
+    expect(s.pickNumber(9)).toEqual({ kind: "stay" });
+  });
+  it("a tap on a disabled row (activate) is not changed by it either way: it runs nothing", () => {
+    const s = new Sheet("t", "Menu", rows);
+    expect(s.activate(0)).not.toHaveProperty("kind", "run");
+    expect(ran).toEqual([]);
   });
 });
 
