@@ -9,6 +9,7 @@ import { EngineHost } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { decimalFromString, roundSignificant } from "./format.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
+import { infoText } from "../i18n/enInfo.ts";
 
 const settings = (digits: number) => ({ ...defaultHomeSettings, digits, workDigits: Math.max(30, digits + 10) });
 
@@ -40,8 +41,8 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
   it.each(ROOTS)("%s from %s: found, every confirmed digit right, never called a pole", (eq, guess, truth) => {
     for (const digits of [12, 20]) {
       const o = solve(eq, guess, digits);
-      expect(o.ok, o.info).toBe(true);
-      expect(o.info).not.toMatch(/pole/);
+      expect(o.ok, infoText(o.info)).toBe(true);
+      expect(infoText(o.info)).not.toMatch(/pole/);
       const r = o.roots[0]!.result;
       const n = Math.min(r.facts.reliableDigits ?? digits, digits);
       expect(n, `${eq} at ${digits} digits: ${r.display}`).toBeGreaterThanOrEqual(11);
@@ -58,7 +59,7 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
   // search meets f = -1 at x < 5, an exact integer: the MPFR f was then narrowed as a double, ⚠ 17 or fewer at 20 digits.
   it("an MPFR f with an integer-valued piece is no double: all 20 digits confirmed", () => {
     const o = solve("when(x<5,-1,Gamma(x)-100)=0", "5.1", 20);
-    expect(o.ok, o.info).toBe(true);
+    expect(o.ok, infoText(o.info)).toBe(true);
     const r = o.roots[0]!.result;
     expect([r.display, o.warn]).toEqual(["5.8925186963437728087", false]);
     expect(r.facts.reliableDigits).toBeGreaterThanOrEqual(20);
@@ -73,7 +74,7 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
   it("the Function app: Root, Extremum and Intersection of Γ", () => {
     const s = settings(12);
     const root = host.analyze({ kind: "root", f: "Gamma(x)-100", x0: "5" }, s);
-    expect([root.ok, root.x?.display, root.info]).toEqual([true, "5.89251869634", expect.not.stringMatching(/pole/)]);
+    expect([root.ok, root.x?.display, infoText(root.info)]).toEqual([true, "5.89251869634", expect.not.stringMatching(/pole/)]);
     const ext = host.analyze({ kind: "extremum", f: "Gamma(x)", x0: "1.5" }, s); // oracle: findroot(digamma, 1.46)
     expect([ext.ok, ext.x?.display, ext.y?.display, ext.extremum]).toEqual([true, "1.46163214497", "0.885603194411", "min"]);
     const cut = host.analyze({ kind: "intersection", f: "Gamma(x)", g: "100", x0: "5" }, s);
@@ -82,8 +83,8 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
 
   // Fix round 2: the info line named "f′ or f″ has no number there" for a double f too, whose f′ (the pdf) is a number.
   it("the info line names the reason that applied", () => {
-    expect(solve("chisquare_cdf(3,x)=0.5", "2", 12).info).toMatch(/narrowed on the signs of f \(f is a double\)/);
-    expect(solve("Gamma(x)=100", "5", 12).info).toMatch(/narrowed on the signs of f \(f′ or f″ has no number there\)/);
+    expect(infoText(solve("chisquare_cdf(3,x)=0.5", "2", 12).info)).toMatch(/narrowed on the signs of f \(f is a double\)/);
+    expect(infoText(solve("Gamma(x)=100", "5", 12).info)).toMatch(/narrowed on the signs of f \(f′ or f″ has no number there\)/);
   });
 
   // Fix round 2: a double-only f (Psi has a number only in doubles): f″ and f(x ± dl) have none at W, so the label fell
@@ -93,8 +94,8 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
     ["Psi(x)-x^2", "0.9", "0.924082037993", "-1.56346221571", "max"], // oracle: findroot(psi(1,t)-2t, 0.92); f″ -4.98
   ])("Extremum of %s from %s: min or max, never an inflection", (f, x0, x, y, kind) => {
     const ext = host.analyze({ kind: "extremum", f, x0 }, settings(12));
-    expect([ext.ok, ext.x?.display, ext.y?.display, ext.extremum], ext.info).toEqual([true, x, y, kind]);
-    expect(ext.info).not.toMatch(/inflection/);
+    expect([ext.ok, ext.x?.display, ext.y?.display, ext.extremum], infoText(ext.info)).toEqual([true, x, y, kind]);
+    expect(infoText(ext.info)).not.toMatch(/inflection/);
   });
 
   // Controls: true poles are still refused and named; an integer root still goes through the CAS snap.
@@ -104,18 +105,18 @@ describe.skipIf(!giacAvailable())("a root whose f′ or f″ has no number at W 
   ])("control: %s from %s has only poles, still refused and named", (eq, guess) => {
     const o = solve(eq, guess, 12);
     expect(o.ok).toBe(false);
-    expect(o.info).toMatch(/pole/);
+    expect(infoText(o.info)).toMatch(/pole/);
   });
 
   it("control: Γ's poles at 0 and -1 are refused (f″ holds Psi(x,1))", () => {
     const r = host.analyze({ kind: "root", f: "Gamma(x)", x0: "-0.5", lo: "-1.5", hi: "0.5" }, settings(12));
     expect(r.ok).toBe(false);
-    expect(r.info).toMatch(/pole/);
+    expect(infoText(r.info)).toMatch(/pole/);
   });
 
   it("control: Γ(x)=24 snaps to 5 through the CAS", () => {
     const o = solve("Gamma(x)=24", "4.5", 12);
     expect([o.ok, o.roots[0]?.result.display]).toEqual([true, "5"]);
-    expect(o.info).toMatch(/exact root \(checked by CAS\)/);
+    expect(infoText(o.info)).toMatch(/exact root \(checked by CAS\)/);
   });
 });

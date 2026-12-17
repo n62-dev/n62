@@ -29,12 +29,17 @@ import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { RowMark, SolveRow } from "../appRow.ts";
 import { validChips } from "../../input/chips.ts";
+import type { Info } from "../../engine/infoCodes.ts";
+import type { InfoLine } from "../infoLine.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, ViewId } from "../types.ts";
 
 export interface SolveReport {
   /** What was solved for, e.g. ["X", "Y"]. */
   names: string[];
-  info: string;
+  /** The engine's info line, as codes (G505); the view words it (infoLine.ts). */
+  info: Info;
+  /** A message of the app before it (working, too few unknowns, no root); the info follows in parentheses. */
+  lead?: string;
   warn: boolean;
   ok: boolean;
   /** Polynomial roots, formatted (kind "poly" only). */
@@ -479,13 +484,13 @@ export class SolveApp implements AppInstance {
     const names = this.targets();
     if (!this.selected || equations.length === 0) return;
     if (names.length < equations.length) {
-      this.report = { names, info: numText("solve.tooFewUnknowns"), warn: true, ok: false };
+      this.report = { names, info: [], lead: numText("solve.tooFewUnknowns"), warn: true, ok: false };
       return;
     }
     await Promise.all([this.settled(), this.entering]); // the full values of the last answers (F53: never the 12-digit display), the lines entered (R367f2)
     const knowns: KnownValue[] = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
     this.countKnowns(knowns);
-    this.report = { names, info: t("history.working"), warn: false, ok: true };
+    this.report = { names, info: [], lead: t("history.working"), warn: false, ok: true };
     const asked = this.asked(knowns);
     const r = await this.job(() =>
       this.calc.solve({ kind: "equations", equations, unknowns: names, guesses: names.map((u) => this.value(u)), knowns }, this.host.settings),
@@ -536,7 +541,7 @@ export class SolveApp implements AppInstance {
     await Promise.all([this.settled(), this.entering]); // R367f2: a line still in Home's path is a known of this solve
     const knowns: KnownValue[] = this.unknowns.filter((u) => u !== name).map((u) => this.known(u));
     this.countKnowns(knowns);
-    this.report = { names: [name], info: t("history.working"), warn: false, ok: true };
+    this.report = { names: [name], info: [], lead: t("history.working"), warn: false, ok: true };
     const asked = this.asked(knowns, true);
     const r = await this.job(() => this.calc.solve({ kind: "poly", equation, unknown: name, knowns }, this.host.settings));
     if (!r) {
@@ -548,7 +553,7 @@ export class SolveApp implements AppInstance {
       names: [name],
       ok: r.ok,
       warn: r.warn || !r.ok,
-      info: r.ok ? r.info : this.failText(r),
+      ...this.line(r),
       roots: r.roots.map((x) => confirmedText(x.result, s) ?? x.result.display),
       rootWarns: r.roots.map((x) => isWarned(x.result, s)),
     };
@@ -561,11 +566,12 @@ export class SolveApp implements AppInstance {
     }
   }
 
-  private failText(r: SolveOutcome): string {
-    if (r.error === "no-root") return `${numText("solve.noRoot")} (${r.info})`;
-    if (r.error === "bad-input") return `${numText("solve.badInput")} (${r.info})`;
-    if (r.error === "syntax") return numText("solve.syntax");
-    return numText("solve.failed");
+  /** The report's info line of an outcome: its info when it succeeded, else the message for its error (with the info for two of them). */
+  private line(r: SolveOutcome): InfoLine {
+    if (r.ok) return { info: r.info };
+    if (r.error === "no-root") return { lead: numText("solve.noRoot"), info: r.info };
+    if (r.error === "bad-input") return { lead: numText("solve.badInput"), info: r.info };
+    return { lead: numText(r.error === "syntax" ? "solve.syntax" : "solve.failed"), info: [] };
   }
 
   private apply(names: string[], r: SolveOutcome): void {
@@ -576,7 +582,7 @@ export class SolveApp implements AppInstance {
           this.settling = Promise.all([this.settling, this.keepFull(root.name, root.result.display, root.result)]).then(() => undefined);
         }
     // A failure is flagged like a failed residual check: nothing was substituted back successfully.
-    this.report = { names, ok: r.ok, warn: r.warn || !r.ok, info: r.ok ? r.info : this.failText(r) };
+    this.report = { names, ok: r.ok, warn: r.warn || !r.ok, ...this.line(r) };
     this.loadEntry();
     this.save();
   }

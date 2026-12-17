@@ -55,7 +55,6 @@ export const ENGINE_EXCEPTIONS: Readonly<Record<string, string>> = {
   "src/engine/host.ts -> src/units/equation.ts": "G388: an equation's verdict, the same unit evaluator's (units/equation.ts runs unitEval on each side; see host.ts above)",
   ...Object.fromEntries(
     [
-      ["analysis", "enEngine"],
       ["assumeWords", "enEngine"],
       ["casSteps", "enEngine"],
       ["homeEval", "enEngine"],
