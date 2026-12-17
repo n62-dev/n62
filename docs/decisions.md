@@ -7,6 +7,7 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **R1022, the bracket on a lone □:** R43's answer of 2026-10-19 said "the power keys keep the bracket"; R1022 (queued from backlog E9) reverses that for textbook's x², xʸ, x⁻¹: `( ) x⁻¹` is `(□⁻¹)` and sin then x² is `sin(□²)`. A one-line ^ and DMS's degrees □ keep it. Recommended: keep R1022. Would change if: you want R43's bracket back.
 - **G873f1, a condition past the period:** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, as before, though 3π/2 is a root: the rule filters G873's period set (−π, π] by the condition. Recommended: for a half-line that no root of the set reaches, a later package takes the set one period further (a condition bounded on both sides already lists every root).
 - **G879, the one-text regression limit:** `n62-patched.cas` is at 920 `pc` lines, Giac's parser limit as one text. Recommended: `run.mjs` reads it in chunks (a package before the next patch).
 
