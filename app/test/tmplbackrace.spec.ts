@@ -113,27 +113,33 @@ for (let round = 0; round < 10; round++)
     expect(page.url()).toBe(url);
   });
 
-// R1036f1: only the held sheet layer waits a task before it gives its entry back. Shift's layer, which Select or Deselect releases,
-// asks for its history.go(-1) in the press's own task, so the traversal is under way before the next press (given back a task later,
-// the next Shift could come first; with the traversal at once, Playwright's tap waits for it, as the specs around expect).
-test("Shift + Select, then at once Shift + Deselect with the clipboard holding 7: the line holds 7, and each Shift's entry is asked back in the press's own task", async ({ page }) => {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __goes: string[] };
-    w.__goes = [];
-    let inPress = false;
-    for (const e of ["pointerdown", "pointerup"])
-      window.addEventListener(e, () => ((inPress = true), void setTimeout(() => (inPress = false))), true);
-    const go = history.go.bind(history);
-    history.go = (d?: number): void => (w.__goes.push(`go(${d}) ${inPress ? "in the press's task" : "a task later"}`), go(d));
-  });
+// R1036f1: only the held sheet layer waits a task before it gives its entry back. A fast second Shift after a Copy is not lost ...
+test("Shift + Select, then at once Shift + Deselect with the clipboard holding 7: the line holds 7", async ({ page }) => {
+  await open(page, "");
+  await engineReady(page);
+  await setClipboard(page, "7"); // nothing to copy: Shift + Select leaves it
+  await tap(page, ["shift", "select", "shift", "deselect"]);
+  await expect.poll(() => entryValue(page)).toBe("7");
+});
+
+// ... because Shift's own layer asks for its history.go(-1) at the end of the task that releases it, before any timer. No Copy or
+// Paste here: their wait for the clipboard is a held sheet layer, which gives its own entry back a task later.
+test("Shift's layer, released, asks for its history entry back in the same task", async ({ page }) => {
   await open(page, "");
   await engineReady(page);
   await page.evaluate(async () => {
     const path = "/src/input/backLayerFront.ts";
     await ((await import(path)) as { loadBackLayer: () => Promise<unknown> }).loadBackLayer(); // (before it, a layer's entry is the front's guard)
   });
-  await setClipboard(page, "7"); // nothing to copy: Shift + Select leaves it
-  await tap(page, ["shift", "select", "shift", "deselect"]);
-  await expect.poll(() => entryValue(page)).toBe("7");
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __goes: string[] }).__goes)).toEqual(["go(-1) in the press's task", "go(-1) in the press's task"]);
+  await tap(page, ["shift"]);
+  await expect.poll(() => page.evaluate(() => history.state as unknown)).toEqual({ n62Layer: 0 });
+  const goes = await page.evaluate(async () => {
+    const seen: (number | undefined)[] = [];
+    const go = history.go.bind(history);
+    history.go = (d?: number): void => (seen.push(d), go(d));
+    window.n62.session.releaseModifiers();
+    for (let i = 0; i < 50; i++) await Promise.resolve(); // microtasks only: no timer has run
+    return [...seen];
+  });
+  expect(goes).toEqual([-1]);
 });
