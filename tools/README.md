@@ -7,7 +7,7 @@ Run from the repo root. Shared state (locks, run logs) lives in the **main check
 tools/stay-awake.sh <serial>            # keep a device awake, record SoC/RAM/WebView; --restore undoes it
 tools/stay-awake.sh <serial> --restore   # puts back what .coord/devices/<serial>.orig holds: on the night devices that is STAY_ON=7 (the night setting); the device's real setting (STAY_ON=0) is kept in <serial>.orig.real
 tools/stay-awake.sh <serial> --restore-real   # when the device leaves the lanes: puts back <serial>.orig.real (the real setting) and leaves .orig (STAY_ON=7) alone
-tools/devlock.sh acquire <serial|host-cpu|integ|nodemods|pass> <owner> [wait_s]   # release / status / break; integ = the phase-1 worktree
+tools/devlock.sh acquire <serial|host-cpu|integ|nodemods|pass> <owner> [wait_s]   # release / status / break / slice <name> <cmd…> (host-cpu for one piece of ≤ 10 min; a TERM to slice at any point leaves no lock); integ = the phase-1 worktree
 tools/ntfy.sh <decide|approve|stopped|done|info> "<title>" "<message>"   # ping the owner's phone; when: .claude/agents/coord.md "Calling the owner"
 
 tools/device-build.sh [--measure] [--install] [--engine-dir DIR] # build our APK (wraps ./build.sh), prints its path; under --measure a failing size check only warns
