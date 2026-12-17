@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N85 | [R1045](packages/R1045.md) under Shift or Alpha the lit layer takes the face's place | ron, Sonnet | `p1/ron-layerswap` | R1038 |
 | N86 | [R1042](packages/R1042.md) Your keys: a Keys \| Unit pad switch | ron, Sonnet | `p1/ron-yourkeyspad` | R1037, R1038 |
 | N79 | [R1021](packages/R1021.md) the start's seed reads ω_n, so an old row's pair holds | ron, Sonnet | `p1/ron-seedgreek` | – |
 | N80 | [R1022](packages/R1022.md) a power key on a lone □ in a pair takes it bare | ron, Sonnet | `p1/ron-lonebase` | – |
