@@ -66,6 +66,20 @@ export function termRange(mf: Field, o: number): [number, number] | undefined {
   return range(i, i);
 }
 
+/** R502: the line is more than one term added up: a + − ± or ∓ on the line itself that joins two terms (no leading or
+ *  unary sign, no ᴇ part's sign), so a unit after it needs the line in brackets. */
+export function isSum(mf: Field): boolean {
+  if (mf.lastOffset < 1) return false;
+  let o = mf.lastOffset;
+  for (let p = parentOf(mf, o); p > 0; p = parentOf(mf, p)) o = p;
+  const row = level(mf, o);
+  return row.some((a, k) => k > 0 && ["+", "-", "\\pm", "\\mp"].includes(latexAt(mf, a)) && !inNumber(mf, a, 0) && !isOperator(latexAt(mf, row[k - 1] as number)));
+}
+
+/** R502: an app row's value as its unit box draws it (units/open.ts): a sum in brackets, as the unit is the whole value's
+ *  (`(1+1) s`). `mf` is the entry line: on an empty one the value is the row's number, no sum. */
+export const sumBoxed = (mf: Field | undefined, latex: string): string => (mf && isSum(mf) ? `\\left(${latex}\\right)` : latex);
+
 /** The box of the atom at `o`: its own, else the union of its parts' (a power `^…` has none of its own). */
 function boundsOf(mf: Field, o: number): Bounds | undefined {
   const own = mf.getElementInfo(o)?.bounds;
