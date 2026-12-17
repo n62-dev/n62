@@ -14,6 +14,7 @@ import {
   type SolveRequest,
   type TableRequest,
   type Quantity,
+  type UnitDims,
   type UnitError,
   type UserName,
 } from "./port.ts";
@@ -74,6 +75,9 @@ export class FakeCalc implements Calc {
   /** The fake engine has no unit factors. */
   units(): Promise<Quantity | UnitError> {
     return this.run({ error: "engine", detail: "fake engine" });
+  }
+  unitDims(): Promise<UnitDims> {
+    return this.run({ error: "unit", why: { error: "engine", detail: "fake engine" } });
   }
   /** The fake engine keeps no definitions. */
   names(): Promise<UserName[]> {

@@ -20,8 +20,8 @@ export type { LibraryReply } from "../engine/library.ts";
 import type { Refusal } from "../engine/converge.ts";
 import type { StoreRefusal } from "../engine/stores.ts";
 import type { WordSetting } from "../state/wordSetting.ts";
-import type { FormulaResult, NumberRequest, Quantity, UnitCheck, UnitError, UnitRequest } from "../units/types.ts";
-export type { FormulaResult, NumberRequest, Quantity, UnitCheck, UnitError, UnitRequest, UnitSlot, UnitToken } from "../units/types.ts";
+import type { FormulaResult, NumberRequest, Quantity, UnitCheck, UnitDims, UnitError, UnitRequest } from "../units/types.ts";
+export type { FormulaResult, NumberRequest, Quantity, UnitCheck, UnitDims, UnitError, UnitRequest, UnitSlot, UnitToken } from "../units/types.ts";
 export { CAS_SOFT_BUDGET_MS, IDENT } from "../engine/types.ts";
 
 export type AngleUnit = "rad" | "deg";
@@ -168,6 +168,8 @@ export interface Calc {
    *  (a top-level `=`) gets its verdict (UnitCheck), either way. */
   units(req: NumberRequest, settings: CalcSettings): Promise<Quantity | UnitCheck | UnitError>;
   units(req: UnitRequest, settings: CalcSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError>;
+  /** G500: Solve with units: the engine call of units/solveJob.ts, which builds Solve's plain request from equations with units. */
+  unitDims(equations: string[], unknowns: string[]): Promise<UnitDims>;
   /** Stop the running job. Variables survive. Resolves when the engine can take calls again. */
   cancel(): Promise<void>;
   /** R59: the engine behind the port, for the library's jobs (calc/library.ts jobs), which load on the first use and
