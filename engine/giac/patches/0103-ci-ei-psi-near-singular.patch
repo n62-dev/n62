@@ -1,5 +1,5 @@
 # Upstream: giac 2.1.0 usual.cc _Ci, Ei(const gen &,GIAC_CONTEXT) and Psi(const gen &,GIAC_CONTEXT) (G857; N62 night review 2026-12-08, be-4). Ci and Ei return -infinity when is_zero(args), and is_zero of a float is an absolute 1e-12 (epsilon) at any Digits, so evalf(Ci(10^-20),30) and evalf(Ei(10^-20),30) were -infinity (mpmath -45.47448619497938). Psi has no MPFR path without PARI, so evalf(Psi(1+10^-20),40) stayed unevaluated and a caller that goes on in doubles reads Psi(1.0) (Psi(1+10^-20)+euler_gamma: 0, right 1.64493406684823e-20). Now a float z with |re z|, |im z| < 2^-20 and z != 0 takes Ci(z) = euler_gamma + ln(z) + sum((-1)^n*z^(2n)/(2n*(2n)!)) and Ei(z) = euler_gamma + ln(z) + sum(z^n/(n*n!)) in MPFR with 64 guard bits (ln principal; on the negative reals Ei takes ln(-z), Ci adds i*pi), and an MPFR x with |x-1| < 1/64 takes Psi(x) = -euler_gamma + sum((-1)^k*Zeta(k)*(x-1)^(k-1),k,2,inf) with mpfr_zeta_ui, at x's precision. Other arguments, exact ones and z = 0 (Ci(0) = Ei(0) = -infinity) are unchanged.
-# Changed by N62 contributors, 2026-12-17
+# Changed by Pascaline contributors, 2026-12-17
 --- a/src/usual.cc
 +++ b/src/usual.cc
 @@ -10186,6 +10186,50 @@
