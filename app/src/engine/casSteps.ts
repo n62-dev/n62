@@ -33,6 +33,7 @@ import { rootofDrawn } from "./rootofDecimals.ts";
 import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
 import { solveLostRoots } from "./rootCount.ts";
 import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
+import { failedFacts, unaudited } from "./trust.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -132,7 +133,7 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
   if (dbl === null) return fail(text, isTimeout(text) ? "timeout" : "engine");
   const why = { unaudited: unauditedIn(body, "typed") };
   const engineMs = performance.now() - t0;
-  if ("text" in dbl) return { result: { ok: true, text: dbl.text, latex: dbl.text, timedOut: false, engineMs, approximate: true, facts: { exact: false, reliableDigits: null, warn: "unaudited", why } }, defs: [] };
+  if ("text" in dbl) return { result: { ok: true, text: dbl.text, latex: dbl.text, timedOut: false, engineMs, approximate: true, facts: unaudited(why.unaudited) }, defs: [] };
   const res = resultFromFacts(dbl.facts, dbl.shape, digitsSet, "numeric", true, engineMs);
   const numeric = { ...res, facts: { ...res.facts, why } };
   return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs, numeric, facts: numeric.facts }, defs: [] };
@@ -279,7 +280,7 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
   const said = assumeAnswer(giac, "pcasans", input, r.text);
   if (said) {
     const post = r.after();
-    return { result: { ok: true, text: said.text, full: said.name, latex: said.latex, timedOut: false, engineMs: performance.now() - t0, facts: { exact: false, reliableDigits: null } }, defs: r.defsOf(post, said.text, null) };
+    return { result: { ok: true, text: said.text, full: said.name, latex: said.latex, timedOut: false, engineMs: performance.now() - t0, facts: failedFacts() }, defs: r.defsOf(post, said.text, null) };
   }
   r.text = plainRowsText(giac, "pcasans", r.text); // G130 (F125): Giac's matrix type as plain rows, as in Home
   // A check that could not finish: the result stands with ⚠ (its numeric facts, or the text's mark).

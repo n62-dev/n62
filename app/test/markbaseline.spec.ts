@@ -71,10 +71,13 @@ test("the ▾ of a key face and of a Shift legend sits on the text's baseline (w
     expect.soft(Math.abs(s.markBottom - s.baseline), `${name} "${s.text}": ▾ bottom ${s.markBottom.toFixed(1)}, baseline ${s.baseline.toFixed(1)}`).toBeLessThanOrEqual(1);
     expect.soft(Math.abs(s.markBaseline - s.baseline), `${name} "${s.text}": the ▾'s baseline is the text's`).toBeLessThanOrEqual(1);
   }
-  // Shift armed: Chars and Mem are faces then, the same rule
+  // Shift armed: Chars and Mem take the faces' place (R1045) and Vars and Find their legend line, the same rule for both
   await setShift(page, true);
-  for (const [name, k] of LEGENDS) {
-    const s = await measure(page, `.pad .key[data-key="${k}"] .main[data-opens="true"]`);
+  for (const [name, sel] of [
+    ...LEGENDS.map(([n, k]): [string, string] => [n, `.pad .key[data-key="${k}"] .shiftlegend[data-opens="true"]`]),
+    ...FACES.slice(0, 2).map(([n, k]): [string, string] => [n, `.pad .key[data-key="${k}"] .main[data-opens="true"]`]),
+  ]) {
+    const s = await measure(page, sel);
     expect(s.found, name).toBe(true);
     expect.soft(Math.abs(s.markBottom - s.baseline), `Shift armed, ${name} "${s.text}": ▾ bottom ${s.markBottom.toFixed(1)}, baseline ${s.baseline.toFixed(1)}`).toBeLessThanOrEqual(1);
   }

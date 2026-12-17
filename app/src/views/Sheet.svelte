@@ -284,6 +284,7 @@
             data-count={r.item.count ?? "row"}
             class:wrap={hasWrapEnd(r.item)}
             class:wraplabel={r.item.wrapLabel}
+            class:top={r.item.top}
             style:height={hasWrapEnd(r.item) || r.item.wrapLabel ? undefined : px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined }))}
             style:min-height={hasWrapEnd(r.item) || r.item.wrapLabel ? px(rowHeight(row, { reason: second, steps, options: r.item.options !== undefined })) : undefined}
             data-swipe={r.item.swipe ? "" : undefined}
@@ -579,6 +580,10 @@
   }
   .list.cut-top.cut-bottom {
     mask-image: linear-gradient(to bottom, transparent, var(--mask-on) var(--fade), var(--mask-on) calc(100% - var(--fade)), transparent);
+  }
+  /* R1042: a row above the grid of cells */
+  .row.top {
+    order: -1;
   }
   /* a row shrinks with the room (sheetFit.ts): its height is set, the type follows it, 18 px at the normal 42 */
   .row {

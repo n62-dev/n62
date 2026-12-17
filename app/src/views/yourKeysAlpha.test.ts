@@ -26,21 +26,21 @@ const withKeys = () => {
 const byId = (s: Sheet, id: string) => s.level.items.find((x) => x.id === id);
 
 describe("Settings › Your keys › Third layer (Alpha) (R821)", () => {
-  it("off: six cells, U1's two rows, unitcells, units, alphalayer, reset; on: U1's Alpha row too", () => {
+  it("off: the switch, six cells, U1's two rows, units, alphalayer, reset; on: U1's Alpha row too", () => {
     const { s, userKeys } = withKeys();
     expect(s.path).toBe("Settings › Your keys");
     const off = s.level.items.map((x) => x.id);
     expect(off).toHaveLength(12);
-    expect(off.slice(0, 2)).toEqual(["key:u1", "key:u2"]);
-    expect(off.slice(6, 8)).toEqual(["u1:primary", "u1:shift"]);
-    expect(off.slice(8)).toEqual(["unitcells", "units", "alphalayer", "reset"]);
+    expect(off.slice(0, 3)).toEqual(["view", "key:u1", "key:u2"]);
+    expect(off.slice(7, 9)).toEqual(["u1:primary", "u1:shift"]);
+    expect(off.slice(9)).toEqual(["units", "alphalayer", "reset"]);
     expect(byId(s, "alphalayer")?.selected).toBe(false);
     expect(byId(s, "alphalayer")?.label).toBe("Third layer (Alpha)");
     expect(byId(s, "alphalayer")?.hint).toBe("A flick down on U1–U6, its legend bottom left");
     userKeys.setAlphaLayer(true);
     const on = s.level.items.map((x) => x.id);
     expect(on).toHaveLength(13);
-    expect(on.slice(6, 9)).toEqual(["u1:primary", "u1:shift", "u1:alpha"]);
+    expect(on.slice(7, 10)).toEqual(["u1:primary", "u1:shift", "u1:alpha"]);
     expect(on.slice(-3)).toEqual(["units", "alphalayer", "reset"]);
     expect(byId(s, "u1:alpha")?.label).toBe("Alpha α");
     expect(byId(s, "alphalayer")?.selected).toBe(true);
@@ -96,9 +96,9 @@ describe("Settings › Your keys › Third layer (Alpha) (R821)", () => {
 
   it("the unit pad cells keep three legs while the switch is off", async () => {
     const { s } = withKeys();
-    s.activate(s.level.items.findIndex((x) => x.id === "unitcells"));
+    s.pickOption(0, "pad");
     await s.level.loading();
-    expect(s.level.items.slice(0, 3).map((x) => x.label)).toEqual(["U1", "U1 ⇧", "U1 α"]);
+    expect(s.level.items.filter((x) => x.slot && !x.cell).map((x) => x.label)).toEqual(["Tap", "Flick up", "Flick down"]);
     expect(s.goKey("u2", "alpha")).toBe(true);
     expect(s.level.current?.id).toBe("u2:alpha");
   });

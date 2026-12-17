@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// G856: evalf of Γ next to a pole. Giac's Γ of a real float is MPFR's at any precision above a double's (patch 0103 for a
+// G856: evalf of Γ next to a pole. Giac's Γ of a real float is MPFR's at any precision above a double's (patch 0104 for a
 // negative one), but a double of the argument has lost its distance to the pole (-2+10^-20 is -2), so the double read of
 // floatFacts' unaudited check confirms nothing there, however right the read at P is.
 import { namesIn, wholeCall } from "./giacPrint.ts";

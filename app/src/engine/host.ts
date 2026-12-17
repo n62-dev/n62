@@ -5,33 +5,24 @@
 import type { GiacBridge, GiacParse, GiacValue } from "./bridge.ts";
 import type { Request, Response } from "./protocol.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, StoredRead, TableRequest } from "./types.ts";
-import {
-  ENGINE_DEFINITIONS,
-  WORKER_DEFINITION_NAMES,
-  homeEval,
-  homeSetupCommands,
-  angleCommand,
-  pasdegCommand,
-  safePrecision,
-  toExactLiterals,
-} from "./homeEval.ts";
+import { ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES, homeEval, homeSetupCommands, angleCommand, pasdegCommand, safePrecision, toExactLiterals } from "./homeEval.ts";
 import { askedLiterals } from "./asked.ts";
-import { mayCombineLists, mayPowerMatrix, nonSquarePower, type Bodies, type KnownBody } from "./nonsquare.ts";
+import { mayCombineLists, mayPowerMatrix, nonSquarePower } from "./nonsquare.ts";
 import { mayApproxRange } from "./novalue.ts";
 import { mayListAsArguments } from "./listargs.ts";
 import { callsIn } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { parseText } from "../i18n/enParser.ts";
 import { wordDefinitions, wordOfSettings } from "./wordSettings.ts";
-import { dropAngleFactor, PASDEG } from "./angles.ts";
+import { dropAngleFactor } from "./angles.ts";
 import { valuePrecision, withDigits } from "./numeric.ts";
 import { notBuiltin } from "./names.ts";
 import { indexRefusal } from "./listIndex.ts";
-import { holdsList, isError, leadingName, namesIn, parsePrinted, wholeCall, wordsOf } from "./giacPrint.ts";
+import { holdsList, isError, leadingName, namesIn, wholeCall, wordsOf } from "./giacPrint.ts";
 import { restsOnDecision } from "./decisions.ts";
-import { assignmentIn, clearingCall, formIn, formOf, functionTarget, mayStore, NOT_HERE_HEADS, programStores, scratchBack, STATE_HEADS, STRING_HEADS, writesScratch, writesThrough, type InputForm, type ProgramStores } from "./stores.ts";
-import { fnFacts, inherited, nameFacts, readsFacts, storeFacts, type FactsHost } from "./facts.ts";
-import { changedPart, changesOf, isOurs, namesOf, readsFrom, statePart, tableOf, type InputReads, type StoredName } from "./stateRead.ts";
+import { clearingCall, formIn, functionTarget, mayStore, NOT_HERE_HEADS, type InputForm } from "./stores.ts";
+import { fnFacts, inherited, readsFacts, storeFacts, type FactsHost } from "./facts.ts";
+import { isOurs, readsFrom, type StoredName } from "./stateRead.ts";
 import { holdHugeDecisions } from "./hugeAngle.ts";
 import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type StoredMark } from "./defs.ts";
 import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
@@ -41,12 +32,11 @@ import { UNIT_DEFINITIONS, withoutFormula, type FormulaReader } from "../units/e
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
-import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, programsOf, sigmaThrough, unitNamesOf, unitOfStore, withSigmaLost } from "./nameSigma.ts";
+import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, unitOfStore, withSigmaLost } from "./nameSigma.ts";
 import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
 import { unitAnswer } from "../units/equation.ts";
-import { contextDiff, hostContext, namesFlag, namesUnreadFlag } from "./flags.ts";
-import { contextOf, gated, type GatedGiac } from "./ctxGate.ts";
-import { aboutsOf, leakPart, namesAssuming, putBack, selfHolding, setsAssumption } from "./assumed.ts";
+import { gated, type GatedGiac } from "./ctxGate.ts";
+import { namesAssuming } from "./assumed.ts";
 import { readMatrices, type MatrixRead } from "./matrixRead.ts";
 import { readPlotValues, type PlotValue } from "./plotValues.ts";
 import { exportText, importText } from "./library.ts";
@@ -56,24 +46,15 @@ import { icdfForms, typedError } from "./icdfForms.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
 import { giacFree } from "./giacFree.ts";
+import { failedFacts } from "./trust.ts";
+import type { GiacApi, GiacLoader } from "./giacApi.ts";
+import { HostTree } from "./hostTree.ts";
+import { HostReads } from "./hostReads.ts";
+import { HostAfter, type AfterInput } from "./hostAfter.ts";
 
 export { REPLAY_BATCH } from "./defsReplay.ts";
-
-/** G65: what the call after an input found: the names it read and stored (stateRead.ts), and Giac's settings. */
-export interface AfterInput {
-  reads: InputReads;
-  /** The table after the input (when the state was read) and the names that changed or went. */
-  table: Map<string, StoredName> | null;
-  changes: { changed: string[]; removed: string[] } | null;
-  /** G104: the names VARS() listed that the table leaves out (ours, a name that holds itself), when the state was read. */
-  skipped: Set<string> | null;
-  /** A setting differed from the host's and was put back. */
-  flagsChanged: boolean;
-  /** …and the user's text set it (the result says it was not kept, G67). */
-  reset: boolean;
-  /** G93: the log's names Giac no longer holds (a command cleared them: restart(0), rm_a_z, …), when VARS() was read. */
-  lost: string[];
-}
+export { messageBuffer, setGiacHostGlobals, type GiacApi, type GiacLoader, type LoadedGiac } from "./giacApi.ts";
+export type { AfterInput } from "./hostAfter.ts";
 
 /** G97: what Giac's pow prints for a base that is a list but not a square matrix (gen.cc:6881). */
 const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
@@ -83,56 +64,7 @@ const ROUNDED_PIVOT = /pivot of this float matrix was decided within the roundin
 /** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts cuts a stored one at the same 2000). */
 const SRC_MAX = 2000;
 
-const NO_READS: InputReads = { names: [], targets: [], fn: false };
 
-/** G104: the state heads whose names are the tree's targets (a name they remove is gone from VARS() too). */
-const PURGE_HEADS: ReadonlySet<string> = new Set(["purge", "DelVar", "del", "unassign"]);
-
-
-/** What the host needs from a loaded Giac module (engine/giac/wasm/api.cc). */
-export interface GiacApi {
-  eval(input: string): string;
-  /** giac_set_pow_limit: returns the previous limit. */
-  setPowLimit(limit: number): number;
-  /** Text Giac printed (Emscripten `print`) since the last clearMessages(). Parse errors arrive here. */
-  messages(): string;
-  clearMessages(): void;
-}
-
-export interface LoadedGiac {
-  giac: GiacApi;
-  /** G85's structured bridge (bridge.ts); the loader fails with NO_BRIDGE on an engine without it (G99). */
-  bridge: GiacBridge;
-  /** Instantiate (and fetch + compile without the page's module, G863), measured by the loader. */
-  instantiateMs: number;
-}
-
-export type GiacLoader = (baseUrl: string, module?: WebAssembly.Module) => Promise<LoadedGiac>;
-
-/** Read by Giac's EMCC hooks (gen.cc, maple.cc): no "=decimal" suffix on fractions, no WebGL 3D.
- *  Must be set before the module is instantiated. */
-export function setGiacHostGlobals(): void {
-  (globalThis as Record<string, unknown>).UI = {
-    add_evalf: 0,
-    js_bigint: 0,
-    disable3d: -1,
-    Datestart: Date.now(),
-  };
-}
-
-/** Collects what the Emscripten module prints, for GiacApi.messages(). */
-export function messageBuffer(): { print: (s: string) => void; messages: () => string; clear: () => void } {
-  let buf: string[] = [];
-  return {
-    print: (s) => {
-      if (buf.length < 50) buf.push(s);
-    },
-    messages: () => buf.join("\n"),
-    clear: () => {
-      buf = [];
-    },
-  };
-}
 
 /** Commands that put Giac into CAS mode (D3). Home's are homeSetupCommands() in homeEval.ts. */
 export function casSetupCommands(s: CasSettings): string[] {
@@ -166,8 +98,11 @@ export class EngineHost implements FactsHost {
   readonly giac: GatedGiac["giac"];
   /** G99: Giac's tree of an input (bridge-2) gives the names it reads and binds. */
   private readonly bridge: GiacBridge;
-  /** The current input's tree, parsed once per Enter (usesOf and after share it). */
-  private parsed: { text: string; tree: GiacParse } | null = null;
+  /** G829: the input's tree, how it stores and what it may change or read (hostTree.ts); its reads before the run
+   *  (hostReads.ts); the call after it, with its post and assumeRisk (hostAfter.ts). */
+  private readonly tree: HostTree;
+  private readonly inputReads: HostReads;
+  private readonly afterInput: HostAfter;
   /** `giac.eval` that throws GiacSyntaxError instead of quietly returning `undef` (which would
    *  otherwise leave the previous answer in place and show it again). */
   private readonly strict: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; digits(d: number): void };
@@ -201,12 +136,6 @@ export class EngineHost implements FactsHost {
   private skipped = new Set<string>();
   /** G507: the LaTeX of the line being entered (home() and cas() set it for their run), which a function it defines keeps. */
   private lineSrc: string | undefined;
-  /** G65: the call after the current input, once it ran (home() and cas() make it when the run did not). */
-  private post: AfterInput | null = null;
-  /** G92: a Giac text of this input named a command that may leave an assumption (assumed.ts namesAssuming). */
-  private assumeRisk = false;
-  /** G92: the about() each logged assumption had at the last read, by name. */
-  private abouts = new Map<string, string>();
 
   /** G83: the user's functions restore() has not given to Giac yet, by name; loaded on first use (need). */
   private pending = new Map<string, DefEntry>();
@@ -224,13 +153,16 @@ export class EngineHost implements FactsHost {
     // G92: a text that names a command that may leave an assumption and a name that is not ours (the host's own
     // simplify of a numeric slot, provedRational's `simplify(pasX)`, assumes no user name)
     const { giac, bridge } = gated(raw, rawBridge, (text) => {
-      if (this.assumeRisk || !namesAssuming(text)) return;
+      if (this.afterInput.assumeRisk || !namesAssuming(text)) return;
       // the text the hook hears is Giac input, typed
-      this.assumeRisk = namesIn(text, "typed").some((n) => !CONSTANT_NAMES.has(n) && !isOurs(n));
+      this.afterInput.assumeRisk = namesIn(text, "typed").some((n) => !CONSTANT_NAMES.has(n) && !isOurs(n));
     });
     this.giac = giac;
     this.bridge = bridge;
-    this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.treeOf(input), formFor: (input) => this.formFor(input), src: () => this.lineSrc, side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
+    this.tree = new HostTree({ bridge, host: this, listChips: this.listChips });
+    this.inputReads = new HostReads({ bridge, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input) });
+    this.afterInput = new HostAfter({ giac, bridge, host: this, tree: this.tree, pending: this.pending, skipped: () => this.skipped, modeDigits: () => this.modeDigits, modeAgain: () => { this.modeKey = ""; }, oursGone: () => this.oursGone() });
+    this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input), formFor: (input) => this.tree.formFor(input), src: () => this.lineSrc, side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
     this.defs = new DefsReplay({ giac, loaded: this.loaded, pending: this.pending, byName: () => this.byName, stored: () => this.stored, word: () => this.word, modeDigits: () => this.modeDigits });
     // R64, G46: Giac in radians, and pasdeg (our parser's degree factor) set before any input: the units, raw eval and
     // replay paths have no mode setup of their own
@@ -277,7 +209,7 @@ export class EngineHost implements FactsHost {
     this.defs.replay(entries);
     this.defsLog.record(entries.map((e) => ({ set: e })));
     // G67: a replayed body or command may have changed a Giac setting; G65: the table of stored names, in the same call
-    const post = this.after("", false, "full");
+    const post = this.afterInput.after("", false, "full");
     this.commit(post);
     this.defsLog.otherToNames(entries, post);
     return performance.now() - t0;
@@ -291,213 +223,16 @@ export class EngineHost implements FactsHost {
     return this.defsLog.takeMigrated();
   }
 
-  /**
-   * G67, G65, G102: after an input, Giac's settings through bridge-1 (`giac_ctx_get`, or the answer of a Digits set
-   * still waiting, ctxGate.ts) compared field by field with the host's (flags.ts hostContext); on a difference one
-   * `giac_ctx_set` of the whole context, and the mode setup runs again on the next call. An input that names a setting
-   * bridge-1 cannot see (timeout, ckevery) gets the mode setup again too. Then the names the input reads, from its tree
-   * (G99, bridge-2; `read`: skipped after a syntax error; `shown`: its result's text, see readsOf), and, when `state`,
-   * the stored user names, both with the settings back. G104: the entries of the input's candidates (candidatesOf) and
-   * of the names new in VARS() are read, every other stays from `stored` (stateRead.ts changedPart); every entry when
-   * the candidates are unknown or `state` is "full" (restore; statePart).
-   * `reset`: the user's text set one (the input names a setting, or calls a stored function whose definition does; the
-   * result says it was not kept). Giac leaks some by itself, put back without a word: a `throw` in a program leaves
-   * eval_level at 1 (our refusals in pasmedian, eseries), and `(-32)^(1/5)` leaves epsilon at 1e-60 (probe 2026-10-20).
-   */
-  private after(input: string, read: boolean, state: boolean | "full", shown?: string): AfterInput {
-    if (namesUnreadFlag(input, "typed")) this.modeKey = "";
-    const want = hostContext(this.modeDigits);
-    const flagsChanged = contextDiff(this.bridge.ctxGet(), want).length > 0;
-    if (flagsChanged) {
-      contextOf(this.bridge.ctxSet(want));
-      this.modeKey = "";
-    }
-    // G99: the names come from Giac's tree; parsed only when they can matter (mayLend)
-    const reads = read && (state || this.mayLend(input)) ? this.readsOf(input, shown) : NO_READS;
-    const typed = new Set(namesIn(input, "typed"));
-    // G104: a name the text names is read again too (the table holds a `pas` name the text names, isOurs)
-    const cands = state === true ? this.candidatesOf(input) : null;
-    const known = cands ? [...this.stored.keys(), ...this.skipped].filter((n) => !cands.has(n) && !typed.has(n)) : [];
-    // G92: the log's assumptions, read with the state (their about()), or alone after a text that may leave one
-    // (an input that sets one: the names it assumes too, which the log learns after this call)
-    const keep = setsAssumption(input) || this.callsDefining(input, setsAssumption, true);
-    const logged = [...this.byName.values()].filter((e) => e.kind === "assume").map((e) => e.name);
-    const assumed = keep ? [...new Set([...logged, ...this.assumedBy(input)])] : logged;
-    const risky = this.assumeRisk || this.callsDefining(input, namesAssuming, true);
-    // G174: Giac's own names (gbasis's lastgb, lastv) go before the state is read; a logged one goes back to its entry
-    if (state === true && writesScratch(input, (n) => this.keptOf(n))) this.giac.eval(scratchBack(typed, (n) => this.byName.get(n)));
-    let stateNode = state ? parsePrinted(this.giac.eval(cands ? changedPart(this.modeDigits, known, assumed) : statePart(this.modeDigits, assumed))) : null;
-    const leakNode = stateNode ?? (risky ? parsePrinted(this.giac.eval(leakPart([...this.stored.keys(), ...this.skipped], assumed))) : null);
-    const { purged, restored } = leakNode ? this.assumptionsBack(input, leakNode, assumed, typed, keep) : { purged: [], restored: [] };
-    this.assumeRisk = false;
-    // G93: VARS() (either read) lacks pasdeg: a command cleared every name, ours too; lacks a logged name: the state is
-    // read in full in this Enter (G92's read alone has no table), and the log follows Giac (G614: not for a logged
-    // assumption G92 just put back, as sum's index)
-    let lost: string[] = [];
-    if (leakNode && input !== "") {
-      const held = new Set(namesOf(leakNode));
-      if (!held.has(PASDEG)) this.oursGone();
-      lost = [...this.byName.keys()].filter((n) => !held.has(n) && !this.pending.has(n) && !restored.includes(n));
-      if (!held.has(PASDEG)) lost.push(...this.pending.keys());
-      if (lost.length && !stateNode) stateNode = parsePrinted(this.giac.eval(statePart(this.modeDigits)));
-    }
-    const reset = flagsChanged && (namesFlag(input, "typed") || this.callsDefining(input, (c) => namesFlag(c, "typed")));
-    const table = stateNode ? tableOf(stateNode, this.stored) : null;
-    const skipped = table && stateNode ? new Set(namesOf(stateNode).filter((n) => !table.has(n) && !purged.includes(n))) : null;
-    this.post = { reads, table, changes: table ? changesOf(this.stored, table) : null, skipped, flagsChanged, reset, lost };
-    return this.post;
-  }
-
-  /** G92: the names `input` and the stored functions it calls name (an input that sets an assumption: about() of each
-   *  is read, a name that is not assumed prints itself). */
-  private assumedBy(input: string): string[] {
-    const fns = wordsOf(input).flatMap((w) => {
-      const e = this.byName.get(w);
-      return e?.kind === "fn" ? e.cmds : [];
-    });
-    return [input, ...fns].flatMap((t) => namesIn(t, "typed")).filter((n) => !CONSTANT_NAMES.has(n) && !isOurs(n));
-  }
-
-  /** The text names a log entry whose commands `test` holds (G67's reset rule); `fns`: a stored function only (G92: a
-   *  logged assumption's own `assume(x<0)` is no function the text calls). */
-  private callsDefining(input: string, test: (cmd: string) => boolean, fns = false): boolean {
-    return wordsOf(input).some((w) => {
-      const e = this.byName.get(w);
-      return e !== undefined && (!fns || e.kind === "fn") && e.cmds.some(test);
-    });
-  }
-
-  /**
-   * G92 (assumed.ts): what the input left of Giac's assumptions, put back in one call, silently. A name new since the
-   * last read (not ours, not in the log, not stored, not skipped before) that holds only itself is purged; a logged
-   * assumption whose about() changed is purged and set again from its entry, unless the input's own targets name it
-   * (`purge(x)`, `x:=3`; all of them when they are unknown, `restart`). An input that sets an assumption (its text names
-   * assume or additionally, or calls a stored function whose definition does) keeps what it did: its about()s become
-   * the ones expected, as does restore()'s replay. Returns the names purged and the logged ones set again.
-   */
-  private assumptionsBack(input: string, node: NonNullable<ReturnType<typeof parsePrinted>>, assumed: readonly string[], typed: ReadonlySet<string>, sets: boolean): { purged: string[]; restored: string[] } {
-    const abouts = assumed.length ? aboutsOf(node, assumed.length) : [];
-    for (const n of this.abouts.keys()) if (!assumed.includes(n)) this.abouts.delete(n);
-    // restore() reads with no input: what the log's replay set is the log's
-    const keep = input === "" || sets;
-    const fresh = keep ? [] : selfHolding(node).filter((n) => !isOurs(n) && !this.byName.has(n) && !this.stored.has(n) && !this.skipped.has(n));
-    const moved: string[] = [];
-    assumed.forEach((n, k) => {
-      const got = abouts?.[k];
-      if (got === undefined) return;
-      const want = this.abouts.get(n);
-      if (keep || want === undefined) this.abouts.set(n, got);
-      else if (got !== want) moved.push(n);
-    });
-    const mine = moved.length ? this.candidatesOf(input) : null;
-    const back = mine ? moved.filter((n) => !mine.has(n)) : [];
-    for (const n of moved) if (!back.includes(n)) this.abouts.delete(n);
-    if (!fresh.length && !back.length) return { purged: [], restored: [] };
-    const entries = back.map((n) => this.byName.get(n)!);
-    this.giac.eval(putBack(fresh, entries));
-    if (entries.some((e) => e.cmds.some((c) => namesFlag(c, "typed")))) this.modeKey = "";
-    return { purged: fresh, restored: back };
-  }
-
-  /**
-   * G104: the names whose stored entry `input` may change: the targets of its tree and the kept stores (G100) of the
-   * programs its words name, walked through the programs they read. A name it removes is gone from VARS(), a name new
-   * there is read as well (after). Null, so every entry is read, when they are unknown: a word that lists or clears the
-   * names (LOAD_ALL), a text Giac's parser refused, a state head other than a purge or a head that evaluates a string,
-   * in the input or in a program it reaches.
-   */
-  private candidatesOf(input: string): Set<string> | null {
-    const tree = this.treeOf(input);
-    const unknown = (h: string): boolean => STRING_HEADS.has(h) || (STATE_HEADS.has(h) && !PURGE_HEADS.has(h));
-    // LOAD_ALL's words: VARS (its tree's head or read), expr, rm_all_vars and restart (string and state heads)
-    if (!tree.ok || tree.heads.some(unknown) || [...tree.heads, ...tree.reads].includes("VARS")) return null;
-    const out = new Set(tree.targets);
-    const seen = new Set<string>();
-    const queue = [...wordsOf(input), ...tree.reads];
-    while (queue.length) {
-      const n = queue.pop()!;
-      if (seen.has(n)) continue;
-      seen.add(n);
-      const k = this.keptOf(n);
-      if (!k) continue;
-      for (const w of k.writes) {
-        if (!w.endsWith("(")) out.add(w);
-        else if (unknown(w.slice(0, -1))) return null;
-      }
-      queue.push(...k.calls);
-    }
-    return out;
-  }
-
-  /** G100 (stores.ts): how `input` stores. Its tree decides, parsed only when the text can hold a store (mayStore); a
-   *  stored program it names counts by its kept stores, walked through the programs it reads. */
-  private formFor(input: string): InputForm {
-    return formOf(input, mayStore(input) ? this.treeOf(input) : null, (names) => writesThrough(names, (n) => this.keptOf(n)));
-  }
-
-  /** G371: whether `text` (a store's right side) may store, from its own tree; the input's cached tree is kept. */
-  private storesIn(text: string): boolean {
-    return formOf(text, mayStore(text) ? this.bridge.parse(text) : null, (names) => writesThrough(names, (n) => this.keptOf(n))).stores;
-  }
-
-  /** G100: the kept stores of a parsed program text, by text (a restored entry: the stored log keeps none, validDefs). */
-  private readonly keptByText = new Map<string, ProgramStores>();
-
-  /**
-   * G100: what the program `name` stores when it runs: the stores its log entry keeps (read when it was defined), else
-   * read once from its definition (a restored entry) or from the program Giac holds under the name (one a body defined).
-   * A value that is no program counts by the tree of its stored text, so a program inside it (`L:=[g]` holds g's
-   * program, F81) counts, and goes on through the names in it (`h:=g`). Null for a name the host does not hold.
-   */
-  private keptOf(name: string): ProgramStores | null {
-    const e = this.byName.get(name);
-    if (e?.stores) return e.stores;
-    if (e?.kind === "fn") return this.keptFrom(e.cmds[0]!);
-    const t = this.stored.get(name);
-    if (!t) return null;
-    const k = this.keptFrom(t.text);
-    return t.fn ? k : { writes: k.writes, calls: [...new Set([...k.calls, ...t.names])] };
-  }
-
-  /** G101 (nonsquare.ts): the function `name` when its body is known: a program that stores nothing and evaluates no
-   *  string, nor do the programs it reads (G100's kept stores), and declares no local (its parameters and the names it
-   *  binds come from its tree, bridge-2; nonsquare.ts walks it only when they are its parameters alone). Null: a
-   *  stored program whose body is not known; undefined: no stored program. */
-  private readonly bodyOf = (name: string): KnownBody | null | undefined => {
-    const t = this.stored.get(name);
-    if (!t?.fn) return undefined;
-    if (writesThrough([name], (n) => this.keptOf(n))) return null;
-    const tree = this.treeFrom(t.text);
-    return tree.ok && tree.heads[0] === "program" && !tree.heads.includes("local") ? { params: tree.bound, reads: tree.reads, heads: tree.heads, list: t.text.includes("[") } : null;
-  };
-
-  /** G101: the stored functions `input` reads (its tree, G99) and their bodies, for nonsquare.ts. */
-  private bodiesFor(input: string): Bodies {
-    return { reads: () => this.treeOf(input).reads, of: this.bodyOf, writes: () => this.candidatesOf(input), isList: this.isList, isProgram: this.isProgram };
-  }
-
-  /** G106, G225f1: a name that holds a list (G109: `list[…]` too), from the stored table's print or the chip's value. */
-  private readonly isList = (n: string): boolean => this.listChips.has(n) || holdsList(this.stored.get(n)?.text ?? "");
-  private readonly isProgram = (n: string): boolean => this.stored.get(n)?.fn === true; // G847f2: a program in the stored table (skipped names are ours or hold themselves)
-
-  /** G100/G101: the tree of a stored text (bridge-2), parsed once per text. */
-  private readonly treeByText = new Map<string, GiacParse>();
-  private treeFrom(text: string): GiacParse {
-    let t = this.treeByText.get(text);
-    if (!t) this.treeByText.set(text, (t = this.bridge.parse(text)));
-    return t;
-  }
-
   /** G174: refused before Giac runs it: a command N62 cannot serve (NOT_HERE_HEADS, from the tree), or G168's empty call. */
   private refusedFirst(input: string): "notHere" | "unknownFunction" | null {
-    if (wordsOf(input).some((w) => NOT_HERE_HEADS.has(w)) && this.treeOf(input).heads.some((h) => NOT_HERE_HEADS.has(h))) return "notHere";
+    if (wordsOf(input).some((w) => NOT_HERE_HEADS.has(w)) && this.tree.treeOf(input).heads.some((h) => NOT_HERE_HEADS.has(h))) return "notHere";
     return this.unknownEmptyCall(input) ? "unknownFunction" : null;
   }
 
   /** G354: a store into one of Giac's functions (`mean:=5`) that Giac answered with a value, not an error: the target's
    *  value after the run (bridge-3) still is Giac's function, so nothing was stored. Worded as the parser's refusal. */
   private unstored(input: string): string | null {
-    const name = mayStore(input) ? functionTarget(input, this.treeOf(input)) : null;
+    const name = mayStore(input) ? functionTarget(input, this.tree.treeOf(input)) : null;
     return name !== null && this.giac.value(name, []).kind === "function" ? parseText("parse.builtInName", { name }) : null;
   }
 
@@ -509,7 +244,7 @@ export class EngineHost implements FactsHost {
     this.need(input);
     mode();
     this.giac.eval(input);
-    const post = this.after(input, false, true);
+    const post = this.afterInput.after(input, false, true);
     return { post, answer: `[${[...post.lost].sort().join(",")}]` };
   }
 
@@ -521,41 +256,8 @@ export class EngineHost implements FactsHost {
     return notBuiltin(this.giac)(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name) && !this.byName.has(name) && !this.pending.has(name) && !this.stored.has(name) && !this.skipped.has(name);
   }
 
-  private keptFrom(text: string): ProgramStores {
-    let k = this.keptByText.get(text);
-    if (!k) this.keptByText.set(text, (k = programStores(this.treeFrom(text))));
-    return k;
-  }
-
   /** Giac's tree of a text (bridge-2), never evaluated: what a library file's bodies store (library.ts parseLibrary). */
   readonly parse = (text: string): GiacParse => this.bridge.parse(text);
-
-  /** Giac's tree of `input` (bridge-2), parsed once per Enter. */
-  private treeOf(input: string): GiacParse {
-    if (this.parsed?.text !== input) this.parsed = { text: input, tree: this.bridge.parse(input) };
-    return this.parsed.tree;
-  }
-
-  /**
-   * G99: the names `input` reads, from its tree. A name it binds (diff's x) that its result `shown` still names is read
-   * too: the shown value is that result evaluated with the stored x (after x:=3, diff(x^3,x) is 3*x^2, Home shows 27).
-   * The result is parsed only when a bound name is one the host holds.
-   */
-  private readsOf(input: string, shown: string | undefined): InputReads {
-    const tree = this.treeOf(input);
-    const reads = readsFrom(tree);
-    const held = tree.bound.filter((b) => !reads.names.includes(b) && (this.stored.has(b) || this.chipFacts.has(b)));
-    if (!held.length || shown === undefined) return reads;
-    const named = this.bridge.parse(shown).reads;
-    const more = held.filter((b) => named.includes(b));
-    return more.length ? { ...reads, names: [...reads.names, ...more] } : reads;
-  }
-
-  /** Whether a name `input` reads can lend facts (facts.ts usedBy): a name its tree reads is a word of its text, so an
-   *  input without a word that is a chip or a stored name with facts reads none that lends any. */
-  private mayLend(input: string): boolean {
-    return wordsOf(input).some((w) => this.chipFacts.has(w) || (this.stored.has(w) && nameFacts(this, w, new Set()) !== null));
-  }
 
   /** G93: a command cleared our definitions (restart(0), restart_vars(0); usual.cc:251): they load again on next use
    *  (needOurs, the units on the next units request), and pasdeg is set again now, for the current mode (a raw eval or
@@ -570,23 +272,23 @@ export class EngineHost implements FactsHost {
   private commit(post: AfterInput): void {
     if (post.table) this.stored = post.table;
     if (post.skipped) this.skipped = post.skipped;
-    this.post = null;
+    this.afterInput.post = null;
   }
 
   eval(input: string): { output: string; ok: boolean; engineMs: number; defs: DefChange[] } {
-    this.parsed = null;
-    this.assumeRisk = false;
+    this.tree.parsed = null;
+    this.afterInput.assumeRisk = false;
     this.need(input);
     const t0 = performance.now();
     const output = this.giac.eval(input);
     const ok = !isError(output);
     let defs: DefChange[] = [];
-    if (ok && this.formFor(input).stores) {
-      const post = this.after(input, true, true);
+    if (ok && this.tree.formFor(input).stores) {
+      const post = this.afterInput.after(input, true, true);
       defs = this.defsLog.followLost(post, this.defsLog.defsAfter(input, [input], output, null, null, "home", 12, undefined, post));
       this.commit(post);
-    } else if (this.assumeRisk || this.callsDefining(input, namesAssuming, true)) {
-      const post = this.after(input, false, false);
+    } else if (this.afterInput.assumeRisk || this.afterInput.callsDefining(input, namesAssuming, true)) {
+      const post = this.afterInput.after(input, false, false);
       defs = this.defsLog.followLost(post, defs);
       this.commit(post);
     }
@@ -595,9 +297,9 @@ export class EngineHost implements FactsHost {
 
   /** G317, G328 (storedMark.ts sideShown): the preview, mark and Home facts of a name set beside the result. The input's tree is kept. */
   private side(name: string, view: "home" | "cas", home: { s: HomeSettings; float: boolean; alone: { lent: NameFacts | null } | null } | undefined, digits: number, angle: "rad" | "deg" | undefined): { shown: { preview: string; mark?: StoredMark }; facts?: NameFacts | null } {
-    const parsed = this.parsed;
-    const { facts, ...own } = sideShown(this.watched, name, view === "home" && home ? { ...home, bodies: this.bodiesFor(name), logged: this.byName } : null, digits, angle);
-    this.parsed = parsed;
+    const parsed = this.tree.parsed;
+    const { facts, ...own } = sideShown(this.watched, name, view === "home" && home ? { ...home, bodies: this.tree.bodiesFor(name), logged: this.byName } : null, digits, angle);
+    this.tree.parsed = parsed;
     return { shown: { ...own, preview: dropAngleFactor(own.preview, "printed").slice(0, PREVIEW_MAX) }, ...(facts !== undefined ? { facts } : {}) };
   }
 
@@ -626,19 +328,19 @@ export class EngineHost implements FactsHost {
   }
 
   private homeEnter(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): { result: HomeResult; defs: DefChange[] } {
-    this.post = null;
-    this.parsed = null;
-    this.assumeRisk = false;
+    this.afterInput.post = null;
+    this.tree.parsed = null;
+    this.afterInput.assumeRisk = false;
     // G91: a precision with no name in it (`approx(e,2*10)`) is read as the literal it gives
     const input = askedLiterals(this.giac, typed, () => this.useHomeMode(s));
     // R367f1: an app's value line (`valueOnly`) never stores: an input whose form stores (G100, a call into a program too) is refused unrun
-    const no = valueOnly && this.formFor(input).stores ? enEngine["error.notHere"] : null;
+    const no = valueOnly && this.tree.formFor(input).stores ? enEngine["error.notHere"] : null;
     if (no) return { result: { ok: false, display: no, path: "float-error", approximate: false, exactMs: 0, totalMs: 0, error: "notHere", ...safePrecision(no) }, defs: [] };
-    const used = this.usesOf(input); // G212: before the input runs (it may store to them), as cas()
-    const reads = this.valuesOf(used); // G213f1
-    const unitNames = this.unitNamesOf(input); // G392: before the run too (it may store to them)
-    const through = this.unitNamesOf(input, true); // G550: the σ names it reaches only through a body
-    const programs = this.programsOf(input); // R552f1
+    const used = this.inputReads.usesOf(input); // G212: before the input runs (it may store to them), as cas()
+    const reads = this.inputReads.valuesOf(used); // G213f1
+    const unitNames = this.inputReads.unitNamesOf(input); // G392: before the run too (it may store to them)
+    const through = this.inputReads.unitNamesOf(input, true); // G550: the σ names it reaches only through a body
+    const programs = this.inputReads.programsOf(input); // R552f1
     const cleared = this.clearing(input, () => this.useHomeMode(s));
     const out = cleared ? this.homeRun(cleared.answer, s, false) : this.homeTabled(input, s, consts, chips, reads, through);
     if (out.result.ok) out.result.reads = reads;
@@ -646,7 +348,7 @@ export class EngineHost implements FactsHost {
     if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
     if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error: a syntax error ran nothing)
-    const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
+    const post = cleared?.post ?? this.afterInput.post ?? this.afterInput.after(input, false, out.result.error !== "syntax" && this.tree.formFor(input).stores);
     out.defs = this.defsLog.followLost(post, out.defs);
     this.commit(post);
     return post.reset ? { ...out, result: { ...out.result, settingReset: true } } : out;
@@ -655,7 +357,7 @@ export class EngineHost implements FactsHost {
   private homeTabled(input: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, reads: readonly StoredRead[] = [], through: readonly string[] = []): { result: HomeResult; defs: DefChange[] } {
     const sigNamed = nameSigmaInputs(reads, this.byName); // G371: the stored names with σ the input reads, σ and value before the run
     if (!consts && !chips && !sigNamed.length && !through.length) return this.homeRun(input, s, false);
-    const form = this.formFor(input);
+    const form = this.tree.formFor(input);
     const asg = form.assignment;
     const stateful = form.stores;
     const held = chips ? chipsIn(input, chips) : [];
@@ -680,10 +382,10 @@ export class EngineHost implements FactsHost {
       // G371: a name the run set again is left out (its σ and value were read before it, but a call may have set it
       // first); the store's own target is read before it is set, unless its right side stores (a program call)
       const changed = namesChanged(out.defs);
-      const ownTarget = asg && !this.storesIn(asg.rhs) ? asg.name : undefined;
+      const ownTarget = asg && !this.tree.storesIn(asg.rhs) ? asg.name : undefined;
       const sig = nameSigma(chipSig.body, sigNamed.filter((v) => !changed.has(v.stored) || v.stored === ownTarget), through.filter((n) => !changed.has(n))), inputs = [...chipSig.inputs, ...sig.inputs];
       // A setting the input changed was put back after its run: it is not run again (G67).
-      if ((!consts && !inputs.length && !sig.through.length) || (stateful && !asg) || this.post?.flagsChanged) return out;
+      if ((!consts && !inputs.length && !sig.through.length) || (stateful && !asg) || this.afterInput.post?.flagsChanged) return out;
       const n = constUncDigits(this.giac, sig.body, consts ?? {}, out.result, Math.trunc(out.result.digits ?? s.digits), inputs, (m) => this.stored.has(m) || this.skipped.has(m) || this.byName.has(m) || this.pending.has(m) || m === asg?.name || m === form.defined?.name, sigmaStart);
       // G550: σ inputs whose σ is not carried make the row ⚠ (nameSigma.ts withSigmaLost), never a bare value
       const lost = n && "lost" in n ? [...inexactConstsIn(sig.body, consts ?? {}).map((id) => CONST_PREFIX + id), ...chipSig.inputs.map((v) => v.key ?? v.name), ...sigNamed.filter((v) => sig.inputs.includes(v.input)).map((v) => v.stored)] : out.result.ok ? sig.through : [];
@@ -715,9 +417,9 @@ export class EngineHost implements FactsHost {
     }
     let result: HomeResult;
     // G100: a chip's or constant's input brings the form of its typed text (homeTabled), the value cut from this one
-    const form = given ?? this.formFor(input);
+    const form = given ?? this.tree.formFor(input);
     try {
-      result = homeEval(this.strict, input, s, undefined, form, this.bodiesFor(input), false, this.byName);
+      result = homeEval(this.strict, input, s, undefined, form, this.tree.bodiesFor(input), false, this.byName);
     } catch (e) {
       if (!(e instanceof GiacSyntaxError)) throw e;
       const ms = performance.now() - t0;
@@ -737,7 +439,7 @@ export class EngineHost implements FactsHost {
     const once = asg ? namesIn(asg.rhs, "typed").includes(asg.name) : stateful;
     const storing = !once && form.once;
     // G65: the call after the input: Giac's settings, the names it read, and the stored names when it may have stored
-    const post = this.after(input, true, stateful || storing, result.exact);
+    const post = this.afterInput.after(input, true, stateful || storing, result.exact);
     const rerun = !once && !storing && !post.flagsChanged;
     const digits = Math.trunc(s.digits);
     result = inherited(this, result, post.reads, rerun ? toExactLiterals(body) : null, digits, digits);
@@ -761,65 +463,6 @@ export class EngineHost implements FactsHost {
     return { result, defs };
   }
 
-  /** The stored variables a CAS input reads (F28): the names its tree reads (G99: a bound name is no read) that the log
-   *  holds as values. An assignment lists its own target when its right side reads it (`x:=x+1`).
-   *  Taken before the input runs, since it may change the log. */
-  private usesOf(input: string): NonNullable<CasResult["uses"]> {
-    if (!wordsOf(input).some((w) => this.byName.get(w)?.kind === "var")) return [];
-    // a store's tree reads its stored side only, as asg.rhs alone; G48: the names any other top-level store sets (a
-    // list assignment, f(x):=…, L[k]:=…, v=>a) are not read either
-    const tree = this.treeOf(input);
-    const set = assignmentIn(input, tree) ? [] : tree.top;
-    return tree.reads
-      .filter((n) => !set.includes(n))
-      .flatMap((n) => {
-        const e = this.byName.get(n);
-        return e?.kind === "var" ? [{ name: n, preview: e.preview, view: e.view }] : [];
-      });
-  }
-
-  /** G392: the stored variables with a unit `input` reaches (nameSigma.ts unitNamesOf): from the names its tree reads
-   *  (a store's: its stored side; as usesOf), through the names each stored value or body holds (Giac's table, G65), or
-   *  for a function restore() has not given to Giac yet (G83) the names its definition's tree reads. Before the run.
-   *  G550, `sigma`: the variables with σ it reaches through a body instead (nameSigma.ts sigmaThrough). */
-  private unitNamesOf(input: string, sigma = false): string[] {
-    if (![...this.byName.values()].some((e) => (sigma ? e.kind === "var" && e.facts?.uncSigma : e.unit)) || !wordsOf(input).some((w) => this.byName.has(w))) return [];
-    return (sigma ? sigmaThrough : unitNamesOf)(this.readOf(input), this.byName, this.heldBy);
-  }
-
-  /** The names `input`'s tree reads, a store's stored side only (as usesOf). */
-  private readOf(input: string): string[] {
-    const tree = this.treeOf(input);
-    const set = assignmentIn(input, tree) ? [] : tree.top;
-    return tree.reads.filter((n) => !set.includes(n));
-  }
-
-  /** The names a stored value or function body holds: Giac's table, or for a function restore() has not given to Giac yet (G83) its definition's tree. */
-  private readonly heldBy = (n: string): readonly string[] => {
-    const held = this.stored.get(n)?.names;
-    if (held) return held;
-    const p = this.pending.get(n);
-    return p ? this.bridge.parse(p.cmds[0]!).reads : [];
-  };
-
-  /** R552f1: the definitions of the stored functions `input` reaches, through each other too (a call of f, which calls shl): the row
-   *  asks readsWordOf of each. None for a function's own definition (it runs no body). Before the run, as usesOf. */
-  private programsOf(input: string): string[] | undefined {
-    if (![...this.byName.values()].some((e) => e.kind === "fn") || !wordsOf(input).some((w) => this.byName.get(w)?.kind === "fn" || this.heldBy(w).length)) return undefined;
-    if (this.treeOf(input).program) return undefined;
-    const out = programsOf(this.readOf(input), this.byName, this.heldBy);
-    return out.length ? out : undefined;
-  }
-
-  /** G213f1: usesOf's names with Giac's stored text of each and whether it is exact (no facts kept: DefEntry.facts). */
-  private valuesOf(used: readonly { name: string }[]): StoredRead[] {
-    return used.flatMap(({ name }) => {
-      const value = this.stored.get(name)?.text;
-      const f = this.byName.get(name)?.facts;
-      return value === undefined ? [] : [{ name, value, exact: !f || (f.exact && !f.inexact) }];
-    });
-  }
-
   cas(typed: string, s: CasSettings, src?: string): { result: CasResult; defs: DefChange[] } {
     this.lineSrc = this.srcOf(src, true);
     try {
@@ -830,15 +473,15 @@ export class EngineHost implements FactsHost {
   }
 
   private casEnter(typed: string, s: CasSettings): { result: CasResult; defs: DefChange[] } {
-    this.parsed = null;
-    this.assumeRisk = false;
+    this.tree.parsed = null;
+    this.afterInput.assumeRisk = false;
     // G91: as in Home
     const input = askedLiterals(this.giac, typed, () => this.useCasMode(s));
-    const used = this.usesOf(input);
-    const reads = this.valuesOf(used); // G213f1
-    const unitNames = this.unitNamesOf(input); // G874: before the run, as home()
-    const programs = this.programsOf(input); // R552f1
-    this.post = null;
+    const used = this.inputReads.usesOf(input);
+    const reads = this.inputReads.valuesOf(used); // G213f1
+    const unitNames = this.inputReads.unitNamesOf(input); // G874: before the run, as home()
+    const programs = this.inputReads.programsOf(input); // R552f1
+    this.afterInput.post = null;
     const cleared = this.clearing(input, () => this.useCasMode(s));
     const out = this.casRun(cleared?.answer ?? input, s);
     if (used.length && out.result.ok) out.result.uses = used;
@@ -846,7 +489,7 @@ export class EngineHost implements FactsHost {
     if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
     if (programs && out.result.ok) out.result.programs = programs;
     // G67, G65: the call after the input, if the run did not make it (an error or a refusal)
-    const post = cleared?.post ?? this.post ?? this.after(input, false, out.result.error !== "syntax" && this.formFor(input).stores);
+    const post = cleared?.post ?? this.afterInput.post ?? this.afterInput.after(input, false, out.result.error !== "syntax" && this.tree.formFor(input).stores);
     out.defs = this.defsLog.followLost(post, out.defs);
     this.commit(post);
     if (post.reset) out.result.settingReset = true;
@@ -858,7 +501,7 @@ export class EngineHost implements FactsHost {
     this.useCasMode(s);
     const t0 = performance.now();
     const fail = (text: string, error: CasError): { result: CasResult; defs: DefChange[] } => ({
-      result: { ok: false, text, latex: "", timedOut: error === "timeout", error, engineMs: performance.now() - t0, facts: { exact: false, reliableDigits: null } },
+      result: { ok: false, text, latex: "", timedOut: error === "timeout", error, engineMs: performance.now() - t0, facts: failedFacts() },
       defs: [],
     });
     const first = this.refusedFirst(input);
@@ -869,11 +512,11 @@ export class EngineHost implements FactsHost {
     // G39: `a:=sum(cos(k),k,1,inf)` must store nothing when its value is refused, so an assignment whose value holds a
     // definite integral, a series or a limit runs its right-hand side first, is checked, and only then stored.
     // G100: how the input stores, from its tree (stores.ts); the value is cut from the exact text; G847: icdfForms.ts
-    const form = this.formFor(input), once = form.once || (!form.assignment && form.stores); // G847 fix round 2: an error of `once` is not run again
+    const form = this.tree.formFor(input), once = form.once || (!form.assignment && form.stores); // G847 fix round 2: an error of `once` is not run again
     const userFn = ((b) => (name: string): boolean => b(name) && !(name in ENGINE_DEFINITIONS) && !WORKER_DEFINITION_NAMES.includes(name))(notBuiltin(this.giac));
-    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, once, form.noValue, this.isProgram);
+    const typedExact = toExactLiterals(input), { text: exactInput, hidden: icdfHidden } = icdfForms(this.giac, typedExact, userFn, once, form.noValue, this.tree.isProgram);
     const asg0 = formIn(form, exactInput).assignment;
-    const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.isList); // R630: an index of a list or matrix, as in Home, nothing stored
+    const badIndex = indexRefusal(this.giac, asg0 ? asg0.rhs : exactInput, this.tree.isList); // R630: an index of a list or matrix, as in Home, nothing stored
     if (badIndex) return fail(badIndex.text, badIndex.code);
     // G57: so does one whose value rests on a decision, which may be refused as undecided.
     // G97: and one whose value may be a power of a non-square matrix, which is refused; G106: or a list plus a number;
@@ -881,7 +524,7 @@ export class EngineHost implements FactsHost {
     // G225f1: or lists combined by position, whose sizes may differ. A name that holds a list is read from the stored
     // table (isList), so routing an assignment costs no engine call; G103 can read a value's kind later (docs/04 6.1).
     const guarded =
-      asg0 && !form.once && (callsIn(asg0.rhs).length || mayApproxRange(asg0.rhs) || mayPowerMatrix(asg0.rhs) || mayCombineLists(asg0.rhs, this.isList) || mayListAsArguments(asg0.rhs) || restsOnDecision(asg0.rhs, "typed", "", notBuiltin(this.giac))) ? asg0 : null;
+      asg0 && !form.once && (callsIn(asg0.rhs).length || mayApproxRange(asg0.rhs) || mayPowerMatrix(asg0.rhs) || mayCombineLists(asg0.rhs, this.tree.isList) || mayListAsArguments(asg0.rhs) || restsOnDecision(asg0.rhs, "typed", "", notBuiltin(this.giac))) ? asg0 : null;
     // G38 (docs/04 2.4 rule 2): Giac decides signs, comparisons and floor at Digits, so the evaluation runs at P; the
     // mode's Digits stays the setting, which prints the floats of a non-number.
     const digitsSet = Math.trunc(s.digits);
@@ -905,9 +548,9 @@ export class EngineHost implements FactsHost {
     const r: CasRun<AfterInput> = {
       giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, bare: held?.bare ?? null, run,
       ambiguousPower: this.strict.ambiguousPower, single, onceRun, userFn, icdfHidden, text, ambiguous, fail,
-      shapes: () => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, r.text, r.ambiguous, () => false, performance.now() - t0, userFn, this.bodiesFor(input), onceRun, "pcasans"),
+      shapes: () => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, r.text, r.ambiguous, () => false, performance.now() - t0, userFn, this.tree.bodiesFor(input), onceRun, "pcasans"),
       // G65: the call after the input (its checks ran it again; nothing after this does but print the result).
-      after: () => this.after(input, true, single, r.text),
+      after: () => this.afterInput.after(input, true, single, r.text),
       // G49f3: a function defined here keeps the facts of the names its body holds, as in Home (fnFacts).
       defsOf: (post, preview, facts) => {
         if (!single) return [];
@@ -980,7 +623,7 @@ export class EngineHost implements FactsHost {
   table(req: TableRequest, s: HomeSettings): HomeResult[][] {
     this.need(expressionsOf(req.fns));
     this.useHomeMode(s);
-    return table(this.watched, req, s, (cell) => this.formFor(cell));
+    return table(this.watched, req, s, (cell) => this.tree.formFor(cell));
   }
 
   /** R188: the names that hold a matrix, with their elements when `cells` (matrixRead.ts; R189 `check`: a store), in Home's mode. */
@@ -993,7 +636,7 @@ export class EngineHost implements FactsHost {
   /** R361: by Function definition's Giac text, the names its tree reads (R361f1, G99: not a bound k), less x, constants
    *  and ours, each with kind and a variable's value, σ and unit (plotValues.ts); in Home's mode, the value at P digits. */
   plotValues(texts: readonly string[], s: HomeSettings): PlotValue[][] {
-    const names = texts.map((t) => this.treeFrom(t).reads.filter((n) => n !== "x" && !CONSTANT_NAMES.has(n) && !isOurs(n)));
+    const names = texts.map((t) => this.tree.treeFrom(t).reads.filter((n) => n !== "x" && !CONSTANT_NAMES.has(n) && !isOurs(n)));
     this.need(names.flat().join("\n"));
     this.useHomeMode(s);
     const read = new Map(readPlotValues(this.giac, names.flat(), this.byName, valuePrecision(s.digits)).map((v) => [v.name, v]));

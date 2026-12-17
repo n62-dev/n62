@@ -162,12 +162,15 @@ test("every unit and prefix face has one size before fitting, in all three layer
     const sizes = await page.evaluate(() => {
       const out: Record<string, string[]> = {};
       for (const key of document.querySelectorAll<HTMLElement>('.pad .key:is([data-pad="unit"], [data-pad="prefix"])')) {
-        const el = key.querySelector<HTMLElement>(".main");
+        // R1045: a swapped cell's face is its lit legend, Shift's at 0.85 of the size and the letter at the size itself
+        const swap = key.querySelector('.shiftlegend[data-fit="face"]') ? "shift" : key.querySelector('.alphalegend[data-fit="face"]') ? "alpha" : undefined;
+        const el = key.querySelector<HTMLElement>(swap === "shift" ? ".shiftlegend" : swap === "alpha" ? ".alphalegend" : ".main");
         if (!el) continue;
         const fitted = el.style.fontSize;
         if (fitted !== "" && parseFloat(fitted) < 20) (out["fitted"] ??= []).push(`${el.textContent}`);
         el.style.fontSize = "";
-        const px = getComputedStyle(el).fontSize;
+        const drawn = getComputedStyle(el).fontSize;
+        const px = swap === "shift" && drawn === "17px" ? "20px" : drawn;
         el.style.fontSize = fitted;
         (out[px] ??= []).push(`${key.dataset["key"]} "${el.textContent}"`);
       }

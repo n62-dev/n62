@@ -67,7 +67,8 @@
   .wide {
     grid-column: 1 / -1;
   }
-  /* R849: a free key as on the keypad (Keypad.svelte data-user): empty an outlined slot with its +, set a thin edge; the picked one a ring */
+  /* R849: a free key as on the keypad (Keypad.svelte data-user): empty an outlined slot with its +, set drawn as any key, with no ring
+     (R1038); the picked one a ring */
   .key {
     height: calc(var(--key-h-short) * 1.25);
     justify-content: space-between;
@@ -78,7 +79,8 @@
   }
   .key[data-set="true"] {
     background: var(--key-num);
-    box-shadow: inset 0 0 0 var(--stroke-thin) var(--key-muted);
+    border-color: transparent;
+    box-shadow: none;
   }
   .key[data-picked="true"] {
     box-shadow: inset 0 0 0 var(--stroke-thick) var(--focus);

@@ -15,7 +15,7 @@
 -      mpfr_clear(gam);
 -      return res;
 +    if (x.type==_REAL){
-+      // N62 patch 0103 (G856): a negative argument that is no integer is evaluated by MPFR too. It stayed unevaluated
++      // N62 patch 0104 (G856): a negative argument that is no integer is evaluated by MPFR too. It stayed unevaluated
 +      // at every Digits, next to a pole the only value was the double reflection, which loses the distance to the pole.
 +      // A non-positive integer (a pole) and a value below MPFR's exponent range (a zero here) stay as they were.
 +      bool pos=is_positive(x,contextptr);

@@ -116,7 +116,7 @@ const PATCHED = [
     [[12, "tsimplify(sqrt(sin(x)-2))", "sqrt(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(sqrt(sin(x)-2)),x=1)))*10^6)", "1076350"], [12, "round(im(evalf(subst(tsimplify(sqrt(cos(x)-2)),x=1)))*10^6)", "1208179"]]],
   ["0098-tsimplify-root-branch.patch", "tsimplify keeps a ln of such an argument (a build without G872f1 takes exp(i*x) out of it: ln(sin(x)-2) at x = 1 was 0.147151-3.141593*i; mpmath ln(sin(1)-2) = 0.147151110060+3.141592653590*i)",
     [[12, "tsimplify(ln(sin(x)-2))", "ln(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(ln(sin(x)-2)),x=1)))*10^6)", "3141593"], [12, "round(im(evalf(subst(tsimplify(log10(sin(x)-2)),x=1)))*10^6)", "1364376"]]],
-  ["0103-gamma-near-pole-mpfr.patch", "Gamma of a negative float that is no integer is MPFR's at the precision asked (a build without the patch leaves evalf(Gamma(-2+10^-10),30) unevaluated; mpmath 5000000000.46139216764, Gamma(-5/2+10^-10) rounds with -945309)",
+  ["0104-gamma-near-pole-mpfr.patch", "Gamma of a negative float that is no integer is MPFR's at the precision asked (a build without the patch leaves evalf(Gamma(-2+10^-10),30) unevaluated; mpmath 5000000000.46139216764, Gamma(-5/2+10^-10) rounds with -945309)",
     [[30, "round(evalf(Gamma(-2+10^-10),30))", "5000000000"], [30, "round(evalf(Gamma(-5/2+10^-10),30)*10^6)", "-945309"]]],
 ];
 
