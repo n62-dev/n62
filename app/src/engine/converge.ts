@@ -25,7 +25,7 @@ import { wordRefusal, type WordRefusal } from "./wordOps.ts";
 import { decisionName } from "./decisionAlias.ts";
 import { namePrint, PERIODIC } from "./names.ts";
 import { sumRefuted } from "./sumcheck.ts";
-import { laterMembers } from "./trigFamily.ts";
+import { laterMembers, noFiniteValue } from "./trigFamily.ts";
 
 /** Why a result is refused; the UI shows `error.<code>` from the i18n table (enEngine.ts). */
 /** `undecided` (G57) comes from decisions.ts decideTwice: a decision on a cut Giac cannot make. `divisionByZero`,
@@ -230,12 +230,6 @@ function periodicCalls(f: string): string[] {
   return out;
 }
 
-/** f has no finite value at `q` (a pole, or a point Giac cannot evaluate): read as a singular point. */
-function singularAt(giac: Giac, f: string, x: string, q: string): boolean {
-  const t = giac.eval(`evalf(subst(${f},${x},${q}),30)`).trim();
-  return isError(t) || t === "undef" || /infinity/.test(t);
-}
-
 /** Offsets h from the singular point at which |h·f(q+h)| is read, 10^-8, 10^-12, 10^-16. */
 const OFFSETS = ["1/10^8", "1/10^12", "1/10^16"];
 
@@ -305,7 +299,7 @@ function integralCheck(giac: Giac, c: Call, q: Quoting = "typed", numeric = fals
       if (pv >= lo && pv <= hi) add(p, pv);
       for (const s of subPeriods) {
         // A shift where f is finite (sin(x)/x at 2π) shows the subterm brings no pole there: no shifts for it.
-        if (!singularAt(giac, f, x, `(${p})+${s.T}`) && !singularAt(giac, f, x, `(${p})-${s.T}`)) continue;
+        if (!noFiniteValue(giac, f, x, `(${p})+${s.T}`) && !noFiniteValue(giac, f, x, `(${p})-${s.T}`)) continue;
         const n0 = Math.ceil((lo - pv) / s.v);
         const n1 = Math.floor((hi - pv) / s.v);
         if (!(n0 <= n1)) continue;

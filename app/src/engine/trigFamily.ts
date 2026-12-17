@@ -3,8 +3,10 @@
 // whose argument is not linear (tan(1/x)/x^2: ±2/π and 0, not 2/((2n+1)π); tan(sqrt(x)): π²/4), and such an f has no period
 // in x to shift them by, so converge.ts's integral check never looked at 2/(3π) in [0.2, 0.25]. Here a listed point is mapped
 // back to its family: u0 = g(point) for the trig call's argument g, then g(x) = u0 + kπ is solved for the k whose u0 + kπ
-// lies in the range of g over [a, b]. The calls and their arguments come from the bridge's tree of f (G103, tree.ts), never
-// from Giac's text. Runs synchronously next to the engine; only erasable TypeScript syntax.
+// lies in the range of g over [a, b]. The calls and their arguments are found in the bridge's tree of f (G103, tree.ts), and
+// whether f has a value at a point is the bridge's kind (noFiniteValue). Runs synchronously next to the engine; only
+// erasable TypeScript syntax.
+import { noValueOf } from "./bridge.ts";
 import { functionsIn, isError, splitList } from "./giacPrint.ts";
 import { PERIODIC } from "./names.ts";
 import type { Giac } from "./numeric.ts";
@@ -21,6 +23,13 @@ export interface Members {
   points: { q: string; v: number }[];
   /** false: there are (or may be) members that were not found, so the integral is not fully checked. */
   complete: boolean;
+}
+
+/** f has no finite value at `q` (a pole, or a point Giac cannot evaluate): read as a singular point, by the bridge's kind of
+ *  its value at 30 digits (P20: never its print). The one reading, for the integral check's shifts and the members here. */
+export function noFiniteValue(giac: Giac, f: string, x: string, q: string): boolean {
+  const v = giac.value(`evalf(subst(${f},${x},${q}),30)`, []);
+  return v.kind === "error" || noValueOf(v).kind !== undefined;
 }
 
 /** |f| at a member above which it counts as a pole: at 30 digits a simple pole reads about 10^29. */
@@ -85,9 +94,8 @@ export function laterMembers(giac: Giac, read: Reading, f: string, x: string, li
   const found: Members = { points: [], complete: true };
   if (!listed.length || !functionsIn(f, "typed").some((n) => PERIODIC.has(n))) return found;
   const pole = (q: string): boolean => {
-    const t = giac.eval(`evalf(subst(${f},${x},${q}),30)`).trim();
-    if (isError(t) || t === "undef" || t.includes("infinity")) return true;
-    const v = read.real(`abs(${t})`);
+    if (noFiniteValue(giac, f, x, q)) return true;
+    const v = read.real(`abs(evalf(subst(${f},${x},${q}),30))`);
     return v !== null && v > HUGE;
   };
   for (const g of curvedArguments(giac, f, x)) {

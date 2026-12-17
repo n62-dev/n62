@@ -6,7 +6,7 @@ import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, listForScalar, refusalOf, unplacedSingularities } from "./converge.ts";
-import { laterMembers } from "./trigFamily.ts";
+import { laterMembers, noFiniteValue } from "./trigFamily.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -144,6 +144,16 @@ describe("converge helpers", () => {
     ];
     const giac = fakeGiac((t: string) => answers.find(([re]) => re.test(t))?.[1] ?? "GIAC_ERROR: unexpected");
     expect(refusalOf(giac, "int(1/x,x,-1,1)", "0", 12)).toBe("unchecked");
+  });
+  it("G854: a singular point is read from the bridge's kind, never from Giac's print", () => {
+    const at = (kind: "undef" | "infinity" | "error" | "float" | "list", text: string, shape?: number[]): boolean =>
+      noFiniteValue(fakeGiac((): string => { throw new Error("no eval expected"); }, { value: () => ({ kind, text, ...(shape ? { shape } : {}) }) }), "f(x)", "x", "0");
+    expect(at("infinity", "another spelling")).toBe(true);
+    expect(at("undef", "another spelling")).toBe(true);
+    expect(at("error", "no prefix")).toBe(true);
+    expect(at("float", "undef")).toBe(false);
+    expect(at("float", "infinity")).toBe(false);
+    expect(at("list", "[1,2]", [2])).toBe(false);
   });
   it("more singular points in [a, b] than are checked leave the result unchecked, never ok", () => {
     // Nine poles, each one integrable as far as the checks go: before the fix only eight were looked at and the verdict
