@@ -602,14 +602,14 @@ describe("Settings › Your keys (R4b)", () => {
     expect(settings().level.items.map((x) => x.id)).not.toContain("keys");
   });
 
-  it("is one window (R849): six key cells in two columns, U1's slots under them, then Unit pad cells, Your units, the Alpha switch and Reset all; a slot row opens Find (R847), a set slot has an Empty button", () => {
+  it("is one window (R849): the Keys | Unit pad switch, six key cells in two columns, U1's slots under them, then Your units, the Alpha switch and Reset all; a slot row opens Find (R847), a set slot has an Empty button", () => {
     const { s, userKeys, chosen } = withKeys();
     expect(byId(s, "keys")?.value).toBe("None set");
     s.pickNumber(5);
     expect(s.level.window).toBe(true);
     expect(s.level.cells).toBe(2);
     const ids = s.level.items.map((x) => x.id);
-    expect(ids).toEqual(["key:u1", "key:u2", "key:u3", "key:u4", "key:u5", "key:u6", "u1:primary", "u1:shift", "unitcells", "units", "alphalayer", "reset"]); // R821: two layers while the switch is off; no Clear on an empty key
+    expect(ids).toEqual(["view", "key:u1", "key:u2", "key:u3", "key:u4", "key:u5", "key:u6", "u1:primary", "u1:shift", "units", "alphalayer", "reset"]); // R821: two layers while the switch is off; no Clear on an empty key
     expect(s.level.current?.id).toBe("u1:primary"); // opens on U1's first row
     expect(byId(s, "u1:shift")?.label).toBe("Shift ⇧");
     expect(byId(s, "u1:primary")?.value).toBe("Empty");
@@ -634,22 +634,21 @@ describe("Settings › Your keys (R4b)", () => {
     expect(chosen).toEqual(["u4:shift"]);
   });
 
-  it("Unit pad cells (R24d): U1–U6 in three layers and a reset; a leg shows its unit, Find… hands it to the app as a cell, Empty and Back to the default set it", async () => {
+  it("Unit pad cells (R24d, R1042): the Unit pad view has U1–U6, the picked cell's three legs and a reset; a leg shows its unit, Find… hands it to the app as a cell, Empty and Back to the default set it", async () => {
     const { s, chosen } = withKeys();
     s.pickNumber(5);
     const at = (id: string): number => s.level.items.findIndex((x) => x.id === id);
-    expect(byId(s, "unitcells")?.label).toBe("Unit pad cells");
-    expect(byId(s, "unitcells")?.value).toBe("9 set"); // the nine default legs
-    s.activate(at("unitcells"));
+    s.pickOption(at("view"), "pad");
     await s.level.loading();
-    expect(s.path).toBe("Settings › Your keys › Unit pad cells");
-    expect(s.level.items).toHaveLength(19);
-    expect(s.level.items.slice(0, 3).map((x) => x.label)).toEqual(["U1", "U1 ⇧", "U1 α"]);
+    expect(s.path).toBe("Settings › Your keys");
+    expect(s.level.items.filter((x) => x.slot && !x.cell).map((x) => x.label)).toEqual(["Tap", "Flick up", "Flick down"]);
     expect(byId(s, "u1:primary")?.value).toBe("dB");
+    s.pickNumber(3);
     expect(byId(s, "u3:primary")?.value).toBe("ton");
     expect(byId(s, "u3:alpha")?.value).toBe("Empty");
     expect(s.goKey("u4", "shift")).toBe(true); // a free key goes to its row in its layer
     expect(s.level.current?.id).toBe("u4:shift");
+    s.goKey("u3", "primary"); // back to U3: only the picked cell's legs are rows
     s.activate(at("u3:alpha"));
     expect(s.level.items.map((x) => x.id)).toEqual(["find", "default", "empty"]);
     const find = s.pickNumber(1);
@@ -659,12 +658,12 @@ describe("Settings › Your keys (R4b)", () => {
     expect(byId(s, "u3:alpha")).toBeUndefined(); // (this level is a leg's: its row is in the level above)
     s.back();
     expect(byId(s, "u3:alpha")?.value).toBe("MPa");
-    expect(byId(s, "unitcells")).toBeUndefined();
     s.activate(at("u3:alpha"));
     expect(s.pickNumber(3)).toEqual({ kind: "stay" }); // Empty this slot
     s.back();
     expect(unitCells.get("u3", "down")).toBeUndefined();
     expect(unitCells.isSet("u3", "down")).toBe(true);
+    s.goKey("u1", "primary");
     s.activate(at("u1:primary"));
     s.pickNumber(3);
     s.back();
@@ -673,7 +672,7 @@ describe("Settings › Your keys (R4b)", () => {
     s.pickNumber(2); // Back to the default
     s.back();
     expect(byId(s, "u1:primary")?.value).toBe("dB");
-    s.pickNumber(19); // Reset the unit pad cells
+    s.activate(at("resetcells")); // Reset the unit pad cells
     expect(unitCells.count()).toBe(9);
     unitCells.reset();
   });
