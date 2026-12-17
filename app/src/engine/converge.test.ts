@@ -288,6 +288,14 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
     expect(many.complete).toBe(false);
     expect(many.points.length).toBeGreaterThan(0);
   });
+  it("G854f1: only the family of a tan, cot, sec or csc is incomplete past the cap", () => {
+    const read = { real: (e: string): number | null => { const t = giac.eval(`evalf(${e},30)`); return /^-?[\d.]+(e[+-]?\d+)?$/.test(t) ? Number(t) : null; }, closed: (e: string): boolean => giac.eval(`lname(${e})`) === "[]" };
+    const of = (f: string, listed: string[]) => laterMembers(giac, read, f, "pask_", listed, 0, 10, "0", "10", 8);
+    // sin and cos have no poles, however many members lie in [0, 10]
+    for (const f of ["2*pask_*cos(pask_^2)+1/(pask_+1)^2", "2*pask_*sin(pask_^2)+1/(pask_+1)^2", "1/(2+cos(pask_^2))+1/(pask_+1)^2"]) expect(of(f, ["-1"]), f).toEqual({ points: [], complete: true });
+    // sec and csc reach the check as 1/cos and 1/sin
+    for (const f of ["tan(pask_^2)", "sec(pask_^2)", "csc(pask_^2)^2", "cot(pask_^2)"]) expect(of(f, ["sqrt(pi/2)"]).complete, f).toBe(false);
+  });
   it("G854: a list on the float path is no value of a scalar integral", () => {
     for (const input of ["int(tan(1/x)/x^2,x,0.2,0.25)", "2*int(tan(1/x)/x^2,x,0.2,0.25)", "approx(int(int(x*y,y,0,1),x,0,1))"]) expect(listForScalar(giac, input), input).toBe(true);
     for (const input of ["int([x,x^2],x,0,1)", "int(x,x,0,1)*[1,2]", "[int(x,x,0,1),2]", "[1,2]", "int(x,x,0,[1,2])"]) expect(listForScalar(giac, input), input).toBe(false);

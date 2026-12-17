@@ -39,20 +39,37 @@ const SAMPLES = 32;
 /** Steps from the finite end at which the range of an argument over an infinite interval is read. */
 const FAR_STEPS = [0.01, 0.1, 1, 10, 100, 1e3, 1e4];
 
-/** The arguments of the trig calls of f that are not linear in x (a linear one's poles are periodic in x). */
-function curvedArguments(giac: Giac, f: string, x: string): string[] {
+/** The calls with poles of their own. Giac holds sec, csc and cot as 1/cos, 1/sin and cos/sin, so a sin or cos that is a
+ *  factor of a denominator is one of them too; any other sin or cos has no poles. */
+const WITH_POLES: ReadonlySet<string> = new Set(["tan", "cot", "sec", "csc"]);
+
+/** The arguments of the trig calls of f that are not linear in x (a linear one's poles are periodic in x). `poles`: the
+ *  argument is that of a tan, cot, sec or csc, so every member of its family is a pole and one left out is unchecked. */
+function curvedArguments(giac: Giac, read: Reading, f: string, x: string): { g: string; poles: boolean }[] {
   const tree = treeOf(giac.value(`pasq:=${f}`, [], true).tree, "pasq");
-  const out: string[] = [];
-  const walk = (n: TreeNode): void => {
+  const out: { g: string; poles: boolean }[] = [];
+  /** `below`: n is a factor of a denominator (an inv, a negative power). */
+  const walk = (n: TreeNode, below: boolean): void => {
     if (n.kind === 1 && PERIODIC.has(n.head) && n.children.length === 1) {
       const g = giac.eval(n.children[0]!.path).trim();
-      if (!isError(g) && !out.includes(g)) out.push(g);
+      const poles = below || WITH_POLES.has(n.head);
+      const seen = out.find((o) => o.g === g);
+      if (seen) seen.poles ||= poles;
+      else if (!isError(g)) out.push({ g, poles });
     }
-    n.children.forEach(walk);
+    const [base, power] = n.children;
+    if (n.kind === 1 && n.head === "^" && base && power && n.children.length === 2) {
+      const e = read.real(power.path);
+      walk(base, e !== null && (below ? e > 0 : e < 0));
+      walk(power, false);
+    } else {
+      const inner = n.kind === 1 && (n.head === "inv" ? !below : (n.head === "*" || n.head === "-") && below);
+      n.children.forEach((c) => walk(c, inner));
+    }
   };
-  if (tree) walk(tree);
+  if (tree) walk(tree, false);
   giac.eval("purge(pasq)");
-  return out.filter((g) => giac.eval(`normal(diff(diff(${g},${x}),${x}))`).trim() !== "0");
+  return out.filter(({ g }) => giac.eval(`normal(diff(diff(${g},${x}),${x}))`).trim() !== "0");
 }
 
 /** The range of g over [lo, hi], read at the ends (a limit at an infinite one) and at inner points; `bounded` is false
@@ -98,7 +115,11 @@ export function laterMembers(giac: Giac, read: Reading, f: string, x: string, li
     const v = read.real(`abs(evalf(subst(${f},${x},${q}),30))`);
     return v !== null && v > HUGE;
   };
-  for (const g of curvedArguments(giac, f, x)) {
+  for (const { g, poles } of curvedArguments(giac, read, f, x)) {
+    // Members of a sin or cos family that are not looked at leave nothing unchecked: the call has no poles.
+    const missed = (): void => {
+      if (poles) found.complete = false;
+    };
     const range = rangeOf(read, g, x, lo, hi, a, b);
     if (!range) continue;
     const bases: number[] = [];
@@ -110,16 +131,16 @@ export function laterMembers(giac: Giac, read: Reading, f: string, x: string, li
       if (bases.some((w) => Math.abs(w - base) < 1e-9)) continue; // the other sign's member of the same family
       bases.push(base);
       const { ks, all } = multiples(u, range, 2 * most);
-      if (!all) found.complete = false;
+      if (!all) missed();
       for (const k of ks) {
         const roots = splitList(giac.eval(`solve(${g}=(${u0})+(${k})*pi,${x})`));
         if (!roots) {
-          found.complete = false;
+          missed();
           continue;
         }
         for (const q of roots) {
           if (!read.closed(q)) {
-            found.complete = false;
+            missed();
             continue;
           }
           const v = read.real(q);
