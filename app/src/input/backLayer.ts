@@ -9,13 +9,17 @@
 // and Settings (App.svelte), the fold, a picked history row and an armed or locked Shift or Alpha (App.svelte), the
 // unit view (units/open.ts: its alternatives row first), the first-start tips (views/tipsHost.ts), a one-time hint (views/hintHost.ts, R882), a name prompt (askName in
 // views/presetsView.svelte.ts, over the Alpha lock it starts, so one back ends both; R919). The last opened closes first.
-// A layer closed gives its entry back a task later, and a layer opened meanwhile takes it over (R1036): see `later`.
+// Only a layer opened with `handOver` (App.svelte's held sheet layer) gives its entry back a task later, a layer opened meanwhile
+// taking it over (R1036); every other layer's entry goes back at the task's end.
 // No dependency.
 
 interface Layer {
   readonly close: () => void;
+  readonly handOver: boolean;
   /** Closed some other way while a layer lay over it: its entry waits to go back with that layer's. */
   released?: boolean;
+  /** A hand-over layer in the task after its release: its entry is for the next layer opened, not to take back yet. */
+  waits?: boolean;
 }
 
 /** A layer opened or closed (any way): the root back's 2 s window starts again (A271, clipboard/actions.svelte.ts listens). */
@@ -34,7 +38,7 @@ const opening: Layer[] = [];
 function takeBack(): void {
   if (popping) return;
   let n = 0;
-  while (stack.at(-1)?.released) {
+  for (let top = stack.at(-1); top?.released && !top.waits; top = stack.at(-1)) {
     stack.pop();
     n++;
   }
@@ -47,32 +51,15 @@ let due = false;
 function atTaskEnd(): void {
   if (due) return;
   due = true;
-  queueMicrotask(() => settle(false));
-}
-/** A layer released: its entry goes back a task later, not at once (R1036). A layer opened meanwhile takes the entry over
- *  (`reuse`), so a layer that is given up and taken up again between two loads (App.svelte `held`: Tmpl's view, then its model)
- *  never makes a traversal of ours, and a back of the user's cannot land behind one and go on past the app's first entry. */
-let givingBack = false;
-function later(): void {
-  if (givingBack) return;
-  givingBack = true;
-  setTimeout(() => ((givingBack = false), settle()));
+  queueMicrotask(settle);
 }
 
-/** The layers that open take the entries of the released layers on top of the stack: same place, same state, no traversal. */
-function reuse(): void {
-  while (opening.length > 0 && stack.at(-1)?.released) {
-    stack.pop();
-    const l = opening.shift() as Layer;
-    stack.push(l);
-  }
-}
-
-/** `final` (the default): the released layers on top that no layer took over go back now; a task's end (`atTaskEnd`) only hands entries over. */
-function settle(final = true): void {
+function settle(): void {
   due = false;
-  reuse();
-  if (final) takeBack();
+  // (R1036: a layer that is given up and taken up again between two loads, App.svelte `held`, makes no traversal of ours, so a
+  // back of the user's cannot land behind one and go on past the app's first entry. Same place, same state.)
+  while (opening.length > 0 && stack.at(-1)?.waits) stack[stack.length - 1] = opening.shift() as Layer;
+  takeBack();
   if (popping) return;
   if (opening.length === 0 && guard) {
     guard = false; // every layer that waited was released: the guard goes back
@@ -129,9 +116,9 @@ function listen(): void {
 }
 
 /** Open a layer: `close` runs when the platform's back pops it. Returns `release`, to call when the layer closes some other way. */
-export function openLayer(close: () => void): () => void {
+export function openLayer(close: () => void, handOver = false): () => void {
   listen();
-  const layer: Layer = { close };
+  const layer: Layer = { close, handOver };
   changed();
   opening.push(layer);
   atTaskEnd();
@@ -144,6 +131,8 @@ export function openLayer(close: () => void): () => void {
     }
     if (!stack.includes(layer)) return; // popped by back already
     layer.released = true;
-    later(); // (two layers closed in one update: one traversal, whatever order they are seen in)
+    if (!layer.handOver) return atTaskEnd(); // (two layers closed in one update: one traversal, whatever order they are seen in)
+    layer.waits = true;
+    setTimeout(() => ((layer.waits = false), settle()));
   };
 }
