@@ -56,6 +56,7 @@ import { icdfForms, typedError } from "./icdfForms.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
 import { giacFree } from "./giacFree.ts";
+import { failedFacts } from "./trust.ts";
 
 export { REPLAY_BATCH } from "./defsReplay.ts";
 
@@ -858,7 +859,7 @@ export class EngineHost implements FactsHost {
     this.useCasMode(s);
     const t0 = performance.now();
     const fail = (text: string, error: CasError): { result: CasResult; defs: DefChange[] } => ({
-      result: { ok: false, text, latex: "", timedOut: error === "timeout", error, engineMs: performance.now() - t0, facts: { exact: false, reliableDigits: null } },
+      result: { ok: false, text, latex: "", timedOut: error === "timeout", error, engineMs: performance.now() - t0, facts: failedFacts() },
       defs: [],
     });
     const first = this.refusedFirst(input);
