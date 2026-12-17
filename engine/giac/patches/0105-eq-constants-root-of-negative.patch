@@ -2,7 +2,7 @@
 # Changed by Pascaline contributors, 2026-12-17
 --- a/src/subst.cc
 +++ b/src/subst.cc
-@@ -2490,11 +2490,122 @@
+@@ -2490,11 +2490,150 @@
      return res;
    }
  
@@ -38,10 +38,23 @@
 +    return n62_finite(v)?v:gen(undef);
 +  }
 +
++  // a holds no root, no rootof and no power with a non-integer exponent: pi, exp(1), sin(1) and integers
++  static bool n62_plain(const gen & a){
++    if (!lop(a,at_rootof).empty() || !lop(a,at_sqrt).empty())
++      return false;
++    vecteur w=lop(a,at_pow);
++    for (const_iterateur it=w.begin();it!=w.end();++it){
++      const gen & f=it->_SYMBptr->feuille;
++      if (f.type!=_VECT || f._VECTptr->size()!=2 || !is_integer(f._VECTptr->back()))
++        return false;
++    }
++    return true;
++  }
++
 +  // a is an exact constant whose value is a negative real, the same at 30 and at 60 digits and with an imaginary part
-+  // that shrinks with them (rounding)
++  // that shrinks with them (rounding). Only a plain one (n62_plain): the algebraic numbers simplify builds are left to Giac
 +  static bool n62_negative_constant(const gen & a,GIAC_CONTEXT){
-+    if (has_num_coeff(a))
++    if (has_num_coeff(a) || !n62_plain(a))
 +      return false;
 +    gen v=n62_value_at(a,60,contextptr);
 +    if (is_undef(v))
@@ -63,6 +76,7 @@
 +    return c.type==_FRAC && c._FRACptr->den==2 && c._FRACptr->num.type==_INT_;
 +  }
 +
++  // the radicands of the square roots of g that are in no other square root
 +  static void n62_radicands(const gen & g,vecteur & v){
 +    if (g.type==_VECT){
 +      for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
@@ -76,11 +90,12 @@
 +      const gen & a=g._SYMBptr->sommet==at_sqrt?f:f._VECTptr->front();
 +      if (!equalposcomp(v,a))
 +        v.push_back(a);
++      return;
 +    }
 +    n62_radicands(f,v);
 +  }
 +
-+  // every square root of a negative constant a as i*sqrt(-a)
++  // every such square root of a negative constant a as i*sqrt(-a)
 +  static gen n62_roots_of_negative_out(const gen & g,GIAC_CONTEXT){
 +    if (g.type==_VECT){
 +      vecteur v;
@@ -90,9 +105,10 @@
 +    }
 +    if (g.type!=_SYMB)
 +      return g;
-+    gen f=n62_roots_of_negative_out(g._SYMBptr->feuille,contextptr);
 +    const unary_function_ptr & u=g._SYMBptr->sommet;
-+    if (u==at_sqrt || n62_half_power(g)){
++    bool root=u==at_sqrt || n62_half_power(g);
++    gen f=root?g._SYMBptr->feuille:n62_roots_of_negative_out(g._SYMBptr->feuille,contextptr);
++    if (root){
 +      gen a=u==at_sqrt?f:f._VECTptr->front();
 +      gen c=u==at_sqrt?gen(1):f._VECTptr->back()._FRACptr->num;
 +      if (a.type!=_INT_ && a.type!=_ZINT && a.type!=_FRAC && n62_negative_constant(a,contextptr))
@@ -110,14 +126,26 @@
 +    // related as for a positive e-3 (and, with an exp or a ln, by a logarithm whose branch depended on Digits):
 +    // simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1))) was (-1-i)*sqrt(3-exp(1)) at 40 digits, right 0. Where there is more
 +    // than one radicand, a negative constant one is written i*sqrt(-a) first
++    static int n62_depth=0;
 +    vecteur n62_rads;
-+    n62_radicands(e_orig,n62_rads);
++    if (n62_depth==0)
++      n62_radicands(e_orig,n62_rads);
 +    if (n62_rads.size()>1){
 +      for (const_iterateur it=n62_rads.begin();it!=n62_rads.end();++it){
 +        if (it->type!=_INT_ && it->type!=_ZINT && it->type!=_FRAC && n62_negative_constant(*it,contextptr)){
 +          gen e0=n62_roots_of_negative_out(e_orig,contextptr);
-+          if (e0!=e_orig)
-+            return simplify(e0,contextptr);
++          if (e0!=e_orig){
++            ++n62_depth;
++            gen r;
++            try {
++              r=simplify(e0,contextptr);
++            } catch (...){
++              --n62_depth;
++              throw;
++            }
++            --n62_depth;
++            return r;
++          }
 +          break;
 +        }
 +      }
@@ -155,7 +183,7 @@
 +  // 1: simplify proves them equal; 2: neither, so the test stays as it is. a==b was false for every such pair:
 +  // sqrt(pi-4)==sqrt(4-pi)*i, and cos(pi/7)-cos(2*pi/7)+cos(3*pi/7)==1/2.
 +  static int n62_same_constants(const gen & a,const gen & b,GIAC_CONTEXT){
-+    if (has_num_coeff(a) || has_num_coeff(b))
++    if (has_num_coeff(a) || has_num_coeff(b) || !lop(a,at_rootof).empty() || !lop(b,at_rootof).empty())
 +      return 0;
 +    gen av=n62_value_at(a,30,contextptr),bv=n62_value_at(b,30,contextptr);
 +    if (is_undef(av) || is_undef(bv))
