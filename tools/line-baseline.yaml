@@ -4,3 +4,4 @@
 # fails when a file grows past its line, or a file not listed passes 800. Raise a line only in the diff that grows the
 # file, with the reason in the package's report (the audit reads it); a split lowers the line (or removes it under 800).
 tools/giac-regress/export.mjs: 834   # long lines (counted by 200 characters, 797 lines); raised by G879 (the WHOLE_TEXT_LEFT_OUT import and its re-export lengthen two lines, 1 counted); raised by G873f1 (patch 0101's six written g873f1-solve-* lines, 10 lines counted), raised by G878 (patch 0100's two written g878-caught-integral-* lines, 11 lines; the file was at 800): its split is due, the written lines into a module of their own; raised by G873 (patch 0101's five written g873-solve-* lines, the golden rows being lists)
+scripts/pipeline-lib.sh: 807   # at 800 when A314 raised it by 7 (the per-clause loop of docs_step_files and its two comment lines); a split of the Docs-step helpers lowers it
