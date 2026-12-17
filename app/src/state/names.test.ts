@@ -307,8 +307,8 @@ describe("the start (G394)", () => {
     const calc = new EngineCalc(engine, { findIndex: async () => [] });
     const s = { digits: 12, angle: "rad", format: "std" } as const;
     const note = "⚠ rate is now Giac's own name";
-    expect(await calc.solve({ kind: "equations", equations: ["rate*x-(10)"], unknowns: ["x"], guesses: ["1"] }, s)).toMatchObject({ ok: false, info: note });
-    expect(await calc.analyze({ kind: "root", f: "rate*x-1", x0: "0" }, s)).toMatchObject({ ok: false, info: note });
+    expect(await calc.solve({ kind: "equations", equations: ["rate*x-(10)"], unknowns: ["x"], guesses: ["1"] }, s)).toMatchObject({ ok: false, info: [{ code: "note", args: { text: note } }] });
+    expect(await calc.analyze({ kind: "root", f: "rate*x-1", x0: "0" }, s)).toMatchObject({ ok: false, info: [{ code: "note", args: { text: note } }] });
     expect((await calc.table({ fns: ["rate*x"], xs: ["0", "1"] }, s)).flat().map((c) => c.display)).toEqual([note, note]);
     expect(await calc.units({ formula: "rate*2", slots: [] }, s)).toEqual({ error: "owned", note });
     expect(await calc.home("rate+1", s)).toMatchObject({ ok: false, display: note });

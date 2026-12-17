@@ -9,6 +9,7 @@ import { defaultHomeSettings } from "./homeEval.ts";
 import { decimalFromString, roundSignificant } from "./format.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
 import { enEngine } from "../i18n/enEngine.ts";
+import { infoText } from "../i18n/enInfo.ts";
 
 const settings = (digits: number) => ({ ...defaultHomeSettings, digits, workDigits: Math.max(30, digits + 10) });
 
@@ -33,20 +34,20 @@ describe.skipIf(!giacAvailable())("Area digits are confirmed by a second estimat
   /** Every confirmed digit (at most `digits`) is the true value's, rounded. */
   const expectRight = (f: string, a: string, b: string, truth: string, digits: number) => {
     const r = host.analyze({ kind: "area", f, a, b }, settings(digits));
-    expect(r.ok, r.info).toBe(true);
+    expect(r.ok, infoText(r.info)).toBe(true);
     const v = r.value!;
     const n = Math.min(v.facts.reliableDigits ?? digits, digits);
-    expect(n, `${f}: ${v.display} (${r.info})`).toBeGreaterThanOrEqual(12);
+    expect(n, `${f}: ${v.display} (${infoText(r.info)})`).toBeGreaterThanOrEqual(12);
     const got = roundSignificant(v.value!.re, n);
     const want = roundSignificant(decimalFromString(truth, 60)!, n);
-    expect(got, `${f} on ${a}..${b} at ${digits} digits: ${v.display}, ${n} confirmed (${r.info})`).toEqual(want);
+    expect(got, `${f} on ${a}..${b} at ${digits} digits: ${v.display}, ${n} confirmed (${infoText(r.info)})`).toEqual(want);
     return r;
   };
 
   it.each(CASES)("∫ %s on %s..%s at 12 digits", (f, a, b, truth, shown) => {
     const r = expectRight(f, a, b, truth, 12);
     expect(r.value!.display).toBe(shown);
-    expect(r.warn, r.info).toBe(false);
+    expect(r.warn, infoText(r.info)).toBe(false);
   });
 
   it.each(CASES)("∫ %s on %s..%s at 30 digits: right or ⚠ n with n right", (f, a, b, truth) => {
@@ -61,14 +62,14 @@ describe.skipIf(!giacAvailable())("Area digits are confirmed by a second estimat
     ["sin(x)/x", "0", "1000", "1.57023312197"], // source: oracle (mpmath si(1000)); a long interval
   ])("control ∫ %s on %s..%s = %s", (f, a, b, want) => {
     const r = host.analyze({ kind: "area", f, a, b }, settings(12));
-    expect(r.ok, r.info).toBe(true);
+    expect(r.ok, infoText(r.info)).toBe(true);
     expect(r.value!.display).toBe(want);
-    expect(r.warn, r.info).toBe(false);
+    expect(r.warn, infoText(r.info)).toBe(false);
   });
 
   it("1/x on 0..1 diverges and is refused", () => {
     const r = host.analyze({ kind: "area", f: "1/x", a: "0", b: "1" }, settings(12));
     expect(r.ok).toBe(false);
-    expect(r.info).toBe(enEngine["error.integralDiverges"]);
+    expect(infoText(r.info)).toBe(enEngine["error.integralDiverges"]);
   });
 });
