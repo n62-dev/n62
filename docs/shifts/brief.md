@@ -63,6 +63,10 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N90 | [R1047](packages/R1047.md) a digit or Enter on a disabled sheet row buzzes "no" | ron, Sonnet | `p1/ron-deadrow` | – |
+| N92 | [R1050](packages/R1050.md) the entry sweep reads a typed comma as a lost box (F577 Home) | ron, Sonnet | `p1/ron-sweepcomma` | – |
+| N93 | [R1048](packages/R1048.md) the bracket table: every bracket shape × caret × ⌫/Del/typed `)` (owner's report, 2026-12-17) | ron, Sonnet | `p1/ron-bkspairs` | R1050 |
+| N94 | [R1051](packages/R1051.md) eˣ or 10ˣ on a power's □ base makes a double script (F577 CAS) | ron, Sonnet | `p1/ron-expbase` | R1048 |
+| N95 | [R1049](packages/R1049.md) a typed `)` with no open pair closes the nearest empty pair (owner, 2026-12-17) | ron, Sonnet | `p1/ron-hwclose` | R1048 |
 | N91 | [A314](packages/A314.md) the Docs-step lint skips a path a package names as an option | annabell, Sonnet | `p1/annabell-docsoption` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
