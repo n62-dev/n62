@@ -1,0 +1,36 @@
+# Upstream: giac 2.1.0 usual.cc Gamma (G856): mpfr_gamma was called for a positive _REAL only, so Gamma of a negative float that is no integer stayed unevaluated at any Digits (evalf(Gamma(-2+10^-10),30)) and next to a pole only the double reflection pi/(sin(pi*x)*Gamma(1-x)) gave a number, wrong from its 4th digit (4999429146.68, right 5000000000.46). MPFR takes a negative argument itself. A non-positive integer and a result below MPFR's exponent range stay unevaluated.
+# Changed by N62 contributors, 2026-12-17
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -9708,14 +9708,23 @@
+     }
+ #endif
+ #if defined HAVE_LIBMPFR && !defined BF2GMP_H
+-    if (x.type==_REAL && is_positive(x,contextptr)){
+-      mpfr_t gam;
+-      int prec=mpfr_get_prec(x._REALptr->inf);
+-      mpfr_init2(gam,prec);
+-      mpfr_gamma(gam,x._REALptr->inf,GMP_RNDN);
+-      real_object res(gam);
+-      mpfr_clear(gam);
+-      return res;
++    if (x.type==_REAL){
++      // N62 patch 0103 (G856): a negative argument that is no integer is evaluated by MPFR too. It stayed unevaluated
++      // at every Digits, next to a pole the only value was the double reflection, which loses the distance to the pole.
++      // A non-positive integer (a pole) and a value below MPFR's exponent range (a zero here) stay as they were.
++      bool pos=is_positive(x,contextptr);
++      if (pos || (mpfr_number_p(x._REALptr->inf) && !mpfr_integer_p(x._REALptr->inf))){
++	mpfr_t gam;
++	int prec=mpfr_get_prec(x._REALptr->inf);
++	mpfr_init2(gam,prec);
++	mpfr_gamma(gam,x._REALptr->inf,GMP_RNDN);
++	if (pos || mpfr_regular_p(gam)){
++	  real_object res(gam);
++	  mpfr_clear(gam);
++	  return res;
++	}
++	mpfr_clear(gam);
++      }
+     }
+ #endif
+ #ifdef HAVE_LIBPARI
