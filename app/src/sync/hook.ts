@@ -15,21 +15,27 @@ import type { HistoryItem, Session } from "../state/session.svelte.ts";
 type Shell = Pick<AppShell, "calc" | "showMenu" | "clip">;
 /** What the hook hands rows to (sync/feed.ts SyncFeed). */
 export interface Feed {
-  add(row: HistoryItem, now: Date): Promise<void>;
+  add(row: HistoryItem, now: Date, still: () => boolean): Promise<void>;
   flush(): Promise<void>;
 }
 /** The hook's ports: whether this tab holds the store, whether a folder can be used now (the start's look, a leave),
- *  whether one is kept (rows are queued, A231), and the feed (its chunk loaded at the first need). */
+ *  whether one is kept (rows are queued, A231), a check that it is still the one of now (A231f1), and the feed (its chunk
+ *  loaded at the first need). */
 export interface FeedPorts {
+  stamp(): () => boolean;
   writer(): Promise<boolean>;
   chosen(): Promise<boolean>;
   kept(): Promise<boolean>;
   feed(): Promise<Feed>;
 }
+let folderMod: typeof import("../clipboard/folder.ts") | undefined;
+const folder = (): Promise<NonNullable<typeof folderMod>> => import("../clipboard/folder.ts").then((m) => (folderMod = m));
 const ports: FeedPorts = {
+  // the stamp is taken as the row finishes, without waiting for the module
+  stamp: () => folderMod?.folderStamp() ?? (() => folderMod?.folderUnchanged() ?? true),
   writer: () => guardWrite(() => Promise.resolve(true), () => false),
-  kept: () => import("../clipboard/folder.ts").then((m) => m.folderKept()),
-  chosen: () => import("../clipboard/folder.ts").then((m) => m.folderName()).then((r) => r !== "unavailable"),
+  kept: () => folder().then((m) => m.folderKept()),
+  chosen: () => folder().then((m) => m.folderName()).then((r) => r !== "unavailable"),
   feed: () => import("./feed.ts").then((m) => m.pageFeed()),
 };
 
@@ -78,7 +84,8 @@ export function hookRows(session: Session, p: FeedPorts): () => Promise<void> {
       if (handed.has(key)) continue;
       handed.add(key);
       const r = copy(row);
-      chain = chain.then(async () => (await queues()) && (await loadFeed()).add(r, now)).catch(() => {});
+      const still = p.stamp();
+      chain = chain.then(async () => (await queues()) && (await loadFeed()).add(r, now, still)).catch(() => {});
     }
   };
   const save = session.saveHistory.bind(session);

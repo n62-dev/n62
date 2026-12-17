@@ -28,6 +28,7 @@ interface DirHandle {
   readonly name: string;
   queryPermission(o: Mode): Promise<PermissionState>;
   requestPermission(o: Mode): Promise<PermissionState>;
+  isSameEntry(other: DirHandle): Promise<boolean>;
   getFileHandle(name: string, o?: { create: boolean }): Promise<FileHandle>;
   removeEntry(name: string): Promise<void>;
   values(): AsyncIterable<FileHandle | { readonly kind: "directory"; readonly name: string }>;
@@ -35,6 +36,9 @@ interface DirHandle {
 type Picker = (o: { id: string } & Mode) => Promise<DirHandle>;
 type Locks = { request<T>(name: string, run: () => Promise<T>): Promise<T> };
 export interface WebFolder extends N62FolderPlugin {
+  /** `kept`: the pick got the kept folder back, by a re-grant or by picking it again. Any other folder is kept inside
+   *  `change`, which first does what leaving the kept one takes (A231f1). */
+  pickFolder(change?: (keep: () => Promise<void>) => Promise<void>): Promise<{ result: "picked" | "cancelled"; name?: string; kept?: boolean } | { result: "unavailable" }>;
   /** A handle is kept, whatever its permission is now: rows are queued for it. */
   kept(): Promise<boolean>;
 }
@@ -146,10 +150,10 @@ export function webFolder(): WebFolder {
     async kept() {
       return (await handle().catch(() => null)) !== null;
     },
-    async pickFolder() {
+    async pickFolder(change = (run) => run()) {
       const dir = await handle();
       if (dir && !refused && (await dir.queryPermission(RW).catch(() => "denied")) === "prompt") {
-        if ((await dir.requestPermission(RW).catch(() => "prompt")) === "granted") return { result: "picked", name: dir.name };
+        if ((await dir.requestPermission(RW).catch(() => "prompt")) === "granted") return { result: "picked", name: dir.name, kept: true };
         refused = true;
         return { result: "cancelled" };
       }
@@ -160,8 +164,11 @@ export function webFolder(): WebFolder {
         return is(e, "AbortError") ? { result: "cancelled" } : UNAVAILABLE;
       }
       if ((await picked.queryPermission(RW)) !== "granted") return UNAVAILABLE;
-      await keep(picked);
-      return { result: "picked", name: picked.name };
+      // (a handle that cannot say counts as another folder: its lines are dropped rather than written elsewhere)
+      const same = dir !== null && (await (async () => dir.isSameEntry(picked))().catch(() => false));
+      if (same) await keep(picked);
+      else await change(() => keep(picked));
+      return { result: "picked", name: picked.name, kept: same };
     },
     async folder() {
       try {

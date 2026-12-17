@@ -22,7 +22,8 @@ export interface FolderFile {
   /** ms since the epoch; 0 when the provider does not say */
   modified: number;
 }
-export type PickResult = { name: string } | "cancelled" | Unavailable;
+/** `kept` (the web port's alone): the folder is the one that was kept, so the lines queued for it are still its own. */
+export type PickResult = { name: string; kept?: true } | "cancelled" | Unavailable;
 export type WriteResult = "written" | "failed" | Unavailable;
 export type ReadResult = { text: string } | "missing" | "failed" | Unavailable;
 /** The file's size in bytes before and after the append, as the provider reports it; -1 when it does not say. */
@@ -61,6 +62,8 @@ interface Held {
   readonly plugin: N62FolderPlugin;
   /** The web port's alone: a handle is kept, whatever its permission. */
   kept?(): Promise<boolean>;
+  /** The web port's alone: its pick, told what to run around keeping another folder. */
+  pick?(change: (keep: () => Promise<void>) => Promise<void>): Promise<{ result: string; name?: string; kept?: boolean }>;
 }
 let held: Held | undefined;
 
@@ -79,7 +82,7 @@ async function plugin(): Promise<Held | undefined> {
     const { webFolder } = await import("./webFolder.ts");
     if (!web) {
       const port = webFolder();
-      web = { plugin: port, kept: () => port.kept() };
+      web = { plugin: port, kept: () => port.kept(), pick: (change) => port.pickFolder(change) };
     }
     return web;
   } catch {
@@ -87,14 +90,42 @@ async function plugin(): Promise<Held | undefined> {
   }
 }
 
-/** Opens the system folder picker; on a pick the folder is kept (replacing an earlier one) and its name returned. */
-export async function pickFolder(): Promise<PickResult> {
+/** What leaving the kept folder takes, before another one or none is kept: the sync queue is emptied (sync/live.ts). */
+type Leaving = () => Promise<void>;
+const nothing: Leaving = () => Promise.resolve();
+/** The changes of the kept folder to another or to none, counted at their start and at their end; how many run now. */
+let changes = 0;
+let changing = 0;
+async function change(leaving: Leaving, keep: () => Promise<void>): Promise<void> {
+  changes++;
+  changing++;
+  try {
+    await leaving();
+    await keep();
+  } finally {
+    changes++;
+    changing--;
+  }
+}
+
+/** A231f1: a check, for a row finished now, that the kept folder has not become another or none since. False for good
+ *  for a row finished during a change. */
+export function folderStamp(): () => boolean {
+  const [at, settled] = [changes, changing === 0];
+  return () => settled && changes === at;
+}
+/** As folderStamp, for a row finished before this module was loaded. */
+export const folderUnchanged = (): boolean => changes === 0;
+
+/** Opens the system folder picker; on a pick the folder is kept (replacing an earlier one) and its name returned. In a
+ *  browser, `leaving` runs before a folder other than the kept one is kept (A231f1); Android never calls it. */
+export async function pickFolder(leaving: Leaving = nothing): Promise<PickResult> {
   const h = await plugin();
   if (!h) return "unavailable";
   const p = h.plugin;
   try {
-    const r = await p.pickFolder();
-    if (r.result === "picked") return { name: typeof r.name === "string" ? r.name : "" };
+    const r = h.pick ? await h.pick((keep) => change(leaving, keep)) : await p.pickFolder();
+    if (r.result === "picked") return { name: typeof r.name === "string" ? r.name : "", ...("kept" in r && r.kept === true ? { kept: true as const } : {}) };
     return r.result === "cancelled" ? "cancelled" : "unavailable";
   } catch {
     return "unavailable";
@@ -122,13 +153,19 @@ export async function folderKept(): Promise<boolean> {
   return (await folderName()) !== "unavailable";
 }
 
-/** Drops the kept folder and gives its grant back. */
-export async function forgetFolder(): Promise<void> {
-  try {
-    await (await plugin())?.plugin.forget();
-  } catch {
-    // nothing kept
-  }
+/** Drops the kept folder and gives its grant back, after `leaving` (A231f1). A `leaving` that fails still drops it: the
+ *  next pick is of another folder and runs its own. */
+export async function forgetFolder(leaving: Leaving = nothing): Promise<void> {
+  await change(
+    () => leaving().catch(() => {}),
+    async () => {
+      try {
+        await (await plugin())?.plugin.forget();
+      } catch {
+        // nothing kept
+      }
+    },
+  );
 }
 
 /** Creates `name` in the folder or replaces it whole with `text` (UTF-8); "failed" leaves the old file as it was. A name

@@ -5,11 +5,14 @@
 // works on a swap copy that close() puts in place, as Chromium's does.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const store = vi.hoisted(() => ({ data: new Map<string, unknown>() }));
+const store = vi.hoisted(() => ({ data: new Map<string, unknown>(), hold: undefined as ((key: string) => Promise<void> | undefined) | undefined }));
 vi.mock("../state/storage.ts", async (orig) => ({
   ...(await orig<typeof import("../state/storage.ts")>()),
   idbKv: {
-    get: async (key: string) => store.data.get(key),
+    get: async (key: string) => {
+      await store.hold?.(key);
+      return store.data.get(key);
+    },
     set: async (key: string, value: unknown) => void store.data.set(key, value),
   },
 }));
@@ -53,6 +56,7 @@ class FakeFile {
       seek: async (to: number) => void (at = to),
       close: async () => {
         if (this.dir.failClose) throw err("UnknownError");
+        await this.dir.holdClose?.(this.name);
         this.bytes = swap;
       },
       abort: async () => void this.aborted++,
@@ -70,7 +74,14 @@ class FakeDir {
   gone = false;
   failWrite = false;
   failClose = false;
+  /** Awaited by a writable's close: a test holds an append in flight with it. */
+  holdClose: ((name: string) => Promise<void> | undefined) | undefined;
+  /** The directory this is a handle of: two handles of one directory are two objects. */
+  id: object = {};
   constructor(readonly name: string) {}
+  async isSameEntry(other: FakeDir): Promise<boolean> {
+    return other.id === this.id;
+  }
   check(): void {
     if (this.gone) throw err("NotFoundError");
     if (this.state !== "granted") throw err("NotAllowedError");
@@ -124,6 +135,7 @@ async function reload(): Promise<void> {
 
 beforeEach(async () => {
   store.data.clear();
+  store.hold = undefined;
   dir = new FakeDir("Syncthing");
   picker = vi.fn(async () => dir);
   vi.stubGlobal("showDirectoryPicker", picker);
@@ -432,6 +444,166 @@ describe("the sync hook in the browser", { timeout: 30_000 }, () => {
     await eventually(() => expect(rows()).toContain('"input":"1+2"'));
   });
 
+  // A231f1: the queue's lines are for the folder they were calculated under (A, `dir`); B is another one.
+  describe("another folder after A", () => {
+    let b: FakeDir;
+    const textIn = (d: FakeDir, ext: string): string => [...d.entries.keys()].filter((n) => n.endsWith(ext)).map((n) => d.text(n)).join("");
+    const queued = (): string => JSON.stringify(store.data.get("sync.queue") ?? null);
+    const job = async (j: "pick" | "stop"): Promise<void> => void (await (await import("../sync/live.ts")).syncJob(j, session, shell));
+    const calc = async (input: string): Promise<void> => {
+      await session.submit(input);
+      await settle();
+      await hide();
+    };
+    /** A row finished now is in B, after its file's first line, and nothing of A's row is, in either file or the queue. */
+    const onlyNew = async (): Promise<void> => {
+      await calc("5*6");
+      await eventually(() => {
+        expect(textIn(b, ".jsonl")).toContain('"input":"5*6"');
+        expect(textIn(b, ".py")).toContain("5");
+      });
+      expect(textIn(b, ".jsonl")).not.toContain("1+2");
+      expect(textIn(b, ".jsonl").trim().split("\n")).toHaveLength(1);
+      expect(textIn(b, ".py").match(/^# %%/gm)).toHaveLength(1);
+      expect(textIn(b, ".py").startsWith("# %%")).toBe(false); // the process's first line: not a later cell of A's file
+      expect(queued()).not.toContain("1+2");
+    };
+    beforeEach(() => {
+      b = new FakeDir("Other");
+    });
+
+    it.each(["a refused re-grant", "a denied permission"])("rows queued for A, then B picked after %s: B gets none of them", async (how) => {
+      dir.state = how === "a denied permission" ? "denied" : "prompt";
+      dir.onRequest = "prompt";
+      await page(true);
+      await calc("1+2");
+      await eventually(() => expect(queued()).toContain("1+2"));
+      if (how === "a refused re-grant") {
+        await job("pick");
+        expect(dir.requests).toBe(1);
+        expect(queued()).toContain("1+2"); // a refusal is no other folder: the lines wait on
+      }
+      picker.mockResolvedValue(b);
+      await job("pick");
+      expect(store.data.get("folder.web")).toBe(b);
+      expect(queued()).not.toContain("1+2");
+      await hide();
+      expect(textIn(b, ".jsonl")).toBe("");
+      await onlyNew();
+    });
+
+    it("rows queued for A, Stop syncing, then B picked: B gets none of them", async () => {
+      dir.state = "prompt";
+      await page(true);
+      await calc("1+2");
+      await eventually(() => expect(queued()).toContain("1+2"));
+      await job("stop");
+      expect(queued()).not.toContain("1+2");
+      picker.mockResolvedValue(b);
+      await job("pick");
+      await hide();
+      expect(textIn(b, ".jsonl")).toBe("");
+      await onlyNew();
+    });
+
+    it("gap counts of A's dropped lines go with them", async () => {
+      dir.state = "denied";
+      store.data.set("sync.queue", { next: 0, lines: [], gaps: { "n62-Windows-0a3f-2026-12-16.jsonl": 3 }, dropped: 3 });
+      await page(true);
+      await settle();
+      picker.mockResolvedValue(b);
+      await job("pick");
+      await hide();
+      expect((store.data.get("sync.queue") as { gaps: unknown }).gaps).toEqual({});
+      expect(b.entries.has("n62-Windows-0a3f-2026-12-16.jsonl")).toBe(false);
+    });
+
+    it("a row still on its way to the queue when B is picked reaches neither the queue nor B", async () => {
+      dir.state = "denied";
+      await page(true);
+      await settle();
+      let asked = false;
+      let release = (): void => {};
+      const gate = new Promise<void>((r) => (release = r));
+      store.hold = (key) => {
+        if (key !== "sync" || asked) return undefined; // the first read: the device name of the row's files
+        asked = true;
+        return gate;
+      };
+      await session.submit("1+2");
+      await eventually(() => expect(asked).toBe(true));
+      picker.mockResolvedValue(b);
+      await job("pick");
+      release();
+      await settle();
+      await hide();
+      expect(queued()).not.toContain("1+2");
+      expect(textIn(b, ".jsonl")).toBe("");
+      await onlyNew();
+    });
+
+    it("a row finished before B was picked, its feed still loading, does not reach B", async () => {
+      dir.state = "denied";
+      await page(true, 1500);
+      await session.submit("1+2");
+      picker.mockResolvedValue(b);
+      await job("pick");
+      await settle();
+      await hide();
+      expect(queued()).not.toContain("1+2");
+      expect(textIn(b, ".jsonl")).toBe("");
+      await onlyNew();
+    });
+
+    it("a write in flight ends in A before B is kept, and its next file does not follow into B", async () => {
+      await page(true);
+      let held = false;
+      let release = (): void => {};
+      const gate = new Promise<void>((r) => (release = r));
+      dir.holdClose = (name) => {
+        if (!name.endsWith(".jsonl")) return undefined;
+        held = true;
+        return gate;
+      };
+      await calc("1+2");
+      await eventually(() => expect(held).toBe(true));
+      picker.mockResolvedValue(b);
+      const pick = job("pick");
+      await settle();
+      expect(store.data.get("folder.web")).toBe(dir);
+      release();
+      await pick;
+      expect(rows()).toContain('"input":"1+2"');
+      await hide();
+      expect(textIn(b, ".jsonl")).toBe("");
+      expect(textIn(b, ".py")).toBe("");
+      await onlyNew();
+    });
+
+    it("control: A re-granted gets its rows in order", async () => {
+      dir.state = "prompt";
+      await page(true);
+      await calc("1+2");
+      await calc("3+4");
+      await eventually(() => expect(queued()).toContain("3+4"));
+      await job("pick");
+      await eventually(() => expect(rows()).toMatch(/"input":"1\+2"[^]*"input":"3\+4"/));
+    });
+
+    it("control: A picked again in the picker, as a new handle of it, gets its rows", async () => {
+      dir.state = "denied";
+      await page(true);
+      await calc("1+2");
+      await eventually(() => expect(queued()).toContain("1+2"));
+      const again = new FakeDir("Syncthing");
+      again.id = dir.id;
+      again.entries = dir.entries;
+      picker.mockResolvedValue(again);
+      await job("pick");
+      await eventually(() => expect(rows()).toContain('"input":"1+2"'));
+    });
+  });
+
   it("after Stop syncing (no kept handle) a finished row is not queued", async () => {
     await f.forgetFolder();
     await page(true);
@@ -492,7 +664,7 @@ describe("the row's tap on a later start", () => {
   });
   it("with prompt: asks for the kept folder again, without the picker", async () => {
     dir.state = "prompt";
-    expect(await f.pickFolder()).toEqual({ name: "Syncthing" });
+    expect(await f.pickFolder()).toEqual({ name: "Syncthing", kept: true });
     expect(dir.requests).toBe(1);
     expect(picker).not.toHaveBeenCalled();
     expect(await f.folderName()).toEqual({ name: "Syncthing" });

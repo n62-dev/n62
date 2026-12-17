@@ -27,6 +27,7 @@ async function setup(chosen = true) {
   const add = vi.spyOn(feed.queue, "add");
   let loads = 0;
   const p: FeedPorts = {
+    stamp: () => () => true,
     writer: async () => true,
     chosen: async () => chosen,
     kept: async () => chosen,

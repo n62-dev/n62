@@ -105,21 +105,29 @@ function startUi(session: Session, shell: Shell, kept: Kept): StartUi {
 export async function syncJob(job: "pick" | "now" | "stop", session: Session, shell: Shell, kept?: Kept): Promise<string> {
   const say = sayer(session, shell);
   if (job === "pick") {
-    const r = await pickFolder();
+    const r = await pickFolder(emptyQueue);
     if (typeof r === "object") page = undefined; // R364: another folder (or the same, looked at afresh): an empty cache
     const notice = r === "cancelled" ? dataText("sync.cancelled") : r === "unavailable" ? dataText("sync.unavailable") : dataText("sync.chosen", { name: r.name });
     say(notice);
-    if (typeof r === "object") void flushQueue(); // A231: the lines kept while the permission was not given
+    if (typeof r === "object" && r.kept) void flushQueue(); // A231: the lines kept for this folder while its permission waited
     if (typeof r === "object") await folder(session, shell).onStart(startUi(session, shell, kept ?? sessionStorage));
     return notice;
   }
   if (job === "stop") {
-    await forgetFolder();
+    await forgetFolder(emptyQueue);
     page = undefined; // R364: the next folder chosen starts with an empty cache
   }
   const notice = job === "stop" ? dataText("sync.stopped") : leaveNotice(await leave(session, shell));
   say(notice);
   return notice;
+}
+
+/** A231f1: the queue's lines are for the kept folder: emptied before another folder or none is kept, in the store and
+ *  in the page's feed. */
+function emptyQueue(): Promise<void> {
+  return import("./feed.ts")
+    .then((m) => m.pageFeed())
+    .then((f) => f.clear());
 }
 
 /** Writes what the sync queue holds (the feed's chunk loads here). Never throws. */

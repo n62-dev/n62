@@ -173,7 +173,7 @@ describe("the third list in the backup, the restore, the sync and the work repor
     const s = await session();
     const rows: HistoryItem[] = [];
     const feed: Feed = { add: async (r) => void rows.push(r), flush: async () => {} };
-    const flush = hookRows(s, { writer: async () => true, chosen: async () => true, kept: async () => true, feed: async () => feed });
+    const flush = hookRows(s, { stamp: () => () => true, writer: async () => true, chosen: async () => true, kept: async () => true, feed: async () => feed });
     putRow(s, unit("5", "u1"), undefined, "units");
     await flush();
     expect(uidsOf(rows)).toEqual([s.units[0]?.uid]);
