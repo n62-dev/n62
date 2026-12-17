@@ -5,10 +5,11 @@
 //   node app/scripts/pipeline-logs.ts files <vitest|e2e|golden> <log>   # the failing files, sorted, unique
 //   node app/scripts/pipeline-logs.ts timing <vitest|e2e|golden> <log>  # exit 0 when every failing item is a timing test
 //   node app/scripts/pipeline-logs.ts mismatch <vitest|e2e> <log>      # prints the message, exit 0, when the parsed count differs from the runner's own
-//   <changed files, one per line on stdin> | node app/scripts/pipeline-logs.ts rerunnable e2e <log> [<worktree>]   # A129: exit 0 when the failures may be flakes (A284: the worktree's specs say which changed test modules they import; A308: its app/test/known-flakes.txt)
+//   <changed files, one per line on stdin> | node app/scripts/pipeline-logs.ts rerunnable e2e <log> [<worktree>]   # A129: exit 0 when the failures may be flakes (A284: the worktree's specs say which changed test modules they import; A308: its app/test/known-flakes.txt; A312: and phase-1's copy of it)
 //   node app/scripts/pipeline-logs.ts flakelines e2e <log>             # A129: one "<spec> › <title>" per failing test, cut to 200 characters
 //   node app/scripts/pipeline-logs.ts names <vitest|e2e|golden> <log>  # A130: line 1 the log line's text, line 2 every failing test; exit 1, no output, when none is parsed
 // Only erasable TypeScript syntax (Node runs this file).
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -245,20 +246,36 @@ export function knownFlakes(root: string): string[] {
   return readFileSync(path, "utf8").split(/\r?\n/).map((l) => l.trimEnd()).filter((l) => l !== "" && !l.startsWith("#"));
 }
 
+/** A312: whether the worktree's known-flakes.txt holds no line (comments too) that phase-1's copy lacks, so the branch at most deleted
+ *  lines of it. False when phase-1's copy cannot be read. A deleted file holds no line. */
+export function flakesOnlyDeleted(root: string): boolean {
+  let base: string;
+  try {
+    base = execFileSync("git", ["show", `phase-1:${KNOWN_FLAKES}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return false;
+  }
+  const lines = (text: string): string[] => text.split(/\r?\n/).map((l) => l.trimEnd());
+  const had = new Set(lines(base));
+  const path = join(root, KNOWN_FLAKES);
+  return !existsSync(path) || lines(readFileSync(path, "utf8")).every((l) => l === "" || had.has(l));
+}
+
 /** A129: an e2e failure the branch cannot have written, worth one rerun before a fix round: 1 to FLAKE_CAP parsed failing
  *  tests that agree with Playwright's own count, nothing interrupted or left unrun, no failing test's spec in `changed`
  *  (the branch's diff against phase-1, repo paths), and not the Playwright config in it. A284: a changed file under app/test/
  *  that is not a spec blocks the rerun only when a failing spec imports it (`imports`: testImports on the worktree, one call per
  *  failing spec file); a changed file that is not a .ts module (a fixture, a page), the config's reporter, a spec whose imports
  *  `imports` cannot tell, or no `imports` at all: it blocks as before. A308: when every failing test is in `known` (knownFlakes,
- *  matched whole as flakeLines prints it), what a failing spec imports does not block; everything else still does. */
-export function rerunnable(check: Check, log: string, changed: string[], imports?: (file: string) => string[] | null, known: string[] = []): boolean {
+ *  matched whole as flakeLines prints it), what a failing spec imports does not block; everything else still does. A312: a changed
+ *  known-flakes.txt does not block when `onlyDeleted` says the branch only deleted lines of it (flakesOnlyDeleted on the worktree). */
+export function rerunnable(check: Check, log: string, changed: string[], imports?: (file: string) => string[] | null, known: string[] = [], onlyDeleted: () => boolean = () => false): boolean {
   if (check !== "e2e") return false;
   const items = failedItems(check, log);
   if (items.length < 1 || items.length > FLAKE_CAP || countMismatch(check, log) !== null) return false;
   if (/^\s*\d+ (?:interrupted|did not run)\s*$/m.test(stripAnsi(log))) return false;
   if (changed.includes("app/playwright.config.ts")) return false;
-  const shared = changed.filter((p) => p.startsWith("app/test/") && !p.endsWith(".spec.ts"));
+  const shared = changed.filter((p) => p.startsWith("app/test/") && !p.endsWith(".spec.ts") && !(p === KNOWN_FLAKES && onlyDeleted()));
   if (shared.some((p) => !p.endsWith(".ts") || TEST_ALWAYS.has(p))) return false;
   if (shared.length > 0 && !flakeLines(check, log).every((l) => known.includes(l.trimEnd()))) {
     if (!imports) return false;
@@ -316,7 +333,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   }
   const log = readFileSync(path, "utf8");
   const c = check as Check;
-  if (cmd === "rerunnable") process.exit(rerunnable(c, log, readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean), root ? (f) => testImports(root, f) : undefined, root ? knownFlakes(root) : []) ? 0 : 1);
+  if (cmd === "rerunnable") process.exit(rerunnable(c, log, readFileSync(0, "utf8").split(/\r?\n/).filter(Boolean), root ? (f) => testImports(root, f) : undefined, root ? knownFlakes(root) : [], root ? () => flakesOnlyDeleted(root) : undefined) ? 0 : 1);
   if (cmd === "names") { const r = failNames(c, log); if (r) console.log(`${r.head}\n${r.list}`); process.exit(r ? 0 : 1); }
   if (cmd === "flakelines") { for (const l of flakeLines(c, log)) console.log(l); process.exit(0); }
   if (cmd === "mismatch") { const m = countMismatch(c, log); if (m !== null) console.log(m); process.exit(m !== null ? 0 : 1); }

@@ -295,3 +295,7 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 - **⌫ grid KNOWN_FAIL (R941, R945):** no case is marked; a new failing case goes in `bksp-grid-known.ts` with its package, and a marked case that passes fails the suite.
 - **A287, a FIX id's books (pass 284):** they delete the base id's row, not its package file; the next pass deletes that from gc's list. Would change if: base files outlive a pass.
 - **R949's plot past a branch (pass 289):** a NaN sample retried in complex arithmetic draws Home's real value (`|acos x|` past 1 is 1.317 at 2); P5 makes the maths Giac's, so the G2's plot of it is no owner check. Would change if: Home's value there changes.
+
+## Moved from decisions.md by Opus pass 344 (2026-12-17; word for word)
+- **A271's double back (owner, 2026-11-23, bug list 4 point 7):** with nothing open, the first Android back at Home or CAS (both roots) shows "Press back again to leave" and a second within 2 s leaves; the page holds the window (`window.n62RootBack`, clipboard chunk), Java leaves at once if the page does not answer. The PWA's browser back is unchanged. Would change if: the owner wants one back to leave.
+- **Start chunk room (owner, 2026-11-09):** a package over the pin raises it as docs/04 8.3 says; one over the 63 kB budget gets a cut, never an allowance. Would change if: the owner moves the budget.

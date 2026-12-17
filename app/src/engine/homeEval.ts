@@ -14,7 +14,7 @@
 // Runs synchronously next to the engine (inside the Giac worker, or in Node for tests). Only
 // erasable TypeScript syntax, so Node runs this file directly.
 import { noValueOf, type GiacValue } from "./bridge.ts";
-import { errorRefusal, floatBounds, invertRefusal, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, singularCheck, unplacedSingularities, type Refusal } from "./converge.ts";
+import { errorRefusal, floatBounds, invertRefusal, listForScalar, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, singularCheck, unplacedSingularities, type Refusal } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
@@ -23,7 +23,7 @@ import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
 import { icdfForms } from "./icdfForms.ts";
 import { indexRefusal } from "./listIndex.ts";
 import { NO_BODIES, nonSquarePower, shapeRefusal, type Bodies } from "./nonsquare.ts";
-import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedPoly } from "./polyvec.ts";
+import { POLY_AT, POLY_AT_ANY_DEPTH, unaskedExtension, unaskedPoly } from "./polyvec.ts";
 import { listAsArguments } from "./listargs.ts";
 import { backInDegrees, needsDegrees } from "./degrees.ts";
 import { floatBasePowers, principalPowers } from "./powers.ts";
@@ -51,6 +51,7 @@ import { assumeAnswer } from "./assumeWords.ts";
 import { budgetCommand, regrouped } from "./regrouped.ts";
 import { zeroIntegral } from "./zeroIntegral.ts";
 import { build, provedByNormal, provedRational, undecidedResult, type Built, type HomePath, type HomeResult } from "./homeResult.ts";
+import { failedFacts, unaudited } from "./trust.ts";
 
 export type { Giac };
 
@@ -443,7 +444,7 @@ export function homeEval(
   const failed = (text: string, path: HomePath, exact?: string): HomeResult => {
     const stop = isTimeout(text);
     const display = stop ? enEngine["error.timeout"] : text;
-    const r = done({ ok: false, display, ...(exact !== undefined ? { exact } : {}), path, approximate: true, facts: { exact: false, reliableDigits: null } });
+    const r = done({ ok: false, display, ...(exact !== undefined ? { exact } : {}), path, approximate: true, facts: failedFacts() });
     return stop ? { ...r, error: "timeout" } : r;
   };
   const refuse = (code: Refusal, path: HomePath): HomeResult => ({ ...failed(enEngine[`error.${code}`], path), error: code, approximate: false });
@@ -462,6 +463,8 @@ export function homeEval(
     const refused = once ? null : refusalOf(giac, exactBody, giac.eval(ans), Math.trunc(s.digits));
     if (refused === "unchecked") unverified = true;
     else if (refused) return refuse(refused, path);
+    // G854: Giac's float [exact, numeric] pair of a scalar integral is no list
+    if (!once && f.shape.kind !== "scalar" && listForScalar(giac, exactBody)) return refuse("noValue", path);
     store();
     if (f.undecided) undecided = true;
     const b = build(f.facts, f.shape, s.digits, path, true);
@@ -474,7 +477,7 @@ export function homeEval(
     if (d === null) return failed(error, path, exact);
     store();
     const why = { unaudited: unauditedIn(asg ? asg.rhs : input, "typed") };
-    if ("text" in d) return done({ ok: true, display: d.text, exact: d.text, path, approximate: true, facts: { exact: false, reliableDigits: null, warn: "unaudited", why } });
+    if ("text" in d) return done({ ok: true, display: d.text, exact: d.text, path, approximate: true, facts: unaudited(why.unaudited) });
     const b = build(d.facts, d.shape, s.digits, path, true);
     return fromBuilt(b, path, true, exact, b.decimal, why);
   };
@@ -537,7 +540,7 @@ export function homeEval(
   };
   // G623 (F437): about(x) or purge(x) of an assumed name: its assumption in words, Ans the name, never Giac's assume vector
   const said = asg ? null : assumeAnswer(giac, ans, input, exactOut);
-  if (said) return done({ ok: true, display: said.text, exact: said.name, full: said.name, latex: said.latex, path: "exact", approximate: false, facts: { exact: false, reliableDigits: null } });
+  if (said) return done({ ok: true, display: said.text, exact: said.name, full: said.name, latex: said.latex, path: "exact", approximate: false, facts: failedFacts() });
   // G814: Giac kept the call (cos(2*pi*10^2000) is 1) or its exact run failed (3^(10!) past powLimit): ⚠ with no digit at
   // once, Ans and the copy keep the exact text; with a free name Giac's text, no value asked (`asked`: no lostNumber)
   const hugeOut = huge ? hugeAnswer(giac, ans, exactOut, value, exactBody, Boolean(asg), P, userFn) : null;
@@ -585,6 +588,8 @@ export function homeEval(
   if (isError(exactOut)) return viaFloat("float-error", undefined, floatBasePowers(giac, body, exactOut)); // G576: a power past powLimit, from its base's float
   // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
   if (unaskedPoly(giac, ans, exactBody, exactOut, userFn)) return refuse("listPlusNumber", "exact");
+  // G879: Giac's internal text of an algebraic extension (`%%%{`), which the input did not ask for (simplify of a root of a power).
+  if (unaskedExtension(giac, exactBody, exactOut, userFn)) return refuse("unaskedExtension", "exact");
 
   // G39: a number for something that does not exist (a principal value, an Abel sum, a bounded_function) is refused.
   if (!once) {

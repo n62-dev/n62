@@ -2,7 +2,7 @@
 # A308: known flaky e2e tests. A run's e2e red made only of these gets the one rerun also when the branch changed a shared test helper
 # (app/scripts/pipeline-logs.ts, rerunnable). One "<spec> › <full title>" per line, as the log's FLAKE lines print it (cut to 200
 # characters), matched whole. Each entry's comment names the package that fixes it, if any; a package that fixes a flake deletes its
-# line and comment. Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
+# line and comment; a branch that only deletes lines of the list keeps the rerun (A312). Wall-clock tests are not listed here: they are in E2E_TIMING (pipeline-logs.ts).
 # no fixing row
 benchmark.spec.ts › replay › t07 0xFF AND 0x3C, shown in binary
 # no fixing row (pass 336: red in runs 2091 and 2294, FLAKE in 2097; a lead: Paste holds the keys behind it 2 s at most, route.ts holdKeys)
@@ -10,15 +10,9 @@ bksp-sweeplines.spec.ts › R973 b3, a comma: the sweep finds nothing on solve l
 # no fixing row
 copyselection.spec.ts › Function, Symb line: x^2 selected, Shift + Select copies x^2; with nothing selected it is a dead press
 # no fixing row
-core.spec.ts › core list › c48 Android back closes the Tmpl sheet, and the next keys work
-# no fixing row
 enginefail.spec.ts › the wasm does not load: the note says so, with Reload, and a tap on it starts the engine again
 # no fixing row
 findrows.spec.ts › a Find key builds only the rows in view plus a margin, and a hit that stays keeps its row
-# R1024
-fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 360 × 740, key 4 opens Export › (R830)
-# R1024
-fit.spec.ts › at 412 × 915 › the History's five rows keep their floor at 412 × 915, key 4 opens Export › (R830)
 # no fixing row
 fold.spec.ts › R740: unfolded, Store ▶ on a pick has no New name… row (the keys are there)
 # no fixing row
@@ -39,8 +33,6 @@ matrixsize.spec.ts › 2 adds a column of zeros at the end (Enter on the highlig
 matrixsize.spec.ts › 3 and 4 delete the row and the column under the highlight (a tap on the menu row picks it)
 # no fixing row
 matrixsize.spec.ts › a 1 × 1 matrix keeps its cell: Delete row and Delete column say so and change nothing
-# no fixing row
-namestore.spec.ts › ΔT, a backup, Memory's Clear all, the restore on the same page: Vars shows ΔT = 5, the stored pair DeltaT as ΔT (G394f1)
 # no fixing row
 nodigit.spec.ts › tapping a no-digit row puts no digit on the line (oracle: sin(10^2000) = +0.2678…, not the shown double)
 # no fixing row
@@ -65,7 +57,5 @@ tips.spec.ts › a key press only closes the tips; so does a tap on the keypad, 
 unittap.spec.ts › R801: a tap on a unit slot, 412 × 915 › a tap on a history row, then the hardware key m, still types into the slot
 # no fixing row
 unittap.spec.ts › R801: a tap on a unit slot, 360 × 740 › a tap on a history row, then the hardware key m, still types into the slot
-# no fixing row (pass 331: the ÷ key still drawn dead 3 s after the Δ pick, under parallel load; 3 of 3 serial)
-namestore.spec.ts › ΔT stored by key text: Vars shows ΔT = 5, after a relaunch, and after a backup restored into an empty store
 # no fixing row (pass 335: 3 FLAKE lines since the census)
 unitplace.spec.ts › Units, the place (R1008) › a kill in Units or in Home keeps both lines (R34): each comes back in its own place

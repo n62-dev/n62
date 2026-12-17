@@ -665,6 +665,23 @@ export const PATCHED_IDS = new Map([
 // until the digits agree, so the golden gate checks these cases and the regression file leaves them out. G126: the same for
 // 10^70-n*pi and 10^100-n*pi (an exact 0 at Digits 40), exp(10^-70)-1 (0 at Digits 40) and asinh(-10^-20) at 30 digits
 // (ln(x+sqrt(x^2+1)) keeps about 20 of them at Digits 40).
+// G879: n62-patched.cas read as one text (the icas way) stops at 920 pc lines in Giac's parser (921 gives a syntax error at the
+// last line, whatever the lines are; 909 were there), so the cases below are left out of the regression file; their golden rows
+// stay (the golden gate runs them). G879f1: its four rows made room for themselves: the 30-digit twins of two 12-digit rows each.
+export const WHOLE_TEXT_LEFT_OUT = new Set([
+  "g879-normal-sqrt-acosh-neg2-fourth-12",
+  "g879-normal-cbrt-acosh-neg2-sixth-12",
+  "g879-normal-cbrt-i-acosh-neg2-cubed-12",
+  "g879-normal-cbrt-acos-pi-cubed-30",
+  "g879-simplify-cbrt-acos-pi-cubed-30",
+  "g879f1-normal-cbrt-neg-i-acos-neg26-small-30",
+  "g879f1-normal-cbrt-neg-i-acos-neg26-large-30",
+  // G857: the file is full (920 pc lines), so none of patch 0103's rows is a line of it
+  ...["ci-1e-20", "ei-1e-20", "ei-neg-1e-20", "ci-1e-40", "psi-1p1e-20-gamma", "psi-1p1e-20"].flatMap((k) => [`g857-${k}-12`, `g857-${k}-30`]),
+  ...["psi-1m1e-20-gamma-12", "psi-101-100-gamma-30", "ci-neg-1e-20-12", "ci-i-1e-20-12", "ei-neg-1e-20-i-1e-20-12", "ei-1e-20-minus-ln-12"].map((k) => `g857-${k}`),
+  // G856f1: as G857's, none of patch 0104's rows is a line of it
+  "g856-gamma-2-1e-10-12", "g856-home-evalf-gamma-2-1e-10-12", "g856-gamma-2-1e-20-12", "g856-home-evalf-gamma-2-1e-20-12", "g856-gamma-3-1e-9-12", "g856-home-evalf-gamma-3-1e-9-12", "g856-gamma-2.0000000001-12", "g856-home-evalf-gamma-2.0000000001-12", "g856-beta-2-1e-10-12", "g856-gamma-2-1e-10-30", "g856-home-evalf-gamma-2-1e-10-30", "g856-gamma-2-1e-20-30", "g856-home-evalf-gamma-2-1e-20-30", "g856-gamma-3-1e-9-30", "g856-home-evalf-gamma-3-1e-9-30", "g856-gamma-2.0000000001-30", "g856-home-evalf-gamma-2.0000000001-30", "g856-beta-2-1e-10-30", "g856-gamma-2-pi-1e-35-12",
+]);
 export const CANCELS_IDS = new Set([
   "g116-asin-cos-30!-12",
   "g166-atan-tan-30!-30",

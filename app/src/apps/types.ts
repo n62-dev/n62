@@ -149,9 +149,11 @@ export interface MenuItem {
    *  letter, `value` the line under it. */
   readonly cell?: true;
   /** R849 (Settings › Your keys' window, views/yourKeys.ts): the cell is a free key drawn as on the keypad: its face is `label` ("+" while
-   *  empty), `shift` and `alpha` its legends, `set` the set edge, `picked` the ring (the key whose slots show below); `spoken` is its screen-reader
+   *  empty), `shift` and `alpha` its legends, `set` a key that holds something, `picked` the ring (the key whose slots show below); `spoken` is its screen-reader
    *  name ("U3, nCr, Shift nPr"). Read on every draw. */
   readonly keyCell?: { readonly set: boolean; readonly picked: boolean; readonly shift: string; readonly alpha?: string; readonly spoken: string };
+  /** R1042: a row drawn above the grid of cells (Your keys' Keys | Unit pad switch). */
+  readonly top?: true;
   /** R849: a cell that takes the grid's whole width (the bar's slot 2, over U1–U6). */
   readonly wide?: true;
   /** R281: picking the item arms it first and a second pick runs it; any other press disarms (Sheet.armed). `cell`

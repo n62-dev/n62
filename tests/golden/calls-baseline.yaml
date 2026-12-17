@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Giac calls per Enter (G52): the totals of the gate's `calls` stage. A set fails when its calls per input (total / inputs) are more than
 # 10 % above the baseline's (calls / inputs). Raise a value only with the reason in the package's report (the audit reads it).
-commit: G575f1  # bench 498/57 → 610/57. Measured 2026-12-12 (fix round 2, after the merge of phase-1 1d7452274, engine key 1520e0a8): 610; round 1 measured phase-1 without G575 at 546 (engine key 9c42eb31). G575 owns the rise: rule 2 (regrouped.ts) looks at each CAS answer whose text holds no float, no huge integer and only audited functions (readable; angleTooBig evals the angles of a text that has one); for it, ckbudget sets NORMAL_STEPS, one giac.value reads the answer at 30 and 50 digits through the bridge (constantReads, P20), and for a constant one giac.value reads regroup's text when regroup merged or reduced (sameValue) and one reads normal's answer, each kept form is stored, then ckbudget puts the caller's budget back (budgetCommand). home unchanged. Earlier reasons are in git log of this file
+commit: G854f1  # home 10260/996 → 17887/1452. Measured 2026-12-17 on engine key a0d058c85ea09549: phase-1 d819dc21e 15960 over 1439 = 11.09, this branch 17887 over 1452 = 12.32. G854 owns the rise: an integral whose singular points belong to a trig call of an argument that is not linear reads the argument's range and solves for up to 16 members of the family, and G854's 13 rows are such integrals (the four largest 154-217 calls). bench unchanged. Earlier reasons are in git log of this file
 bench: 610
 benchInputs: 57
-home: 10260
-homeInputs: 996
+home: 17887
+homeInputs: 1452

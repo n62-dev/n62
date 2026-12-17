@@ -446,9 +446,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // only its last character: 1+2 selected, x² gave 1+2² = 5); the same for DMS's degrees (1+2° is 1 + 2°)
     const rest = wrapRest(a.latex);
     const sel = mf.getValue(mf.selection, "latex");
-    // R43b: DMS on one lone □ takes it bare (sin(□°□′□″)), so ▶ out of the degrees goes to the minutes; the power keys bracket it
-    // (not on the degrees □ of another DMS: there the bare form reads as a different number, so it keeps the bracket)
-    const bare = isPlainTerm(sel) || (isDms(a) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
+    // R43b: DMS takes one lone □ bare (sin(□°□′□″): ▶ goes to the minutes), R1022: textbook's power keys too ((□⁻¹); a one-line ^
+    // keeps the bracket, F502); not on the degrees □ of another DMS, where the bare form reads as a different number
+    const bare = isPlainTerm(sel) || ((isDms(a) || a.latex.startsWith("#@^")) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
     apply(mf, { ...a, latex: sel.trim() === PLACEHOLDER && beforeScript(mf) ? baseForm(rest) : wrapForm(rest, bare) });
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
     // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets

@@ -29,6 +29,13 @@
 .pad .key[data-kcap] .shiftlegend {
   padding-right: calc(var(--kcap-room) - var(--key-pad));
 }
+/* R1045: under a Shift swap the face is in that corner and keeps clear of the cap, and the Shift legend, now the face, needs no room */
+.pad .key[data-kcap] .shiftlegend[data-fit="face"] {
+  padding-right: 0;
+}
+.pad .key[data-kcap]:has(> .shiftlegend[data-fit="face"]) .main {
+  padding-right: calc(var(--kcap-room) - var(--key-pad));
+}
 /* the Find key's lens (R865) moves in beside its corner */
 .pad .key[data-key="math"][data-kcap]::before {
   right: calc(var(--kcap-room) + var(--sp-05));

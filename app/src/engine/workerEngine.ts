@@ -21,10 +21,11 @@ import {
   type HomeSettings,
   type MathEngine,
 } from "./types.ts";
-import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
 import type { ConstTable } from "./constUnc.ts";
 import type { ChipFactsTable } from "./chipFacts.ts";
 import { enEngineShown } from "../i18n/enEngine.ts"; // the app's part: this file is in the start chunk (G223)
+import { failedFacts } from "./trust.ts";
 
 /** The part of a Worker that WorkerEngine uses (lets tests drive it without a browser). */
 export interface WorkerLike {
@@ -95,7 +96,7 @@ async function compileWasm(url: string): Promise<WebAssembly.Module | undefined>
 
 /** Home's time-out result (homeEval.ts `failed` with Giac's interrupt): the row shows `error.timeout`. */
 const timedOut = (text = enEngineShown["error.timeout"]): HomeResult =>
-  ({ ok: false, display: text, path: "exact", approximate: true, exactMs: 0, totalMs: HOME_WATCHDOG_MS, error: "timeout", full: text, facts: { exact: false, reliableDigits: null } });
+  ({ ok: false, display: text, path: "exact", approximate: true, exactMs: 0, totalMs: HOME_WATCHDOG_MS, error: "timeout", full: text, facts: failedFacts() });
 
 export class WorkerEngine implements MathEngine {
   private worker!: WorkerLike;
@@ -282,6 +283,10 @@ export class WorkerEngine implements MathEngine {
 
   async units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
     return (await this.ask({ type: "units", job, settings }, { error: "engine", detail: "timeout" })).result;
+  }
+
+  async unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
+    return (await this.ask({ type: "unitDims", equations, unknowns })).result;
   }
 
   /** A call whose answer has the type `want` (the request's own but for eval's "result"). `late`: the result it gives

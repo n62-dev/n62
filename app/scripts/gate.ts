@@ -4,7 +4,7 @@
 //   npm run gate            # typecheck, index (when missing), vitest (FIND_INDEX=required), e2e, golden (when engine or
 //                           # parser code changed against phase-1), sweep (G61, the oracle sweep), seqsweep (G62), casback (G64), pydiff (G215), viewsweep (G63), unitsweep (G800), findcensus (G110), size test, docs sizes, g2check (G79), oraclecheck (G200, oracle.py when tests/golden changed)
 //   npm run gate -- --quick # typecheck and vitest only (engine tests skipped, and said so, when no engine build is found)
-//   npm run gate -- --update-text-baseline # rules stage (G88: text matches and `.eval(` outside engine and units are counted): write app/scripts/text-baseline.json (G88)
+//   npm run gate -- --update-text-baseline # rules stage (G88: text matches and `.eval(` outside engine and units are counted): write app/scripts/text-baseline.json (G88) and facts-baseline.json (G502)
 // The vitest stage sets ENGINE=required (G146) unless --quick finds no engine build.
 // Environment: GIAC_OUT (absolute; default engine/giac/_out/gsl of this or the main checkout) for e2e and golden,
 // N62_DL_DIR and N62_QALC_DL_DIR for `npm run index` (default: the main checkout's), PW_PORT for e2e's dev server, GATE_BASE (default phase-1) for the changed-files diff.
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { oracleVenvPython, setupLine, touchesG2 } from "./g2check.ts";
 import { problemLines, touchesOracle } from "./oraclecheck.ts";
 import { checkImportDirection } from "./import-rules.ts";
-import { countAll, evalOutside, judge, readBaseline, totals, writeBaseline } from "./text-rules.ts";
+import { countAll, countFacts, evalOutside, judge, judgeFacts, readBaseline, readFactsBaseline, totals, writeBaseline, writeFactsBaseline } from "./text-rules.ts";
 import {
   duration, formatLine, playwrightFailedSpecs, retryable, summarizeDocs, summarizeGolden, summarizePlaywright, summarizeCasBack, summarizePyDiff, summarizeSeqSweep, summarizeSize, summarizeSweep, summarizeViewSweep, summarizeUnitSweep, summarizeFindCensus, summarizeTypecheck, regeneratesIndex, selectsGolden, summarizeVitest, vitestFailures,
   type Summary,
@@ -89,19 +89,22 @@ const checks: Check[] = [
   },
   {
     // G88: text matches over Giac text only go down (scripts/text-baseline.json); no `.eval(` of the Giac API outside engine and units;
-    // G147: the import direction
+    // G147: the import direction; G502: trust facts written by hand only go down (scripts/facts-baseline.json)
     name: "rules",
     run: () => {
       const { counts, hits } = countAll(app);
+      const facts = countFacts(app);
       if (updateTextBaseline) {
         writeBaseline(app, counts);
-        return { ok: true, detail: `baseline written: ${JSON.stringify(totals(counts))}` };
+        writeFactsBaseline(app, facts.counts);
+        return { ok: true, detail: `baselines written: ${JSON.stringify(totals(counts))}; facts ${JSON.stringify(totals(facts.counts))}` };
       }
       const text = judge(counts, readBaseline(app), hits, evalOutside(app));
+      const trust = judgeFacts(facts.counts, readFactsBaseline(app), facts.hits);
       // G147: the import direction between the main thread and the engine (scripts/import-rules.ts)
       const direction = checkImportDirection(app);
-      const failures = [...text.failures, ...direction.failures];
-      return failures.length > 0 ? { ok: false, detail: `${failures.length} failed: ${failures.slice(0, 3).join("; ")}`, failures } : { ok: true, detail: `${text.detail}; ${direction.detail}`, failures };
+      const failures = [...text.failures, ...trust.failures, ...direction.failures];
+      return failures.length > 0 ? { ok: false, detail: `${failures.length} failed: ${failures.slice(0, 3).join("; ")}`, failures } : { ok: true, detail: `${text.detail}; ${trust.detail}; ${direction.detail}`, failures };
     },
   },
   {

@@ -11,7 +11,7 @@ import type { InputReads } from "./stateRead.ts";
 import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, toExactLiterals } from "./homeEval.ts";
 import { floatsAtView, shownOf } from "./shownText.ts";
 import { isDimensionError, shapeRefusal, type nonSquarePower } from "./nonsquare.ts";
-import { unaskedPoly } from "./polyvec.ts";
+import { unaskedExtension, unaskedPoly } from "./polyvec.ts";
 import { approxClimbed } from "./approxClimb.ts";
 import { approxRange, lostCas, mayBeNumbers, throughInfinity } from "./novalue.ts";
 import { listAsArguments } from "./listargs.ts";
@@ -33,6 +33,7 @@ import { rootofDrawn } from "./rootofDecimals.ts";
 import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
 import { solveLostRoots } from "./rootCount.ts";
 import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
+import { failedFacts, unaudited } from "./trust.ts";
 
 export type CasError = NonNullable<CasResult["error"]>;
 export type CasAnswer = { result: CasResult; defs: DefChange[] };
@@ -132,7 +133,7 @@ export function casErrorAnswer<P extends CasPost>(r: CasRun<P>): CasAnswer {
   if (dbl === null) return fail(text, isTimeout(text) ? "timeout" : "engine");
   const why = { unaudited: unauditedIn(body, "typed") };
   const engineMs = performance.now() - t0;
-  if ("text" in dbl) return { result: { ok: true, text: dbl.text, latex: dbl.text, timedOut: false, engineMs, approximate: true, facts: { exact: false, reliableDigits: null, warn: "unaudited", why } }, defs: [] };
+  if ("text" in dbl) return { result: { ok: true, text: dbl.text, latex: dbl.text, timedOut: false, engineMs, approximate: true, facts: unaudited(why.unaudited) }, defs: [] };
   const res = resultFromFacts(dbl.facts, dbl.shape, digitsSet, "numeric", true, engineMs);
   const numeric = { ...res, facts: { ...res.facts, why } };
   return { result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), timedOut: false, engineMs, numeric, facts: numeric.facts }, defs: [] };
@@ -228,6 +229,8 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   if (listRefused) return fail(enEngine[`error.${listRefused}`], listRefused);
   // G106 (F78): Giac's polynomial of a list plus a number (`[1,4]+1` = poly1[1,5]), which the input did not ask for.
   if (unaskedPoly(giac, "pcasans", asg0 ? asg0.rhs : exactInput, r.text, userFn)) return fail(enEngine["error.listPlusNumber"], "listPlusNumber");
+  // G879: Giac's internal text of an algebraic extension (`%%%{`), which the input did not ask for.
+  if (unaskedExtension(giac, asg0 ? asg0.rhs : exactInput, r.text, userFn)) return fail(enEngine["error.unaskedExtension"], "unaskedExtension");
   // G828 (G44f1, G44f2): an inverse distribution function Giac gives as ±infinity or undef, by Home's rule before Home's
   // next steps: the polished value (pcasans holds it, a guarded name stores it below), Giac's infinity exact at the end of
   // the support, else Giac's text with ⚠ (an undef the polish could not replace is lost, below).
@@ -277,7 +280,7 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
   const said = assumeAnswer(giac, "pcasans", input, r.text);
   if (said) {
     const post = r.after();
-    return { result: { ok: true, text: said.text, full: said.name, latex: said.latex, timedOut: false, engineMs: performance.now() - t0, facts: { exact: false, reliableDigits: null } }, defs: r.defsOf(post, said.text, null) };
+    return { result: { ok: true, text: said.text, full: said.name, latex: said.latex, timedOut: false, engineMs: performance.now() - t0, facts: failedFacts() }, defs: r.defsOf(post, said.text, null) };
   }
   r.text = plainRowsText(giac, "pcasans", r.text); // G130 (F125): Giac's matrix type as plain rows, as in Home
   // A check that could not finish: the result stands with ⚠ (its numeric facts, or the text's mark).

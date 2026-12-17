@@ -276,11 +276,11 @@
   // back takes a new history entry for the level now on top. R991: a load the keys wait for (a sheet's view after Tmpl,
   // APP▾ or ☰) holds the layer too: back waits with them and closes the sheet once it is open (route.back), never the page.
   let backs = $state(0);
-  const held = $derived(sheetOpen || sheetLoad !== null);
+  const held = $derived(sheetOpen || sheetLoad !== null || shell.sheetPending !== null); // (R1036: a sheet waiting for its model is as much to come as one waiting for its view: no gap between the loads)
   $effect(() => {
     void backs;
     // (a back queued behind a load re-arms the layer at once, so a second back before the load ends waits too and never leaves the page)
-    if (held) return openLayer(() => (sheetLoad !== null && backs++, route.back(ctx, () => (shell.sheet?.backOut() ? backs++ : shell.closeSheet())))); // R704: a sheet opened at a level closes from it
+    if (held) return openLayer(() => ((sheetLoad !== null || shell.sheetPending !== null) && backs++, route.back(ctx, () => (shell.sheet?.backOut() ? backs++ : shell.closeSheet()))), true); // R704: a sheet opened at a level closes from it; true: handed over between two loads (R1036)
   });
   /** A tap on the bar's format and digits chip (`at`: the row to start on), an app's ☰ › Mode, or a user key that holds
    *  Mode: Settings › Mode (R927: the root with Mode pushed, so back walks up the tree). Without `at` it starts on Angle, so

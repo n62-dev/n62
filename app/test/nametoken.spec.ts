@@ -52,6 +52,22 @@ test("ΔT stored by key text: the pair is committed, Vars shows ΔT; after a rel
   expect((await lastRow(page))?.text).toContain("DeltaT_1");
 });
 
+test("CAS: an ω_n row that stores nothing still copies ω_n after a relaunch (R1021)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.evaluate(() => window.n62.session.setView("cas"));
+  await enter(page, "3\\cdot\\omega_{n}");
+  await expect.poll(() => lastRow(page)).toMatchObject({ status: "done", text: "3*omega_n" });
+
+  await page.waitForTimeout(900); // the history write is debounced
+  await page.reload();
+  await ready(page);
+  // a row of its own, so the start's read and re-check have answered before the hold
+  await enter(page, "1+1");
+  await expect.poll(() => lastRow(page)).toMatchObject({ status: "done", text: "2" });
+  await finger(page, ':nth-match([data-status="done"] .result, 1)', { ms: 700 });
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("ω_n");
+});
+
 test("CAS: a free σmax is drawn σmax from the registry, never sigmamax", async ({ page }) => {
   await page.evaluate(() => window.n62.session.setView("cas"));
   await enter(page, "\\operatorname{\\sigma max}");

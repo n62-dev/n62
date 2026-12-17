@@ -7,6 +7,7 @@ import { EngineHost } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
 import type { AnalysisRequest } from "./types.ts";
+import { infoText } from "../i18n/enInfo.ts";
 
 const CASES: AnalysisRequest[] = [
   // 2x² = 4 − 10⁻⁶⁰, y = 2 − x² = 5·10⁻⁶¹
@@ -24,7 +25,7 @@ describe.skipIf(!giacAvailable())("Extremum and Intersection: no confirmed y = 0
 
   it.each(CASES)("$kind of $f: y is not a confirmed 0", (req) => {
     const r = host.analyze(req, defaultHomeSettings);
-    expect(r.ok, r.info).toBe(true);
+    expect(r.ok, infoText(r.info)).toBe(true);
     expect(r.y!.facts.reliableDigits, `y ${r.y!.display}`).toBe(0);
   });
 });

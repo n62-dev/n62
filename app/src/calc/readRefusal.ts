@@ -33,11 +33,11 @@ const GATES: Readonly<Record<string, { texts: (req: never) => (string | undefine
   cas: { texts: (giac: string) => [giac], no: (note): CasResult => ({ ok: false, text: note, latex: "", timedOut: false, engineMs: 0, facts: { exact: false, reliableDigits: null } }) },
   solve: {
     texts: (r: SolveRequest) => [...(r.kind === "poly" ? [r.equation] : [...r.equations, ...r.guesses]), ...(r.knowns ?? []).map((k) => k.value)],
-    no: (note): SolveOutcome => ({ ok: false, roots: [], method: "none", info: note, warn: true, error: "bad-input", ms: 0 }),
+    no: (note): SolveOutcome => ({ ok: false, roots: [], method: "none", info: [{ code: "note", args: { text: note } }], warn: true, error: "bad-input", ms: 0 }),
   },
   analyze: {
     texts: (r: AnalysisRequest) => Object.entries(r).flatMap(([k, v]) => (k === "kind" ? [] : [String(v)])),
-    no: (note): AnalysisResult => ({ ok: false, warn: true, info: note, method: "none", error: "bad-input", ms: 0 }),
+    no: (note): AnalysisResult => ({ ok: false, warn: true, info: [{ code: "note", args: { text: note } }], method: "none", error: "bad-input", ms: 0 }),
   },
   table: { texts: (r: TableRequest) => [...r.fns, ...(r.cells ?? []).flat()], no: (note, r: TableRequest): HomeResult[][] => r.xs.map(() => r.fns.map(() => refusedHome(note))) },
   units: { texts: (j: UnitJob) => [j.expr, j.number], no: (note): UnitError => ({ error: "owned", note }) },

@@ -3,7 +3,7 @@
 // slot opens Find on units and prefixes, an empty query shows the units menu by category, a pick lands as tokens (a
 // prefixed unit as a prefix and a unit), the units that are not on the pad each within the probe's Find count, a user
 // cell is set from a Find hit ("Put on the unit pad": the cell, then its tap, up or down) and from Settings › Your keys ›
-// Unit pad cells, survives a restart and resets to its default, an empty user cell opens Find, and a unit without an exact
+// Unit pad, survives a restart and resets to its default, an empty user cell opens Find, and a unit without an exact
 // factor is marked in its row. G402: a word a keyboard types in the slot's Find is no unit one edit off a short symbol.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -245,14 +245,16 @@ test.describe("the user cells", () => {
     expect(await tokens(page)).toEqual([{ unit: "mmHg" }]);
   });
 
-  test("Settings › Your keys › Unit pad cells sets a leg from Find, empties it, and gives it its default back", async ({ page }) => {
+  test("Settings › Your keys › Unit pad sets a leg from Find, empties it, and gives it its default back", async ({ page }) => {
     await tap(page, ["help", "d5"]);
     await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
-    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
-    await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys › Unit pad cells");
+    const toPad = () => page.locator('[data-id="view"] [data-option="pad"]').tap();
+    await toPad();
     const leg = (id: string) => page.locator(`[role^="menuitem"][data-id="${id}"]`);
     await expect(leg("u1:primary").getByTestId("sheet-value")).toHaveText("dB");
+    await page.locator('[data-id="pad:u4"]').tap();
     await expect(leg("u4:shift").getByTestId("sheet-value")).toHaveText("eV");
+    await page.locator('[data-id="pad:u1"]').tap();
     await leg("u1:alpha").tap();
     await page.locator('[role^="menuitem"][data-id="find"]').tap();
     await expect(find(page)).toBeVisible();
@@ -269,7 +271,7 @@ test.describe("the user cells", () => {
     // empty the tap in Settings: the cell is a "+" and opens Find
     await tap(page, ["esc"]);
     await tap(page, ["help", "d5"]);
-    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
+    await toPad();
     await leg("u1:primary").tap();
     await page.locator('[role^="menuitem"][data-id="empty"]').tap();
     await page.evaluate(() => window.n62.shell.closeSheet());
@@ -285,7 +287,7 @@ test.describe("the user cells", () => {
     // back to the default
     await tap(page, ["esc"]);
     await tap(page, ["help", "d5"]);
-    await page.locator('[role^="menuitem"][data-id="unitcells"]').tap();
+    await toPad();
     await leg("u1:primary").tap();
     await page.locator('[role^="menuitem"][data-id="default"]').tap();
     await page.evaluate(() => window.n62.shell.closeSheet());
