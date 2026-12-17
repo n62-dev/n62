@@ -387,7 +387,7 @@ export interface UnitRow {
   chip?: Chip;
 }
 
-/** G500 (S45): the worker's answer to Solve's dimension read (units/dimsEval.ts, MathEngine.unitDims): the dimension keys
+/** G500 (S45): the worker's answer to Solve's dimension read (engine/unitDims.ts, MathEngine.unitDims): the dimension keys
  *  of the unknowns, in request order, and of the equations; or a refusal, whose `eq` counts from 1. */
 export type UnitDims = { unknowns: string[]; equations: string[] } | SolveUnitError;
 

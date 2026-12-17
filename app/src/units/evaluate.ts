@@ -18,18 +18,21 @@ import { isUnitError, type FormulaResult, type Quantity, type UnitCheck, type Un
 import { FULL_LIMIT } from "../state/results.ts";
 import { limitDigits, worseFacts } from "./sigmaFacts.ts";
 import { siPrefix } from "./siPrefix.ts";
+import { equationSides } from "./equationJob.ts";
+import { dimSymbols } from "./dims.ts";
+import type { DimsKit } from "../engine/unitDims.ts";
 import { expandedText, parseDecimal, relativeSigma, shortForm, shownWithUncertainty, uncertaintyText } from "./uncertainty.ts";
 
 const S = `[${BASES.map((b) => b.symbol).join(",")}]`;
 const ANY_DIM = BASES.map((b) => `has(pasy_,${b.symbol})`).join(" or ");
 const ONES = `[${BASES.map(() => "1").join(",")}]`;
 /** G40: the inverse functions that give an angle (the parser's ANGLE_OUT puts `/pasdeg` after each, R64). */
-export const INVERSES = ["atan2", "asin", "acos", "atan", "asec", "acsc", "acot"] as const;
+const INVERSES = ["atan2", "asin", "acos", "atan", "asec", "acsc", "acot"] as const;
 /** G310: functions of a pure number, whose first argument the check reads (a zero of a length too: exp(0 m) is refused).
  *  G357: not surd, a power (∛(27 m³) = 3 m, pasusurd). */
-export const PURE_FNS = ["exp", "ln", "log10", "logb", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "sec", "csc", "cot", "floor", "ceil", "round", "trunc", "frac", "fPart", "iPart", "Gamma", "erf", "erfc"] as const;
+const PURE_FNS = ["exp", "ln", "log10", "logb", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "sec", "csc", "cot", "floor", "ceil", "round", "trunc", "frac", "fPart", "iPart", "Gamma", "erf", "erfc"] as const;
 /** sin, cos and tan take a pure number or an angle (P15). */
-export const TRIG_FNS = ["sin", "cos", "tan"] as const;
+const TRIG_FNS = ["sin", "cos", "tan"] as const;
 /** G310: the rad dimension alone, as pasuq's exponents. */
 const RAD = `[${BASES.map((b) => (b.symbol === "pasdimA" ? "1" : "0")).join(",")}]`;
 const ZERO = `[${BASES.map(() => "0").join(",")}]`;
@@ -263,10 +266,10 @@ function pureArgs(t: string): string {
   return out + t.slice(i);
 }
 
-export type Checked = { kind: "term"; exps: string[]; num: string } | { kind: "sum"; terms: string[][] } | { kind: "function"; mixed?: string[] } | { kind: "trig" } | { kind: "zero" } | { kind: "undefined" };
+type Checked = { kind: "term"; exps: string[]; num: string } | { kind: "sum"; terms: string[][] } | { kind: "function"; mixed?: string[] } | { kind: "trig" } | { kind: "zero" } | { kind: "undefined" };
 
 /** pasuq's printed answer. */
-export function checked(text: string): Checked | null {
+function checked(text: string): Checked | null {
   const parts = splitList(text);
   if (!parts || !parts.length) return null;
   const exps = (t: string): string[] | null => {
@@ -351,7 +354,7 @@ function oneRadApart(a: string, b: string): boolean {
 
 /** Dimension keys by the first base each is written with (M, L, T, …), then by text: a stable order for messages
  *  ("L vs T"; Giac's expand() does not keep the order the terms were typed in). */
-export function byDimension(a: string, b: string): number {
+function byDimension(a: string, b: string): number {
   const first = (k: string): number => {
     const e = parseDimKey(k);
     const i = BASES.findIndex((d) => e.has(d.key));
@@ -591,6 +594,9 @@ function endMismatch(giac: Giac, job: UnitJob, dimension: string, end: string, n
   const shown = dimension === "" ? "" : job.absTemp ? siUnit(dimension).text : chosenUnit(job, dimension, siPrefixed(giac, dimension, num), angle).text;
   return { error: "dimension", dims: [dimension, end], end: true, units: [shown, job.endUnit ?? (end === "" ? "" : siUnit(end).text)] };
 }
+
+/** G500: what Solve's dimension read (engine/unitDims.ts) shares with this evaluator, handed to it by the host. */
+export const DIMS_KIT: DimsKit = { bases: BASES, dimKeyOf, dimSymbols, dimensionText, isExponent, equationSides, byDimension, checkArgs, checked, withAngles, pure: PURE_FNS, trig: TRIG_FNS, inverses: INVERSES };
 
 /** G387: an answer that cannot be a formula result (its job had no `letters`) as Quantity's type: one would be the
  *  engine's error; G388: so would an equation's verdict. */

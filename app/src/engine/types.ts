@@ -292,7 +292,7 @@ export interface MathEngine {
   table(req: TableRequest, settings: HomeSettings): Promise<HomeResult[][]>;
   /** The unit view (G16, docs/04 4.2): a job built by units/build.ts, evaluated in Home's mode. */
   units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError>;
-  /** G500: Solve with units: the dimensions of `unknowns` and of each equation (units/dimsEval.ts); one worker call. */
+  /** G500: Solve with units: the dimensions of `unknowns` and of each equation (engine/unitDims.ts); one worker call. */
   unitDims(equations: string[], unknowns: string[]): Promise<UnitDims>;
   /** Raw Giac call in whatever mode the engine is in (tools and benchmarks; not the UI). */
   eval(input: string): Promise<EvalResult>;

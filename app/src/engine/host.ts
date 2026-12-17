@@ -28,13 +28,13 @@ import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type Stored
 import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
-import { UNIT_DEFINITIONS, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
+import { DIMS_KIT, UNIT_DEFINITIONS, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
 import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, unitOfStore, withSigmaLost } from "./nameSigma.ts";
 import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
-import { DIMS_DEFINITIONS, unitDimsEval } from "../units/dimsEval.ts";
+import { dimsDefinitions, unitDimsEval } from "./unitDims.ts";
 import { unitAnswer } from "../units/equation.ts";
 import { gated, type GatedGiac } from "./ctxGate.ts";
 import { namesAssuming } from "./assumed.ts";
@@ -621,10 +621,10 @@ export class EngineHost implements FactsHost {
   unitDims(equations: string[], unknowns: string[]): UnitDims {
     this.loadUnits();
     this.useSolveMode(defaultHomeSettings);
-    return unitDimsEval(this.giac, this.bridge, equations, unknowns, (t) => this.need(t));
+    return unitDimsEval(this.giac, DIMS_KIT, this.bridge, equations, unknowns, (t) => this.need(t));
   }
   private loadUnits(): void {
-    if (!this.unitsLoaded) for (const d of [...UNIT_DEFINITIONS, ...DIMS_DEFINITIONS]) this.giac.eval(d);
+    if (!this.unitsLoaded) for (const d of [...UNIT_DEFINITIONS, ...dimsDefinitions(DIMS_KIT.bases.length)]) this.giac.eval(d);
     this.unitsLoaded = true;
   }
 

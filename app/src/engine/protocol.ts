@@ -23,7 +23,7 @@ export type Request =
   | { id: number; type: "table"; req: TableRequest; settings: HomeSettings }
   /** The unit view (G16): a job built from the Find index's factors (units/build.ts), evaluated in Home's mode. */
   | { id: number; type: "units"; job: UnitJob; settings: HomeSettings }
-  /** G500: Solve with units: the dimensions of the unknowns and the equations (units/dimsEval.ts). */
+  /** G500: Solve with units: the dimensions of the unknowns and the equations (engine/unitDims.ts). */
   | { id: number; type: "unitDims"; equations: string[]; unknowns: string[] }
   /** R188: which of `names` hold a matrix, with their elements when `cells` (matrixRead.ts; calc/matrices.ts posts it).
    *  R189: `check`, with "typed": the grid's store to check (matrixRead.ts checkStore). */

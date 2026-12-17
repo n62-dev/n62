@@ -2,11 +2,10 @@
 // G500 (S45, docs/04 4.3, docs/archive/r-solveunits.md sections 3 to 5): Solve's unit job builder, main thread. Equations
 // with unit slots, knowns and unknowns with a slot become a plain-number SolveRequest in the units that were typed, so the
 // solver and its checks do not change: the 1 of its residual |f|/max(1,|left|,|right|) stays one of the user's units.
-// Pure but for the one engine call (the dimensions, units/dimsEval.ts). Loaded by Solve's chunk only.
+// Pure but for the one engine call (the dimensions, engine/unitDims.ts). Loaded by Solve's chunk only.
 import type { KnownValue, SolveRequest } from "../engine/types.ts";
 import { decimalFromString } from "../engine/format.ts";
 import { mapNames, names, outerGroups, unbracket } from "../engine/giacPrint.ts";
-import { rationalValue } from "../engine/numeric.ts";
 import { confirmed } from "../engine/trust.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -77,6 +76,14 @@ function withRad(factor: string, dim: string): string {
   return factor === "1" ? rad : `(${factor})*${rad}`;
 }
 
+const isDigits = (t: string): boolean => t !== "" && [...t].every((c) => c >= "0" && c <= "9");
+
+/** A factor of the Find index that is a fraction of whole numbers ("5/18", "1000"), else null. */
+function fraction(text: string): { p: bigint; q: bigint } | null {
+  const parts = text.split("/");
+  return parts.length <= 2 && parts.every(isDigits) ? { p: BigInt(parts[0]!), q: BigInt(parts[1] ?? "1") } : null;
+}
+
 /** A slot's factor to SI without its dimension, exact: one fraction when its units' factors are rational and its powers
  *  whole ("5/18"), else Giac text of the product ("pi/180"). °C and °F count as an interval (their a of a·x + b). */
 function factorOf(slot: UnitSlot, table: FactorTable): string {
@@ -90,7 +97,7 @@ function factorOf(slot: UnitSlot, table: FactorTable): string {
     const si = table.units.get(t.unit)!.si!.split("+")[0]!;
     for (const f of t.prefix !== undefined ? [table.prefixes.get(t.prefix)!.si, si] : [si]) {
       text.push(power === "1" ? `(${f})` : `(${f})^(${power})`);
-      const r = rationalValue(f);
+      const r = fraction(f);
       if (!r || !isExponent(power) || power.includes("/")) {
         exact = false;
         continue;
@@ -106,7 +113,6 @@ function factorOf(slot: UnitSlot, table: FactorTable): string {
   return q / x === 1n ? `${p / x}` : `${p / x}/${q / x}`;
 }
 
-const isDigits = (t: string): boolean => t !== "" && [...t].every((c) => c >= "0" && c <= "9");
 
 /** `text` with every use of the name `name` multiplied by `factor` (`X` → `X*(5/18)`), bracketed where a ÷ or a power
  *  would take only a part of the product. */
