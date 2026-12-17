@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R849 (docs/05 3.4 "Your keys"; the owner's yes 2026-11-22, slot 2 added 2026-11-23): Settings › Your keys is one window. Six cells U1 to
-// U6 in their keypad places (two columns, three rows), each with its face and Shift legend, a set key with the set edge, an empty one a +;
+// U6 in their keypad places (two columns, three rows), each with its face and Shift legend, a set key drawn as any key, an empty one a +;
 // U1 picked (a ring) with its slot rows under the grid. A tap on a cell, its digit or the real key on the keypad picks another and refills
 // the rows; the window stays open. A slot row opens Find (R847), a pick comes back to the window with the same key picked; Clear U3 empties
 // every slot of the key (it is drawn + again); the bar's slot 2 is a cell above the keys. The fake engine. 412 × 915 and 360 × 740.
