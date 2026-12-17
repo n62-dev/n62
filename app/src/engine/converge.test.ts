@@ -5,7 +5,8 @@
 import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { fakeGiac } from "./fakeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
-import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, refusalOf, unplacedSingularities } from "./converge.ts";
+import { callsIn, errorRefusal, floatBounds, giacPair, invertRefusal, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, listForScalar, refusalOf, unplacedSingularities } from "./converge.ts";
+import { laterMembers, noFiniteValue } from "./trigFamily.ts";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
 import { defaultHomeSettings, precisionFacts } from "./homeEval.ts";
@@ -144,6 +145,16 @@ describe("converge helpers", () => {
     const giac = fakeGiac((t: string) => answers.find(([re]) => re.test(t))?.[1] ?? "GIAC_ERROR: unexpected");
     expect(refusalOf(giac, "int(1/x,x,-1,1)", "0", 12)).toBe("unchecked");
   });
+  it("G854: a singular point is read from the bridge's kind, never from Giac's print", () => {
+    const at = (kind: "undef" | "infinity" | "error" | "float" | "list", text: string, shape?: number[]): boolean =>
+      noFiniteValue(fakeGiac((): string => { throw new Error("no eval expected"); }, { value: () => ({ kind, text, ...(shape ? { shape } : {}) }) }), "f(x)", "x", "0");
+    expect(at("infinity", "another spelling")).toBe(true);
+    expect(at("undef", "another spelling")).toBe(true);
+    expect(at("error", "no prefix")).toBe(true);
+    expect(at("float", "undef")).toBe(false);
+    expect(at("float", "infinity")).toBe(false);
+    expect(at("list", "[1,2]", [2])).toBe(false);
+  });
   it("more singular points in [a, b] than are checked leave the result unchecked, never ok", () => {
     // Nine poles, each one integrable as far as the checks go: before the fix only eight were looked at and the verdict
     // was null (the number shown with = or ≈); a dropped ninth pole could be the non-integrable one.
@@ -257,6 +268,40 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
       expect(home(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
       expect(cas(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
     }
+  });
+  it("G854: a pole of a later member of a non-periodic trig family refuses the integral, in Home and CAS", () => {
+    for (const input of ["int(tan(1/x)/x^2,x,1/5,1/4)", "int(tan(1/x)/x^2,x,3/25,3/10)", "int(tan(sqrt(x))/sqrt(x),x,20,25)", "int(cot(1/x)/x^2,x,7/50,17/100)"]) {
+      expect(home(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+      expect(cas(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
+    }
+    expect(home("int(tan(1/x)/x^2,x,3/10,3/5)")).toMatchObject({ ok: true, display: "-2.32779495353" });
+  });
+  it("G854: the members of a listed point's family inside [a, b], and no others", () => {
+    const read = { real: (e: string): number | null => { const t = giac.eval(`evalf(${e},30)`); return /^-?[\d.]+(e[+-]?\d+)?$/.test(t) ? Number(t) : null; }, closed: (e: string): boolean => giac.eval(`lname(${e})`) === "[]" };
+    const members = (lo: string, hi: string) => laterMembers(giac, read, "tan(1/pask_)/pask_^2", "pask_", ["-2/pi", "2/pi", "0"], read.real(lo)!, read.real(hi)!, lo, hi, 8);
+    const two = members("3/25", "3/10");
+    expect(two.complete).toBe(true);
+    expect(two.points.map((m) => m.v).sort()).toEqual([expect.closeTo(2 / (5 * Math.PI), 12), expect.closeTo(2 / (3 * Math.PI), 12)]);
+    expect(members("3/10", "3/5")).toEqual({ points: [], complete: true });
+    // more members than the cap: some points to check, and not complete
+    const many = members("1/1000", "3/10");
+    expect(many.complete).toBe(false);
+    expect(many.points.length).toBeGreaterThan(0);
+  });
+  it("G854f1: only the family of a tan, cot, sec or csc is incomplete past the cap", () => {
+    const read = { real: (e: string): number | null => { const t = giac.eval(`evalf(${e},30)`); return /^-?[\d.]+(e[+-]?\d+)?$/.test(t) ? Number(t) : null; }, closed: (e: string): boolean => giac.eval(`lname(${e})`) === "[]" };
+    const of = (f: string, listed: string[]) => laterMembers(giac, read, f, "pask_", listed, 0, 10, "0", "10", 8);
+    // sin and cos have no poles, however many members lie in [0, 10]
+    for (const f of ["2*pask_*cos(pask_^2)+1/(pask_+1)^2", "2*pask_*sin(pask_^2)+1/(pask_+1)^2", "1/(2+cos(pask_^2))+1/(pask_+1)^2"]) expect(of(f, ["-1"]), f).toEqual({ points: [], complete: true });
+    // sec and csc reach the check as 1/cos and 1/sin
+    for (const f of ["tan(pask_^2)", "sec(pask_^2)", "csc(pask_^2)^2", "cot(pask_^2)"]) expect(of(f, ["sqrt(pi/2)"]).complete, f).toBe(false);
+  });
+  it("G854: a list on the float path is no value of a scalar integral", () => {
+    for (const input of ["int(tan(1/x)/x^2,x,0.2,0.25)", "2*int(tan(1/x)/x^2,x,0.2,0.25)", "approx(int(int(x*y,y,0,1),x,0,1))"]) expect(listForScalar(giac, input), input).toBe(true);
+    for (const input of ["int([x,x^2],x,0,1)", "int(x,x,0,1)*[1,2]", "[int(x,x,0,1),2]", "[1,2]", "int(x,x,0,[1,2])"]) expect(listForScalar(giac, input), input).toBe(false);
+    // Giac's float pair of a divergent integral the pole check does not prove (order 2): refused, never the two numbers
+    expect(home("int(tan(1/x)^2/x^2,x,0.2,0.25)")).toMatchObject({ ok: false, display: "No value found" });
+    expect(home("int(tan(1/x)/x^2,x,0.3,0.6)*[1.0,2.0]")).toMatchObject({ ok: true, display: "[-2.32779495353,-4.65558990706]" });
   });
   it("G771f1: a two-element list that is not a nested integral's value stays a list", () => {
     const r = home("approx(int(int(x*y,y,0,1),x,0,1)*[1,2])");

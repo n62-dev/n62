@@ -25,6 +25,7 @@ import { wordRefusal, type WordRefusal } from "./wordOps.ts";
 import { decisionName } from "./decisionAlias.ts";
 import { namePrint, PERIODIC } from "./names.ts";
 import { sumRefuted } from "./sumcheck.ts";
+import { laterMembers, noFiniteValue } from "./trigFamily.ts";
 
 /** Why a result is refused; the UI shows `error.<code>` from the i18n table (enEngine.ts). */
 /** `undecided` (G57) comes from decisions.ts decideTwice: a decision on a cut Giac cannot make. `divisionByZero`,
@@ -229,12 +230,6 @@ function periodicCalls(f: string): string[] {
   return out;
 }
 
-/** f has no finite value at `q` (a pole, or a point Giac cannot evaluate): read as a singular point. */
-function singularAt(giac: Giac, f: string, x: string, q: string): boolean {
-  const t = giac.eval(`evalf(subst(${f},${x},${q}),30)`).trim();
-  return isError(t) || t === "undef" || /infinity/.test(t);
-}
-
 /** Offsets h from the singular point at which |h·f(q+h)| is read, 10^-8, 10^-12, 10^-16. */
 const OFFSETS = ["1/10^8", "1/10^12", "1/10^16"];
 
@@ -294,15 +289,17 @@ function integralCheck(giac: Giac, c: Call, q: Quoting = "typed", numeric = fals
       nearV.push(v);
     }
   };
+  const listed: string[] = [];
   for (const p of pts) {
     if (!onlyNames(giac, p, [])) continue;
     const pv = realOf(giac, p);
     if (pv === null) continue; // a complex singular point (1/(2+cos x)) is not on the path
+    if (Number.isFinite(pv)) listed.push(p);
     if (T === null || Tv === null || Tv <= 0) {
       if (pv >= lo && pv <= hi) add(p, pv);
       for (const s of subPeriods) {
         // A shift where f is finite (sin(x)/x at 2π) shows the subterm brings no pole there: no shifts for it.
-        if (!singularAt(giac, f, x, `(${p})+${s.T}`) && !singularAt(giac, f, x, `(${p})-${s.T}`)) continue;
+        if (!noFiniteValue(giac, f, x, `(${p})+${s.T}`) && !noFiniteValue(giac, f, x, `(${p})-${s.T}`)) continue;
         const n0 = Math.ceil((lo - pv) / s.v);
         const n1 = Math.floor((hi - pv) / s.v);
         if (!(n0 <= n1)) continue;
@@ -321,6 +318,17 @@ function integralCheck(giac: Giac, c: Call, q: Quoting = "typed", numeric = fals
     const ns = Number.isFinite(n0) && Number.isFinite(n1) ? (n1 - n0 >= 2 ? [n0 + 1] : [n0, n1]) : [Number.isFinite(n0) ? n0 + 1 : Number.isFinite(n1) ? n1 - 1 : 0];
     for (const n of new Set(ns)) add(n === 0 ? p : `(${p})+(${n})*${T}`, pv + n * Tv);
   }
+  // G854: a trig call of an argument that is not linear (tan(1/x)) has poles no period of f reaches: the listed points'
+  // families. Giac's limit at such a pole is a wrong 0, so they are read numerically too (scaledStays), on every path.
+  const members: number[] = [];
+  if (T === null) {
+    const later = laterMembers(giac, { real: (e) => realOf(giac, e), closed: (e) => onlyNames(giac, e, []) }, f, x, listed, lo, hi, a, b, MAX_POINTS);
+    for (const m of later.points) {
+      members.push(m.v);
+      add(m.q, m.v);
+    }
+    if (!later.complete) overflow = true;
+  }
   // Points past MAX_POINTS were not checked, so the result is never "ok" then (a dropped pole may be the divergent one).
   let verdict: Verdict = overflow ? "unchecked" : "ok";
   for (const q of near) {
@@ -331,7 +339,8 @@ function integralCheck(giac: Giac, c: Call, q: Quoting = "typed", numeric = fals
     const l = giac.eval(`limit((${x}-(${q}))*(${f}),${x},${q}${dir})`).trim();
     if (!isError(l) && l !== "0" && limitNonZero(giac, l)) return "diverges";
     // G621 fix round 2: Giac's limit is a wrong 0 at the pole of tan(1/x)/x² (1 there), so its 0 and its error are not a proof
-    if (numeric && (l === "0" || isError(l)) && scaledStays(giac, f, x, q, dir)) return "diverges";
+    const member = members.some((w) => Math.abs(w - qv) <= 1e-12 * Math.max(1, Math.abs(qv)));
+    if ((numeric || member) && (l === "0" || isError(l)) && scaledStays(giac, f, x, q, dir)) return "diverges";
     const w1 = qv - 1 <= lo ? a : `(${q})-1`;
     const w2 = qv + 1 >= hi ? b : `(${q})+1`;
     const r = giac.eval(`int(abs(${f}),${x},${w1},${w2})`).trim();
@@ -568,6 +577,32 @@ export function hasNestedIntegral(input: string): boolean {
 /** The input holds a definite integral (four arguments): only then is a two-element list read as Giac's pair. */
 export function hasDefiniteIntegral(input: string): boolean {
   return callsIn(input).some((c) => c.kind === "int" && c.args.length === 4) && !input.trim().startsWith("[");
+}
+
+/** Giac's kinds of a value that holds several. */
+const SEVERAL: ReadonlySet<string> = new Set(["list", "matrix", "sequence", "set"]);
+
+/**
+ * G854: a list cannot be the value of `input`: it holds definite integrals of scalar integrands and bounds, and with a
+ * number in place of each it is one value (`2*int(…)`, not `int(…)*[1,2]`). Giac's float run of such an input gives its
+ * [exact, numeric] pair where the antiderivative failed ([34.75,-0.3] for a divergent integral), which is refused.
+ */
+export function listForScalar(giac: Giac, input: string): boolean {
+  const ints = callsIn(input).filter((c) => c.kind === "int" && c.args.length === 4);
+  if (!ints.length) return false;
+  const outer = ints.filter((c) => !ints.some((k) => k !== c && k.at <= c.at && c.end <= k.end));
+  const scalar = (e: string): boolean => {
+    const kind = giac.value(e, []).kind;
+    return kind !== "error" && !SEVERAL.has(kind);
+  };
+  let text = "";
+  let at = 0;
+  for (const c of outer) {
+    if (![c.args[0]!, c.args[2]!, c.args[3]!].every(scalar)) return false;
+    text += `${input.slice(at, c.at)}(1)`;
+    at = c.end;
+  }
+  return scalar(`(${text}${input.slice(at)})`);
 }
 
 /** An unevaluated integral call in Giac's text. */
