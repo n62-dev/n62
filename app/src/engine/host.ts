@@ -5,7 +5,7 @@
 import type { GiacBridge, GiacParse, GiacValue } from "./bridge.ts";
 import type { Request, Response } from "./protocol.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, StoredRead, TableRequest } from "./types.ts";
-import { ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES, homeEval, homeSetupCommands, angleCommand, pasdegCommand, safePrecision, toExactLiterals } from "./homeEval.ts";
+import { ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES, defaultHomeSettings, homeEval, homeSetupCommands, angleCommand, pasdegCommand, safePrecision, toExactLiterals } from "./homeEval.ts";
 import { askedLiterals } from "./asked.ts";
 import { mayCombineLists, mayPowerMatrix, nonSquarePower } from "./nonsquare.ts";
 import { mayApproxRange } from "./novalue.ts";
@@ -28,12 +28,13 @@ import { PREVIEW_MAX, type DefChange, type DefEntry, type NameFacts, type Stored
 import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
-import { UNIT_DEFINITIONS, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
+import { DIMS_KIT, UNIT_DEFINITIONS, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
 import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, unitOfStore, withSigmaLost } from "./nameSigma.ts";
-import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
+import { dimsDefinitions, unitDimsEval } from "./unitDims.ts";
 import { unitAnswer } from "../units/equation.ts";
 import { gated, type GatedGiac } from "./ctxGate.ts";
 import { namesAssuming } from "./assumed.ts";
@@ -600,10 +601,7 @@ export class EngineHost implements FactsHost {
     // G390: a store of any depth (sto, =>, purge too) would leave a name holding our dimension symbols: refused before any eval
     if (this.bridge.parse(job.expr).targets.length) return { error: "store" };
     this.need(expressionsOf([job.expr, job.check, job.end]));
-    if (!this.unitsLoaded) {
-      for (const d of UNIT_DEFINITIONS) this.giac.eval(d);
-      this.unitsLoaded = true;
-    }
+    this.loadUnits();
     this.useHomeMode(s);
     try {
       // the stored names read (not a chip, not ours): G387's mark reads their facts; R121: a name read as a chip with its
@@ -617,6 +615,17 @@ export class EngineHost implements FactsHost {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;
     }
+  }
+
+  /** G500: Solve with units (engine/unitDims.ts), in Solve's mode: no setting changes a dimension. */
+  unitDims(equations: string[], unknowns: string[]): UnitDims {
+    this.loadUnits();
+    this.useSolveMode(defaultHomeSettings);
+    return unitDimsEval(this.giac, DIMS_KIT, this.bridge, equations, unknowns, (t) => this.need(t));
+  }
+  private loadUnits(): void {
+    if (!this.unitsLoaded) for (const d of [...UNIT_DEFINITIONS, ...dimsDefinitions(DIMS_KIT.bases.length)]) this.giac.eval(d);
+    this.unitsLoaded = true;
   }
 
   /** Num table cells are Home evaluations, in Home mode (same budget per cell). */
@@ -748,6 +757,9 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           break;
         case "units":
           post({ id: req.id, type: "units", result: host.unitsOrFormula(req.job, req.settings) });
+          break;
+        case "unitDims":
+          post({ id: req.id, type: "unitDims", result: host.unitDims(req.equations, req.unknowns) });
           break;
         case "plotValues":
           post({ id: req.id, type: "plotValues", result: host.plotValues(req.texts, req.settings) });
