@@ -112,9 +112,9 @@ test("DMS: 30°15′36″ is 30.26 in DEG and sin(30°0′0″) = 0.5 in RAD and
   }
 });
 
-test("x² on sin's selected □ keeps the bracket (R43b)", async ({ page }) => {
+test("x² on sin's selected □ takes it bare (R1022)", async ({ page }) => {
   await tap(page, ["sin", "sq"]);
-  expect(await entryValue(page)).toBe("\\sin\\left(\\left(\\placeholder{}\\right)^2\\right)");
+  expect(await entryValue(page)).toBe("\\sin\\left(\\placeholder{}^2\\right)");
 });
 
 test("a key's template from the palette: the root and the power, as their keys insert them", async ({ page }) => {

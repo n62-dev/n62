@@ -21,7 +21,7 @@ import {
   type HomeSettings,
   type MathEngine,
 } from "./types.ts";
-import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
 import type { ConstTable } from "./constUnc.ts";
 import type { ChipFactsTable } from "./chipFacts.ts";
 import { enEngineShown } from "../i18n/enEngine.ts"; // the app's part: this file is in the start chunk (G223)
@@ -283,6 +283,10 @@ export class WorkerEngine implements MathEngine {
 
   async units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
     return (await this.ask({ type: "units", job, settings }, { error: "engine", detail: "timeout" })).result;
+  }
+
+  async unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
+    return (await this.ask({ type: "unitDims", equations, unknowns })).result;
   }
 
   /** A call whose answer has the type `want` (the request's own but for eval's "result"). `late`: the result it gives

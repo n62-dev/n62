@@ -224,7 +224,10 @@ export function homeTailShots(): Shot[] {
     title: "Home, a new version is ready: the status line with its Restart button",
     setup: async (p) => {
       await someHistory(p);
-      await p.evaluate(() => import(/* @vite-ignore */ "/src/state/updateOffer.svelte.ts").then((m) => (m.updateOffer.restart = () => {})));
+      await p.evaluate(async () => {
+        const url = "/src/state/updateOffer.svelte.ts";
+        ((await import(/* @vite-ignore */ url)) as typeof import("../src/state/updateOffer.svelte.ts")).updateOffer.restart = () => {};
+      });
     },
   });
 
@@ -236,7 +239,10 @@ export function homeTailShots(): Shot[] {
     viewport: { width: 360, height: 740 },
     setup: async (p) => {
       await someHistory(p);
-      await p.evaluate(() => import(/* @vite-ignore */ "/src/state/handOver.ts").then((m) => m.startHandOver(false, () => {}, () => {})));
+      await p.evaluate(async () => {
+        const url = "/src/state/handOver.ts";
+        return ((await import(/* @vite-ignore */ url)) as typeof import("../src/state/handOver.ts")).startHandOver(false, () => {}, () => {});
+      });
       await p.getByTestId("writer-note").waitFor();
     },
   });

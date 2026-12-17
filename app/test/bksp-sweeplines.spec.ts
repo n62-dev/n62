@@ -79,12 +79,12 @@ for (const [what, id] of ROWS) {
 // ---- the rules, line by line: the line and the selection the last press leaves -------------------------------------------
 const EVAL2 = `\\left.2\\right|_{${PH}=${PH}}`;
 const EVALPH = `\\left.${PH}\\right|_{${PH}=${PH}}`;
-const PAR = `\\operatorname{par}\\left(8,\\left(${PH}\\right)^{-1}\\right)`;
+const PAR = `\\operatorname{par}\\left(8,${PH}^{-1}\\right)`;
 const LINES: [string, string, string, string][] = [
   ["⌫ on a Select that stopped on evaluate-at's bar selects all of it", "home textbook: tmpl:evalat d2 select select bksp", EVAL2, EVAL2],
   ["(its body empty: the first Select takes the body's □, R1019)", "cas textbook: tmpl:evalat select select bksp", EVALPH, EVALPH],
   ["the next ⌫ deletes it", "home textbook: tmpl:evalat d2 select select bksp bksp", "", ""],
-  ["a key on par's whole body takes all of par", "home textbook: d8 shift+paren shift+div select select select pow", `\\left(\\operatorname{\\mathrm{par}}\\left(8,\\left(${PH}\\right)^{-1}\\right)\\right)^{${PH}}`, PH],
+  ["a key on par's whole body takes all of par", "home textbook: d8 shift+paren shift+div select select select pow", `\\left(\\operatorname{\\mathrm{par}}\\left(8,${PH}^{-1}\\right)\\right)^{${PH}}`, PH],
   ["⌫ on par's whole body selects all of par", "home textbook: d8 shift+paren shift+div select select select bksp", PAR, PAR],
   ["the next ⌫ deletes it", "home textbook: d8 shift+paren shift+div select select select bksp bksp", "", ""],
   ["a mixed number that took { } before it puts the caret in its numerator: ⌫ takes the key back", "home line comma: d7 left shift+d8 right tmpl:mixed bksp", `\\left\\{${PH}\\right\\}7`, ""],
