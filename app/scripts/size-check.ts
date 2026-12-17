@@ -199,10 +199,9 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  docs/04 8.3: to its branch's size after merging phase-1 plus 0.05 kB (build noise and merges in flight), rounded up to
  *  10 B; a cut lowers it. Only the newest raise is written here; every earlier one, with its sizes and reason, is in git
  *  (A161; rules section 10): `git log -L '/^export const START_PIN_GZIP/,+1:app/scripts/size-check.ts'` and the package reports.
- *  62,250 → 62,350 B (R1040, Units' glyph is a drawn ruler): phase-1 9e2a0fbdf 62.20 kB (175.98 kB raw), the branch 62.29 kB
- *  (175.97 kB raw): the ruler's path and the icon by name (views/glyphIcons.ts), APP▾'s and the track's tile as one snippet
- *  in StatusLine. 62.29 kB + 0.05 kB, up to 10 B. */
-export const START_PIN_GZIP = 62_350;
+ *  62,350 → 62,410 B (R1036, a sheet waiting for its model holds the back layer): the branch merged with phase-1 b6b06cf4d
+ *  measures 62,353 B (176,171 B raw): sheetPending reactive for App.svelte's `held`. 62,353 B + 0.05 kB, up to 10 B. */
+export const START_PIN_GZIP = 62_410;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
