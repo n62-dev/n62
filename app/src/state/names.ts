@@ -67,13 +67,13 @@ export function latexNames(latex: string, into: SeedSources): void {
       k = end;
     } else if (t.t === "ch" && isLatinLetter(t.v) && isCh(toks[k + 1], "_")) {
       const sub = subscript(toks, k + 2);
-      if (sub && /^[A-Za-z0-9]+$/.test(sub)) into.plain.push(`${t.v}_${sub}`);
+      if (sub) into.plain.push(`${t.v}_${sub}`);
     } else if (t.t === "cmd" && isCh(toks[k + 1], "_")) {
       // R1021: a command the registry reads as a Greek letter that is a variable (`\pi`, `\sin` are none)
       const letter = displayOfGroup([t]);
       const sub = subscript(toks, k + 2);
       const display = `${letter}_${sub}`;
-      if (!letter || !sub || !/^[A-Za-z0-9]+$/.test(sub) || !isName(display)) continue;
+      if (!letter || !sub || !isName(display)) continue;
       const engine = spell(display);
       into.greek.push({ display, engine });
       (into.letters ??= []).push(engine);
@@ -81,14 +81,17 @@ export function latexNames(latex: string, into: SeedSources): void {
   }
 }
 
-/** The subscript's text at `toks[at]`: a braced group's letters, or one character (input/parse.ts shortText). */
+/** The subscript's text at `toks[at]`: a braced group's letters, or one character (input/parse.ts shortText); undefined for
+ *  one that is not Latin letters and digits. */
 function subscript(toks: readonly Tok[], at: number): string | undefined {
   const t = toks[at];
+  let text: string | undefined;
   if (isCh(t, "{")) {
     const end = closing(toks, at);
-    return end < 0 ? undefined : toks.slice(at + 1, end).map((x) => x.v).join("");
-  }
-  return t && (t.t === "ch" || t.t === "num") ? t.v.slice(0, 1) : undefined;
+    if (end < 0) return undefined;
+    text = toks.slice(at + 1, end).map((x) => x.v).join("");
+  } else if (t && (t.t === "ch" || t.t === "num")) text = t.v.slice(0, 1);
+  return text !== undefined && /^[A-Za-z0-9]+$/.test(text) ? text : undefined;
 }
 
 /** One `\operatorname{…}` group's tokens: its display (nameRegistry.ts displayOfGroup; `\_` is the subscript's `_`) and
