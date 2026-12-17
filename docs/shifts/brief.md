@@ -62,7 +62,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
-| N90 | [R1047](packages/R1047.md) a digit or Enter on a disabled sheet row buzzes "no" | ron, Sonnet | `p1/ron-deadrow` | – |
 | N91 | [A314](packages/A314.md) the Docs-step lint skips a path a package names as an option | annabell, Sonnet | `p1/annabell-docsoption` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
