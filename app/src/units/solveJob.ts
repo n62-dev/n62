@@ -9,8 +9,8 @@ import { mapNames, names, outerGroups, unbracket } from "../engine/giacPrint.ts"
 import { confirmed } from "../engine/trust.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { buildJob, dimensionForm, isAffine, isInterval, isLog, powerKinds, shownUnits, slotDim, slotGiac, slotText, specialIn, sumMixesPowers, tempDifference } from "./build.ts";
-import { dimSymbols, isExponent, parseDimKey, siUnit } from "./dims.ts";
+import { buildJob, dimensionForm, isAffine, isInterval, isLog, powerKinds, shownUnits, slotDim, slotFactor, slotGiac, slotText, specialIn, sumMixesPowers, tempDifference } from "./build.ts";
+import { dimSymbols, parseDimKey, siUnit } from "./dims.ts";
 import { equationSides, sideRequest } from "./equationJob.ts";
 import type { FactorTable } from "./factors.ts";
 import { unitErrorMessage } from "./messages.ts";
@@ -78,41 +78,57 @@ function withRad(factor: string, dim: string): string {
 
 const isDigits = (t: string): boolean => t !== "" && [...t].every((c) => c >= "0" && c <= "9");
 
-/** A factor of the Find index that is a fraction of whole numbers ("5/18", "1000"), else null. */
+/** `text` as a fraction of whole numbers when it is a product of them (`*`, `/`, brackets, whole powers), else null. */
 function fraction(text: string): { p: bigint; q: bigint } | null {
-  const parts = text.split("/");
-  return parts.length <= 2 && parts.every(isDigits) ? { p: BigInt(parts[0]!), q: BigInt(parts[1] ?? "1") } : null;
-}
-
-/** A slot's factor to SI without its dimension, exact: one fraction when its units' factors are rational and its powers
- *  whole ("5/18"), else Giac text of the product ("pi/180"). °C and °F count as an interval (their a of a·x + b). */
-function factorOf(slot: UnitSlot, table: FactorTable): string {
-  const per = slot.per ?? slot.tokens.length;
-  let [p, q] = [1n, 1n];
-  let exact = true;
-  const text: string[] = [];
-  for (const [i, t] of slot.tokens.entries()) {
-    const raw = t.power ?? "1";
-    const power = i >= per ? (raw.startsWith("-") ? raw.slice(1) : `-${raw}`) : raw;
-    const si = table.units.get(t.unit)!.si!.split("+")[0]!;
-    for (const f of t.prefix !== undefined ? [table.prefixes.get(t.prefix)!.si, si] : [si]) {
-      text.push(power === "1" ? `(${f})` : `(${f})^(${power})`);
-      const r = fraction(f);
-      if (!r || !isExponent(power) || power.includes("/")) {
-        exact = false;
-        continue;
-      }
-      const e = BigInt(power);
-      const [a, b] = [r.p, r.q];
-      [p, q] = e < 0n ? [p * b ** -e, q * a ** -e] : [p * a ** e, q * b ** e];
+  let i = 0;
+  const eat = (c: string): boolean => text.charAt(i) === c && ++i > 0;
+  const whole = (): bigint | null => {
+    const from = i;
+    while (isDigits(text.charAt(i))) i++;
+    return i > from ? BigInt(text.slice(from, i)) : null;
+  };
+  const atom = (): { p: bigint; q: bigint } | null => {
+    if (eat("(")) {
+      const v = product();
+      return eat(")") ? v : null;
     }
+    const n = whole();
+    return n === null ? null : { p: n, q: 1n };
+  };
+  const power = (): { p: bigint; q: bigint } | null => {
+    const b = atom();
+    if (!b || !eat("^")) return b;
+    if (!eat("(")) return null;
+    const minus = eat("-");
+    const e = whole();
+    if (e === null || !eat(")")) return null;
+    return minus ? { p: b.q ** e, q: b.p ** e } : { p: b.p ** e, q: b.q ** e };
+  };
+  function product(): { p: bigint; q: bigint } | null {
+    let v = power();
+    while (v) {
+      const over = text.charAt(i) === "/";
+      if (!over && text.charAt(i) !== "*") break;
+      i++;
+      const f = power();
+      v = f && (over ? { p: v.p * f.q, q: v.q * f.p } : { p: v.p * f.p, q: v.q * f.q });
+    }
+    return v;
   }
-  if (!exact) return text.length === 1 ? unbracket(text[0]!, "typed") : text.join("*");
-  let [x, y] = [p, q];
-  while (y) [x, y] = [y, x % y];
-  return q / x === 1n ? `${p / x}` : `${p / x}/${q / x}`;
+  const v = product();
+  return v && i === text.length && v.q !== 0n ? v : null;
 }
 
+/** A slot's factor to SI without its dimension: build.ts's slotFactor (°C and °F as an interval), as one reduced fraction
+ *  where it is one ("5/18"), else as it is ("pi/180"). The equations' divisors come from here too. */
+export function factorOf(slot: UnitSlot, table: FactorTable): string {
+  const text = slotFactor(slot, table);
+  const r = fraction(text);
+  if (!r) return unbracket(text, "typed");
+  let [x, y] = [r.p, r.q];
+  while (y) [x, y] = [y, x % y];
+  return r.q / x === 1n ? `${r.p / x}` : `${r.p / x}/${r.q / x}`;
+}
 
 /** `text` with every use of the name `name` multiplied by `factor` (`X` → `X*(5/18)`), bracketed where a ÷ or a power
  *  would take only a part of the product. */
@@ -295,7 +311,7 @@ function unitOf(target: SolveJobInput["targets"][number], dimension: string, typ
   // a pure number stays one, whatever ratio (%) is typed beside it
   const first = dimension === "" ? undefined : typed.find((u) => u.dim === dimension);
   if (first) {
-    const u = { text: first.text, factor: withRad(first.factor, dimension), slot: first.slot };
+    const u = { text: first.text, factor: withRad(factorOf(first.slot, table), dimension), slot: first.slot };
     return { name, dimension, scale: u, shown: u, factor: "1" };
   }
   const si = { text: dimension === "" ? "" : siUnit(dimension).text, factor: withRad("1", dimension) };
@@ -369,7 +385,8 @@ export async function solveJob(input: SolveJobInput, table: FactorTable, engine:
     const equations = eqs.map((e, i) => {
       const dim = found.equations[i]!;
       // a pure equation is divided by nothing; else by the first typed unit of its dimension, or coherent SI
-      const scale = withRad(dim === "" ? "1" : (typed.find((u) => u.dim === dim)?.factor ?? "1"), dim);
+      const first = dim === "" ? undefined : typed.find((u) => u.dim === dim);
+      const scale = withRad(first ? factorOf(first.slot, table) : "1", dim);
       const sides = e.sides.map((side) => {
         let t = side;
         for (const [name, f] of byName) t = scaled(t, name, f);

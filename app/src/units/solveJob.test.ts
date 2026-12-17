@@ -7,8 +7,9 @@ import { EngineHost } from "../engine/host.ts";
 import { defaultHomeSettings } from "../engine/homeEval.ts";
 import { giacAvailable, loadNodeGiac } from "../engine/nodeGiac.ts";
 import type { IndexItem } from "../find/types.ts";
+import { shownUnits, slotFactor } from "./build.ts";
 import { factorTable } from "./factors.ts";
-import { answerUnit, solveJob, solveUnitErrorText, type SolveJob, type SolveJobInput } from "./solveJob.ts";
+import { answerUnit, factorOf, solveJob, solveUnitErrorText, type SolveJob, type SolveJobInput } from "./solveJob.ts";
 import type { SolveUnitError, UnitDims, UnitSlot, UnitToken } from "./types.ts";
 
 const item = (kind: string, id: string, x: Record<string, unknown>): IndexItem =>
@@ -238,6 +239,33 @@ describe.skipIf(!giacAvailable)("solveJob (G500)", () => {
       const r = ok(await job({ equations: [eq("X=(80*pasu1-20*pasu2)", "oC", "oC")], targets: [at("X")] }));
       expect(r.units[0]!.dimension).toBe("K1");
       expect(host.solve(r.request, defaultHomeSettings).roots[0]!.result.display).toBe("60");
+    });
+  });
+
+  describe("one factor to SI per slot", () => {
+    it("factorOf is slotFactor's value and shownUnits' factor: every unit and prefix, powers ±1, 2, 1/2, above and below the ÷", () => {
+      const ids = [...TABLE.units].filter(([, u]) => u.si).map(([id]) => id);
+      expect(ids.length).toBeGreaterThan(10);
+      const differences: string[] = [];
+      let shown = 0;
+      for (const id of ids) {
+        for (const prefix of [undefined, ...TABLE.prefixes.keys()]) {
+          for (const power of ["1", "-1", "2", "1/2"]) {
+            const t: UnitToken = { ...(prefix !== undefined ? { prefix } : {}), unit: id, power };
+            for (const s of [{ tokens: [t] }, { tokens: [{ unit: "kg" }, t], per: 1 }]) {
+              const f = factorOf(s, TABLE);
+              differences.push(`(${f})-(${slotFactor(s, TABLE)})`);
+              for (const u of shownUnits({ formula: "", slots: [s] }, TABLE)) {
+                differences.push(`(${f})-(${u.factor})`);
+                shown++;
+              }
+            }
+          }
+        }
+      }
+      expect(shown).toBeGreaterThan(200);
+      const wrong = differences.filter((d) => host.eval(`simplify(${d})`).output !== "0");
+      expect(wrong).toEqual([]);
     });
   });
 

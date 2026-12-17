@@ -40,8 +40,8 @@ export class EngineCalc implements Calc {
   async ready(): Promise<{ safeStart?: { skipped: number } }> {
     const t = await mapCancel(this.engine.ready());
     // measurement builds only (marks.ts): what tools/device_run.py reads as instantiateMs, initMs and replayMs
-    if (import.meta.env.VITE_MEASURE === "1") mark("engine-timings", { instantiateMs: t.instantiateMs, initMs: t.initMs, replayMs: t.replayMs, readyMs: t.readyMs });
-    return t;
+    mark("engine-timings", { instantiateMs: t.instantiateMs, initMs: t.initMs, replayMs: t.replayMs, readyMs: t.readyMs });
+    return t.safeStart ? { safeStart: t.safeStart } : {};
   }
 
   home(giac: string, s: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean, src?: string): Promise<HomeOutcome> {

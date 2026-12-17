@@ -617,7 +617,7 @@ export class EngineHost implements FactsHost {
     }
   }
 
-  /** G500: Solve with units (units/dimsEval.ts), in Solve's mode: no setting changes a dimension. */
+  /** G500: Solve with units (engine/unitDims.ts), in Solve's mode: no setting changes a dimension. */
   unitDims(equations: string[], unknowns: string[]): UnitDims {
     this.loadUnits();
     this.useSolveMode(defaultHomeSettings);

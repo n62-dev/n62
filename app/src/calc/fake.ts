@@ -77,7 +77,7 @@ export class FakeCalc implements Calc {
     return this.run({ error: "engine", detail: "fake engine" });
   }
   unitDims(): Promise<UnitDims> {
-    return this.run({ unknowns: [], equations: [] });
+    return this.run({ error: "unit", why: { error: "engine", detail: "fake engine" } });
   }
   /** The fake engine keeps no definitions. */
   names(): Promise<UserName[]> {
