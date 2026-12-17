@@ -320,7 +320,9 @@ export class SolveApp implements AppInstance {
     return copyFull(numberSource(this.value(name), { value: { re, im: ZERO_VALUE }, facts: e.facts }), o);
   }
   async copyValue(name: string, shown = false): Promise<void> {
-    this.host.copy(shown ? this.fmtValue(name) : this.mark(await this.copyText(name)));
+    const unit = this.units[name]; // R502: a row's value never leaves it without its unit
+    const text = shown ? this.fmtValue(name) : this.mark(await this.copyText(name));
+    this.host.copy(unit ? `${text} ${unit.text}` : text);
   }
   /** G796: a ⚠ answer keeps every confirmed digit (known, toHome) but Copy writes no more than the settings' digits show. */
   private async copyText(name: string): Promise<string> {
@@ -387,8 +389,8 @@ export class SolveApp implements AppInstance {
       },
       { id: "copy", label: tc("clip.copy"), disabled: noValue, reason: numText("why.noEquation"), run: () => void this.copyValue(this.selected) },
       { id: "shown", label: tc("clip.asShown"), disabled: noValue, reason: numText("why.noEquation"), run: () => void this.copyValue(this.selected, true) },
-      // R262: only an answer (its full value kept): a typed value does not go (R76, c56)
-      { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !(this.selected in this.copies), reason: numText("why.noAnswerSolve"), run: () => void this.toHome(this.selected) },
+      // R262: only an answer (its full value kept): a typed value does not go (R76, c56), nor, until R521, one with a unit (R502)
+      { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !(this.selected in this.copies) || this.selected in this.units, reason: numText(this.selected in this.units ? "solve.unitsNext" : "why.noAnswerSolve"), run: () => void this.toHome(this.selected) },
       ...this.pasteRow(view),
       modeRow(this.host),
     ];
@@ -400,7 +402,7 @@ export class SolveApp implements AppInstance {
   /** R262: the answer to Home's line as a chip: the value and facts the next solve would carry (known(), the ⚠ kept). */
   async toHome(name: string): Promise<void> {
     await this.settled();
-    if (!(name in this.copies)) return;
+    if (!(name in this.copies) || name in this.units) return; // R502: a chip would leave the unit behind
     const k = this.known(name);
     const s = this.host.settings;
     const plain = showDecimal(this.value(name), s.digits, engineFormat(s.format));

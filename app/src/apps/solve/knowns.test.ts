@@ -201,6 +201,52 @@ describe("R502: a Num row's unit in the record", () => {
     app.clearSlot();
     expect(app.units["T"]?.text).toBe("s");
   });
+  describe("the unit goes with the value or the value stays", () => {
+    const m = { tokens: [{ unit: "m" }] };
+    const row = (copied: string[], chips: unknown[]) => {
+      const calc = { ready: async () => undefined } as unknown as Calc;
+      const h = { calc, settings: { ...defaultHomeSettings, digits: 12 }, kv: { get: async () => undefined, set: async () => undefined }, userNames: [], setEntry: () => undefined, copy: (t: string) => void copied.push(t), toHome: (_s: string, c: unknown) => void chips.push(c) } as unknown as AppHost;
+      const app = new SolveApp(h);
+      app.unknowns = ["X", "T"];
+      app.selected = "X";
+      app.values = { X: "3", T: "2" };
+      app.copies = { X: "3" };
+      app.confirmed = { X: "exact" };
+      return app;
+    };
+    const toHomeRow = (app: SolveApp) => app.menu("num").find((i) => i.id === "tohome")!;
+    it("To Home after a unit is set on a solved row: greyed, no chip; back once the unit goes", async () => {
+      const chips: unknown[] = [];
+      const app = row([], chips);
+      expect(toHomeRow(app).disabled).toBe(false);
+      app.unitRow("num", "")!.set({ slot: m, text: "m" });
+      expect(app.units["X"]?.text).toBe("m");
+      expect(toHomeRow(app).disabled).toBe(true);
+      expect(toHomeRow(app).reason).toBe("Units in Solve come with the next step");
+      await app.toHome("X");
+      expect(chips).toEqual([]);
+      app.unitRow("num", "")!.set(null);
+      expect(toHomeRow(app).disabled).toBe(false);
+      await app.toHome("X");
+      expect(chips).toHaveLength(1);
+    });
+    it("Copy of a known with a unit writes the unit, as shown too", async () => {
+      const copied: string[] = [];
+      const app = row(copied, []);
+      app.selected = "T";
+      app.unitRow("num", "")!.set({ slot: s, text: "s" });
+      await app.copyValue("T");
+      await app.copyValue("T", true);
+      expect(copied).toEqual(["2 s", "2 s"]);
+    });
+    it("Copy of a solved row with a unit writes the unit (a hold on the row)", async () => {
+      const copied: string[] = [];
+      const app = row(copied, []);
+      app.unitRow("num", "")!.set({ slot: m, text: "m" });
+      await app.copyValue("X");
+      expect(copied).toEqual(["3 m"]);
+    });
+  });
   it("there is no box outside Num", () => {
     expect(make().app.unitRow("symb", "2")).toBeUndefined();
   });
