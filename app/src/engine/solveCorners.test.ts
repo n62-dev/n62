@@ -131,6 +131,12 @@ describe.skipIf(!giacAvailable())("Solve's and the Plot's info lines, and the fl
       ["-abs(x-10000)*(abs(x-10000)-1/200)", "10000.0005", "9999.999", "10000.001", "10000", "min"],
       // derived: |x|·(|x| − 10^-7) is 0 at 0 and negative for 0 < |x| < 10^-7: a local maximum at 0
       ["abs(x)*(abs(x)-10^(-7))", "10^(-8)", "-3*10^(-8)", "3*10^(-8)", "0", "max"],
+      // derived: f′ → −0.631 from the right: a local maximum at 0, though f′ > 0 from about 10^-200 on and falls only 9 % from 10^-30 to 10^-42
+      ["abs(x)^(1001/1000)-631/1000*abs(x)", "10^(-201)", "-3*10^(-201)", "3*10^(-201)", "0", "max"],
+      // derived: the negative of the case above: a local minimum at 0
+      ["-abs(x)^(1001/1000)+631/1000*abs(x)", "10^(-201)", "-3*10^(-201)", "3*10^(-201)", "0", "min"],
+      // derived: f = 10^-50 − |x| for |x| ≤ 10^-50: a local maximum at 0, with f′ exactly +1 from 10^-50 on
+      ["abs(abs(x)-10^(-50))", "10^(-8)", "-3*10^(-8)", "3*10^(-8)", "0", "max"],
     ])("Extremum of %s from %s: the %s..%s answer is the true kind or none", (f, x0, lo, hi, c, kind) => {
       const r = plot({ kind: "extremum", f, x0, lo, hi });
       if (r.ok && r.x!.display === c) expect(r.extremum, infoText(r.info)).toBe(kind);
