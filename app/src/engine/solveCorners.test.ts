@@ -102,12 +102,52 @@ describe.skipIf(!giacAvailable())("Solve's and the Plot's info lines, and the fl
     });
   });
 
+  it.each([
+    // derived: √|x| ≥ 0 = f(0), a cusp (f′ → ∓∞)
+    ["sqrt(abs(x))", "0.3", "0", "min"],
+    // derived: f = −2|x − 1/3| + (x − 1/3)² < 0 for 0 < |x − 1/3| < 2
+    ["-2*abs(x-1/3)+(x-1/3)^2", "0.4", "0.333333333333", "max"],
+  ])("control: Extremum of %s from %s: the corner %s, a %s", (f, x0, x, kind) => {
+    const r = plot({ kind: "extremum", f, x0, lo: "-0.5", hi: "1" });
+    expect(r.ok, infoText(r.info)).toBe(true);
+    expect(r.x!.display).toBe(x);
+    expect(r.extremum).toBe(kind);
+    expect(infoText(r.info)).toMatch(/corner/);
+  });
+
   it("Extremum of abs(x²−1) from 0.8: the nearer corner 1, not the maximum at 0", () => {
     // derived: |x²−1| ≥ 0 = f(1); 1 is 0.2 from the guess, the maximum 0 is 0.8 away
     const r = plot({ kind: "extremum", f: "abs(x^2-1)", x0: "0.8" });
     expect(r.ok, infoText(r.info)).toBe(true);
     expect(r.x!.display).toBe("1");
     expect(r.extremum).toBe("min");
+  });
+
+  describe("G844f1: a turning point of f near the corner does not turn the kind around", () => {
+    it.each([
+      // derived: with u = |x−10000|, f = u·(u − 1/200) is 0 at u = 0 and negative for 0 < u < 1/200: a local maximum at 10000
+      ["abs(x-10000)*(abs(x-10000)-1/200)", "10000.0005", "9999.999", "10000.001", "10000", "max"],
+      // derived: the negative of the case above: a local minimum at 10000
+      ["-abs(x-10000)*(abs(x-10000)-1/200)", "10000.0005", "9999.999", "10000.001", "10000", "min"],
+      // derived: |x|·(|x| − 10^-7) is 0 at 0 and negative for 0 < |x| < 10^-7: a local maximum at 0
+      ["abs(x)*(abs(x)-10^(-7))", "10^(-8)", "-3*10^(-8)", "3*10^(-8)", "0", "max"],
+      // derived: f′ → −0.631 from the right: a local maximum at 0, though f′ > 0 from about 10^-200 on and falls only 9 % from 10^-30 to 10^-42
+      ["abs(x)^(1001/1000)-631/1000*abs(x)", "10^(-201)", "-3*10^(-201)", "3*10^(-201)", "0", "max"],
+      // derived: the negative of the case above: a local minimum at 0
+      ["-abs(x)^(1001/1000)+631/1000*abs(x)", "10^(-201)", "-3*10^(-201)", "3*10^(-201)", "0", "min"],
+      // derived: f = 10^-50 − |x| for |x| ≤ 10^-50: a local maximum at 0, with f′ exactly +1 from 10^-50 on
+      ["abs(abs(x)-10^(-50))", "10^(-8)", "-3*10^(-8)", "3*10^(-8)", "0", "max"],
+    ])("Extremum of %s from %s: the %s..%s answer is the true kind or none", (f, x0, lo, hi, c, kind) => {
+      const r = plot({ kind: "extremum", f, x0, lo, hi });
+      if (r.ok && r.x!.display === c) expect(r.extremum, infoText(r.info)).toBe(kind);
+    });
+  });
+
+  it("G844f1: f′ falls towards the corner and turns next to it: no corner, the sign change named", () => {
+    // derived: f = |x|^(11/10) − 10^-20·|x| has f′ → −10^-20 from the right: a local maximum at 0, though f′ > 0 from about 10^-200 on
+    const r = plot({ kind: "extremum", f: "abs(x)^(11/10)-10^(-20)*abs(x)", x0: "10^(-201)", lo: "-3*10^(-201)", hi: "3*10^(-201)" });
+    expect(r.ok, infoText(r.info)).toBe(false);
+    expect(infoText(r.info)).toMatch(NAMED);
   });
 
   describe("controls: true poles and jumps are still named", () => {
