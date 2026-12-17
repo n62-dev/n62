@@ -89,7 +89,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C85 | [A231](packages/A231.md) the sync folder in a desktop browser (File System Access) | annabell, Sonnet | `p1/annabell-webfolder` | – |
 | C71 | [G855](packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Sonnet | `p1/gorge-doublemark` | – |
 | C72 | [G862](packages/G862.md) the exact discrete icdfs start their walk at the mode | gorge, Sonnet | `p1/gorge-icdfmode` | – |
 | C73 | [G861](packages/G861.md) a quantity's name puts its unit category first | gorge, Sonnet | `p1/gorge-quantitywords` | – |

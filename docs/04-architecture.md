@@ -381,7 +381,7 @@ One IndexedDB database `n62`, store `kv` (`state/storage.ts`): one connection pe
 | `rpn` | `{ levels: [{ uid, chip, shown, inputs }] }`, level 1 first (R252, `entry/rpnStore.ts`) |
 | `names` | the name registry (G394, `state/names.ts`): `[{ display, engine }]`, an alias `alias: true`; a set Function slot `{ display: "F1", engine: "F1" }` (R370; dropped on Clear); ≤ 1,000 spelled differently; null or absent: seeded at the next start from the old records (no rewrite), then each pair checked with Giac's free test; a row's allocation waits for that start, and a check a Cancel stopped is asked again before the next job (R993) |
 | `uses`, `bar-uses` | the results mode's counts (R53, `state/uses.svelte.ts`) and the bar's angle-chip taps (R722), each with its own since, for decisions.md's removal tests; not backed up |
-| `backup.last`, `backup.offered`, `backup.undo`, `sync.queue`, `sync` | not backed up |
+| `backup.last`, `backup.offered`, `backup.undo`, `sync.queue`, `sync`, `folder.web` (the sync folder's handle in a desktop browser, A231) | not backed up |
 
 **Every value is stamped** with `DATA_VERSION` and migrated on read (`state/migrations.ts`); a failed read keeps defaults and writes nothing; one writer per profile (Web Lock `n62-writer`). Raise the version with a step when a stored shape or the meaning of stored Giac text changes. **Replay budget:** 8.3. Details: [archive](archive/04-built-2026-11.md) section 36.
 
