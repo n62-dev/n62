@@ -29,7 +29,7 @@ In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's 
 | N52 | R997 names outside Home's Enter join the registry | ron, Opus | `p1/ron-namesdrawn` | R1003 |
 | B96 | [G854](../shifts/packages/G854.md) a later pole of a singular family refuses the integral | gorge, Opus | `p1/gorge-trigfamily` | – |
 | B97 | [G855](../shifts/packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Opus | `p1/gorge-doublemark` | – |
-| B98 | [G856](../shifts/packages/G856.md) Γ next to a pole gets its value at the digits asked | gorge, Opus | `p1/gorge-gammapole` | – |
+| B98 | G856 Γ next to a pole gets its value at the digits asked | gorge, Opus | `p1/gorge-gammapole` | – |
 | B99 | G857 Ci, Ei and ψ near their singular points | gorge, Opus | `p1/gorge-cieinear0` | – |
 | B100 | [G858](../shifts/packages/G858.md) gcd, pow10 and scaled written once | gorge, Opus | `p1/gorge-numhelpers` | – |
 | B101 | [G859](../shifts/packages/G859.md) split units/build.ts and units/evaluate.ts | gorge, Opus | `p1/gorge-splitunits` | G508, G500, G388, R502 |

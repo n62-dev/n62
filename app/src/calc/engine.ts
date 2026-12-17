@@ -18,7 +18,7 @@ import { WorkerEngine } from "../engine/workerEngine.ts";
 import { itemsOr, prefetchItems } from "../state/itemLoad.ts";
 import { userNamesOf } from "../engine/defs.ts";
 import { mark } from "../marks.ts";
-import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitCheck, type UnitError, type UnitRequest, type UserName, type Allocation, type NamePair } from "./port.ts";
+import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitCheck, type UnitDims, type UnitError, type UnitRequest, type UserName, type Allocation, type NamePair } from "./port.ts";
 import type { IndexItem } from "../find/types.ts";
 import type { WordStore } from "../state/wordStore.svelte.ts";
 
@@ -62,6 +62,10 @@ export class EngineCalc implements Calc {
 
   unknowns(equations: string[]): Promise<string[]> {
     return mapCancel(this.engine.unknowns(equations));
+  }
+
+  unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
+    return mapCancel(this.engine.unitDims(equations, unknowns));
   }
 
   analyze(req: AnalysisRequest, s: CalcSettings): Promise<AnalysisResult> {

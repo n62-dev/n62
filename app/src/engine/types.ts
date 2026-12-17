@@ -8,7 +8,7 @@ import type { PrecisionWarn, PrecisionWhy } from "./format.ts";
 import type { Refusal } from "./converge.ts";
 import type { Info } from "./infoCodes.ts";
 import type { StoreRefusal } from "./stores.ts";
-import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
 
 export type { ChipEntry, ChipFactsTable, ConstEntry, ConstTable, HomeResult, HomeSettings };
 
@@ -292,6 +292,8 @@ export interface MathEngine {
   table(req: TableRequest, settings: HomeSettings): Promise<HomeResult[][]>;
   /** The unit view (G16, docs/04 4.2): a job built by units/build.ts, evaluated in Home's mode. */
   units(job: UnitJob, settings: HomeSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError>;
+  /** G500: Solve with units: the dimensions of `unknowns` and of each equation (engine/unitDims.ts); one worker call. */
+  unitDims(equations: string[], unknowns: string[]): Promise<UnitDims>;
   /** Raw Giac call in whatever mode the engine is in (tools and benchmarks; not the UI). */
   eval(input: string): Promise<EvalResult>;
   /** The definitions log (docs/04 6.2): what the user defined, the stored log included once it has been read. */

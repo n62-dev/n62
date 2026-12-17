@@ -50,6 +50,8 @@ const ROWS = [
     ([a, b, c]) => sig(a) > 0 && sig(a) <= 15 && rightDigits(a, 9.48000711231181369427354143638e-10) < 10 && /^0\.0*$/.test(b) && isError(c)],
   ["erfc-as-1-erf", "erfc(u) is 1-erf(u), which cancels: evalf(erfc(10)) at Digits 30 is 0 (mpmath 2.0884875837625e-45), UTPN(10) prints with 1-erf, normald_cdf(0,1,-20) with erf(u)+1 (G220)", 30,
     ["evalf(erfc(10))", "UTPN(10)", "normald_cdf(0,1,-20)"], ([a, b, c]) => /^0\.0*$/.test(a) && b.includes("1-erf(") && c === "(erf(-10*sqrt(2))+1)/2"],
+  ["gamma-pole-double", "evalf of Gamma at Digits 12 is a double of the argument, which has lost its distance to a pole (evalf(Gamma(-2+10^-10)) prints 4999429146.68; mpmath 5000000000.46139216764)", 12,
+    ["evalf(Gamma(-2+10^-10))"], ([a]) => sig(a) > 0 && rightDigits(a, 5000000000.46139216764) < 6],
   ["sign-at-digits", "a sign is decided at Digits without a warning: sign(sin(10^50)) is 1 at Digits 12 (mpmath sin(10^50) = -0.78967…)", 12,
     ["sign(sin(10^50))"], ([a]) => a === "1"],
   ["tie-unproved", "simplify does not prove cos(pi/7)-cos(2*pi/7)+cos(3*pi/7) = 1/2", 12,
@@ -114,6 +116,8 @@ const PATCHED = [
     [[12, "tsimplify(sqrt(sin(x)-2))", "sqrt(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(sqrt(sin(x)-2)),x=1)))*10^6)", "1076350"], [12, "round(im(evalf(subst(tsimplify(sqrt(cos(x)-2)),x=1)))*10^6)", "1208179"]]],
   ["0098-tsimplify-root-branch.patch", "tsimplify keeps a ln of such an argument (a build without G872f1 takes exp(i*x) out of it: ln(sin(x)-2) at x = 1 was 0.147151-3.141593*i; mpmath ln(sin(1)-2) = 0.147151110060+3.141592653590*i)",
     [[12, "tsimplify(ln(sin(x)-2))", "ln(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(ln(sin(x)-2)),x=1)))*10^6)", "3141593"], [12, "round(im(evalf(subst(tsimplify(log10(sin(x)-2)),x=1)))*10^6)", "1364376"]]],
+  ["0104-gamma-near-pole-mpfr.patch", "Gamma of a negative float that is no integer is MPFR's at the precision asked (a build without the patch leaves evalf(Gamma(-2+10^-10),30) unevaluated; mpmath 5000000000.46139216764, Gamma(-5/2+10^-10) rounds with -945309)",
+    [[30, "round(evalf(Gamma(-2+10^-10),30))", "5000000000"], [30, "round(evalf(Gamma(-5/2+10^-10),30)*10^6)", "-945309"]]],
 ];
 
 const { giac } = await loadNodeGiac();

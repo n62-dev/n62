@@ -61,8 +61,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N80 | [R1022](packages/R1022.md) a power key on a lone □ in a pair takes it bare | ron, Sonnet | `p1/ron-lonebase` | – |
-| N81 | [R1028](packages/R1028.md) typecheck reads app/gallery/ too | ron, Sonnet | `p1/ron-gallerytypecheck` | – |
+| N82 | [R502](packages/R502.md) a Solve Num row takes a unit | ron, Sonnet | `p1/ron-solverowunit` | – |
+| N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
 | N89 | [R1046](packages/R1046.md) keys after Shift + 9 wait for the palette (F572) | ron, Sonnet | `p1/ron-palettehold` | – |
 | N90 | [R1047](packages/R1047.md) a digit or Enter on a disabled sheet row buzzes "no" | ron, Sonnet | `p1/ron-deadrow` | – |
 | N91 | [A314](packages/A314.md) the Docs-step lint skips a path a package names as an option | annabell, Sonnet | `p1/annabell-docsoption` | – |
@@ -72,7 +72,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B77 | [G500](packages/G500.md) Solve's unit job builder: equations with uni … | gorge, Opus | `p1/gorge-solvejob` | – |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554) | gorge, Sonnet | `p1/gorge-eqirr` | – |
 | B93 | [G904](packages/G904.md) a definite `int` Giac answers with a float: ⚠ without a count (F567) | gorge, Sonnet | `p1/gorge-intfloat` | – |
 | B94 | [G902](packages/G902.md) `Si` of a tiny argument shows false digits (F574) | gorge, Sonnet | `p1/gorge-sitiny` | – |
@@ -94,7 +93,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 |---|---|---|---|---|
 | C85 | [A231](packages/A231.md) the sync folder in a desktop browser (File System Access) | annabell, Sonnet | `p1/annabell-webfolder` | – |
 | C68 | [G854](packages/G854.md) a later pole of a singular family refuses the integral | gorge, Sonnet | `p1/gorge-trigfamily` | – |
-| C69 | [G856](packages/G856.md) Γ next to a pole gets its value at the digits asked | gorge, Sonnet | `p1/gorge-gammapole` | – |
 | C71 | [G855](packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Sonnet | `p1/gorge-doublemark` | – |
 | C72 | [G862](packages/G862.md) the exact discrete icdfs start their walk at the mode | gorge, Sonnet | `p1/gorge-icdfmode` | – |
 | C73 | [G861](packages/G861.md) a quantity's name puts its unit category first | gorge, Sonnet | `p1/gorge-quantitywords` | – |
