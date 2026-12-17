@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N80 | [R1022](packages/R1022.md) a power key on a lone □ in a pair takes it bare | ron, Sonnet | `p1/ron-lonebase` | – |
 | N81 | [R1028](packages/R1028.md) typecheck reads app/gallery/ too | ron, Sonnet | `p1/ron-gallerytypecheck` | – |
 | N82 | [R502](packages/R502.md) a Solve Num row takes a unit | ron, Sonnet | `p1/ron-solverowunit` | – |
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |

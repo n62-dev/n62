@@ -6,7 +6,9 @@
 // selects it first otherwise, a 2 or −1 of the key included; a ⌫ that would empty a base shows □. The bases of eˣ and 10ˣ
 // are the key's own: they go with their exponent. By keys; expected lines, selections and cursors derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
-import { bksp, entryValue, open, tap } from "./helpers.ts";
+import { bksp, entryValue, lastResult, open, tap } from "./helpers.ts";
+import { pressOf } from "./entrysweep/gen.ts";
+import { pressOn, reset } from "./entrysweep/runner.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page);
@@ -346,5 +348,62 @@ for (const [name, keys, before] of [
     expect(await bksp(page)).toBe(`${before}${PH}_1`); // the □ base with a typed subscript: selected first
     expect(await selected(page)).toBe(`${PH}_1`);
     expect((await bksp(page)).trim()).toBe(before);
+  });
+}
+
+// R1022 (E9 of the ⌫ draft): a power key on a lone □ takes it bare, as on an empty line: no bracket nobody typed round the base.
+/** The sweep's presses on a fresh line, then the line. */
+async function after(page: Page, presses: string, entry: "textbook" | "line" = "textbook"): Promise<string> {
+  await reset(page, { view: "home", entry, clip: "" });
+  for (const name of presses.split(" ")) await pressOn(page, pressOf(name));
+  return entryValue(page);
+}
+const PAIR = (x: string): string => `\\left(${x}\\right)`;
+for (const [name, key, line] of [
+  ["x⁻¹", "shift+div", PAIR(`${PH}^{-1}`)],
+  ["x²", "sq", PAIR(`${PH}^2`)],
+  ["xʸ", "pow", PAIR(`${PH}^{${PH}}`)],
+] as const) {
+  test(`R1022: ( ) ${name} takes the pair's □ bare, the □ base selected, and a 2 typed is the base`, async ({ page }) => {
+    expect(await after(page, `paren ${key}`)).toBe(line);
+    expect(await selected(page)).toBe(PH);
+    await pressOn(page, pressOf("d2"));
+    expect(await entryValue(page)).toBe(line.replace(PH, "2"));
+  });
+
+  test(`R1022: ( ) ${name}, then ⌫ from the end reaches the empty line within the b6g bound`, async ({ page }) => {
+    expect(await after(page, `paren ${key}`)).toBe(line);
+    const last = await page.evaluate(() => {
+      const mf = window.n62.entry.field;
+      if (mf) mf.position = mf.lastOffset;
+      return mf?.lastOffset ?? 0;
+    });
+    let presses = 0;
+    while ((await entryValue(page)) !== "" && presses < 20) {
+      await bksp(page);
+      presses++;
+    }
+    expect(await entryValue(page)).toBe("");
+    expect(presses).toBeLessThanOrEqual(last + 2);
+  });
+}
+
+test("R1022: ( ) x⁻¹ 2 Enter computes 0.5, in the brackets as typed", async ({ page }) => {
+  await open(page, "");
+  await after(page, "paren shift+div d2");
+  expect(await entryValue(page)).toBe(PAIR("2^{-1}"));
+  await tap(page, ["shift", "enter"]);
+  await expect(lastResult(page)).toContainText("0.5");
+});
+
+for (const [name, presses, line] of [
+  ["a lone □ before a script keeps R958's base bracket", "pow pow", `\\left(${PH}^{${PH}}\\right)^{${PH}}`],
+  ["the degrees □ of a DMS keeps its bracket", "tmpl:dms sq", `\\left(${PH}\\right)^2\\degree${PH}\\prime${PH}\\doubleprime`],
+  ["DMS in a pair's □ is bare (R43b)", "paren tmpl:dms", PAIR(`${PH}\\degree${PH}\\prime${PH}\\doubleprime`)],
+  ["a selected plain term is bare", "d5 select sq", "5^2"],
+  ["a compound selection is bracketed", "d1 add d2 select select sq", `${PAIR("1+2")}^2`],
+] as const) {
+  test(`R1022 control: ${name}`, async ({ page }) => {
+    expect(await after(page, presses)).toBe(line);
   });
 }

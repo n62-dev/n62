@@ -31,7 +31,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 ## Tasks
 
 ### Open bugs (everyday reach; order: brief section 0; family n: [bug-patterns.md](research/bug-patterns.md) section 3; each line names its package, which holds the evidence)
-- **E9 of `../drafts/2026-11-28-owner-bugs5/bksp-model.md`** (F495, F496 ✓): R1022.
 - **F378, F379 (`../drafts/2026-11-23-owner-bugs4/`).** A271 merged (back twice to leave: the first back at Home or CAS shows "Press back again to leave"; checked on the Tab One, Android 15: 3-button and gesture back, predictive back option, the TalkBack announcement; open: Android 16, no device, and with TalkBack on the second back did not leave in A271's injected swipes: a hand check). Hardware Esc cannot unfold Plot (its line is hidden; pass 247).
 - **F366–F377 (layers study 2026-11-23; `../drafts/2026-11-23-layers-study/`).** F369 open (⌄ folds the keys under the view; no package, nothing lost). Net: `layers.spec.ts`.
 - **F523–F524 (pass 303, nightly 300, R976):** F523, G875: R976's FIX rows (a result's own mode) are not in the unit sweep's FORMATS (12-12: no failure with FIX in them). F524: nightly 300's rest, in the background stream.
