@@ -2,6 +2,7 @@
 // G505: each code of the info line words to the English the engine used to build as a sentence (copied from the strings of
 // engine/analysis.ts, solve.ts and solve1.ts before the change), so the screen text does not change; a code without an entry
 // fails to compile here (`satisfies Record<InfoCode, …>`) and the key check below.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { info, type Info, type InfoCode, type InfoPart } from "../engine/infoCodes.ts";
 import { enInfo, infoText, partText } from "./enInfo.ts";
@@ -90,5 +91,15 @@ describe("G505: the words of every info code", () => {
     );
     expect(j(info("removableSingularity", { at: "0" }), info("signChangesNoRoot", { n: 2 }))).toBe("no root (removable singularity at 0); 2 sign change(s) without a root (pole, jump or underflow)");
     expect(infoText([])).toBe("");
+  });
+
+  it("reads only the start's part of the engine table, so the worker's part stays out of the start chunk (G505f1)", () => {
+    // enEngine.ts is in the start chunk (en.ts spreads enEngineShown); reading the worker's whole table `enEngine` from this
+    // lazy chunk kept its worker-only part in the start: +1.6 kB raw, 62.96 kB gzip on a pin of 62.35 kB (run 2325's audit).
+    const src = readFileSync(new URL("./enInfo.ts", import.meta.url), "utf8");
+    expect(src).toMatch(/import \{ enEngineShown \} from "\.\/enEngine\.ts";/);
+    expect(src.replace(/\/\/.*$/gm, "")).not.toMatch(/\benEngine\b(?!Shown|\.ts)/);
+    expect(enInfo.integralDiverges).toBe("The integral does not converge");
+    expect(enInfo.noValue).toBe("No value found");
   });
 });

@@ -3,7 +3,9 @@
 // views word them here, so a second language, or a rewording (R579), is a table edit. One entry per code, `{name}` a value of its args;
 // the joins between parts (`; ` and `, `) are here too. English only so far; loaded with the apps' chunks.
 import type { Info, InfoCode, InfoPart, ViaMethod } from "../engine/infoCodes.ts";
-import { enEngine } from "./enEngine.ts";
+// enEngineShown, not enEngine: the start chunk carries enEngine.ts for en.ts; reading the worker's whole table from here kept
+// its worker-only part in the start (G505f1, +1.6 kB raw)
+import { enEngineShown } from "./enEngine.ts";
 
 export const enInfo: Readonly<Record<InfoCode, string>> = {
   badVariable: "bad variable name {name}",
@@ -47,8 +49,8 @@ export const enInfo: Readonly<Record<InfoCode, string>> = {
   derivMatches: "exact derivative, matches a central difference",
   derivDisagrees: "exact derivative and central difference disagree (kink or jump?)",
   equalBounds: "a = b",
-  integralDiverges: enEngine["error.integralDiverges"],
-  noValue: enEngine["error.noValue"],
+  integralDiverges: enEngineShown["error.integralDiverges"],
+  noValue: enEngineShown["error.noValue"],
   romberg: "Romberg",
   rombergNoValue: "Romberg found no value",
   rombergDisagree: "Romberg and Gauss quadrature disagree",

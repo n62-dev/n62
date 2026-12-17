@@ -189,8 +189,9 @@ export const LAZY_VIEWS = ["src/views/Sheet.svelte"];
  *  entry/macroTable.ts), loaded with MathLive (render/mathlive.svelte.ts). R930: a job's call and result (state/jobRun.ts, with the
  *  item chunk), the field's set-up (entry/fieldUp.ts, with MathLive), the Apps and ☰ rows (apps/shellSheets.ts, with the sheet's
  *  model) and the port's pass of a result (calc/portKeys.ts, with the word store).
- *  G792: Fmt's cycle and FIX setters (state/modeSets.ts). R965: a number's drawing (state/displayMode.ts, sigmaDigits.ts, engine/format.ts). */
-export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "src/render/tidy.ts", "src/keyboard/shiftPalettes.ts", "src/units/open.ts", "src/entry/field.ts", "src/state/handOver.ts", "src/views/UpdateNote.svelte", "src/views/tipsHost.ts", "src/state/migrations.ts", "src/keyboard/keyNames.ts", "src/views/sheet.svelte.ts", "src/input/click.ts", "src/state/resultItem.ts", "src/state/storedItem.ts", "src/engine/giacPrint.ts", "src/views/rowGesturesCode.ts", "src/apps/longpress.ts", "src/state/taps.svelte.ts", "src/state/pressCount.ts", "src/views/statSheet.ts", "src/views/helpSheet.ts", "src/views/matrixGrid.svelte.ts", "src/entry/cursorFn.ts", "src/engine/decimalLatex.ts", "src/apps/shellOpen.ts", "src/views/icons.ts", "src/input/backLayer.ts", "src/views/AppViews.svelte", "src/engine/defsCheck.ts", "src/engine/rational.ts", "src/engine/readFacts.ts", "src/render/longInsert.ts", "src/render/macros.ts", "src/entry/macroTable.ts", "src/state/jobRun.ts", "src/entry/fieldUp.ts", "src/apps/shellSheets.ts", "src/calc/portKeys.ts", "src/state/modeSets.ts", "src/state/displayMode.ts", "src/engine/format.ts", "src/state/sigmaDigits.ts"];
+ *  G792: Fmt's cycle and FIX setters (state/modeSets.ts). R965: a number's drawing (state/displayMode.ts, sigmaDigits.ts, engine/format.ts).
+ *  G505f1: the info line's words (i18n/enInfo.ts, apps/infoLine.ts), one chunk shared by Solve's and Function's views. */
+export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "src/render/tidy.ts", "src/keyboard/shiftPalettes.ts", "src/units/open.ts", "src/entry/field.ts", "src/state/handOver.ts", "src/views/UpdateNote.svelte", "src/views/tipsHost.ts", "src/state/migrations.ts", "src/keyboard/keyNames.ts", "src/views/sheet.svelte.ts", "src/input/click.ts", "src/state/resultItem.ts", "src/state/storedItem.ts", "src/engine/giacPrint.ts", "src/views/rowGesturesCode.ts", "src/apps/longpress.ts", "src/state/taps.svelte.ts", "src/state/pressCount.ts", "src/views/statSheet.ts", "src/views/helpSheet.ts", "src/views/matrixGrid.svelte.ts", "src/entry/cursorFn.ts", "src/engine/decimalLatex.ts", "src/apps/shellOpen.ts", "src/views/icons.ts", "src/input/backLayer.ts", "src/views/AppViews.svelte", "src/engine/defsCheck.ts", "src/engine/rational.ts", "src/engine/readFacts.ts", "src/render/longInsert.ts", "src/render/macros.ts", "src/entry/macroTable.ts", "src/state/jobRun.ts", "src/entry/fieldUp.ts", "src/apps/shellSheets.ts", "src/calc/portKeys.ts", "src/state/modeSets.ts", "src/state/displayMode.ts", "src/engine/format.ts", "src/state/sigmaDigits.ts", "src/i18n/enInfo.ts", "src/apps/infoLine.ts"];
 
 /** R91's pin: the start chunk is at most this many bytes gzip, under the budget of 63 kB (the pin kept its value when the
  *  budget was raised from 61 kB, 2026-11-09). Gzip and brotli hold Vite's hashed file names fixed (hashFree, A272), so a new
@@ -198,11 +199,10 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  docs/04 8.3: to its branch's size after merging phase-1 plus 0.05 kB (build noise and merges in flight), rounded up to
  *  10 B; a cut lowers it. Only the newest raise is written here; every earlier one, with its sizes and reason, is in git
  *  (A161; rules section 10): `git log -L '/^export const START_PIN_GZIP/,+1:app/scripts/size-check.ts'` and the package reports.
- *  62,350 → 63,000 B (G505, the info lines worded by the views): merged with phase-1 e948f819b the branch measures 62,958 B
- *  (177,689 B raw; phase-1 62.29 kB): Solve's and the Function app's info lines are codes the views word (i18n/enInfo.ts),
- *  so their English moves from the worker's engine code into the views in the start chunk. 62,958 B + 0.05 kB is 63,010 B,
- *  past the budget, so the pin sits at the budget: 42 B are left, and the next growth needs a cut or a budget raise. */
-export const START_PIN_GZIP = 63_000;
+ *  62,250 → 62,350 B (R1040, Units' glyph is a drawn ruler): phase-1 9e2a0fbdf 62.20 kB (175.98 kB raw), the branch 62.29 kB
+ *  (175.97 kB raw): the ruler's path and the icon by name (views/glyphIcons.ts), APP▾'s and the track's tile as one snippet
+ *  in StatusLine. 62.29 kB + 0.05 kB, up to 10 B. */
+export const START_PIN_GZIP = 62_350;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its
