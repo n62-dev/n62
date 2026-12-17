@@ -1,0 +1,225 @@
+# Upstream: giac 2.1.0 usual.cc _Ci, Ei(const gen &,GIAC_CONTEXT) and Psi(const gen &,GIAC_CONTEXT) (G857; N62 night review 2026-12-08, be-4). Ci and Ei return -infinity when is_zero(args), and is_zero of a float is an absolute 1e-12 (epsilon) at any Digits, so evalf(Ci(10^-20),30) and evalf(Ei(10^-20),30) were -infinity (mpmath -45.47448619497938). Psi has no MPFR path without PARI, so evalf(Psi(1+10^-20),40) stayed unevaluated and a caller that goes on in doubles reads Psi(1.0) (Psi(1+10^-20)+euler_gamma: 0, right 1.64493406684823e-20). Now a float z with |re z|, |im z| < 2^-20 and z != 0 takes Ci(z) = euler_gamma + ln(z) + sum((-1)^n*z^(2n)/(2n*(2n)!)) and Ei(z) = euler_gamma + ln(z) + sum(z^n/(n*n!)) in MPFR with 64 guard bits (ln principal; on the negative reals Ei takes ln(-z), Ci adds i*pi), and an MPFR x with |x-1| < 1/64 takes Psi(x) = -euler_gamma + sum((-1)^k*Zeta(k)*(x-1)^(k-1),k,2,inf) with mpfr_zeta_ui, at x's precision. Other arguments, exact ones and z = 0 (Ci(0) = Ei(0) = -infinity) are unchanged.
+# Changed by Pascaline contributors, 2026-12-17
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -10186,6 +10186,50 @@
+   }
+   define_partial_derivative_onearg_genop( D_at_Psi," D_at_Psi",&d_Psi);
+ 
++  // N62 patch 0103 (G857): Giac has no MPFR digamma (without PARI, Psi of a multiprecision float stays unevaluated), so
++  // Psi(1+10^-20) was evaluated in doubles, where 1+10^-20 is 1, and Psi(1+10^-20)+euler_gamma was 0. For |x-1| < 1/64:
++  //   Psi(1+h) = -euler_gamma + sum((-1)^k*Zeta(k)*h^(k-1),k,2,inf), at x's precision (h = x-1 is exact).
++  static bool psi_near_one(const gen & x,gen & res){
++#ifdef HAVE_LIBMPFR
++    if (x.type!=_REAL || !mpfr_number_p(x._REALptr->inf) || mpfr_cmp_d(x._REALptr->inf,63./64)<=0 || mpfr_cmp_d(x._REALptr->inf,65./64)>=0)
++      return false;
++    mpfr_prec_t prec=mpfr_get_prec(x._REALptr->inf),wp=prec+64;
++    mpfr_t h,sum,power,term;
++    mpfr_init2(h,prec);
++    mpfr_init2(sum,wp);
++    mpfr_init2(power,wp);
++    mpfr_init2(term,wp);
++    mpfr_sub_ui(h,x._REALptr->inf,1,MPFR_RNDN);
++    mpfr_const_euler(sum,MPFR_RNDN);
++    mpfr_neg(sum,sum,MPFR_RNDN);
++    if (!mpfr_zero_p(h)){
++      long e=mpfr_get_exp(h); // |h| < 2^e, e <= -5
++      mpfr_set(power,h,MPFR_RNDN);
++      for (long k=2;(k-2)*-e<wp+8;++k){
++        mpfr_zeta_ui(term,k,MPFR_RNDN);
++        mpfr_mul(term,term,power,MPFR_RNDN);
++        if (k%2)
++          mpfr_sub(sum,sum,term,MPFR_RNDN);
++        else
++          mpfr_add(sum,sum,term,MPFR_RNDN);
++        mpfr_mul(power,power,h,MPFR_RNDN);
++      }
++    }
++    mpfr_t out;
++    mpfr_init2(out,prec);
++    mpfr_set(out,sum,MPFR_RNDN);
++    res=real_object(out);
++    mpfr_clear(out);
++    mpfr_clear(h);
++    mpfr_clear(sum);
++    mpfr_clear(power);
++    mpfr_clear(term);
++    return true;
++#else
++    return false;
++#endif
++  }
++
+   gen Psi(const gen & x,GIAC_CONTEXT){
+     if (x.type==_FLOAT_)
+       return Psi(get_double(x._FLOAT_val),contextptr);
+@@ -10201,6 +10245,11 @@
+       return x;
+     if (is_inf(x))
+       return undef;
++    {
++      gen near_one; // N62 patch 0103 (G857)
++      if (psi_near_one(x,near_one))
++        return near_one;
++    }
+     if ( (x.type==_INT_) && (x.val<10000) && (x.val>=1)){
+       identificateur tt(" t");
+       return -cst_euler_gamma+sum_loop(inv(tt,contextptr),tt,1,x.val-1,contextptr);
+@@ -11729,11 +11778,145 @@
+     return cos(args,contextptr)/args;
+   }
+   define_partial_derivative_onearg_genop( D_at_Ci," D_at_Ci",&d_Ci);
++  // N62 patch 0103 (G857): Ci and Ei test their argument with is_zero, which takes a float within epsilon (1e-12) of 0
++  // for 0 at any Digits, so Ci(10^-20) and Ei(10^-20) were -infinity. A float z with |re z|, |im z| < 2^-20 is evaluated
++  // here, with guard bits and a stopping rule that does not go through a double (Ei's own underflows past 160 digits):
++  //   Ei(z) = euler_gamma + ln(z) + sum(z^n/(n*n!),n,1,inf)
++  //   Ci(z) = euler_gamma + ln(z) + sum((-1)^n*z^(2n)/(2n*(2n)!),n,1,inf)
++  // ln is the principal one; on the negative reals Ei takes ln(-z) and Ci adds i*pi. False for an exact z and for z = 0.
++  static bool ciei_near_zero(const gen & z,bool ci,gen & res,GIAC_CONTEXT){
++#ifdef HAVE_LIBMPFR
++    gen part[2];
++    if (z.type==_CPLX){
++      part[0]=*z._CPLXptr;
++      part[1]=*(z._CPLXptr+1);
++    }
++    else {
++      part[0]=z;
++      part[1]=0;
++    }
++    bool isfloat=false,isdouble=decimal_digits(contextptr)<14;
++    mpfr_prec_t inprec=53;
++    for (int k=0;k<2;++k){
++      switch (part[k].type){
++      case _DOUBLE_:
++        isfloat=isdouble=true;
++        break;
++      case _REAL:
++        isfloat=true;
++        if (mpfr_get_prec(part[k]._REALptr->inf)>inprec)
++          inprec=mpfr_get_prec(part[k]._REALptr->inf);
++        break;
++      case _INT_:
++        break;
++      default:
++        return false;
++      }
++    }
++    if (!isfloat)
++      return false;
++    mpfr_prec_t outprec=isdouble?53:digits2bits(decimal_digits(contextptr)),wp=outprec+64;
++    if (wp<inprec)
++      wp=inprec;
++    mpfr_t a,b,tr,ti,wr,wi,sr,si,u,v;
++    mpfr_inits2(wp,a,b,tr,ti,wr,wi,sr,si,u,v,(mpfr_ptr) 0);
++    for (int k=0;k<2;++k){
++      mpfr_ptr p=k?b:a;
++      if (part[k].type==_REAL)
++        mpfr_set(p,part[k]._REALptr->inf,MPFR_RNDN);
++      else if (part[k].type==_DOUBLE_)
++        mpfr_set_d(p,part[k]._DOUBLE_val,MPFR_RNDN);
++      else
++        mpfr_set_si(p,part[k].val,MPFR_RNDN);
++    }
++    bool ok=mpfr_number_p(a) && mpfr_number_p(b) && !(mpfr_zero_p(a) && mpfr_zero_p(b))
++      && (mpfr_zero_p(a) || mpfr_get_exp(a)<=-20) && (mpfr_zero_p(b) || mpfr_get_exp(b)<=-20);
++    if (ok){
++      long e=mpfr_zero_p(a)?mpfr_get_exp(b):mpfr_get_exp(a);
++      if (!mpfr_zero_p(b) && mpfr_get_exp(b)>e)
++        e=mpfr_get_exp(b);
++      ++e; // |z| < 2^e, e <= -19
++      int step=ci?2:1;
++      if (ci){ // w = -z^2
++        mpfr_sqr(wr,b,MPFR_RNDN);
++        mpfr_sqr(u,a,MPFR_RNDN);
++        mpfr_sub(wr,wr,u,MPFR_RNDN);
++        mpfr_mul(wi,a,b,MPFR_RNDN);
++        mpfr_mul_si(wi,wi,-2,MPFR_RNDN);
++      }
++      else {
++        mpfr_set(wr,a,MPFR_RNDN);
++        mpfr_set(wi,b,MPFR_RNDN);
++      }
++      mpfr_set_ui(tr,1,MPFR_RNDN);
++      mpfr_set_ui(ti,0,MPFR_RNDN);
++      mpfr_set_ui(sr,0,MPFR_RNDN);
++      mpfr_set_ui(si,0,MPFR_RNDN);
++      for (long n=1;(n-1)*step*-e<wp+8;++n){
++        // t = t*w/n (Ei), t*w/((2n-1)*2n) (Ci); s += t/(step*n)
++        mpfr_mul(u,tr,wr,MPFR_RNDN);
++        mpfr_mul(v,ti,wi,MPFR_RNDN);
++        mpfr_sub(u,u,v,MPFR_RNDN);
++        mpfr_mul(v,tr,wi,MPFR_RNDN);
++        mpfr_mul(ti,ti,wr,MPFR_RNDN);
++        mpfr_add(ti,ti,v,MPFR_RNDN);
++        mpfr_set(tr,u,MPFR_RNDN);
++        unsigned long d=ci?(unsigned long)(2*n-1)*(2*n):n;
++        mpfr_div_ui(tr,tr,d,MPFR_RNDN);
++        mpfr_div_ui(ti,ti,d,MPFR_RNDN);
++        mpfr_div_ui(u,tr,step*n,MPFR_RNDN);
++        mpfr_add(sr,sr,u,MPFR_RNDN);
++        mpfr_div_ui(u,ti,step*n,MPFR_RNDN);
++        mpfr_add(si,si,u,MPFR_RNDN);
++      }
++      mpfr_hypot(u,a,b,MPFR_RNDN);
++      mpfr_log(u,u,MPFR_RNDN);
++      mpfr_add(sr,sr,u,MPFR_RNDN);
++      mpfr_const_euler(u,MPFR_RNDN);
++      mpfr_add(sr,sr,u,MPFR_RNDN);
++      bool real_result=mpfr_zero_p(b) && (!ci || mpfr_sgn(a)>0);
++      if (!mpfr_zero_p(b)){
++        mpfr_atan2(u,b,a,MPFR_RNDN);
++        mpfr_add(si,si,u,MPFR_RNDN);
++      }
++      else if (!real_result)
++        mpfr_const_pi(si,MPFR_RNDN);
++      if (isdouble){
++        if (real_result)
++          res=mpfr_get_d(sr,MPFR_RNDN);
++        else
++          res=gen(mpfr_get_d(sr,MPFR_RNDN),mpfr_get_d(si,MPFR_RNDN));
++      }
++      else {
++        mpfr_t out;
++        mpfr_init2(out,outprec);
++        mpfr_set(out,sr,MPFR_RNDN);
++        gen r=real_object(out);
++        if (real_result)
++          res=r;
++        else {
++          mpfr_set(out,si,MPFR_RNDN);
++          res=gen(r,gen(real_object(out)));
++        }
++        mpfr_clear(out);
++      }
++    }
++    mpfr_clears(a,b,tr,ti,wr,wi,sr,si,u,v,(mpfr_ptr) 0);
++    return ok;
++#else
++    return false;
++#endif
++  }
+   gen _Ci(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
+     if (args.type==_VECT) return apply(args,_Ci,contextptr);
+     if (args.type==_FLOAT_)
+       return evalf2bcd(_Ci(get_double(args._FLOAT_val),contextptr),1,contextptr);
++    {
++      gen near_zero; // N62 patch 0103 (G857)
++      if (ciei_near_zero(args,true,near_zero,contextptr))
++        return near_zero;
++    }
+     if (is_zero(args,contextptr))
+       return minus_inf;
+     if (is_undef(args))
+@@ -11878,6 +12061,11 @@
+   gen Ei(const gen & args,GIAC_CONTEXT){
+     if (args.type==_FLOAT_)
+       return Ei(get_double(args._FLOAT_val),contextptr);
++    {
++      gen near_zero; // N62 patch 0103 (G857)
++      if (ciei_near_zero(args,false,near_zero,contextptr))
++        return near_zero;
++    }
+     if (is_zero(args,contextptr))
+       return minus_inf;
+     if (args==plus_inf || is_undef(args))
