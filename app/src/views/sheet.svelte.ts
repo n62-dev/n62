@@ -517,7 +517,7 @@ export class Sheet {
     const item = level.items[index];
     item?.run?.();
     const row = item?.slot && layer !== undefined ? this.slotRow(item.slot.key, layer) : -1;
-    level.highlight = row >= 0 ? row : Math.max(level.items.findIndex((x) => !x.cell), 0);
+    level.highlight = row >= 0 ? row : Math.max(level.items.findIndex((x) => !x.cell && !x.top), 0);
   }
 
   /** R705: open the submenu of the open level's row `id` (Settings › Your keys for an empty free key). False: no such row. */
