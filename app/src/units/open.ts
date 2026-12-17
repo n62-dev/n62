@@ -421,7 +421,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
       if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "formula" || view.shown.kind === "working")) void view.evaluate();
       else view.redraw();
       panel.draw();
-      if (c.shell.sheet === null) keep();
+      if (c.shell.sheet === null) (keep(), (unitPad.model = new UnitPad(unitCells.userSet()))); // R1042: Your keys may have set a cell
     });
     unitPad.on = (e) => {
       view.apply(e);
