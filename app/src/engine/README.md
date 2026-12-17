@@ -119,6 +119,8 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | File | Role |
 |---|---|
 | `solve1.ts` | Solve-app strategy for one equation in one unknown; called by `solve.ts`, `analysis.ts` |
+| `solveCorners.ts` | G844: the exact points a root or sign change of `solve1.ts` may stand for (an integer, a simple fraction, a zero of f's denominator) and f there: a hole, a jump through 0, a pole or jump (a corner for the Extremum); called by `solve1.ts` |
+| `orderedDoubles.ts` | G842: the double halfway between two in the ordered doubles, for the bisections toward a domain edge; called by `solve1.ts` |
 | `infoCodes.ts` | G505: the info line of Solve and of the Function analysis as codes (`{ code, args }`, a closed union and its builders; no English); wording is `i18n/enInfo.ts`; called by `solve.ts`, `solve1.ts`, `analysis.ts` |
 | `rootAtHome.ts` | G607: a root of an equation with the unknown in an integral's, sum's or product's bound substituted back on Home's road (every unknown and known put into the text first), one equation and systems; `keepingAns`; called by `solve.ts`, `analysis.ts` |
 | `solve.ts` | Solve app engine side: systems, polynomials, every candidate polished; called by `host.ts` |

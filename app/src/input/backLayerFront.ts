@@ -29,7 +29,7 @@ export const loadBackLayer = (): Promise<unknown> =>
   ));
 
 /** `openLayer` of backLayer.ts: `close` runs when the platform's back pops the layer; the result releases it. */
-export function openLayer(close: () => void): () => void {
+export function openLayer(close: () => void, handOver?: boolean): () => void {
   if (!code && history.state !== 1)
     try {
       history.pushState(1, ""); // (state 1 marks the guard: backLayer.ts adopt finds it, or finds a back before the load has used it up)
@@ -42,7 +42,7 @@ export function openLayer(close: () => void): () => void {
   // (out of `waiting`: 1, or 0 when gone, a back closed it; -1 >>> 0 is past the end: no splice. The same `close` twice: either, they are one)
   const drop = (): number => waiting.splice(waiting.indexOf(close) >>> 0, 1).length;
   void loadBackLayer().then(() => {
-    if (drop()) release = code?.openLayer(close); // (in the order opened: one load, its thens in order)
+    if (drop()) release = code?.openLayer(close, handOver); // (in the order opened: one load, its thens in order)
   });
   return () => {
     drop();
