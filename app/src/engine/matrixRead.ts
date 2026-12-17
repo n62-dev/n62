@@ -17,6 +17,7 @@ import { mapNumbers, typedFromPrinted, unquote } from "./giacPrint.ts";
 import { DECIMAL_EMARK, decimalLatex } from "./decimalLatex.ts";
 import { DOUBLE_DIGITS, floatsAtDigits, floatsShown, hasFloat, partValue, valuePrecision, withDigits, type Giac } from "./numeric.ts";
 import type { ValueFacts } from "./types.ts";
+import { exactFacts, unchecked } from "./trust.ts";
 
 /** A cell of the grid: a number with its facts, or Giac's text of an element that is not one (`unchecked`: it holds a
  *  float). */
@@ -56,8 +57,8 @@ export interface StoreCheck {
   readonly parse: (text: string) => GiacParse;
 }
 
-const EXACT: ValueFacts = { exact: true, reliableDigits: null };
-const UNCHECKED: ValueFacts = { exact: false, reliableDigits: null, warn: "unchecked" };
+const EXACT: ValueFacts = exactFacts();
+const UNCHECKED: ValueFacts = unchecked();
 
 /** The names of `names` (the definitions log's variables) that hold a matrix, in that order, with their sizes; `cells`:
  *  with their elements too (`"typed"`: as typed text, R189). `giac` in Home's mode, its Digits the display digits `digits`. */

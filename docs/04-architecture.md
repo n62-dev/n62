@@ -74,7 +74,7 @@ Every Home and CAS number is marked by 2.4's rules; the agreement check runs on 
 
 ### 2.2 Where the facts live
 
-Only the engine knows the path, whether a value is an exact rational and its confirmed digits; only the app knows the format on screen and whether an input was a measured constant. So the engine reports facts and the app's formatter (`format.ts`, pure, main thread) turns them into the mark for that format; a settings or Format change re-marks the history, no engine.
+Only the engine knows the path, whether a value is an exact rational and its confirmed digits; only the app knows the format on screen and whether an input was a measured constant. So the engine reports facts (built through `engine/trust.ts`, G502; a new literal fails the rules stage) and the app's formatter (`format.ts`, pure, main thread) turns them into the mark for that format; a settings or Format change re-marks the history, no engine.
 
 ### 2.3 Paths that showed a wrong or unmarked value
 Twenty-one paths (#1–#21) showed a wrong or unmarked number; each became a regression case before its fix, all fixed; their lesson is 2.4. The list is [research/r12-evidence.md](research/r12-evidence.md) section 1: "2.3 #n" in the code and the golden files is row n there.

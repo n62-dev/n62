@@ -10,6 +10,7 @@
 import { CalcCancelled, engineFormat, IDENT, type Calc, type KnownValue, type SolveOutcome, type ValueFacts } from "../../calc/port.ts";
 import { confirmedText, isWarned } from "../../calc/shown.ts";
 import { decimalLatex } from "../../engine/decimalLatex.ts";
+import { confirmed, exactFacts } from "../../engine/trust.ts";
 import { mathJsonToGiac } from "../../input/emit.ts";
 import { DEFAULT_USER_FUNCTIONS, userFunctionsOf } from "../../input/latex-to-giac.ts";
 import { parseFailText } from "../../input/errors.ts";
@@ -171,7 +172,7 @@ export class SolveApp implements AppInstance {
     const warn = this.warned[name] === true;
     const value = full.replace("E", "e");
     if (c === "exact" && !warn) return { name, value };
-    const facts: ValueFacts = c === "exact" ? { exact: true, reliableDigits: null } : { exact: false, reliableDigits: c ?? shownDigits(full) };
+    const facts: ValueFacts = c === "exact" ? exactFacts() : confirmed(c ?? shownDigits(full));
     return { name, value, facts: warn ? { ...facts, warn: "unchecked" } : facts };
   }
   value(name: string): string {
@@ -218,7 +219,7 @@ export class SolveApp implements AppInstance {
       // R367f2: each line on a known gets a number; a Home call that returns after a later line on it is dropped
       const n = (this.lines[sel] = (this.lines[sel] ?? 0) + 1);
       // R367: a plain number is kept as typed at once; anything else goes through Home's path (an expression, Ans, a name)
-      if (v !== undefined) this.setKnown(sel, { shown: v, decimal: v, text: v, facts: { exact: true, reliableDigits: null }, expr: false, warned: false });
+      if (v !== undefined) this.setKnown(sel, { shown: v, decimal: v, text: v, facts: exactFacts(), expr: false, warned: false });
       else this.entering = Promise.all([this.entering, this.enterValue(sel, latex, n)]).then(() => undefined);
     }
   }
