@@ -100,3 +100,8 @@
 - **F558 (G850f1's report; no package):** CAS `sqrt((x+sqrt(pi-4))^2)` is `sqrt(-pi+4+x^2)`, the modulus, not the root.
 - **F564 (G872's rest, pass 331):** `tsimplify(ln(sin(x)-2))` at x = 1 is the conjugate (F442's cause): G872f1 done (patch 0098). No package: raw `normal(sqrt((y-2)/exp(i*x)))` writes sqrt(n/d) as sqrt(n·d)/d (a real d only); raw `simplify(sqrt(sin(x)-2)+sin(x)+cos(x)+tan(x))` overflows the engine's stack; raw `tsimplify(sqrt(asin(x)-2))` gives no answer in 40 s.
 - **F565 (G870's rest, pass 331; no package):** realroot isolates to an absolute width, so raw Giac has few right digits for a root far below 1 (`solve(x^5-10^40*x+1=0,x)`'s 10^-40: 3 digits at Digits 40); Home marks it ⚠0, so no wrong digit is shown.
+- **F575 (G857's report, pass 342; no package):** `evalf(Ei(1))` at Digits 170 does not return, on phase-1's engine too: Ei's series stopping bound 10^(-2·Digits) is a double and underflows to 0 (patch 0103 avoids it below 2^-20 only). Family 6.
+
+## Lines without a package moved by Opus pass 342 (word for word, for the backlog's budget)
+- **F569, F570 (pass 335; no package):** F569 (G874): a CAS row's unit note says "Home has no units" (`history.unitDropped`), Home's words. F570 (G878's rest): patches 0021 and 0052's `recursive_normal` proofs, unchecked for 0100's cut-short reading.
+- **F563 (G871's second case, pass 331; the first is G879, fixed; stock and phase-1):** Home `evalf(subst(normal(x*(-sqrt(3)-i)^(1/4)),x=1))` ⚠ 0.7+0.9·i (right 0.94346143699−0.72394342272·i; a free name's rootof evaluates to another root). Family 4.
