@@ -43,6 +43,7 @@ The defaults that bind code and tests, one line each. A default changes when its
 
 **Entry and keys**
 - **R1009's boxes:** none empty: first; ⌫ keeps them unless the line is emptied.
+- **R502's Solve rows:** a value entered without the units key keeps the row's unit; ☰ Clear drops the Num values and units only when it takes the last equation (Undo brings them back). Would change if: the owner wants Clear to keep the guesses.
 - **R1014 (run 2246):** F5, F7–F12 act in type mode too; a name prompt keeps its typing.
 - **R1034's legends (pass 334):** under 1000 px tall a key's legend line stays `--sp-25` (10 px; R1034 scales no spacing), so legends stay 11 px at 1280 × 800 and 1600 × 900 while faces grow: a taller line would not fit the 43 px key (R722). Would change if: the owner wants larger legends there, and the short keys grow with them.
 - **R1015, R1016 (pass 329):** R783's flag stays (inputmode none keeps a phone's own keyboard shut); a lone modifier keeps the help, a chord closes and passes; Settings draws it only with a keyboard; US (ANSI) rows.

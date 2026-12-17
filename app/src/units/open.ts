@@ -453,7 +453,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     unitPad.other = (c2, key, mods) => {
       // R923: the key's verdict (units/layer.ts); a sheet over the view takes the keys, Settings and Mode open over it (R838)
       let job = unitJob(layerAction(key, mods), !!c2.shell.sheet);
-      if (box && /^(store|copy|menu|uncertainty)$/.test(job)) job = "dead"; // R502: a row's box has no result and no tools
+      if (box && ["store", "copy", "menu", "uncertainty"].includes(job)) job = "dead"; // R502: a row's box has no result and no tools
       if (job === "pass") return false;
       if (job === "leave") {
         close();
