@@ -14,5 +14,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "scripts", "test", "test-device", "test-pwa", "*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte", "scripts", "test", "test-device", "test-pwa", "gallery", "*.ts"]
 }
