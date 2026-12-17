@@ -40,7 +40,7 @@ for (const scale of [1.5, 2.0])
             const id = key.dataset["key"];
             const kb = key.getBoundingClientRect();
             // R1045: under Shift or Alpha the lit legend is in the face's place and the face in that legend's line: the three by where they sit
-            const swap = key.dataset["swap"];
+            const swap = key.querySelector('.shiftlegend[data-fit="face"]') ? "shift" : key.querySelector('.alphalegend[data-fit="face"]') ? "alpha" : undefined;
             const main = key.querySelector<HTMLElement>(swap === "shift" ? ".shiftlegend" : swap === "alpha" ? ".alphalegend" : ".main");
             const sh = key.querySelector<HTMLElement>(swap === "shift" ? ".main" : ".shiftlegend");
             const al = key.querySelector<HTMLElement>(swap === "alpha" ? ".main" : ".alphalegend");

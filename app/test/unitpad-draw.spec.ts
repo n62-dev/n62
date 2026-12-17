@@ -163,7 +163,7 @@ test("every unit and prefix face has one size before fitting, in all three layer
       const out: Record<string, string[]> = {};
       for (const key of document.querySelectorAll<HTMLElement>('.pad .key:is([data-pad="unit"], [data-pad="prefix"])')) {
         // R1045: a swapped cell's face is its lit legend, Shift's at 0.85 of the size and the letter at the size itself
-        const swap = key.dataset["swap"];
+        const swap = key.querySelector('.shiftlegend[data-fit="face"]') ? "shift" : key.querySelector('.alphalegend[data-fit="face"]') ? "alpha" : undefined;
         const el = key.querySelector<HTMLElement>(swap === "shift" ? ".shiftlegend" : swap === "alpha" ? ".alphalegend" : ".main");
         if (!el) continue;
         const fitted = el.style.fontSize;

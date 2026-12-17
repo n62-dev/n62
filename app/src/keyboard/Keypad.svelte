@@ -67,7 +67,7 @@
 
   // R729 (docs/05 3.7): at rest the face is the tap, the top left the Shift layer (and the flick up), the bottom left the letter (and the
   // flick down), in the case Alpha types in this view and state. The state lights what the next press does and dims the rest; R1045: armed
-  // or locked, the lit legend and the face trade places and sizes (swapOf). An empty corner is an empty layer.
+  // or locked, the lit legend and the face trade places and sizes (fitAs). An empty corner is an empty layer.
   /** The keys as drawn and fired: the free keys with the user's slots. */
   /** The unit pad is up (R24b): a key that is one of its cells is the cell, in the same face and legends. */
   const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(units && k.id === "enter" ? { ...k, label: { ...k.label, shift: "$key.eval" } } : k)));
@@ -130,13 +130,10 @@
     return !a || (a.kind === "special" && a.name === "none") ? !k.user : app && a.kind === "insert" && a.units === true; // R705: an empty free key opens its row in Your keys
   };
 
-  /** R1045: the layer whose legend takes the face's place on this key: the armed or locked one (Alpha wins), where the key is live and has
-   *  a legend for it. Not the modifiers, not the trackpad's zones, and not under a sheet, whose faces already say what a tap types (R820). */
-  const swapOf = (k: Key, lettered: unknown): "shift" | "alpha" | undefined => {
-    if (!(shift || alpha) || sheet || isMod(k) || isPadKey(k) || dead(k)) return undefined;
-    if (alpha) return lettered && alphaHint(k) ? "alpha" : undefined;
-    return hint(k) ? "shift" : undefined;
-  };
+  /** R1045: whether a part of the key (0 the face, 1 the Shift legend, 2 the letter) is drawn and fitted as the face. A layer's legend takes the face's place: the armed or locked one (Alpha wins), where the key is live and has
+   *  a legend for it. Not the modifiers, not under a sheet, whose faces already say what a tap types (R820). */
+  const fitAs = (k: Key, part: number): string =>
+    ((!sheet && !isMod(k) && !dead(k) && (alpha ? alphaHint(k) && 2 : shift && hint(k) && 1)) || 0) === part ? "face" : "legend";
 
   let padEl: HTMLDivElement | undefined = $state();
   // R41: the names a screen reader says, from their own chunk after the first paint (a button is named by its face till then)
@@ -149,10 +146,9 @@
 
   // Every face and legend is shrunk until it fits its key: never cut, never overlapping (U0, docs/05 3.7).
   $effect(() => {
-    // R1045: re-fit with Shift and Alpha (a swapped legend is fitted as the face, its face as the legend), per view and when the pad's width changes
-    void [shift, alpha, cas, units];
-    // R820: and when a sheet opens or closes, its code comes in, its query empties or fills, or (a sheet open) the layer changes (Find's `sin`: g, Shift sin); R821: when a free key's slot is set or the Alpha switch turns (its letter line comes or goes)
-    void [sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, sheet && shift, sheet && alpha, keys, faceCode];
+    // re-fit per view (the letters' case), when the pad's width changes, and with Shift and Alpha (R1045: a swapped legend is fitted as the
+    // face, its face as the legend; Find's `sin`: g, Shift sin); R820: when a sheet opens or closes, its code comes in, its query empties or fills; R821: when a free key's slot is set or the Alpha switch turns (its letter line comes or goes)
+    void [shift, alpha, cas, units, sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, keys, faceCode];
     if (!padEl) return;
     const pad = padEl;
     fitLegends(pad);
@@ -208,7 +204,6 @@
     {@const lettered = letterRows.has(key.row) || (key.pad && key.label.alpha) || (key.user && userKeys.alphaLayer)}
     {@const place = gridPlace(keyboard, key)}
     {@const handed = handPlace(keyboard, key)}
-    {@const swap = swapOf(key, lettered)}
     <button
       type="button"
       class={`key ${key.cls}`}
@@ -229,11 +224,10 @@
       data-lift={(key.user && userKeys.isEmpty(key) && hint(key) === "") || undefined}
       data-pad={key.pad}
       data-v={varsOf(key)}
-      data-swap={swap}
     >
-      <span class="shiftlegend" data-fit={swap === "shift" ? "face" : "legend"} data-opens={opensSheet(key.actions.shift) || undefined} {@attach runs(hint(key), key)}></span>
-      <span class="main" data-fit={swap ? "legend" : "face"} data-opens={(typed(key) === undefined && opensSheet(actionFor(key, false, false, false, cas))) || undefined} {@attach runs(face(key), key)}></span>
-      {#if lettered}<span class="alphalegend" data-fit={swap === "alpha" ? "face" : "legend"} {@attach runs(alphaHint(key), key)}></span>{/if}
+      <span class="shiftlegend" data-fit={fitAs(key, 1)} data-opens={opensSheet(key.actions.shift) || undefined} {@attach runs(hint(key), key)}></span>
+      <span class="main" data-fit={fitAs(key, 0)} data-opens={(typed(key) === undefined && opensSheet(actionFor(key, false, false, false, cas))) || undefined} {@attach runs(face(key), key)}></span>
+      {#if lettered}<span class="alphalegend" data-fit={fitAs(key, 2)} {@attach runs(alphaHint(key), key)}></span>{/if}
     </button>
   {/each}
   {#if padArea}<div class="hub" data-trackpad data-testid="pad-hub" style:grid-row={padArea.rows} style:grid-column={padArea.cols}></div>{/if}
@@ -631,7 +625,7 @@
   }
   /* R1045 (owner, 2026-12-15): the swap. Armed or locked, the lit legend takes the face's row at face size and the face the legend's
      corner at legend size; the grid's rows and the key's size stay. A translate that centres a ▾ or a slot line goes with the text. */
-  .key[data-swap] .main {
+  .key:has(> .main[data-fit="legend"]) .main {
     justify-self: start;
     align-self: stretch;
     height: var(--legend-h);
@@ -639,14 +633,14 @@
     line-height: var(--legend-h);
     translate: none;
   }
-  .key[data-swap="shift"] .main {
+  .key:has(> .shiftlegend[data-fit="face"]) .main {
     grid-row: 1;
   }
-  .key[data-swap="alpha"] .main {
+  .key:has(> .alphalegend[data-fit="face"]) .main {
     grid-row: 3;
   }
-  .key[data-swap="shift"] .shiftlegend,
-  .key[data-swap="alpha"] .alphalegend {
+  .key:has(> .shiftlegend[data-fit="face"]) .shiftlegend,
+  .key:has(> .alphalegend[data-fit="face"]) .alphalegend {
     grid-row: 2;
     justify-self: center;
     align-self: center;
@@ -656,33 +650,33 @@
     line-height: 1.1;
     translate: none;
   }
-  .key[data-swap="shift"] .shiftlegend {
+  .key:has(> .shiftlegend[data-fit="face"]) .shiftlegend {
     font-size: calc(var(--fs-key) * 0.85);
   }
-  .key[data-swap="alpha"] .alphalegend {
+  .key:has(> .alphalegend[data-fit="face"]) .alphalegend {
     font-size: var(--fs-key);
   }
-  .key[data-swap="shift"] .shiftlegend[data-opens="true"] {
+  .key:has(> .shiftlegend[data-fit="face"]) .shiftlegend[data-opens="true"] {
     translate: var(--mark-shift) 0;
   }
-  .key[data-swap][data-pad="prefix"] :is(.shiftlegend, .alphalegend):not([data-opens="true"], :empty) {
+  .key:has(> .main[data-fit="legend"])[data-pad="prefix"] :is(.shiftlegend, .alphalegend):not([data-opens="true"], :empty) {
     translate: none;
   }
-  .key[data-swap="shift"][data-pad="prefix"] .shiftlegend:not([data-opens="true"], :empty),
-  .key[data-swap="alpha"][data-pad="prefix"] .alphalegend:not([data-opens="true"], :empty) {
+  .key:has(> .shiftlegend[data-fit="face"])[data-pad="prefix"] .shiftlegend:not([data-opens="true"], :empty),
+  .key:has(> .alphalegend[data-fit="face"])[data-pad="prefix"] .alphalegend:not([data-opens="true"], :empty) {
     translate: var(--slot-shift) 0;
   }
   /* (the face in the top corner of an outlined key, or of any key in High contrast, drops off the outline as the Shift legend does, R792, R906) */
-  :global(:root[data-contrast="high"]) .key[data-swap="shift"] .main,
-  .key[data-swap="shift"][data-pad="empty"] .main {
+  :global(:root[data-contrast="high"]) .key:has(> .shiftlegend[data-fit="face"]) .main,
+  .key:has(> .shiftlegend[data-fit="face"])[data-pad="empty"] .main {
     translate: 0 var(--legend-drop);
   }
   @media (max-height: 999px) {
-    .key[data-swap][data-letters="true"] .main {
+    .key:has(> .main[data-fit="legend"])[data-letters="true"] .main {
       line-height: var(--legend-h);
     }
-    .key[data-swap="shift"][data-letters="true"] .shiftlegend,
-    .key[data-swap="alpha"][data-letters="true"] .alphalegend {
+    .key:has(> .shiftlegend[data-fit="face"])[data-letters="true"] .shiftlegend,
+    .key:has(> .alphalegend[data-fit="face"])[data-letters="true"] .alphalegend {
       line-height: 1;
     }
   }
