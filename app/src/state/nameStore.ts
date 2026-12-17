@@ -211,8 +211,9 @@ class NameStore {
     const keep = (ps: readonly NamePair[]): NamePair[] => ps.filter((p) => isStored.has(p.engine));
     const nowStored = keep(this.table.pairs.filter((p) => this.held.has(p.display)));
     const src = seedSources({ defs: stored.map((n) => ({ name: n.name })), history: { home: [{ latex }] } });
-    // a name the row's own Greek group stored (`5▶\operatorname{\Delta T}` stores DeltaT) is that display's, not a plain one
-    const spelledHere = new Set(src.greek.map((g) => g.engine));
+    // a name the row's own Greek group stored (`5▶\operatorname{\Delta T}` stores DeltaT) is that display's, not a plain one;
+    // a stored ω_n with no pair is a plain omega_n from before R997 (parseNames.ts greekToken), so ω_n is its alias (R1021)
+    const spelledHere = new Set(src.greek.map((g) => g.engine).filter((e) => !src.letters?.includes(e)));
     const fresh: SeedSources = {
       stored: src.stored.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n) && !spelledHere.has(n)),
       plain: src.plain.filter((n) => !this.table.byDisplay.has(n) && !this.table.byEngine.has(n)),

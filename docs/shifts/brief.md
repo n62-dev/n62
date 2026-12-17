@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N79 | [R1021](packages/R1021.md) the start's seed reads ω_n, so an old row's pair holds | ron, Sonnet | `p1/ron-seedgreek` | – |
 | N80 | [R1022](packages/R1022.md) a power key on a lone □ in a pair takes it bare | ron, Sonnet | `p1/ron-lonebase` | – |
 | N81 | [R1028](packages/R1028.md) typecheck reads app/gallery/ too | ron, Sonnet | `p1/ron-gallerytypecheck` | – |
 
