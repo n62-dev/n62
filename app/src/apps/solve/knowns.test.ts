@@ -199,15 +199,31 @@ describe("R502: a Num row's unit in the record", () => {
     expect(app.units).toEqual({});
     expect(app.value("T")).toBe("2");
   });
-  it("Clear (☰) of the last equation drops the units with the values; Undo brings both back", () => {
+  it("Clear (☰) of the last equation keeps the value and its unit, after a save and a restore too", async () => {
+    const { app, written } = make();
+    app.define(0, "X\\cdot T=6");
+    set(app, "2", { slot: s, text: "s" });
+    app.clearSlot();
+    expect(app.values).toEqual({ T: "2" });
+    expect(app.units).toEqual({ T: { slot: s, text: "s" } });
+    app.flush();
+    const again = make(written());
+    await again.app.restore();
+    expect(again.app.value("T")).toBe("2");
+    expect(again.app.units["T"]).toEqual({ slot: s, text: "s" });
+  });
+  it("Undo on E1 after Clear leaves what was entered since, and T = 2 s", () => {
     const { app } = make();
     app.define(0, "X\\cdot T=6");
     set(app, "2", { slot: s, text: "s" });
     app.clearSlot();
-    expect(app.values).toEqual({});
-    expect(app.units).toEqual({});
-    expect(app.undo("symb")).toBe(true);
-    expect(app.values).toEqual({ T: "2" });
+    app.define(1, "A+B=3");
+    app.unknowns = ["A", "B"];
+    app.selected = "A";
+    app.enter("num", "1");
+    app.selectSlot(0);
+    app.undo("symb");
+    expect(app.values).toEqual({ T: "2", A: "1" });
     expect(app.units).toEqual({ T: { slot: s, text: "s" } });
   });
   it("Clear of one of two equations keeps them", () => {

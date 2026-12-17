@@ -33,7 +33,7 @@ import { validChips } from "../../input/chips.ts";
 import type { Info } from "../../engine/infoCodes.ts";
 import type { InfoLine } from "../infoLine.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, UnitRowBox, ViewId } from "../types.ts";
-import { clearedRows, restoredUnits, type RowUnit } from "./units.ts";
+import { restoredUnits, type RowUnit } from "./units.ts";
 import type { UnitSlot } from "../../units/types.ts";
 
 export interface SolveReport {
@@ -147,8 +147,6 @@ export class SolveApp implements AppInstance {
   entered = $state<Record<string, Entered>>({});
   /** R502: the rows that hold a unit (units.ts). */
   units = $state.raw<Record<string, RowUnit>>({});
-  /** R502: what ☰ Clear of the last equation took besides it; its Undo puts it back. */
-  private cleared: (() => void) | undefined;
 
   private jobs = $state(0);
   private readonly host: AppHost;
@@ -427,8 +425,6 @@ export class SolveApp implements AppInstance {
     next[i] = "";
     this.giac = next;
     this.report = undefined;
-    // R502: with no equation left, the values and their units go with the last one
-    this.cleared = this.slots.latex.every((l) => l.trim() === "") ? clearedRows(this) : undefined;
     this.host.setEntry("");
     this.save();
   }
@@ -436,8 +432,6 @@ export class SolveApp implements AppInstance {
   undo(view: ViewId): boolean {
     const c = view === "symb" ? this.slots.takeCleared() : null;
     if (!c) return false;
-    this.cleared?.();
-    this.cleared = undefined;
     this.define(c.i, c.latex);
     this.slots.enabled[c.i] = c.enabled;
     this.selectSlot(c.i);

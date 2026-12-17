@@ -3,7 +3,6 @@
 // holds) with its text as written when it was set (units/build.ts slotText), so the table draws it without the units' index.
 import { validSlot } from "../../input/chipUnit.ts";
 import type { UnitSlot } from "../../units/types.ts";
-import type { SolveApp } from "./app.svelte.ts";
 
 export interface RowUnit {
   readonly slot: UnitSlot;
@@ -20,13 +19,4 @@ export function restoredUnits(units: unknown, texts: unknown, values: Readonly<R
     if (name in values && slot && typeof text === "string" && text !== "") out[name] = { slot, text };
   }
   return out;
-}
-
-/** ☰ Clear of the last equation: the Num rows' values go, their units with them. Returns what puts them back (Undo). */
-export function clearedRows(app: SolveApp): () => void {
-  const { values, units, warned, copies, confirmed, entered } = app;
-  [app.values, app.units, app.warned, app.copies, app.confirmed, app.entered] = [{}, {}, {}, {}, {}, {}];
-  return () => {
-    [app.values, app.units, app.warned, app.copies, app.confirmed, app.entered] = [values, units, warned, copies, confirmed, entered];
-  };
 }
