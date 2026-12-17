@@ -71,7 +71,7 @@ export interface SolveResult {
   rejected: number;
   /** G838: the root's confirmed significant digits are at most this many (a double-only f: its own digits). */
   digitsCap?: number;
-  /** G844 (!ok): the exact points where f changed sign and has no value (a pole or a jump there), in search order. */
+  /** G844: the exact points where f changed sign and has no value (a pole or a jump there), in search order. */
   breaks?: string[];
   ms: number;
 }
@@ -160,9 +160,9 @@ export function solve1(
   const breaks: string[] = []; // G844: see SolveResult.breaks
   let note: InfoPart | undefined; // G844: a note on the root being tried (f is 0 on an interval; an exact point)
   const den = denominatorOf(ev, v);
-  const done = (r: Omit<SolveResult, "ms" | "rejected">): SolveResult => {
+  const done = (r: Omit<SolveResult, "ms" | "rejected" | "breaks">): SolveResult => {
     ev(`Digits:=${s.digits}`);
-    return { ...r, rejected, ms: now() - t0 };
+    return { ...r, rejected, breaks: breaks.length ? breaks : undefined, ms: now() - t0 };
   };
 
   // 1. f and its derivatives
@@ -786,7 +786,7 @@ export function solve1(
   const a = accept();
   const xn = num(ev("pasx"));
   if (!a.ok || xn === undefined || xn < lo || xn > hi || !notHole() || !checked()) {
-    return done({ ok: false, display: "", why: part("noRootFound"), method: "none", info: noRootInfo(), warn: false, breaks: breaks.length ? breaks : undefined });
+    return done({ ok: false, display: "", why: part("noRootFound"), method: "none", info: noRootInfo(), warn: false });
   }
   return finish("newton", note ? [...only("newtonRoot"), note] : only("newtonRoot"), a.rr);
 }

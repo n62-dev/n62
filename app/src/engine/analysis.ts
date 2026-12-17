@@ -145,8 +145,11 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       const found = rootOf(eq, req.x0, req.lo, req.hi);
       if (!("r" in found)) return found;
       const { r } = found;
-      // G844: f′ changes sign where it has no value (abs(x) at 0): f's corner there is the extremum
-      const k = !r.ok && req.kind === "extremum" ? (r.breaks ?? []).reduce<AnalysisResult | undefined>((k, c) => k ?? corner(f, c), undefined) : undefined;
+      // G844: f′ changes sign where it has no value (abs(x) at 0): f's corner there is the extremum, when no root of f′
+      // is nearer the guess (abs(x²−1) from 0.8: the corner 1, not the maximum at 0)
+      const from = (e: string) => Math.abs((num(ev(`evalf(${e})`)) ?? Infinity) - (num(ev(`evalf(${ex(req.x0)})`)) ?? NaN));
+      const nearer = (c: string) => !r.ok || from(c) < from("pasx");
+      const k = req.kind === "extremum" ? (r.breaks ?? []).reduce<AnalysisResult | undefined>((k, c) => k ?? (nearer(c) ? corner(f, c) : undefined), undefined) : undefined;
       if (k) return k;
       if (!r.ok) return notFound(r);
       ev(`Digits:=${W}`);

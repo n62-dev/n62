@@ -102,6 +102,14 @@ describe.skipIf(!giacAvailable())("Solve's and the Plot's info lines, and the fl
     });
   });
 
+  it("Extremum of abs(x²−1) from 0.8: the nearer corner 1, not the maximum at 0", () => {
+    // derived: |x²−1| ≥ 0 = f(1); 1 is 0.2 from the guess, the maximum 0 is 0.8 away
+    const r = plot({ kind: "extremum", f: "abs(x^2-1)", x0: "0.8" });
+    expect(r.ok, infoText(r.info)).toBe(true);
+    expect(r.x!.display).toBe("1");
+    expect(r.extremum).toBe("min");
+  });
+
   describe("controls: true poles and jumps are still named", () => {
     it.each([
       ["1/x", "1"], // derived: 1/x is never 0; its sign changes at the pole 0
