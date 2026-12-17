@@ -12,6 +12,7 @@ import { nameShown } from "./shownText.ts";
 import { precisionFacts, type ResultLike } from "./precisionFacts.ts";
 import type { LoggedNames } from "./sequences.ts";
 import { PLAIN_FORM } from "./stores.ts";
+import { unchecked } from "./trust.ts";
 
 /** The mark of `r` as the history draws it (the weakest of a list's elements), noted on a variable that holds that value:
  *  Vars shows it for a name that has no facts (an exact value stores none). G317: the result's for the target of a plain
@@ -25,7 +26,7 @@ export function storedMark(r: ResultLike, digits: number): { mark?: StoredMark }
 /** The mark facts a variable keeps when it is set from result `r` (decisions M4-7). */
 export function resultFacts(r: HomeResult | undefined): NameFacts | null {
   if (!r || !r.ok) return null;
-  if (!r.value && !r.items) return { exact: false, reliableDigits: null, warn: "unchecked" }; // a symbolic value with a float in it
+  if (!r.value && !r.items) return unchecked(); // a symbolic value with a float in it
   return { exact: false, reliableDigits: r.facts.reliableDigits, ...(r.facts.warn ? { warn: r.facts.warn } : {}) };
 }
 

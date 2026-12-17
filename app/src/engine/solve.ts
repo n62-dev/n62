@@ -13,6 +13,7 @@ import { PASDEG } from "./angles.ts";
 import { OUR_BOUND as K } from "./ourNames.ts";
 import { exactAt, hasBoundUnknown, pasxAtHome, rootAtHome } from "./rootAtHome.ts";
 import { hasCode, info as part, only, type Info, type InfoPart } from "./infoCodes.ts";
+import { confirmed } from "./trust.ts";
 
 /** Giac's own interrupt for one call inside Solve and Function analysis: a safety net only; the
  *  solvers keep their own budgets and the user has Cancel. */
@@ -93,13 +94,13 @@ export function numericResult(giac: Giac, expr: string, digits: number, work: nu
     const P = valuePrecision(digits);
     const part = (a: DecimalValue, b: DecimalValue): number => (isZero(a) && isZero(b) ? P : confirmedDigits(a, b, work, P));
     const value: ComplexValue = { re: re2, im: im2 };
-    const facts = { exact: false, reliableDigits: Math.min(part(re, re2), part(im, im2)) };
+    const facts = confirmed(Math.min(part(re, re2), part(im, im2)));
     const p = { ...facts, value };
     return { ok: true, display: formatConfirmed(p, { format: "STD", digits })!, value, facts, full: formatConfirmed(p, { format: "STD", digits: P })!, ...base };
   }
   const value: ComplexValue = { re, im };
   const display = formatComplex(value, { format: "STD", digits }).text;
-  return { ok: true, display, facts: { exact: false, reliableDigits: digits }, full: display, value, ...base };
+  return { ok: true, display, facts: confirmed(digits), full: display, value, ...base };
 }
 
 /** `name=value` substitutions for the known variables (exact literals). */

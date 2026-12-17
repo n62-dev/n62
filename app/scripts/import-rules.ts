@@ -40,8 +40,9 @@ export function importsOf(source: string): Import[] {
  *  their own into the worker side: types.ts, format.ts, defs.ts, giacPrintStart.ts (giacPrint.ts's part the start reads,
  *  Giac text, no imports; R264: giacPrint.ts itself is the lazy parts'), workerEngine.ts and protocol.ts (the main-thread
  *  client), homeDefaults.ts (Home's defaults, R103), pasdeg.ts (the degree factor's name, R103), standIns.ts (the letters'
- *  names) and nameRegistryStart.ts (the name registry's part render/home.ts draws with, G393). */
-export const START_ENGINE: ReadonlySet<string> = new Set(["types", "format", "defs", "giacPrintStart", "workerEngine", "protocol", "homeDefaults", "pasdeg", "standIns", "nameRegistryStart"].map((n) => `src/engine/${n}.ts`));
+ *  names), nameRegistryStart.ts (the name registry's part render/home.ts draws with, G393) and trust.ts (the facts'
+ *  constructors, G502: workerEngine.ts and homeDefaults.ts build a placeholder's facts with them). */
+export const START_ENGINE: ReadonlySet<string> = new Set(["types", "format", "defs", "giacPrintStart", "workerEngine", "protocol", "homeDefaults", "pasdeg", "standIns", "nameRegistryStart", "trust"].map((n) => `src/engine/${n}.ts`));
 
 /** Rule 2's named exceptions: "<file> -> <module>" and why. Every other import from outside src/engine/ fails. An exception
  *  nothing uses fails the check ("now passing"). */

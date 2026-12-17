@@ -3,7 +3,7 @@
 
 The UI talks to maths only through `MathEngine` (`types.ts`); `WorkerEngine` is the implementation.
 
-**Import direction (G147, checked by the gate's `rules` stage, `app/scripts/import-rules.ts`).** What the start chunk reaches imports from here only `types`, `format`, `defs`, `giacPrintStart`, `workerEngine`, `protocol`, `homeDefaults`, `pasdeg`, `standIns` and `nameRegistryStart`; everything else loads in the Worker or in a lazy chunk. Nothing here imports from any folder but this one (G407: every other folder, a new one too, imports from here); the edges out are named in the check (`i18n/` for the words of a refusal; `units/types.ts` for the unit job's types, `units/evaluate.ts` for the unit evaluator that runs in the Worker). No folder but this one and the unit worker's own files (`units/evaluate`, `equation`, `build`, `dims`, `types`, `uncertainty`) reaches `homeEval`, `numeric`, `host`, `converge` or `decisions` by value imports, and a folder outside `units/` imports one of those unit files only where the check names it. Stored data (the library's version and migration) is passed in, not imported.
+**Import direction (G147, checked by the gate's `rules` stage, `app/scripts/import-rules.ts`).** What the start chunk reaches imports from here only `types`, `format`, `defs`, `giacPrintStart`, `workerEngine`, `protocol`, `homeDefaults`, `pasdeg`, `standIns`, `nameRegistryStart` and `trust`; everything else loads in the Worker or in a lazy chunk. Nothing here imports from any folder but this one (G407: every other folder, a new one too, imports from here); the edges out are named in the check (`i18n/` for the words of a refusal; `units/types.ts` for the unit job's types, `units/evaluate.ts` for the unit evaluator that runs in the Worker). No folder but this one and the unit worker's own files (`units/evaluate`, `equation`, `build`, `dims`, `types`, `uncertainty`) reaches `homeEval`, `numeric`, `host`, `converge` or `decisions` by value imports, and a folder outside `units/` imports one of those unit files only where the check names it. Stored data (the library's version and migration) is passed in, not imported.
 
 One line per module: what it owns, who calls it. Groups as in docs/04 section 6.1.
 
@@ -12,6 +12,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | File | Role |
 |---|---|
 | `types.ts` | `MathEngine`, `CasSettings`/`CasResult`, `ValueFacts`, `EngineCancelled`, `CAS_SOFT_BUDGET_MS`; imported by `calc/`, `state/`, `apps/`, `find/`, `units/` |
+| `trust.ts` | G502: trust facts (`ValueFacts`) are built here: `exactFacts`, `confirmed`, `unchecked`, `unaudited`, `failedFacts`, and combined with `weaken`, `forElements`, `inheritFrom`; pure. A `reliableDigits:` literal elsewhere fails the gate's `rules` stage (`app/scripts/facts-baseline.json`) |
 | `workerEngine.ts` | starts the worker, Cancel = terminate + new worker + replay of definitions; a crash takes the same path; called by `calc/engine.ts` |
 | `protocol.ts` | messages between `workerEngine.ts` and `host.ts` (via `giac.worker.ts`) |
 | `homeDefaults.ts` | Home's default settings, `HOME_BUDGET_STEPS`, `safePrecision` (R103): what `calc/` reads without `homeEval.ts`'s graph |
