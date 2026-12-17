@@ -8,6 +8,7 @@
 // own dimension. Synchronous, UI-free. Only erasable TypeScript syntax.
 import { toExactLiterals } from "../engine/homeEval.ts";
 import { callsOf, isError, mapNames, names, splitList, topLevelArgs } from "../engine/giacPrint.ts";
+import type { GiacBridge } from "../engine/bridge.ts";
 import type { Giac } from "../engine/numeric.ts";
 import { BASES, dimKeyOf, dimSymbols, dimensionText, isExponent } from "./dims.ts";
 import { equationSides } from "./equationJob.ts";
@@ -20,14 +21,14 @@ const NB = BASES.length;
 const unknownSymbol = (i: number): string => `pasdimU${i}`;
 
 /**
- * Loaded once per engine, after UNIT_DEFINITIONS:
+ * Loaded with UNIT_DEFINITIONS (EngineHost loads both again after a restart cleared them):
  * - pasudx(f,S): the exponents d·∂t/∂d / t of each term t of expand(f) on the symbols S, one row per term; none for 0. An
  *   exponent that is no number (a sum under a root) stays an expression, and its row is not read;
  * - pasuds(F,S,V,k): for the expressions F, [rows, sol, bad]: rows per expression [numerator's, denominator's], sol
  *   linsolve's answer for the exponents V of the k unknowns (V itself without a constraint, [] without an answer), bad the
  *   first expression at which the constraints so far have no answer (-1 none). Each row read is put beside the first.
  */
-const DIMS_DEFINITIONS: readonly string[] = [
+export const DIMS_DEFINITIONS: readonly string[] = [
   ...Array.from({ length: MAX_UNKNOWNS }, (_, i) => `assume(${unknownSymbol(i)}>0)`),
   `pasudx(pasf_,pasS_):={local past_,pasr_,pasj_,pask_,pasb_,pase_; if (type(pasf_)!=DOM_SYMBOLIC and pasf_==0) return []; ` +
     `past_:=expand(pasf_); if (type(past_)==DOM_SYMBOLIC and sommet(past_)=='+') { past_:=[op(past_)]; } else { past_:=[past_]; } pasr_:=[]; ` +
@@ -45,8 +46,6 @@ const DIMS_DEFINITIONS: readonly string[] = [
     `if (pasbad_<0 and size(pasC_)>pasl_) { if (pask_==0) { pasbad_:=pasi_; } else { pass_:=linsolve(pasC_,pasV_); if (size(pass_)==0) { pasbad_:=pasi_; } } } } ` +
     `if (pasbad_>=0) { pass_:=[]; } return [pasR_,pass_,pasbad_]; }`,
 ];
-
-const loaded = new WeakSet<Giac>();
 
 /** `text` with each call of `of` replaced by what `to` makes of it and its arguments, outermost first. */
 function mapCalls(text: string, of: readonly string[], to: (name: string, args: string[]) => string): string {
@@ -134,13 +133,13 @@ function unknownIn(rows: readonly string[], i: number, k: number): number {
  * The dimensions of `unknowns` (free names in `equations`) and of each equation. `equations` are Giac texts, `left=right`
  * or one expression (= 0). An unknown that stands only inside functions is a pure number; the check then decides.
  */
-export function unitDimsEval(giac: Giac, equations: readonly string[], unknowns: readonly string[]): UnitDims {
+export function unitDimsEval(giac: Giac, bridge: Pick<GiacBridge, "parse">, equations: readonly string[], unknowns: readonly string[], need: (text: string) => void): UnitDims {
   const k = unknowns.length;
   if (k > MAX_UNKNOWNS) return refused({ error: "engine", detail: `${k} unknowns` });
-  if (!loaded.has(giac)) {
-    for (const d of DIMS_DEFINITIONS) giac.eval(d);
-    loaded.add(giac);
-  }
+  // a store would leave a name holding our dimension symbols, as in the unit view (G390): refused before any eval
+  const stores = equations.findIndex((e) => bridge.parse(e).targets.length);
+  if (stores >= 0) return refused({ error: "store" }, stores + 1);
+  need(equations.join("\n"));
   const diffs: string[] = [];
   const reads: Read[] = [];
   for (const [i, e] of equations.entries()) {

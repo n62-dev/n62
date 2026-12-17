@@ -34,7 +34,7 @@ import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
 import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, unitOfStore, withSigmaLost } from "./nameSigma.ts";
 import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
-import { unitDimsEval } from "../units/dimsEval.ts";
+import { DIMS_DEFINITIONS, unitDimsEval } from "../units/dimsEval.ts";
 import { unitAnswer } from "../units/equation.ts";
 import { gated, type GatedGiac } from "./ctxGate.ts";
 import { namesAssuming } from "./assumed.ts";
@@ -617,19 +617,14 @@ export class EngineHost implements FactsHost {
     }
   }
 
-  /** G500: Solve with units (units/dimsEval.ts), in Solve's mode; no setting changes a dimension. A store is refused, as units(). */
+  /** G500: Solve with units (units/dimsEval.ts), in Solve's mode: no setting changes a dimension. */
   unitDims(equations: string[], unknowns: string[]): UnitDims {
-    const stores = equations.findIndex((e) => this.bridge.parse(e).targets.length);
-    if (stores >= 0) return { error: "unit", eq: stores + 1, why: { error: "store" } };
-    this.need(expressionsOf(equations));
     this.loadUnits();
     this.useSolveMode(defaultHomeSettings);
-    return unitDimsEval(this.giac, equations, unknowns);
+    return unitDimsEval(this.giac, this.bridge, equations, unknowns, (t) => this.need(t));
   }
-
   private loadUnits(): void {
-    if (this.unitsLoaded) return;
-    for (const d of UNIT_DEFINITIONS) this.giac.eval(d);
+    if (!this.unitsLoaded) for (const d of [...UNIT_DEFINITIONS, ...DIMS_DEFINITIONS]) this.giac.eval(d);
     this.unitsLoaded = true;
   }
 

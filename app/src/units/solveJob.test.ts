@@ -242,6 +242,11 @@ describe.skipIf(!giacAvailable)("solveJob (G500)", () => {
   });
 
   describe("one worker call", () => {
+    it("still answers after a restart cleared our definitions", async () => {
+      host.home("restart(0)", defaultHomeSettings);
+      const r = ok(await job({ equations: [eq("X*(2*pasu1)=6*pasu2", "s", "m")], targets: [at("X")] }));
+      expect(r.units[0]!.dimension).toBe("m1s-1");
+    });
     it("the dimensions of a three-equation system come from one unitDims call", async () => {
       const r = ok(await job({ equations: [eq("X*Y=6*pasu1", "m^2"), eq("X-Y=1*pasu1", "m"), eq("Z*(2*pasu1)=X", "s")], targets: [at("X"), at("Y"), at("Z")] }));
       expect(r.units.map((u) => u.dimension)).toEqual(["m1", "m1", "m1s-1"]);
