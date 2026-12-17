@@ -5,16 +5,7 @@
 import type { GiacBridge, GiacParse, GiacValue } from "./bridge.ts";
 import type { Request, Response } from "./protocol.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, StoredRead, TableRequest } from "./types.ts";
-import {
-  ENGINE_DEFINITIONS,
-  WORKER_DEFINITION_NAMES,
-  homeEval,
-  homeSetupCommands,
-  angleCommand,
-  pasdegCommand,
-  safePrecision,
-  toExactLiterals,
-} from "./homeEval.ts";
+import { ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES, homeEval, homeSetupCommands, angleCommand, pasdegCommand, safePrecision, toExactLiterals } from "./homeEval.ts";
 import { askedLiterals } from "./asked.ts";
 import { mayCombineLists, mayPowerMatrix, nonSquarePower, type Bodies, type KnownBody } from "./nonsquare.ts";
 import { mayApproxRange } from "./novalue.ts";
@@ -56,6 +47,7 @@ import { icdfForms, typedError } from "./icdfForms.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
 import { giacFree } from "./giacFree.ts";
+import { failedFacts } from "./trust.ts";
 
 export { REPLAY_BATCH } from "./defsReplay.ts";
 
@@ -858,7 +850,7 @@ export class EngineHost implements FactsHost {
     this.useCasMode(s);
     const t0 = performance.now();
     const fail = (text: string, error: CasError): { result: CasResult; defs: DefChange[] } => ({
-      result: { ok: false, text, latex: "", timedOut: error === "timeout", error, engineMs: performance.now() - t0, facts: { exact: false, reliableDigits: null } },
+      result: { ok: false, text, latex: "", timedOut: error === "timeout", error, engineMs: performance.now() - t0, facts: failedFacts() },
       defs: [],
     });
     const first = this.refusedFirst(input);
