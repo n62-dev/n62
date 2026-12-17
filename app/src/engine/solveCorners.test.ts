@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// G844 (hunt 2026-12-07): Solve's and the Plot's info lines say what was found, and the corners floor, sign and abs are
+// answered. Every expected value is derived (each case says how); no oracle digits are needed.
+import { beforeAll, describe, expect, it } from "vitest";
+import { EngineHost } from "./host.ts";
+import { defaultHomeSettings } from "./homeEval.ts";
+import { giacAvailable, nodeHost } from "./nodeGiac.ts";
+import { infoText } from "../i18n/enInfo.ts";
+import type { AnalysisRequest } from "./types.ts";
+
+const s = defaultHomeSettings;
+const NAMED = /sign change\(s\) without a root/;
+
+describe.skipIf(!giacAvailable())("Solve's and the Plot's info lines, and the floor, sign and abs corners (G844)", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+  });
+  const solve = (eq: string, guess: string) => host.solve({ kind: "equations", equations: [eq], unknowns: ["x"], guesses: [guess] }, s);
+  const plot = (req: AnalysisRequest) => host.analyze(req, s);
+
+  describe("only real sign changes are counted", () => {
+    it("Extremum of exp(x): no sign change at all (before: 44, its underflow zeros counted)", () => {
+      // derived: exp′ = exp > 0 everywhere
+      const r = plot({ kind: "extremum", f: "exp(x)", x0: "0" });
+      expect(r.ok).toBe(false);
+      expect(infoText(r.info)).not.toMatch(NAMED);
+    });
+    it("Intersection of x² and x²+10^-20: no sign change (before: 4, rounding noise of x²−x² counted)", () => {
+      // derived: the difference is the constant −10^-20
+      const r = plot({ kind: "intersection", f: "x^2", g: "x^2+10^-20", x0: "1" });
+      expect(r.ok).toBe(false);
+      expect(infoText(r.info)).not.toMatch(NAMED);
+    });
+  });
+
+  describe("a removable singularity says so (G823's wording)", () => {
+    it("Solve (x²−1)/(x−1)=2 has no root: the hole at 1 (before: the root 1)", () => {
+      // derived: (x²−1)/(x−1) = x+1 for x ≠ 1, so the equation holds only in the limit x → 1
+      const r = solve("(x^2-1)/(x-1)=2", "0");
+      expect(r).toMatchObject({ ok: false, error: "no-root" });
+      expect(infoText(r.info)).toMatch(/^no root \(removable singularity at 1\)/);
+    });
+    it("the Plot's Root of (x²−1)/(x−1)−2 too", () => {
+      const r = plot({ kind: "root", f: "(x^2-1)/(x-1)-2", x0: "0" });
+      expect(r.ok).toBe(false);
+      expect(infoText(r.info)).toMatch(/^no root \(removable singularity at 1\)/);
+    });
+    it("control: a root 10^-20 from the hole is still a root", () => {
+      // derived: x+1 = 2+10^-20 at x = 1+10^-20 ≠ 1
+      const r = solve("(x^2-1)/(x-1)=2+10^-20", "0");
+      expect(r.ok, infoText(r.info)).toBe(true);
+      expect(r.roots[0]!.result.display).toBe("1");
+    });
+  });
+
+  describe("the corners are answered", () => {
+    it("Root of floor(x) from 0.5: 0.5, on an interval of roots", () => {
+      // derived: floor(1/2) = 0 (and floor is 0 on all of [0, 1))
+      const r = plot({ kind: "root", f: "floor(x)", x0: "0.5" });
+      expect(r.ok, infoText(r.info)).toBe(true);
+      expect(r.x!.display).toBe("0.5");
+      expect(r.y!.display).toBe("0");
+      expect(infoText(r.info)).toMatch(/interval/);
+    });
+    it("Root of sign(x−1/3) from 0: 1/3, exact", () => {
+      // derived: sign(0) = 0 at x = 1/3; sign(x−1/3) = ±1 elsewhere
+      const r = plot({ kind: "root", f: "sign(x-1/3)", x0: "0" });
+      expect(r.ok, infoText(r.info)).toBe(true);
+      expect(r.x!.display).toBe("0.333333333333");
+      expect(infoText(r.info)).toMatch(/exact root/);
+    });
+    it("Extremum of abs(x): the minimum 0 at the corner 0", () => {
+      // derived: |x| ≥ 0 = |0|; f′ = |x|/x has no value at 0
+      const r = plot({ kind: "extremum", f: "abs(x)", x0: "0.3" });
+      expect(r.ok, infoText(r.info)).toBe(true);
+      expect(r.x!.display).toBe("0");
+      expect(r.y!.display).toBe("0");
+      expect(r.extremum).toBe("min");
+      expect(infoText(r.info)).toMatch(/corner/);
+    });
+    it("Extremum of 3−abs(x−2): the maximum 3 at the corner 2", () => {
+      // derived: 3−|x−2| ≤ 3 = f(2)
+      const r = plot({ kind: "extremum", f: "3-abs(x-2)", x0: "1" });
+      expect(r.ok, infoText(r.info)).toBe(true);
+      expect(r.x!.display).toBe("2");
+      expect(r.y!.display).toBe("3");
+      expect(r.extremum).toBe("max");
+    });
+  });
+
+  describe("controls: true poles and jumps are still named", () => {
+    it.each([
+      ["1/x", "1"], // derived: 1/x is never 0; its sign changes at the pole 0
+      ["floor(x)-1/2", "0.3"], // derived: floor(x)−1/2 is ±1/2 and more; it jumps from −1/2 to 1/2 at 1
+      ["1/(x-1/3)", "0.5"], // derived: never 0; the pole 1/3 next to a fraction candidate
+    ])("Root of %s from %s: no root, the sign change named", (f, x0) => {
+      const r = plot({ kind: "root", f, x0 });
+      expect(r.ok).toBe(false);
+      expect(infoText(r.info)).toMatch(NAMED);
+    });
+    it("Extremum of 1/abs(x): f′ changes sign at 0, where f has no value: no extremum", () => {
+      // derived: 1/|x| → ∞ at 0, no minimum or maximum there
+      const r = plot({ kind: "extremum", f: "1/abs(x)", x0: "0.3" });
+      expect(r.ok).toBe(false);
+      expect(infoText(r.info)).toMatch(NAMED);
+    });
+    it("Root of exp(x) from 0: its underflow zeros are no interval of roots", () => {
+      // derived: exp(x) > 0 everywhere
+      const r = plot({ kind: "root", f: "exp(x)", x0: "0" });
+      expect(r.ok).toBe(false);
+    });
+  });
+});
