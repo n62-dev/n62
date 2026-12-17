@@ -9,6 +9,7 @@ import { defaultHomeSettings } from "./homeEval.ts";
 import { giacAvailable, loadNodeGiac, nodeHost } from "./nodeGiac.ts";
 import { enEngine } from "../i18n/enEngine.ts";
 import type { AnalysisResult } from "./types.ts";
+import { infoText } from "../i18n/enInfo.ts";
 
 /** [f, a, b, true value]: ∫₀¹ x^(−p) dx = 1/(1 − p) for p < 1 (source: derived; oracle v1.py of the hunt: 100). */
 const CONVERGENT: [string, string, string, string][] = [
@@ -25,13 +26,13 @@ const DIVERGENT: [string, string, string][] = [
 
 /** A value (⚠ as Home, its digits the true value's) or "No value found"; never a divergence it did not prove. */
 const expectValueOrNone = (r: AnalysisResult, truth: string) => {
-  expect(r.info).not.toMatch(/integral does not converge/i);
+  expect(infoText(r.info)).not.toMatch(/integral does not converge/i);
   if (!r.ok) {
-    expect(r.info).toBe(enEngine["error.noValue"]);
+    expect(infoText(r.info)).toBe(enEngine["error.noValue"]);
     return;
   }
-  expect(r.value!.display, r.info).toBe(truth);
-  expect(r.warn, r.info).toBe(true);
+  expect(r.value!.display, infoText(r.info)).toBe(truth);
+  expect(r.warn, infoText(r.info)).toBe(true);
 };
 
 describe.skipIf(!giacAvailable())("Area never claims a divergence it did not prove (G839)", () => {
@@ -60,12 +61,12 @@ describe.skipIf(!giacAvailable())("Area never claims a divergence it did not pro
   it.each(DIVERGENT)("control ∫ %s on %s..%s is refused as divergent", (f, a, b) => {
     const r = area(host, f, a, b);
     expect(r.ok).toBe(false);
-    expect(r.info).toBe(enEngine["error.integralDiverges"]);
+    expect(infoText(r.info)).toBe(enEngine["error.integralDiverges"]);
   }, SLOW_MS);
 
   it.each(DIVERGENT)("control ∫ %s on %s..%s with the exact integral cut is still refused (Home's refusal)", (f, a, b) => {
     const r = area(slow, f, a, b);
     expect(r.ok).toBe(false);
-    expect(r.info).toBe(enEngine["error.integralDiverges"]);
+    expect(infoText(r.info)).toBe(enEngine["error.integralDiverges"]);
   }, SLOW_MS);
 });

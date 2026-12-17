@@ -7,6 +7,7 @@
   import { numText } from "../../i18n/enNum.ts";
   import { longpress } from "../longpress.ts";
   import Grouped from "../Grouped.svelte";
+  import { solveLineText } from "../infoLine.ts";
   import type { SolveApp } from "./app.svelte.ts";
 
   let { app }: { app: SolveApp } = $props();
@@ -46,9 +47,9 @@
           {#each app.report.roots as r, i (i)}<li>{@render label(app.report.names[0] ?? "")} = <Grouped text={app.drawn(app.mark(r))} />{#if app.report.rootWarns?.[i]}<span class="warn" data-testid="mark" title={t("mark.warn")}> ⚠</span>{/if}</li>{/each}
         </ol>
       {/if}
-      <p class="info" class:late={app.report.info === t("history.working")}>
+      <p class="info" class:late={app.report.lead === t("history.working")}>
         {#if app.report.warn}<span class="warn" title={numText("solve.warnTitle")}>⚠</span>{/if}
-        <span data-testid="solve-info">{app.report.info}</span>
+        <span data-testid="solve-info">{solveLineText(app.report)}</span>
       </p>
     </div>
   {/if}

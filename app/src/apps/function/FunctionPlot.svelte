@@ -12,6 +12,7 @@
   import Grouped from "../Grouped.svelte";
   import { plotHook } from "./plotHook.ts";
   import { curveColors, DEFAULT_X, type FunctionApp, type PlotWindow } from "./app.svelte.ts";
+  import { readoutLineText } from "../infoLine.ts";
   import { plotInk } from "./plotInk.svelte.ts";
 
   let { app }: { app: FunctionApp } = $props();
@@ -268,9 +269,9 @@
         {#each app.readout.lines as l (l.label)}
           <span class="pair"><span class="k">{l.label}</span> <span class="v" data-testid={`readout-${l.label}`} use:longpress={l.cell ? () => void app.copyReadout(l) : undefined}><Grouped text={app.drawn(l.value)} /></span>{#if l.warn}<span class="warn" data-testid="mark" title={t("mark.warn")}> ⚠</span>{/if}</span>
         {/each}
-        {#if app.readout.info}
-          <span class="info" class:warn={app.readout.warn} class:late={app.readout.info === t("history.working")} data-testid="readout-info"
-            >{#if app.readout.warn}⚠ {/if}{app.readout.info}</span>
+        {#if readoutLineText(app.readout)}
+          <span class="info" class:warn={app.readout.warn} class:late={app.readout.lead === t("history.working")} data-testid="readout-info"
+            >{#if app.readout.warn}⚠ {/if}{readoutLineText(app.readout)}</span>
         {/if}
       {:else}
         <span class="pair" style:color={curveColors()[app.trace.slot]}>{traceName}</span>
