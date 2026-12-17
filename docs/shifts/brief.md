@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N86 | [R1042](packages/R1042.md) Your keys: a Keys \| Unit pad switch | ron, Sonnet | `p1/ron-yourkeyspad` | R1037, R1038 |
 | N79 | [R1021](packages/R1021.md) the start's seed reads ω_n, so an old row's pair holds | ron, Sonnet | `p1/ron-seedgreek` | – |
 | N80 | [R1022](packages/R1022.md) a power key on a lone □ in a pair takes it bare | ron, Sonnet | `p1/ron-lonebase` | – |
 | N81 | [R1028](packages/R1028.md) typecheck reads app/gallery/ too | ron, Sonnet | `p1/ron-gallerytypecheck` | – |
@@ -71,7 +70,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B76a | [G829](packages/G829.md) split `app/src/engine/host.ts` under 800 lines, part 2 … | gorge, Opus | `p1/gorge-splithost2` | – |
 | B77 | [G500](packages/G500.md) Solve's unit job builder: equations with uni … | gorge, Opus | `p1/gorge-solvejob` | – |
 | B78 | [G522](packages/G522.md) the golden gate solves with units: a `solveu … | gorge, Opus | `p1/gorge-solveunitsgate` | G500 |
 | B79 | [G508](packages/G508.md) `max`, `min` and `mod` in a unit formula, wi … | gorge, Opus | `p1/gorge-unitmaxmod` | – |
