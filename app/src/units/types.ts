@@ -386,3 +386,23 @@ export interface UnitRow {
   /** R61's quantityChip; absent when the result gives none (the row then goes on the line as drawn). */
   chip?: Chip;
 }
+
+/** G500 (S45): the worker's answer to Solve's dimension read (units/dimsEval.ts, MathEngine.unitDims): the dimension keys
+ *  of the unknowns, in request order, and of the equations; or a refusal, whose `eq` counts from 1. */
+export type UnitDims = { unknowns: string[]; equations: string[] } | SolveUnitError;
+
+/** G500: why Solve's unit job is refused (units/solveJob.ts solveUnitErrorText words it). `eq` is the equation's place in
+ *  the request, from 1. */
+export type SolveUnitError =
+  /** Two terms without an unknown of equation `eq` differ: the first two, as dimension texts ("L", "T"; "1" a pure number). */
+  | { error: "dimension"; eq: number; dims: [string, string] }
+  /** No dimension of the unknowns fits equation `eq`, though no two terms without one differ (X² + X = 4 m²). */
+  | { error: "nofit"; eq: number; name: string }
+  /** The equations leave the unit of `name` open; `system` with more than one equation. */
+  | { error: "unfixed"; name: string; system?: true }
+  /** `name` stands only inside functions, so it was read as a pure number, and `fn` then refuses its argument. */
+  | { error: "inside"; name: string; fn: string }
+  /** A ± in an equation: Solve has no σ yet. */
+  | { error: "uncertainty" }
+  /** A refusal in the unit view's words; no `eq`: it is a known's or an unknown's own unit, or the engine's. */
+  | { error: "unit"; eq?: number; why: UnitError };

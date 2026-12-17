@@ -5,7 +5,7 @@
 import type { GiacBridge, GiacParse, GiacValue } from "./bridge.ts";
 import type { Request, Response } from "./protocol.ts";
 import type { AnalysisRequest, AnalysisResult, CasResult, CasSettings, HomeResult, HomeSettings, SolveOutcome, SolveRequest, StoredRead, TableRequest } from "./types.ts";
-import { ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES, homeEval, homeSetupCommands, angleCommand, pasdegCommand, safePrecision, toExactLiterals } from "./homeEval.ts";
+import { ENGINE_DEFINITIONS, WORKER_DEFINITION_NAMES, defaultHomeSettings, homeEval, homeSetupCommands, angleCommand, pasdegCommand, safePrecision, toExactLiterals } from "./homeEval.ts";
 import { askedLiterals } from "./asked.ts";
 import { mayCombineLists, mayPowerMatrix, nonSquarePower } from "./nonsquare.ts";
 import { mayApproxRange } from "./novalue.ts";
@@ -33,7 +33,8 @@ import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } fro
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
 import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, unitOfStore, withSigmaLost } from "./nameSigma.ts";
-import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitJob } from "../units/types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
+import { unitDimsEval } from "../units/dimsEval.ts";
 import { unitAnswer } from "../units/equation.ts";
 import { gated, type GatedGiac } from "./ctxGate.ts";
 import { namesAssuming } from "./assumed.ts";
@@ -600,10 +601,7 @@ export class EngineHost implements FactsHost {
     // G390: a store of any depth (sto, =>, purge too) would leave a name holding our dimension symbols: refused before any eval
     if (this.bridge.parse(job.expr).targets.length) return { error: "store" };
     this.need(expressionsOf([job.expr, job.check, job.end]));
-    if (!this.unitsLoaded) {
-      for (const d of UNIT_DEFINITIONS) this.giac.eval(d);
-      this.unitsLoaded = true;
-    }
+    this.loadUnits();
     this.useHomeMode(s);
     try {
       // the stored names read (not a chip, not ours): G387's mark reads their facts; R121: a name read as a chip with its
@@ -617,6 +615,22 @@ export class EngineHost implements FactsHost {
       if (e instanceof GiacSyntaxError) return { error: "engine", detail: e.message };
       throw e;
     }
+  }
+
+  /** G500: Solve with units (units/dimsEval.ts), in Solve's mode; no setting changes a dimension. A store is refused, as units(). */
+  unitDims(equations: string[], unknowns: string[]): UnitDims {
+    const stores = equations.findIndex((e) => this.bridge.parse(e).targets.length);
+    if (stores >= 0) return { error: "unit", eq: stores + 1, why: { error: "store" } };
+    this.need(expressionsOf(equations));
+    this.loadUnits();
+    this.useSolveMode(defaultHomeSettings);
+    return unitDimsEval(this.giac, equations, unknowns);
+  }
+
+  private loadUnits(): void {
+    if (this.unitsLoaded) return;
+    for (const d of UNIT_DEFINITIONS) this.giac.eval(d);
+    this.unitsLoaded = true;
   }
 
   /** Num table cells are Home evaluations, in Home mode (same budget per cell). */
@@ -748,6 +762,9 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           break;
         case "units":
           post({ id: req.id, type: "units", result: host.unitsOrFormula(req.job, req.settings) });
+          break;
+        case "unitDims":
+          post({ id: req.id, type: "unitDims", result: host.unitDims(req.equations, req.unknowns) });
           break;
         case "plotValues":
           post({ id: req.id, type: "plotValues", result: host.plotValues(req.texts, req.settings) });

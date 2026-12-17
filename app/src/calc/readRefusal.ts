@@ -6,7 +6,7 @@
 // nothing is refused). In the word store's chunk (state/cycleForms.ts re-exports it), which each port call waits for before
 // the engine is sent anything, so the start chunk holds none of it.
 import type { AnalysisRequest, AnalysisResult, CasResult, HomeResult, MathEngine, SolveOutcome, SolveRequest, TableRequest } from "../engine/types.ts";
-import type { UnitError, UnitJob } from "../units/types.ts";
+import type { UnitDims, UnitError, UnitJob } from "../units/types.ts";
 
 type Refusal = (giac: string) => string | undefined;
 let check: Promise<Refusal | undefined> = Promise.resolve(undefined);
@@ -41,6 +41,7 @@ const GATES: Readonly<Record<string, { texts: (req: never) => (string | undefine
   },
   table: { texts: (r: TableRequest) => [...r.fns, ...(r.cells ?? []).flat()], no: (note, r: TableRequest): HomeResult[][] => r.xs.map(() => r.fns.map(() => refusedHome(note))) },
   units: { texts: (j: UnitJob) => [j.expr, j.number], no: (note): UnitError => ({ error: "owned", note }) },
+  unitDims: { texts: (eqs: string[]) => eqs, no: (note): UnitDims => ({ error: "unit", why: { error: "owned", note } }) },
 };
 
 /** `engine` with each call of GATES checked first: a refused one answers with its note and sends nothing. */

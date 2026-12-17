@@ -18,7 +18,7 @@ import { WorkerEngine } from "../engine/workerEngine.ts";
 import { itemsOr, prefetchItems } from "../state/itemLoad.ts";
 import { userNamesOf } from "../engine/defs.ts";
 import { mark } from "../marks.ts";
-import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitCheck, type UnitError, type UnitRequest, type UserName, type Allocation, type NamePair } from "./port.ts";
+import { CalcCancelled, CalcFailure, type Calc, type CalcSettings, type ChipFactsTable, type ConstTable, type CasOutcome, type HomeOutcome, type FormulaResult, type NumberRequest, type Quantity, type UnitCheck, type UnitDims, type UnitError, type UnitRequest, type UserName, type Allocation, type NamePair } from "./port.ts";
 import type { IndexItem } from "../find/types.ts";
 import type { WordStore } from "../state/wordStore.svelte.ts";
 
@@ -77,6 +77,10 @@ export class EngineCalc implements Calc {
   units(req: UnitRequest, s: CalcSettings): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
     // The builder and the factor table load with the unit view, never in the start chunk (docs/04 4.4).
     return mapCancel(Promise.all([import("../units/calc.ts"), this.word()]).then(([m, [w, , e]]) => m.evaluateUnits(e, this.findIndex, req, w.home(s))));
+  }
+
+  unitDims(equations: string[], unknowns: string[]): Promise<UnitDims> {
+    return mapCancel(this.word().then(([, , e]) => e.unitDims(equations, unknowns)));
   }
 
   /** R194: the settings of every request (Home's, CAS's) come from the lazy word store (state/wordStore.svelte.ts, in the

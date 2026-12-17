@@ -42,7 +42,7 @@ function negate(e: string): string {
 
 /** G37: °C or °F in a slot with another token or with a power other than 1 (J/(kg·°C), °C⁻¹) is a temperature
  *  interval, 1 °C = 1 K and 1 °F = 5/9 K; alone in its slot it is an absolute temperature with its offset (G17). */
-const isInterval = (slot: UnitSlot, t: UnitToken): boolean => slot.tokens.length > 1 || (t.power ?? "1") !== "1";
+export const isInterval = (slot: UnitSlot, t: UnitToken): boolean => slot.tokens.length > 1 || (t.power ?? "1") !== "1";
 
 /** G319: a dimension key in the number part (UnitJob.number): nothing, but rad as 1/pasdeg, so the parser's degree
  *  factor in sin, cos and tan (`sin(pasdeg*…)`) takes an angle in rad as it is and a pure number in the angle mode, as
@@ -84,12 +84,12 @@ export function slotGiac(slot: UnitSlot, table: FactorTable, dims = dimSymbols, 
   return `(${slot.tokens.map((t, i) => tokenGiac(t, i >= per, table, interval || isInterval(slot, t), dims)).join("*")})`;
 }
 
-const isAffine = (u: UnitFactor): boolean => u.si?.includes("+") === true;
-const isLog = (id: string, u: UnitFactor): boolean => LOGARITHMIC.has(id) || /Np/.test(u.dim ?? "");
+export const isAffine = (u: UnitFactor): boolean => u.si?.includes("+") === true;
+export const isLog = (id: string, u: UnitFactor): boolean => LOGARITHMIC.has(id) || /Np/.test(u.dim ?? "");
 
 /** The first token of a slot that is an absolute temperature or a logarithmic unit, or null. °C and °F as an interval
  *  (G37, isInterval) are neither: the slot is an ordinary product. */
-function specialIn(slot: UnitSlot, table: FactorTable): { id: string; u: UnitFactor; bare: boolean } | null {
+export function specialIn(slot: UnitSlot, table: FactorTable): { id: string; u: UnitFactor; bare: boolean } | null {
   for (const t of slot.tokens) {
     const u = table.units.get(t.unit);
     if (u && ((isAffine(u) && !isInterval(slot, t)) || isLog(t.unit, u)))
@@ -591,8 +591,9 @@ function splitTop(text: string, ops: "terms" | "factors"): string[] {
  *  neither (numbers, ± values, brackets of numbers, above or below the ÷) are dropped and the term gets a symbol
  *  pasz<n> of its own (a term of slots alone too, m/s − m/s), so no term is worth 0 and no two terms cancel: `0*pasu1+1*pasu2` is checked as `pasz1*pasu1+pasz2*pasu2`. Brackets with a
  *  slot are checked inside the same way; a power or an argument without one is kept. `n.k` counts the symbols, `n.sum`
- *  is set when some bracket holds a + or a −. */
-function dimensionForm(text: string, n: { k: number; sum: boolean }): string {
+ *  is set when some bracket holds a + or a −. G500: `holds` says which factors carry a dimension (Solve's unknowns too),
+ *  and with `all` a term of pure numbers gets its symbol as well (not a literal 0). */
+export function dimensionForm(text: string, n: { k: number; sum: boolean }, holds: (f: string) => boolean = holdsPlaceholder, all = false): string {
   const terms = splitTop(text, "terms");
   // A comma separates arguments (max(1 m, 50 cm)), not terms that could cancel.
   if (terms.slice(1).some((t) => !t.startsWith(","))) n.sum = true;
@@ -600,12 +601,12 @@ function dimensionForm(text: string, n: { k: number; sum: boolean }): string {
     .map((term) => {
       const m = /^([+\-,]?)([\s\S]*)$/.exec(term)!;
       const factors = splitTop(m[2]!, "factors");
-      if (!factors.some((f) => holdsPlaceholder(f))) return term;
+      if (!factors.some(holds)) return !all || m[2]!.trim() === "0" ? term : `${m[1]!}pasz${++n.k}`;
       const kept = factors
-        .filter((f) => holdsPlaceholder(f))
+        .filter(holds)
         .map((f) => {
           const op = /^[*/]/.test(f) ? f[0]! : "*";
-          return op + insideBrackets(f.replace(/^[*/]/, ""), n);
+          return op + insideBrackets(f.replace(/^[*/]/, ""), n, holds, all);
         });
       return `${m[1]!}pasz${++n.k}${kept.join("")}`;
     })
@@ -613,7 +614,7 @@ function dimensionForm(text: string, n: { k: number; sum: boolean }): string {
 }
 
 /** Each top-level bracket of a factor with a slot, checked as a formula of its own. */
-function insideBrackets(f: string, n: { k: number; sum: boolean }): string {
+function insideBrackets(f: string, n: { k: number; sum: boolean }, holds: (f: string) => boolean, all: boolean): string {
   let out = "";
   for (let i = 0; i < f.length; i++) {
     const c = f.charAt(i);
@@ -624,7 +625,8 @@ function insideBrackets(f: string, n: { k: number; sum: boolean }): string {
     }
     const close = closing(f, i, "typed");
     if (close < 0) return f;
-    out += c + dimensionForm(f.slice(i + 1, close), n) + f.charAt(close);
+    // a power's and a call's brackets keep their pure terms
+    out += c + dimensionForm(f.slice(i + 1, close), n, holds, all && !/[\w^]\s*$/.test(f.slice(0, i))) + f.charAt(close);
     i = close;
   }
   return out;
@@ -639,7 +641,7 @@ export function endMixesPowers(slots: readonly UnitSlot[], end: UnitSlot, table:
 
 /** G161: whether two terms of one sum (at any depth; a comma separates arguments, atan2(Q, P), not terms) name
  *  different kinds of power: 3 kW + 4 kvar. A product or quotient (P/S, the power factor) is not a sum. */
-function sumMixesPowers(text: string, kindsOf: (n: number) => readonly string[]): boolean {
+export function sumMixesPowers(text: string, kindsOf: (n: number) => readonly string[]): boolean {
   const termKinds = (t: string): string =>
     [...new Set([...names(t, "typed")].flatMap((w) => (w.name.startsWith("pasu") ? kindsOf(Number(w.name.slice(4)) - 1) : [])))].sort().join(",");
   const groups: string[][] = [[]];

@@ -17,18 +17,19 @@ import { BASES, dimKeyOf, dimensionText, isExponent, parseDimKey, siSlot, siUnit
 import { isUnitError, type FormulaResult, type Quantity, type UnitCheck, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
 import { FULL_LIMIT } from "../state/results.ts";
 import { limitDigits, worseFacts } from "./sigmaFacts.ts";
+import { siPrefix } from "./siPrefix.ts";
 import { expandedText, parseDecimal, relativeSigma, shortForm, shownWithUncertainty, uncertaintyText } from "./uncertainty.ts";
 
 const S = `[${BASES.map((b) => b.symbol).join(",")}]`;
 const ANY_DIM = BASES.map((b) => `has(pasy_,${b.symbol})`).join(" or ");
 const ONES = `[${BASES.map(() => "1").join(",")}]`;
 /** G40: the inverse functions that give an angle (the parser's ANGLE_OUT puts `/pasdeg` after each, R64). */
-const INVERSES = ["atan2", "asin", "acos", "atan", "asec", "acsc", "acot"] as const;
+export const INVERSES = ["atan2", "asin", "acos", "atan", "asec", "acsc", "acot"] as const;
 /** G310: functions of a pure number, whose first argument the check reads (a zero of a length too: exp(0 m) is refused).
  *  G357: not surd, a power (∛(27 m³) = 3 m, pasusurd). */
-const PURE_FNS = ["exp", "ln", "log10", "logb", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "sec", "csc", "cot", "floor", "ceil", "round", "trunc", "frac", "fPart", "iPart", "Gamma", "erf", "erfc"] as const;
+export const PURE_FNS = ["exp", "ln", "log10", "logb", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "sec", "csc", "cot", "floor", "ceil", "round", "trunc", "frac", "fPart", "iPart", "Gamma", "erf", "erfc"] as const;
 /** sin, cos and tan take a pure number or an angle (P15). */
-const TRIG_FNS = ["sin", "cos", "tan"] as const;
+export const TRIG_FNS = ["sin", "cos", "tan"] as const;
 /** G310: the rad dimension alone, as pasuq's exponents. */
 const RAD = `[${BASES.map((b) => (b.symbol === "pasdimA" ? "1" : "0")).join(",")}]`;
 const ZERO = `[${BASES.map(() => "0").join(",")}]`;
@@ -262,10 +263,10 @@ function pureArgs(t: string): string {
   return out + t.slice(i);
 }
 
-type Checked = { kind: "term"; exps: string[]; num: string } | { kind: "sum"; terms: string[][] } | { kind: "function"; mixed?: string[] } | { kind: "trig" } | { kind: "zero" } | { kind: "undefined" };
+export type Checked = { kind: "term"; exps: string[]; num: string } | { kind: "sum"; terms: string[][] } | { kind: "function"; mixed?: string[] } | { kind: "trig" } | { kind: "zero" } | { kind: "undefined" };
 
 /** pasuq's printed answer. */
-function checked(text: string): Checked | null {
+export function checked(text: string): Checked | null {
   const parts = splitList(text);
   if (!parts || !parts.length) return null;
   const exps = (t: string): string[] | null => {
@@ -350,7 +351,7 @@ function oneRadApart(a: string, b: string): boolean {
 
 /** Dimension keys by the first base each is written with (M, L, T, …), then by text: a stable order for messages
  *  ("L vs T"; Giac's expand() does not keep the order the terms were typed in). */
-function byDimension(a: string, b: string): number {
+export function byDimension(a: string, b: string): number {
   const first = (k: string): number => {
     const e = parseDimKey(k);
     const i = BASES.findIndex((d) => e.has(d.key));
@@ -490,23 +491,9 @@ function termsOf(vars: readonly UncVar[], list: string | undefined, second: stri
   return { terms, second: second.trim() };
 }
 
-const PREFIXES: Readonly<Record<number, string>> = { [-15]: "f", [-12]: "p", [-9]: "n", [-6]: "µ", [-3]: "m", 0: "", 3: "k", 6: "M", 9: "G", 12: "T", 15: "P" };
-
-/** The SI unit of `dimension` with the SI prefix that puts the number `num` (in SI) from 1 to 999 (2.7), and its factor
- *  to SI; mass stops at kg. One evalf. */
+/** siPrefix of the number `num` (in SI), by one evalf. */
 function siPrefixed(giac: Giac, dimension: string, num: string): { text: string; factor: string } {
-  const si = siUnit(dimension);
-  const base = { text: si.text, factor: "1" };
-  if (!si.prefixable) return base;
-  const v = Math.abs(Number(giac.eval(`evalf(${num})`))) * 10 ** -si.prefixable.exp10;
-  if (!(v > 0) || !Number.isFinite(v)) return base;
-  const e = Number(v.toExponential(11).split("e")[1]);
-  // Mass stops at kg (a tonne is 1000 kg, not 1 Mg).
-  const k = Math.min(Math.floor(e / 3) * 3, si.prefixable.symbol === "g" ? 3 : 15);
-  const pfx = PREFIXES[k];
-  if (pfx === undefined) return base;
-  const exp10 = k + si.prefixable.exp10;
-  return { text: pfx + si.prefixable.symbol, factor: exp10 >= 0 ? `${10n ** BigInt(exp10)}` : `1/${10n ** BigInt(-exp10)}` };
+  return siPrefix(dimension, () => Number(giac.eval(`evalf(${num})`)));
 }
 
 /** The unit a result without an end slot is shown in (G25): the first typed unit of the job that has the result's
