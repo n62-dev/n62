@@ -1,5 +1,5 @@
 # Upstream: giac 2.1.0 usual.cc Gamma (G856): mpfr_gamma was called for a positive _REAL only, so Gamma of a negative float that is no integer stayed unevaluated at any Digits (evalf(Gamma(-2+10^-10),30)) and next to a pole only the double reflection pi/(sin(pi*x)*Gamma(1-x)) gave a number, wrong from its 4th digit (4999429146.68, right 5000000000.46). MPFR takes a negative argument itself. A non-positive integer and a result below MPFR's exponent range stay unevaluated.
-# Changed by N62 contributors, 2026-12-17
+# Changed by Pascaline contributors, 2026-12-17
 --- a/src/usual.cc
 +++ b/src/usual.cc
 @@ -9708,14 +9708,23 @@
