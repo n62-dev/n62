@@ -418,6 +418,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G856, patch 0104: Gamma calls mpfr_gamma for a positive _REAL only, so Gamma of a negative float that is no integer stays
   // unevaluated at any Digits (evalf(Gamma(-2+10^-10),30)) and only the double reflection gives a number next to a pole
   ["0104-gamma-near-pole-mpfr.patch", "giac-2.1.0/src/usual.cc", /if \(x\.type==_REAL && is_positive\(x,contextptr\)\)\{\s*mpfr_t gam;/, "mpfr_gamma(l,l,GMP_RNDD);"],
+  // G905 (F554), patch 0105: _same answers is_zero of the regrouped difference, so a==b is false for equal constants
+  // written differently (sqrt(pi-4)==sqrt(4-pi)*i); and simplify goes to simplifier with no look at a root of a negative
+  // constant beside another root (simplify(sqrt(pi-4)/sqrt(4-pi)) = -i, right i)
+  ["0105-eq-constants-root-of-negative.patch", "giac-2.1.0/src/usual.cc", /res=is_zero\(res,contextptr\);\s*\}\s*\}\s*if \(is_undef\(res\)\)\s*res=operator_equal\(af,ab,contextptr\);/, "gen _same(const gen & a,GIAC_CONTEXT){"],
+  ["0105-eq-constants-root-of-negative.patch", "giac-2.1.0/src/subst.cc", /return set_simplify\(e_orig,contextptr\);\s*gen e=simplifier\(e_orig,contextptr\);/, "gen simplify(const gen & e_orig,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
