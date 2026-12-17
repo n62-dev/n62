@@ -65,9 +65,9 @@
     quiet: (key: Key, drawnDead: boolean) => boolean;
   } = $props();
 
-  // R729 (docs/05 3.7): nothing on a key moves. The face is always the tap, the top left always the Shift layer (and the flick up),
-  // the bottom left the letter (and the flick down), in the case Alpha types in this view and state. The state lights what the next
-  // press does (CSS: lit when armed, the Shift or Alpha key ringed; filled when locked, R1006) and dims the rest; an empty corner is an empty layer.
+  // R729 (docs/05 3.7): at rest the face is the tap, the top left the Shift layer (and the flick up), the bottom left the letter (and the
+  // flick down), in the case Alpha types in this view and state. The state lights what the next press does and dims the rest; R1045: armed
+  // or locked, the lit legend and the face trade places and sizes (swapOf). An empty corner is an empty layer.
   /** The keys as drawn and fired: the free keys with the user's slots. */
   /** The unit pad is up (R24b): a key that is one of its cells is the cell, in the same face and legends. */
   const keys = $derived(keyboard.keys.map((k) => sheetChunk.pad?.key(k, sheet) ?? userKeys.resolve(units && k.id === "enter" ? { ...k, label: { ...k.label, shift: "$key.eval" } } : k)));
@@ -118,9 +118,6 @@
   const letterRows = new Set(keyboard.keys.filter((k) => k.label.alpha).map((k) => k.row));
   // (a lower-case lock holds Shift on with it: the Shift key is filled too)
   const locked = (k: Key): boolean => (k.id === "alpha" && alphaLock) || (k.id === "shift" && (shiftLock || (alphaLock && capsLock)));
-  /** The active layer is locked: its lit legends are filled (armed, they are only lit, R1006). */
-  const layerLocked = $derived(alpha ? alphaLock : shift && shiftLock);
-
   /** What a tap on the key does in the current layer. */
   const act = (k: Key) => actionFor(k, shift, alpha, false, cas);
   /** A key that does nothing in the current layer (a key we don't have yet, or a layer it has no function in). */
@@ -131,6 +128,14 @@
     if (p?.kind === "special" && (p.name === "shift" || p.name === "alpha")) return false; // the modifiers work in every layer
     const a = act(k);
     return !a || (a.kind === "special" && a.name === "none") ? !k.user : app && a.kind === "insert" && a.units === true; // R705: an empty free key opens its row in Your keys
+  };
+
+  /** R1045: the layer whose legend takes the face's place on this key: the armed or locked one (Alpha wins), where the key is live and has
+   *  a legend for it. Not the modifiers, not the trackpad's zones, and not under a sheet, whose faces already say what a tap types (R820). */
+  const swapOf = (k: Key, lettered: unknown): "shift" | "alpha" | undefined => {
+    if (!(shift || alpha) || sheet || isMod(k) || isPadKey(k) || dead(k)) return undefined;
+    if (alpha) return lettered && alphaHint(k) ? "alpha" : undefined;
+    return hint(k) ? "shift" : undefined;
   };
 
   let padEl: HTMLDivElement | undefined = $state();
@@ -144,9 +149,8 @@
 
   // Every face and legend is shrunk until it fits its key: never cut, never overlapping (U0, docs/05 3.7).
   $effect(() => {
-    // R729: the texts no longer change with Shift or Alpha: re-fit per view (the letters' case) and when the pad's width changes
-    void cas;
-    void units;
+    // R1045: re-fit with Shift and Alpha (a swapped legend is fitted as the face, its face as the legend), per view and when the pad's width changes
+    void [shift, alpha, cas, units];
     // R820: and when a sheet opens or closes, its code comes in, its query empties or fills, or (a sheet open) the layer changes (Find's `sin`: g, Shift sin); R821: when a free key's slot is set or the Alpha switch turns (its letter line comes or goes)
     void [sheet?.kind, sheet?.empty, sheet?.filter, sheetChunk.keys, sheet && shift, sheet && alpha, keys, faceCode];
     if (!padEl) return;
@@ -183,7 +187,6 @@
   class="pad"
   class:shifted={shift}
   class:alphaed={alpha}
-  class:locked={layerLocked}
   style:grid-template-columns={`repeat(${keyboard.units}, 1fr)`}
   style:--pad-units={keyboard.units}
   style:--pad-span={padArea?.span ?? 0}
@@ -205,6 +208,7 @@
     {@const lettered = letterRows.has(key.row) || (key.pad && key.label.alpha) || (key.user && userKeys.alphaLayer)}
     {@const place = gridPlace(keyboard, key)}
     {@const handed = handPlace(keyboard, key)}
+    {@const swap = swapOf(key, lettered)}
     <button
       type="button"
       class={`key ${key.cls}`}
@@ -225,10 +229,11 @@
       data-lift={(key.user && userKeys.isEmpty(key) && hint(key) === "") || undefined}
       data-pad={key.pad}
       data-v={varsOf(key)}
+      data-swap={swap}
     >
-      <span class="shiftlegend" data-fit="legend" data-opens={opensSheet(key.actions.shift) || undefined} {@attach runs(hint(key), key)}></span>
-      <span class="main" data-fit="face" data-opens={(typed(key) === undefined && opensSheet(actionFor(key, false, false, false, cas))) || undefined} {@attach runs(face(key), key)}></span>
-      {#if lettered}<span class="alphalegend" data-fit="legend" {@attach runs(alphaHint(key), key)}></span>{/if}
+      <span class="shiftlegend" data-fit={swap === "shift" ? "face" : "legend"} data-opens={opensSheet(key.actions.shift) || undefined} {@attach runs(hint(key), key)}></span>
+      <span class="main" data-fit={swap ? "legend" : "face"} data-opens={(typed(key) === undefined && opensSheet(actionFor(key, false, false, false, cas))) || undefined} {@attach runs(face(key), key)}></span>
+      {#if lettered}<span class="alphalegend" data-fit={swap === "alpha" ? "face" : "legend"} {@attach runs(alphaHint(key), key)}></span>{/if}
     </button>
   {/each}
   {#if padArea}<div class="hub" data-trackpad data-testid="pad-hub" style:grid-row={padArea.rows} style:grid-column={padArea.cols}></div>{/if}
@@ -449,7 +454,7 @@
     translate: var(--slot-shift) 0;
   }
   .key[data-pad="prefix"] .main:not([data-opens="true"], :empty)::after,
-  .key[data-pad="prefix"] [data-fit="legend"]:not([data-opens="true"], :empty)::after {
+  .key[data-pad="prefix"] :is(.shiftlegend, .alphalegend):not([data-opens="true"], :empty)::after {
     content: "";
     display: inline-block;
     vertical-align: baseline;
@@ -460,7 +465,7 @@
     background: currentColor;
     opacity: 0.8;
   }
-  .key[data-pad="prefix"] [data-fit="legend"]:not([data-opens="true"], :empty)::after {
+  .key[data-pad="prefix"] :is(.shiftlegend, .alphalegend):not([data-opens="true"], :empty)::after {
     height: var(--stroke-thin);
   }
   /* High contrast leaves the key colours little room to differ: the prefix cells keep an outline there too */
@@ -624,23 +629,81 @@
   .pad:has(.key[data-key="right"][data-dead="true"]) .arrows [data-arrow="right"] {
     color: var(--dim);
   }
-  /* armed is a ring (inset, in the text's colour) on the Shift and Alpha keys' faces, the lit legends their colour alone (R1006: a
-     ring round every lit legend read as borders); locked a fill on both */
-  .key[data-key="shift"][aria-pressed="true"] .main,
-  .key[data-key="alpha"][aria-pressed="true"] .main {
-    box-shadow: inset 0 0 0 var(--stroke-mid) currentColor;
+  /* R1045 (owner, 2026-12-15): the swap. Armed or locked, the lit legend takes the face's row at face size and the face the legend's
+     corner at legend size; the grid's rows and the key's size stay. A translate that centres a ▾ or a slot line goes with the text. */
+  .key[data-swap] .main {
+    justify-self: start;
+    align-self: stretch;
+    height: var(--legend-h);
+    font-size: var(--fs-legend);
+    line-height: var(--legend-h);
+    translate: none;
   }
-  .shifted.locked:not(.alphaed) .key:not([data-mod], [data-dead="true"]) .shiftlegend:not(:empty),
-  .key[data-key="shift"][data-locked="true"] .main {
-    box-shadow: none;
-    background: var(--c-shift);
-    color: var(--on-c-shift);
+  .key[data-swap="shift"] .main {
+    grid-row: 1;
   }
-  .alphaed.locked .key:not([data-mod], [data-dead="true"]) .alphalegend:not(:empty),
-  .key[data-key="alpha"][data-locked="true"] .main {
-    box-shadow: none;
-    background: var(--c-alpha);
-    color: var(--on-c-alpha);
+  .key[data-swap="alpha"] .main {
+    grid-row: 3;
+  }
+  .key[data-swap="shift"] .shiftlegend,
+  .key[data-swap="alpha"] .alphalegend {
+    grid-row: 2;
+    justify-self: center;
+    align-self: center;
+    height: auto;
+    padding: 0;
+    margin: 0;
+    line-height: 1.1;
+    translate: none;
+  }
+  .key[data-swap="shift"] .shiftlegend {
+    font-size: calc(var(--fs-key) * 0.85);
+  }
+  .key[data-swap="alpha"] .alphalegend {
+    font-size: var(--fs-key);
+  }
+  .key[data-swap="shift"] .shiftlegend[data-opens="true"] {
+    translate: var(--mark-shift) 0;
+  }
+  .key[data-swap][data-pad="prefix"] :is(.shiftlegend, .alphalegend):not([data-opens="true"], :empty) {
+    translate: none;
+  }
+  .key[data-swap="shift"][data-pad="prefix"] .shiftlegend:not([data-opens="true"], :empty),
+  .key[data-swap="alpha"][data-pad="prefix"] .alphalegend:not([data-opens="true"], :empty) {
+    translate: var(--slot-shift) 0;
+  }
+  /* (the face in the top corner of an outlined key, or of any key in High contrast, drops off the outline as the Shift legend does, R792, R906) */
+  :global(:root[data-contrast="high"]) .key[data-swap="shift"] .main,
+  .key[data-swap="shift"][data-pad="empty"] .main {
+    translate: 0 var(--legend-drop);
+  }
+  @media (max-height: 999px) {
+    .key[data-swap][data-letters="true"] .main {
+      line-height: var(--legend-h);
+    }
+    .key[data-swap="shift"][data-letters="true"] .shiftlegend,
+    .key[data-swap="alpha"][data-letters="true"] .alphalegend {
+      line-height: 1;
+    }
+  }
+  /* armed is an outline outside the Shift or Alpha key's edge, in its colour; locked the key is filled (R1045). No legend is ringed or filled */
+  .key[data-key="shift"][aria-pressed="true"]:not([data-locked]),
+  .key[data-key="alpha"][aria-pressed="true"]:not([data-locked]) {
+    box-shadow: 0 0 0 var(--stroke) var(--mod-c), var(--key-drop);
+  }
+  .key[data-key="shift"] {
+    --mod-c: var(--c-shift);
+    --on-mod-c: var(--on-c-shift);
+  }
+  .key[data-key="alpha"] {
+    --mod-c: var(--c-alpha);
+    --on-mod-c: var(--on-c-alpha);
+  }
+  .key[data-mod][data-locked="true"] {
+    background: var(--mod-c);
+  }
+  .key[data-mod][data-locked="true"] :is(.main, .shiftlegend, .alphalegend) {
+    color: var(--on-mod-c);
   }
   /* the flick bubble (P7 point 2): above the key, in the colour of the layer it fires; ✕ dimmed when nothing fires */
   .bubble {

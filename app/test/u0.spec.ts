@@ -64,9 +64,12 @@ for (const width of [412, 360, 320]) {
           }
           // R9 (P7 point 2): the shift legend sits on its own line above the face, at the left; the letter on its own line
           // below the face, at the left. Element boxes, so a legend never rises or sinks into the face's row.
-          const main = key.querySelector(".main")?.getBoundingClientRect();
-          const sh = key.querySelector(".shiftlegend")?.getBoundingClientRect();
-          const al = key.querySelector(".alphalegend")?.getBoundingClientRect();
+          // R1045: under Shift or Alpha the lit legend is in the face's place and the face in that legend's line: the three by where they sit
+          const swap = key.dataset["swap"];
+          const at = (sel: string) => key.querySelector(sel)?.getBoundingClientRect();
+          const main = at(swap === "shift" ? ".shiftlegend" : swap === "alpha" ? ".alphalegend" : ".main");
+          const sh = at(swap === "shift" ? ".main" : ".shiftlegend");
+          const al = at(swap === "alpha" ? ".main" : ".alphalegend");
           // R793: an empty user key with no Shift legend lifts its ＋ into the key's centre (data-lift): only over an empty line
           const lift = key.dataset["lift"] === "true";
           const shText = (key.querySelector(".shiftlegend")?.textContent ?? "").trim();
