@@ -7,9 +7,22 @@ import { defaultHomeSettings } from "./homeEval.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
 import { infoText } from "../i18n/enInfo.ts";
 import type { AnalysisRequest } from "./types.ts";
+import { nearFraction } from "./solveCorners.ts";
 
 const s = defaultHomeSettings;
 const NAMED = /sign change\(s\) without a root/;
+
+describe("nearFraction (G844): a simple fraction near a double, no Giac exact() (G605)", () => {
+  it("finds p/q (q ≤ 10^5) within 1E-13, and nothing else", () => {
+    expect(nearFraction(1 / 3)).toBe("1/3");
+    expect(nearFraction(-22 / 7)).toBe("-22/7");
+    expect(nearFraction(0.3333333333333333 + 1e-17)).toBe("1/3");
+    expect(nearFraction(2)).toBeUndefined(); // an integer is the nearest-integer candidate already
+    expect(nearFraction(Math.PI)).toBeUndefined(); // derived: the convergents with q ≤ 10^5 (355/113, 312689/99532) are ≥ 3E-11 away
+    expect(nearFraction(1e-18)).toBeUndefined();
+    expect(nearFraction(0)).toBeUndefined();
+  });
+});
 
 describe.skipIf(!giacAvailable())("Solve's and the Plot's info lines, and the floor, sign and abs corners (G844)", () => {
   let host: EngineHost;

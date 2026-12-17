@@ -38,6 +38,8 @@ export interface InfoArgs {
   narrowedDouble: undefined;
   narrowedNoDerivative: undefined;
   exactRoot: undefined;
+  /** G844: f is 0 on a whole interval around the root (floor(x) on [0, 1)) */
+  zeroOnInterval: undefined;
   removableSingularity: { at: string };
   signChangesUndecided: { n: number };
   signChangesNoRoot: { n: number };
@@ -51,6 +53,8 @@ export interface InfoArgs {
   derivZero: { inner: Info };
   inflection: undefined;
   derivNotDefined: { text: string };
+  /** G844: the extremum is a corner: f′ changes sign at `at`, where it has no value (abs(x) at 0) */
+  cornerExtremum: { at: string };
   derivMatches: undefined;
   derivDisagrees: undefined;
   equalBounds: undefined;

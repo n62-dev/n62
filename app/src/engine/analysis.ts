@@ -120,6 +120,19 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
     const r = solve1(giac, eq, v, ex(x0), s2, undefined, check);
     return { r, s2 };
   };
+  /** G844. f at the exact point c where f′ changed sign with no value: the extremum, exact, when f has a value at c and
+   *  lies above it (min) or below it (max) on both sides (|c|·1E-6 away, as the flat test below). */
+  const corner = (f: string, c: string): AnalysisResult | undefined => {
+    ev(`Digits:=${W}`);
+    const fc = ev(`pasyc:=simplify(${at(`(${f})`, c)})`);
+    if (fc.startsWith("GIAC_ERROR") || ev("pasyc==undef or abs(pasyc)==infinity") === "true" || num(ev(`evalf(pasyc,${W})`)) === undefined) return undefined;
+    ev(`pasdl:=evalf(max(abs(${c}),1)*10^(-6),${W})`);
+    const [l, rr] = ["-", "+"].map((d) => num(ev(`evalf(${at(`(${f})`, `${c}${d}pasdl`)}-pasyc,${W})`)));
+    const extremum = l! > 0 && rr! > 0 ? "min" : l! < 0 && rr! < 0 ? "max" : undefined;
+    if (extremum === undefined) return undefined;
+    const [x, y] = [c, "pasyc"].map((e) => numericResult(giac, e, s.digits, W));
+    return { ok: x!.ok && y!.ok, x, y, extremum, warn: false, info: only("cornerExtremum", { at: c }), method: "corner", ms: performance.now() - t0 };
+  };
   const notFound = (r: ReturnType<typeof solve1>): AnalysisResult =>
     failed(hasCode(r.info, "badEquation") ? "syntax" : r.why?.code === "guessNotReal" ? "bad-input" : "no-root", r.info.length || !r.why ? r.info : [r.why], "none", t0);
 
@@ -132,6 +145,9 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       const found = rootOf(eq, req.x0, req.lo, req.hi);
       if (!("r" in found)) return found;
       const { r } = found;
+      // G844: f′ changes sign where it has no value (abs(x) at 0): f's corner there is the extremum
+      const k = !r.ok && req.kind === "extremum" ? (r.breaks ?? []).reduce<AnalysisResult | undefined>((k, c) => k ?? corner(f, c), undefined) : undefined;
+      if (k) return k;
       if (!r.ok) return notFound(r);
       ev(`Digits:=${W}`);
       ev(`pasxr:=pasx`);

@@ -61,7 +61,8 @@ describe.skipIf(!giacAvailable())("G505: the info lines are codes (real Giac)", 
       expect(o.info).toEqual([info("guessNotReal")]);
     });
     it("a removable singularity, then the other sign changes; a pole", () => {
-      expect(one("sin(x)/x=1", "0.1").info).toEqual([info("removableSingularity", { at: "0" }), info("signChangesNoRoot", { n: 2 })]);
+      // G844: no "2 sign change(s)" after it: those were points where f is 0 only at W digits (cancellation), no sign change
+      expect(one("sin(x)/x=1", "0.1").info).toEqual([info("removableSingularity", { at: "0" })]);
       expect(one("1/x=0", "1").info).toEqual([info("signChangesNoRoot", { n: 1 })]);
     });
     it("a bracket narrowed on the signs of f (G838): f a double, f′ without a number", () => {
