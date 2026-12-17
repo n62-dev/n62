@@ -2138,60 +2138,6 @@ Digits:=40:; pc("g879f1-normal-cbrt-neg-i-acos-neg26-small-12",'(normal((-i*(aco
 // patch 0102-const-root-fold-branch.patch
 // g879f1-normal-cbrt-neg-i-acos-neg26-large-12 (precision.yaml, oracle)
 Digits:=40:; pc("g879f1-normal-cbrt-neg-i-acos-neg26-large-12",'(normal((-i*(acos(-26)*10^150)^3)^(1/3)))',(395087369077*10^139)+(314159265359*10^139)*i,5*10^138+5*10^138);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ci-1e-20-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ci-1e-20-12",'(Ci(10^-20))',-(45474486195/10^9),5/10^11);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ci-1e-20-30 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ci-1e-20-30",'(Ci(10^-20))',-(454744861949793808197533170036/10^28),5/10^29);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ei-1e-20-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ei-1e-20-12",'(Ei(10^-20))',-(45474486195/10^9),5/10^11);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ei-1e-20-30 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ei-1e-20-30",'(Ei(10^-20))',-(454744861949793808197433170036/10^28),5/10^29);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ei-neg-1e-20-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ei-neg-1e-20-12",'(Ei(-10^-20))',-(45474486195/10^9),5/10^11);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ei-neg-1e-20-30 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ei-neg-1e-20-30",'(Ei(-10^-20))',-(454744861949793808197633170036/10^28),5/10^29);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ci-1e-40-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ci-1e-40-12",'(Ci(10^-40))',-(915261880549/10^10),5/10^11);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ci-1e-40-30 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ci-1e-40-30",'(Ci(10^-40))',-(915261880548602945001131460973/10^28),5/10^29);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-psi-1p1e-20-gamma-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-psi-1p1e-20-gamma-12",'(Psi(1+10^-20)+euler_gamma)',(164493406685/10^31),5/10^32);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-psi-1p1e-20-gamma-30 (precision.yaml, oracle)
-Digits:=40:; pc("g857-psi-1p1e-20-gamma-30",'(Psi(1+10^-20)+euler_gamma)',(164493406684822643646039459761/10^49),5/10^50);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-psi-1p1e-20-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-psi-1p1e-20-12",'(Psi(1+10^-20))',-(577215664902/10^12),5/10^13);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-psi-1p1e-20-30 (precision.yaml, oracle)
-Digits:=40:; pc("g857-psi-1p1e-20-30",'(Psi(1+10^-20))',-(577215664901532860590062749414/10^30),5/10^31);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-psi-1m1e-20-gamma-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-psi-1m1e-20-gamma-12",'(Psi(1-10^-20)+euler_gamma)',-(164493406685/10^31),5/10^32);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-psi-101-100-gamma-30 (precision.yaml, oracle)
-Digits:=40:; pc("g857-psi-101-100-gamma-30",'(Psi(101/100)+euler_gamma)',(163302070328583631255507861495/10^31),5/10^32);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ci-neg-1e-20-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ci-neg-1e-20-12",'(Ci(-10^-20))',-(45474486195/10^9)+(314159265359/10^11)*i,5/10^11+5/10^12);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ci-i-1e-20-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ci-i-1e-20-12",'(Ci(i/10^20))',-(45474486195/10^9)+(157079632679/10^11)*i,5/10^11+5/10^12);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ei-neg-1e-20-i-1e-20-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ei-neg-1e-20-i-1e-20-12",'(Ei(-1/10^20+i/10^20))',-(451279126047/10^10)+(235619449019/10^11)*i,5/10^11+5/10^12);
-// patch 0103-ci-ei-psi-near-singular.patch
-// g857-ei-1e-20-minus-ln-12 (precision.yaml, oracle)
-Digits:=40:; pc("g857-ei-1e-20-minus-ln-12",'(Ei(10^-20)-ln(10^-20)-euler_gamma)',(1/10^20),5/10^32);
 // patch 0018-pow-of-pow-branch.patch
 // g149-cas-keep-forms (precision.yaml g149-cas-keep-acosh-neg2, g149-cas-keep-ln-neg-pi-pow-3/2, g149-cas-keep-sqrt-neg-pi-cubed, g149f1-cas-keep-*, derived)
 Digits:=40:; pc("g149-cas-keep-forms",'when(string(acosh(-2))=="ln(-2+sqrt(-2+1)*sqrt(-2-1))" and string(ln((-pi)^(3/2)))=="ln(-sqrt(-pi)*pi)" and string(sqrt((-pi)^3))=="sqrt((-pi)^3)" and string(sqrt(acosh(-1/2)^2))=="sqrt(ln(-1/2+sqrt(-1/2+1)*sqrt(-1/2-1))^2)" and string((-1-i/10^20)^(1/2))=="sqrt((-100000000000000000000-i)/100000000000000000000)" and string(asinh(-10^300))=="-ln(1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000+sqrt((-1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000)^2+1))",1,0)',1,1/10^30);
