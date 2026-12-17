@@ -105,3 +105,7 @@
 ## Lines without a package moved by Opus pass 342 (word for word, for the backlog's budget)
 - **F569, F570 (pass 335; no package):** F569 (G874): a CAS row's unit note says "Home has no units" (`history.unitDropped`), Home's words. F570 (G878's rest): patches 0021 and 0052's `recursive_normal` proofs, unchecked for 0100's cut-short reading.
 - **F563 (G871's second case, pass 331; the first is G879, fixed; stock and phase-1):** Home `evalf(subst(normal(x*(-sqrt(3)-i)^(1/4)),x=1))` ⚠ 0.7+0.9·i (right 0.94346143699−0.72394342272·i; a free name's rootof evaluates to another root). Family 4.
+
+## Lines without a package moved or filed by Opus pass 344 (for the backlog's budget)
+- **F555 (patch 0094, pass 325):** Giac's `re` and `im` of an integer power of a non-real constant expand it binomially: `sign((sqrt(2)+sqrt(pi-4))^1500+1)` is Stopped in Home (before 0094 a false `= 1`), raw 22 s and 5 MB at n = 3000; G850f1 keeps conj off that path. Family 6.
+- **F572's rest (R1024's and R1046's reports, read from the code, untested; no package):** Paste and Help in an open sheet wait through `holdKeys`, which does not hold the sheet's own keys; and `lazy()` has no cap, so after Esc closes the sheet during a Shift + 9 palette load that neither finishes nor fails, the keys for the line wait until it does. Family 7.
