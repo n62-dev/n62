@@ -258,6 +258,12 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
       expect(integratedNumerically(giac, `2*${input}`, run(`2*${input}`)), `2*${input}`).toBe(true);
       expect(home(input), input).toMatchObject({ ok: true, facts: { reliableDigits: null, warn: "unaudited" } });
       expect(cas(input), input).toMatchObject({ ok: true, numeric: { facts: { reliableDigits: null, warn: "unaudited" } } });
+      // CAS at 30 digits: the float-bounds run is stopped too; the display is a double's digits, no zero padding or e-notation
+      const c30 = host.cas(input, { ...defaultCasSettings, digits: 30 }).result;
+      expect(c30, input).toMatchObject({ ok: true, numeric: { facts: { reliableDigits: null, warn: "unaudited", why: { unaudited: ["int"] } } } });
+      const shown = c30.numeric!.display;
+      expect(shown, input).toMatch(/^\d+\.\d+$/);
+      expect(shown.replace(/\D/g, "").length, input).toBeLessThanOrEqual(15);
       // at 30 digits and Home's own step budget the float-bounds run is stopped: the float answer is still ⚠ without a count
       expect(host.home(input, { ...defaultHomeSettings, digits: 30, workDigits: 40 }).result, input).toMatchObject({ ok: true, facts: { reliableDigits: null, warn: "unaudited" } });
     }
