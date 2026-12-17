@@ -19,7 +19,9 @@ import { confirmedDigits, decimalFromString, formatReal, roundSignificant, toTex
 import { splitList } from "./giacPrint.ts";
 import { DOUBLE_DIGITS } from "./numericRead.ts";
 import type { HomeCheck } from "./rootAtHome.ts";
-import { info as part, only, type Info, type InfoPart } from "./infoCodes.ts";
+import { hasCode, info as part, only, type Info, type InfoPart } from "./infoCodes.ts";
+import { denominatorOf, exactAt, exactNear, jumpAt } from "./solveCorners.ts";
+import { ordMid } from "./orderedDoubles.ts";
 
 export interface SolveSettings {
   digits: number;
@@ -69,6 +71,8 @@ export interface SolveResult {
   rejected: number;
   /** G838: the root's confirmed significant digits are at most this many (a double-only f: its own digits). */
   digitsCap?: number;
+  /** G844: the exact points where f changed sign and has no value (a pole or a jump there), in search order. */
+  breaks?: string[];
   ms: number;
 }
 
@@ -90,23 +94,6 @@ export function signedNum(s: string): number | undefined {
   const t = s.trim();
   if (t === "+infinity" || t === "-infinity") return t.startsWith("-") ? -Infinity : Infinity;
   return numeral(t);
-}
-
-const ordView = new DataView(new ArrayBuffer(8));
-/** G842: a double's place among the ordered doubles (±0 both 0). */
-function ordOf(x: number): bigint {
-  ordView.setFloat64(0, Math.abs(x));
-  const o = ordView.getBigInt64(0);
-  return x < 0 ? -o : o;
-}
-
-/** G842: the double halfway between a and b in the ordered doubles: a bisection on it halves the number of doubles
- *  between its ends, so it reaches an edge at 1E-300 (or 1 + 2E-16) in at most 64 steps, as one at 0.5. */
-export function ordMid(a: number, b: number): number {
-  const o = (ordOf(a) + ordOf(b)) / 2n;
-  ordView.setBigInt64(0, o < 0n ? -o : o);
-  const v = ordView.getFloat64(0);
-  return o < 0n ? -v : v;
 }
 
 /** Giac prints a negative zero MPFR float as `0.-000…`; read it as `-0.000…`. */
@@ -170,9 +157,12 @@ export function solve1(
   let holeRejected = 0; // sign changes rejected for a hole (counted in `rejected` too)
   let undecided = 0; // G838: sign changes where f lost its number inside the bracket (counted in `rejected` too)
   const refused: string[] = []; // G607: why each root that passed the checks was refused by `check`
-  const done = (r: Omit<SolveResult, "ms" | "rejected">): SolveResult => {
+  const breaks: string[] = []; // G844: see SolveResult.breaks
+  let note: InfoPart | undefined; // G844: a note on the root being tried (f is 0 on an interval; an exact point)
+  const den = denominatorOf(ev, v);
+  const done = (r: Omit<SolveResult, "ms" | "rejected" | "breaks">): SolveResult => {
     ev(`Digits:=${s.digits}`);
-    return { ...r, rejected, ms: now() - t0 };
+    return { ...r, rejected, breaks: breaks.length ? breaks : undefined, ms: now() - t0 };
   };
 
   // 1. f and its derivatives
@@ -352,7 +342,10 @@ export function solve1(
       const isolated = ev(`evalf(subst(pasf,${v}=pasx+pasdl))!=0 and evalf(subst(pasf,${v}=pasx-pasdl))!=0`) === "true";
       // A point c is in the plateau when f is exactly 0 halfway to it too.
       if (!isolated && multipleRoot()) return noHole((c) => ev(`evalf(subst(pasf,${v}=(pasx+${c})/2))==0`) === "true") ? { ok: true, rr: 0 } : { ok: false, rr };
-      return { ok: isolated, rr };
+      // G844: f is 0 on an interval (floor(x) on [0, 1)), not by underflow, when the CAS proves f = 0 at x itself.
+      if (isolated || exactAt(ev, v, asExact(ev("pasx"))) !== "zero") return { ok: isolated, rr };
+      note = part("zeroOnInterval");
+      return { ok: true, rr: 0 };
     }
     if (rel < 1e-20 && rr <= s.warnRel) return { ok: true, rr };
     // A multiple root at 0 (3x² = 0, the extremum of x³): every polish step is the size of x, so the
@@ -375,24 +368,22 @@ export function solve1(
    *  uncertainty (`near`): the nearest integer, the simple fraction Giac's exact() reads (a probe only, never the
    *  root shown, G605), or an exact zero of f's denominator. When f is undefined at such a point (sin(x)/x−1 at 0),
    *  the equation holds only in the limit: a removable singularity, no root. Returns false and records the point. */
-  const noHole = (near: (c: string) => boolean): boolean => {
+  const noHole = (near: (c: string) => boolean, denBelow?: string): boolean => {
     const x = num(ev("pasx"));
-    if (x === undefined) return true;
-    const cands = [String(Math.round(x))];
-    const q = ev("pasxq:=exact(pasx)");
-    if (ev("type(pasxq)") === "rational") cands.push(q);
-    // The exact zeros of f's denominator: an irrational hole (sin(x−√2)/(x−√2) at √2).
-    ev("pasden:=denom(pasf)");
-    if (ev(`has(pasden,${v})`) === "1") cands.push(...(splitList(ev(`solve(pasden=0,${v})`)) ?? []));
-    for (const c of cands) {
-      if (!near(c)) continue;
-      const fc = ev(`pasfc:=subst(pasf,${v}=${c})`);
-      if (fc.startsWith("GIAC_ERROR") || ev("pasfc==undef or abs(pasfc)==infinity") === "true") {
-        holes.push(c);
-        return false;
-      }
-    }
-    return true;
+    const hole = x === undefined ? undefined : exactNear(ev, v, x, den, denBelow).find((c) => near(c) && exactAt(ev, v, c, false) === "none");
+    if (hole !== undefined) holes.push(hole);
+    return hole === undefined;
+  };
+  /** G844: the hole test of every accepted root (a converged polish or a bracket narrowed on f alone: (x²−1)/(x−1)=2 at
+   *  1), within the root's own uncertainty (a narrowed bracket's: its cap, and twice the distance to its `second` value),
+   *  the denominator's zeros only where it is near 0. */
+  const notHole = (alone?: { second: string; cap?: number }): boolean => {
+    const W = s.workDigits;
+    ev(`Digits:=${W}`);
+    const own = `max(abs(pasx),1e-300)*10^(-${alone?.cap ?? (dbl ? DOUBLE_NARROW_DIGITS : W - 5)})`;
+    const tol = alone ? `${own}+2*abs(pasx-(${asExact(alone.second)}))` : own;
+    const near = (c: string) => ev(`evalf(abs(pasx-(${c})))<=evalf(${tol})`) === "true";
+    return noHole(near, `10^(-${Math.floor(W / 2)})`);
   };
 
   /** Snap to 0 or to the nearest integer when Giac proves it is an exact root of the equation
@@ -427,7 +418,7 @@ export function solve1(
       ev(`pasx2:=evalf(${asExact(alone.second)},${s.workDigits + 20})`);
     } else polishAgain();
     const digitsCap = alone && !exact ? alone.cap : undefined;
-    return done({ ok: true, display: show(), method, info: exact ? [...info, part("exactRoot")] : info, bracket, residualRel: rr, warn: rr > s.warnRel, digitsCap });
+    return done({ ok: true, display: show(), method, info: exact && !hasCode(info, "exactRoot") ? [...info, part("exactRoot")] : info, bracket, residualRel: rr, warn: rr > s.warnRel, digitsCap });
   };
 
   /** Bisection on [a, b] with the sign tests of f (workDigits); returns the midpoint of the last interval. */
@@ -680,9 +671,10 @@ export function solve1(
     }
     // Both sides grow symmetrically, so brackets found in the same round can be equally far away:
     // solve each and keep the root nearest the guess.
-    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number; alone?: { second: string; cap?: number }; why: "double" | "noDerivative" | undefined } | null = null;
+    let best: { root: string; dist: number; br: (typeof found)[number]; rr: number; alone?: { second: string; cap?: number }; why: "double" | "noDerivative" | undefined; note?: InfoPart } | null = null;
     for (const br of found) {
       const h0 = holes.length;
+      note = undefined;
       if (br.zero) {
         setX(k < 0 ? toExactLiterals(guess) : String(br.a));
       } else {
@@ -727,24 +719,30 @@ export function solve1(
         if (alone === "no-number") undecided++;
         else if (alone) a = { ok: true, rr: alone.rr };
       }
+      if (a.ok && !notHole(typeof alone === "object" ? alone : undefined)) a = { ok: false, rr: a.rr };
+      // G844: a sign change through an exact zero is a root (sign(x−1/3) at 1/3); one through a point with no value is named
+      const jump = !a.ok && !br.zero && holes.length === h0 && alone !== "no-number" ? jumpAt(ev, v, [br.a, br.b], den, num) : undefined;
+      if (jump?.f === "zero") [a, note] = [{ ok: true, rr: 0 }, part("exactRoot")];
+      else if (jump) breaks.push(jump.at);
       if (!a.ok) {
-        rejected++; // a sign change (or double-precision zero) that isn't a root: pole, jump or underflow
+        // a sign change that isn't a root: pole or jump; a point where f is 0 only at W digits (underflow) is none (G844)
         if (holes.length > h0) holeRejected++;
+        if (!br.zero || holes.length > h0) rejected++;
         continue;
       }
       if (!checked()) continue;
       const root = ev("pasx");
       const dist = Math.abs((num(root) ?? Infinity) - x0);
-      if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr, alone: typeof alone === "object" ? alone : undefined, why };
+      if (!best || dist < best.dist) best = { root, dist, br, rr: a.rr, alone: typeof alone === "object" ? alone : undefined, why, note };
     }
     if (best) {
-      const { br, rr, alone, why } = best;
+      const { br, rr, alone, why, note: nb } = best;
       ev(`Digits:=${s.workDigits}`);
       ev(`pasx:=${best.root}`);
       const info: Info = br.zero
         ? only("exactZero", { at: pt(br.a) })
         : [part("signChange", { a: pt(br.a), b: pt(br.b) }), ...(alone ? [part(why === "double" ? "narrowedDouble" : "narrowedNoDerivative")] : [])];
-      return finish(br.zero ? "exact-zero" : "brent", info, rr, br.zero ? undefined : [br.a, br.b], alone);
+      return finish(br.zero ? "exact-zero" : "brent", nb ? [...info, nb] : info, rr, br.zero ? undefined : [br.a, br.b], alone);
     }
   }
 
@@ -760,6 +758,7 @@ export function solve1(
 
   // 3b. no usable bracket: damped Newton from the guess, then the same polish
   setX(toExactLiterals(guess));
+  note = undefined;
   for (let i = 0; i < 120 && now() - t0 < s.budgetMs; i++) {
     const fx = num(ev(`evalf(abs(subst(pasf,${v}=pasx)))`));
     if (fx === undefined || fx === 0) break;
@@ -786,8 +785,8 @@ export function solve1(
   }
   const a = accept();
   const xn = num(ev("pasx"));
-  if (!a.ok || xn === undefined || xn < lo || xn > hi || !checked()) {
+  if (!a.ok || xn === undefined || xn < lo || xn > hi || !notHole() || !checked()) {
     return done({ ok: false, display: "", why: part("noRootFound"), method: "none", info: noRootInfo(), warn: false });
   }
-  return finish("newton", only("newtonRoot"), a.rr);
+  return finish("newton", note ? [...only("newtonRoot"), note] : only("newtonRoot"), a.rr);
 }

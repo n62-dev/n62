@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G842: the sign test past double range and the bisection on the ordered doubles (no engine needed).
 import { describe, expect, it } from "vitest";
-import { num, ordMid, signedNum } from "./solve1.ts";
+import { num, signedNum } from "./solve1.ts";
+import { ordMid } from "./orderedDoubles.ts";
 
 describe("signedNum (G842)", () => {
   it("keeps the sign of a value past double range, where num has none", () => {
