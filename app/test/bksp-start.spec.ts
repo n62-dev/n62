@@ -196,10 +196,10 @@ test("2 + x² ⌫ selects □² (the 2 of the key is a value), the next ⌫ give
   expect([t.line, t.sel, t.pos]).toEqual(["2+", "", 2]);
 });
 
-test("( ) x⁻¹ ⌫ selects (□)^{-1}, then (□), then the line is empty", async ({ page }) => {
+test("( ) x⁻¹ ⌫ selects □^{-1}, then (□), then the line is empty", async ({ page }) => {
   await tap(page, ["paren", "shift", "div"]);
   const a = await press(page, BKSP);
-  expect([a.line, a.sel]).toEqual([`\\left(\\left(${PH}\\right)^{-1}\\right)`, `\\left(${PH}\\right)^{-1}`]);
+  expect([a.line, a.sel]).toEqual([`\\left(${PH}^{-1}\\right)`, `${PH}^{-1}`]);
   const b = await press(page, BKSP);
   expect([b.line, b.sel]).toEqual([`\\left(${PH}\\right)`, PH]);
   expect((await press(page, BKSP)).line).toBe("");
