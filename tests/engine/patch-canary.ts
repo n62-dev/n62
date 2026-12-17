@@ -410,6 +410,14 @@ const CANARIES: [string, string, RegExp, string][] = [
   // fold. The is_algebraic_EXTension line is the second cause: the kept power stayed an algebraic extension
   ["0102-const-root-fold-branch.patch", "giac-2.1.0/src/sym2poly.cc", /if \(mult%den\.val==0\)\{\s*if \(den\.val%2==0 && is_real\(v\[i\],contextptr\)\)\s*v\[i\]=abs\(v\[i\],contextptr\);\s*base1=base1\*pow\(v\[i\],mult\*num\.val\/den\.val,contextptr\);/, "int mult=v[i+1].val;"],
   ["0102-const-root-fold-branch.patch", "giac-2.1.0/src/sym2poly.cc", /if \( \(e\._SYMBptr->sommet==at_pow\) && \(e\._SYMBptr->feuille\._VECTptr->back\(\)\.type==_FRAC\)/, "static bool is_algebraic_EXTension(const gen & e){"],
+  // G857 (be-4), patch 0103: Ci and Ei return -infinity for a float within epsilon (1e-12) of 0 at any Digits, and Psi has
+  // no MPFR path without PARI (Psi of a _REAL falls through to symbolic)
+  ["0103-ci-ei-psi-near-singular.patch", "giac-2.1.0/src/usual.cc", /return evalf2bcd\(_Ci\(get_double\(args\._FLOAT_val\),contextptr\),1,contextptr\);\s*if \(is_zero\(args,contextptr\)\)\s*return minus_inf;/, "gen _Ci(const gen & args,GIAC_CONTEXT){\n    if"],
+  ["0103-ci-ei-psi-near-singular.patch", "giac-2.1.0/src/usual.cc", /return Ei\(get_double\(args\._FLOAT_val\),contextptr\);\s*if \(is_zero\(args,contextptr\)\)\s*return minus_inf;/, "gen Ei(const gen & args,GIAC_CONTEXT){"],
+  ["0103-ci-ei-psi-near-singular.patch", "giac-2.1.0/src/usual.cc", /return undef;\s*if \( \(x\.type==_INT_\) && \(x\.val<10000\) && \(x\.val>=1\)\)\{/, "gen Psi(const gen & x,GIAC_CONTEXT){"],
+  // G856, patch 0104: Gamma calls mpfr_gamma for a positive _REAL only, so Gamma of a negative float that is no integer stays
+  // unevaluated at any Digits (evalf(Gamma(-2+10^-10),30)) and only the double reflection gives a number next to a pole
+  ["0104-gamma-near-pole-mpfr.patch", "giac-2.1.0/src/usual.cc", /if \(x\.type==_REAL && is_positive\(x,contextptr\)\)\{\s*mpfr_t gam;/, "mpfr_gamma(l,l,GMP_RNDD);"],
 ];
 
 const tar = tarball(SOURCES.giac);

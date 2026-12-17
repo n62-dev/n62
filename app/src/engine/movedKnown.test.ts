@@ -20,10 +20,10 @@ describe("movedKnown", () => {
 
 describe("checkByKnowns: a moved solve that confirms nothing gives ⚠", () => {
   const result = { ok: true, display: "10.0000000001", value: { re: decimalFromString("10.0000000001")!, im: ZERO_VALUE }, facts: { exact: false, reliableDigits: 12 } } as unknown as HomeResult;
-  const o: SolveOutcome = { ok: true, roots: [{ name: "y", result }], method: "brent", info: "", warn: false, ms: 0 };
+  const o: SolveOutcome = { ok: true, roots: [{ name: "y", result }], method: "brent", info: [], warn: false, ms: 0 };
   const req: SolveRequest = { kind: "equations", equations: ["y=x*10"], unknowns: ["y"], guesses: ["1"], knowns: [{ name: "x", value: "1.00000000001", facts: { exact: false, reliableDigits: 12 } }] };
   it("the moved solve fails", () => {
-    const r = checkByKnowns(o, req, 12, () => ({ ok: false, roots: [], method: "none", info: "no root", warn: false, error: "no-root", ms: 0 }));
+    const r = checkByKnowns(o, req, 12, () => ({ ok: false, roots: [], method: "none", info: [], warn: false, error: "no-root", ms: 0 }));
     expect(r.warn).toBe(true);
     expect(r.roots[0]!.result.facts.reliableDigits).toBe(0);
   });

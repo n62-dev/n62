@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { allocate, engineOf, displayOf, ownedNote, MAX_SPELLED, NameTable, setOwned, validate, type NamePair } from "../engine/nameRegistry.ts";
 import { liveItem } from "../find/liveItem.ts";
 import { checkBackup, makeBackup, partName, type CheckedBackup } from "./backup.ts";
-import { namesOk, namesRefusal, seedNames, seedSources } from "./names.ts";
+import { latexNames, namesOk, namesRefusal, seedNames, seedSources, type SeedSources } from "./names.ts";
 import { names as store } from "./nameStore.ts";
 import { runJob } from "./jobRun.ts";
 import { startNames } from "./namesStart.ts";
@@ -116,6 +116,32 @@ describe("the seed (the step, G394)", () => {
   });
 });
 
+describe("R1021: the seed reads a Greek letter with a subscript", () => {
+  const read = (latex: string): SeedSources => {
+    const s: SeedSources = { stored: [], plain: [], greek: [] };
+    latexNames(latex, s);
+    return s;
+  };
+  it.each([
+    ["\\omega_{n}\\cdot2", [{ display: "ω_n", engine: "omega_n" }]],
+    ["\\omega_n+1", [{ display: "ω_n", engine: "omega_n" }]],
+    ["\\beta_{2}", [{ display: "β_2", engine: "beta_2" }]],
+    ["\\Delta_{max}", [{ display: "Δ_max", engine: "Delta_max" }]],
+    ["\\varphi_{0}", [{ display: "φ_0", engine: "phi_0" }]],
+  ])("%s", (latex, greek) => expect(read(latex)).toEqual({ stored: [], plain: [], greek, letters: greek.map((g) => g.engine) }));
+
+  it.each(["\\Delta T", "\\omega\\cdot2", "\\pi_{1}", "\\sin_{1}", "\\sum_{k}", "\\omega_{n+1}", "\\text{\\omega_{n}}"])("%s reads no name, as before", (latex) =>
+    expect(read(latex)).toEqual({ stored: [], plain: [], greek: [] }),
+  );
+
+  it("x_{1} stays a plain name", () => expect(read("x_{1}")).toEqual({ stored: [], plain: ["x_1"], greek: [] }));
+
+  it("beside a stored omega_n (from before R997) ω_n is its read-only alias: the plain pair draws it", () => {
+    const pairs = seedNames({ defs: [{ name: "omega_n" }], history: { home: [{ latex: "\\omega_{n}+1" }] } }, free);
+    expect(sorted(pairs)).toEqual(["omega_n omega_n", "ω_n omega_n alias"]);
+  });
+});
+
 /** R258's stored values as a parser option that holds every name: the parser reads each `\operatorname{…}` as a stored
  *  value, so its engine name comes back as the parse (the other names of a source are read as they are). */
 class EveryName extends Set<string> {
@@ -140,7 +166,7 @@ const seedEngines = (latex: string): string[] => {
 
 describe("the seed reads each name as the parser does (G394f1)", () => {
   // the seed fixture's LaTeX sources, one by one, and a Greek group with a subscript
-  it.each(["\\operatorname{\\Delta T}", "\\operatorname{\\sigma max}", "\\operatorname{\\mathrm{gain}}", "T_{1}", "x_2", "\\operatorname{\\Delta_T}", "T_{1}+x_2"])("%s", (latex) => {
+  it.each(["\\operatorname{\\Delta T}", "\\operatorname{\\sigma max}", "\\operatorname{\\mathrm{gain}}", "T_{1}", "x_2", "\\operatorname{\\Delta_T}", "T_{1}+x_2", "\\omega_{n}"])("%s", (latex) => {
     expect(seedEngines(latex)).toEqual(parserNames(latex));
   });
 });
@@ -307,8 +333,8 @@ describe("the start (G394)", () => {
     const calc = new EngineCalc(engine, { findIndex: async () => [] });
     const s = { digits: 12, angle: "rad", format: "std" } as const;
     const note = "⚠ rate is now Giac's own name";
-    expect(await calc.solve({ kind: "equations", equations: ["rate*x-(10)"], unknowns: ["x"], guesses: ["1"] }, s)).toMatchObject({ ok: false, info: note });
-    expect(await calc.analyze({ kind: "root", f: "rate*x-1", x0: "0" }, s)).toMatchObject({ ok: false, info: note });
+    expect(await calc.solve({ kind: "equations", equations: ["rate*x-(10)"], unknowns: ["x"], guesses: ["1"] }, s)).toMatchObject({ ok: false, info: [{ code: "note", args: { text: note } }] });
+    expect(await calc.analyze({ kind: "root", f: "rate*x-1", x0: "0" }, s)).toMatchObject({ ok: false, info: [{ code: "note", args: { text: note } }] });
     expect((await calc.table({ fns: ["rate*x"], xs: ["0", "1"] }, s)).flat().map((c) => c.display)).toEqual([note, note]);
     expect(await calc.units({ formula: "rate*2", slots: [] }, s)).toEqual({ error: "owned", note });
     expect(await calc.home("rate+1", s)).toMatchObject({ ok: false, display: note });

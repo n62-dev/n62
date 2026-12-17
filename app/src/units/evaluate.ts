@@ -17,6 +17,10 @@ import { BASES, dimKeyOf, dimensionText, isExponent, parseDimKey, siSlot, siUnit
 import { isUnitError, type FormulaResult, type Quantity, type UnitCheck, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
 import { FULL_LIMIT } from "../state/results.ts";
 import { limitDigits, worseFacts } from "./sigmaFacts.ts";
+import { siPrefix } from "./siPrefix.ts";
+import { equationSides } from "./equationJob.ts";
+import { dimSymbols } from "./dims.ts";
+import type { DimsKit } from "../engine/unitDims.ts";
 import { expandedText, parseDecimal, relativeSigma, shortForm, shownWithUncertainty, uncertaintyText } from "./uncertainty.ts";
 
 const S = `[${BASES.map((b) => b.symbol).join(",")}]`;
@@ -490,23 +494,9 @@ function termsOf(vars: readonly UncVar[], list: string | undefined, second: stri
   return { terms, second: second.trim() };
 }
 
-const PREFIXES: Readonly<Record<number, string>> = { [-15]: "f", [-12]: "p", [-9]: "n", [-6]: "µ", [-3]: "m", 0: "", 3: "k", 6: "M", 9: "G", 12: "T", 15: "P" };
-
-/** The SI unit of `dimension` with the SI prefix that puts the number `num` (in SI) from 1 to 999 (2.7), and its factor
- *  to SI; mass stops at kg. One evalf. */
+/** siPrefix of the number `num` (in SI), by one evalf. */
 function siPrefixed(giac: Giac, dimension: string, num: string): { text: string; factor: string } {
-  const si = siUnit(dimension);
-  const base = { text: si.text, factor: "1" };
-  if (!si.prefixable) return base;
-  const v = Math.abs(Number(giac.eval(`evalf(${num})`))) * 10 ** -si.prefixable.exp10;
-  if (!(v > 0) || !Number.isFinite(v)) return base;
-  const e = Number(v.toExponential(11).split("e")[1]);
-  // Mass stops at kg (a tonne is 1000 kg, not 1 Mg).
-  const k = Math.min(Math.floor(e / 3) * 3, si.prefixable.symbol === "g" ? 3 : 15);
-  const pfx = PREFIXES[k];
-  if (pfx === undefined) return base;
-  const exp10 = k + si.prefixable.exp10;
-  return { text: pfx + si.prefixable.symbol, factor: exp10 >= 0 ? `${10n ** BigInt(exp10)}` : `1/${10n ** BigInt(-exp10)}` };
+  return siPrefix(dimension, () => Number(giac.eval(`evalf(${num})`)));
 }
 
 /** The unit a result without an end slot is shown in (G25): the first typed unit of the job that has the result's
@@ -604,6 +594,9 @@ function endMismatch(giac: Giac, job: UnitJob, dimension: string, end: string, n
   const shown = dimension === "" ? "" : job.absTemp ? siUnit(dimension).text : chosenUnit(job, dimension, siPrefixed(giac, dimension, num), angle).text;
   return { error: "dimension", dims: [dimension, end], end: true, units: [shown, job.endUnit ?? (end === "" ? "" : siUnit(end).text)] };
 }
+
+/** G500: what Solve's dimension read (engine/unitDims.ts) shares with this evaluator, handed to it by the host. */
+export const DIMS_KIT: DimsKit = { bases: BASES, dimKeyOf, dimSymbols, dimensionText, isExponent, equationSides, byDimension, checkArgs, checked, withAngles, pure: PURE_FNS, trig: TRIG_FNS, inverses: INVERSES };
 
 /** G387: an answer that cannot be a formula result (its job had no `letters`) as Quantity's type: one would be the
  *  engine's error; G388: so would an equation's verdict. */

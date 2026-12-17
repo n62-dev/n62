@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { countAll, evalLines, evalOutside, isTestFile, judge, readBaseline, TEXT_EXEMPT_DIRS, textLines, totals } from "./text-rules.ts";
+import { countAll, countFacts, evalLines, evalOutside, factsLines, isTestFile, judge, judgeFacts, readBaseline, readFactsBaseline, TEXT_EXEMPT_DIRS, textLines, totals } from "./text-rules.ts";
 
 describe("textLines (G88)", () => {
   it.each([
@@ -119,4 +119,47 @@ describe("every folder of src/ is counted (G407)", () => {
     expect(baseline["src/clipboard/pySigma.ts"]).toBeGreaterThan(0);
   });
   it("no folder is exempt", () => expect(TEXT_EXEMPT_DIRS).toEqual({}));
+});
+
+describe("the facts ratchet (G502)", () => {
+  const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  it.each([
+    ["const f = { exact: false, reliableDigits: 3 };", 1],
+    ["return { ...f, reliableDigits: null };", 1],
+    ["    reliableDigits: Math.min(a, b),", 1],
+    ["const n = els.reduce((n, { facts: { reliableDigits: d } }) => n, 0);", 1],
+    ["  reliableDigits: number | null;", 0],
+    ["function f(reliableDigits: number | null) {}", 0],
+    ["  reliableDigits?: number;", 0],
+    ["// { exact: false, reliableDigits: 3 }", 0],
+    [" * reliableDigits: null when not limited", 0],
+    ["const d = f.reliableDigits ?? null;", 0],
+  ])("%s -> %i", (src, n) => expect(factsLines(src).length).toBe(n));
+  it("a planted literal fails; trust.ts and types.ts and tests are not counted; a fall asks to lower the baseline", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "g502-"));
+    try {
+      mkdirSync(join(tmp, "src/engine"), { recursive: true });
+      mkdirSync(join(tmp, "src/state"), { recursive: true });
+      writeFileSync(join(tmp, "src/engine/trust.ts"), "export const failedFacts = () => ({ exact: false, reliableDigits: null });\n");
+      writeFileSync(join(tmp, "src/engine/types.ts"), "export const X = { exact: true, reliableDigits: null };\n");
+      writeFileSync(join(tmp, "src/engine/a.test.ts"), "const f = { exact: false, reliableDigits: 2 };\n");
+      writeFileSync(join(tmp, "src/state/b.ts"), "export const b = 1;\nexport const f = { exact: false, reliableDigits: 4 };\n");
+      const { counts, hits } = countFacts(tmp);
+      expect(counts).toEqual({ "src/state/b.ts": 1 });
+      const v = judgeFacts(counts, {}, hits);
+      expect(v.ok).toBe(false);
+      expect(v.failures).toEqual(["src/state/b.ts: 1 facts literal lines, baseline 0 (lines 2): build the facts with engine/trust.ts"]);
+      const fall = judgeFacts({}, { "src/state/b.ts": 1 }, {});
+      expect(fall.ok).toBe(true);
+      expect(fall.detail).toContain("--update-text-baseline");
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+  it("the real counts pass the real baseline (scripts/facts-baseline.json)", () => {
+    const { counts, hits } = countFacts(app);
+    const v = judgeFacts(counts, readFactsBaseline(app), hits);
+    expect(v.ok, v.failures.join("\n")).toBe(true);
+    expect(Object.keys(readFactsBaseline(app)).length).toBeGreaterThan(0);
+  });
 });

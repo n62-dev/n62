@@ -14,6 +14,7 @@ import {
   type SolveRequest,
   type TableRequest,
   type Quantity,
+  type UnitDims,
   type UnitError,
   type UserName,
 } from "./port.ts";
@@ -59,14 +60,14 @@ export class FakeCalc implements Calc {
       req.kind === "poly"
         ? [{ result: echo(req.equation) }]
         : req.unknowns.map((name, i) => ({ name, result: echo(req.guesses[i] ?? "") }));
-    return this.run({ ok: true, roots, method: "none", info: "fake engine", warn: false, ms: 0 });
+    return this.run({ ok: true, roots, method: "none", info: [{ code: "note", args: { text: "fake engine" } }], warn: false, ms: 0 });
   }
   unknowns(equations: string[]): Promise<string[]> {
     const names = equations.join(" ").match(/\b[A-Za-z]\b/g) ?? [];
     return this.run([...new Set(names)].filter((n) => n !== "e" && n !== "i"));
   }
   analyze(): Promise<AnalysisResult> {
-    return this.run({ ok: false, warn: false, info: "fake engine", method: "none", error: "engine", ms: 0 });
+    return this.run({ ok: false, warn: false, info: [{ code: "note", args: { text: "fake engine" } }], method: "none", error: "engine", ms: 0 });
   }
   table(req: TableRequest): Promise<HomeResult[][]> {
     return this.run(req.xs.map((x) => req.fns.map((f) => echo(`${f}|${req.variable ?? "x"}=${x}`))));
@@ -74,6 +75,9 @@ export class FakeCalc implements Calc {
   /** The fake engine has no unit factors. */
   units(): Promise<Quantity | UnitError> {
     return this.run({ error: "engine", detail: "fake engine" });
+  }
+  unitDims(): Promise<UnitDims> {
+    return this.run({ error: "unit", why: { error: "engine", detail: "fake engine" } });
   }
   /** The fake engine keeps no definitions. */
   names(): Promise<UserName[]> {

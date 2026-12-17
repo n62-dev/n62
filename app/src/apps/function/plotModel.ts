@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Function app's shapes and constants: curve colours, the plot window, marks, the readout, the stored record and the
 // engine cell as a drawn number. Split from app.svelte.ts (R969), which re-exports them.
+import type { Info } from "../../engine/infoCodes.ts";
 import type { DecimalValue } from "../../engine/format.ts";
 import { brightness, family } from "../../theme.svelte.ts";
 import type { SlotsJson } from "../slots.svelte.ts";
@@ -33,7 +34,10 @@ export interface Mark {
 export interface Readout {
   /** Label and value pairs, already formatted. */
   lines: { label: string; value: string; /** ⚠: the value behind the line is warned (M4-10) */ warn?: boolean; /** The engine number behind the line, for Copy. */ cell?: Cell; /** The line ☰ → Copy copies. */ primary?: boolean }[];
-  info: string;
+  /** The engine's info line, as codes (G505); the view words it (infoLine.ts). */
+  info: Info;
+  /** A message of the app before it (working, the area hint, "No result"); the info follows. */
+  lead?: string;
   warn: boolean;
   /** R369: what To Home writes on the answer's Home row: the function, its slot, the readout's name and x (plain decimals). */
   row?: { fn: string; slot: string; name: string; x: string };

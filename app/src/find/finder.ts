@@ -202,7 +202,10 @@ export const libraryItems = (names: readonly UserName[], slot: boolean): FindIte
 export function showFind(c: RouteCtx, index: FindIndex, slot?: SlotTarget): void {
   const { shell, entry } = c;
   // R24d: a unit pad cell ("cell:u1", Settings › Your keys › Unit pad cells): Find on units, the pick sets that leg
-  if (slot?.id.startsWith("cell:")) return void import("../units/find.ts").then((m) => m.showCellFind(shell, index, slot.id.slice(5), LEG[slot.layer]));
+  if (slot?.id.startsWith("cell:")) {
+    const under = shell.sheet; // (Your keys' leg level, R1042: read before the import, as `parent` below)
+    return void import("../units/find.ts").then((m) => m.showCellFind(shell, index, slot.id.slice(5), LEG[slot.layer], under));
+  }
   const parent = slot ? shell.sheet : null; // Your keys, still open under the slot's Find (its row keeps the sheet): ‹, ◀, Back and Esc return to it
   const back = (): void => void (parent?.settingsOpen && (shell.sheet = parent)); // R849: from Settings › Your keys a pick comes back to the window, the same key picked (a free key's own sheet, R848, closes)
   const pick = (it: FindItem): void => {

@@ -134,6 +134,21 @@ N62_SLICE_MAX=60 "$DL" slice me-e sleep 30 >/dev/null 2>&1 & sp=$!
 for _ in $(seq 1 50); do "$DL" status | grep -q 'host-cpu: me-e' && break; sleep 0.1; done
 kill -TERM "$sp"; wait "$sp" 2>/dev/null || true
 "$DL" status | grep -q 'no locks held' || fail "slice: a TERM left the lock held"
+# A313: a TERM that lands inside the acquire, after the owner write, leaves no lock either, and the command never runs
+rm -f "$T/ran"
+N62_DEVLOCK_TEST_DELAY=3 N62_SLICE_MAX=60 "$DL" slice me-i touch "$T/ran" >/dev/null 2>&1 & sp=$!
+for _ in $(seq 1 200); do [[ "$(cat "$N62_COORD/locks/host-cpu/owner" 2>/dev/null)" == me-i ]] && break; sleep 0.1; done
+[[ "$(cat "$N62_COORD/locks/host-cpu/owner" 2>/dev/null)" == me-i ]] || fail "slice: the delayed acquire wrote no owner"
+kill -TERM "$sp"; rc=0; wait "$sp" 2>/dev/null || rc=$?
+"$DL" status | grep -q 'no locks held' || fail "slice: a TERM inside the acquire left the lock held"
+[[ $rc -eq 143 ]] || fail "slice: a TERM inside the acquire: exit $rc, not 143"
+[[ ! -e "$T/ran" ]] || fail "slice: the command ran after a TERM inside the acquire"
+# a slice whose acquire times out releases nobody else's lock, not even one held under the same name
+"$DL" acquire host-cpu me-j >/dev/null
+rc=0; N62_SLICE_WAIT=0 "$DL" slice me-j true >/dev/null 2>&1 || rc=$?
+[[ $rc -eq 1 ]] || fail "slice: a timed-out acquire exited $rc, not 1"
+"$DL" status | grep -q 'host-cpu: me-j' || fail "slice: a timed-out acquire released another holder's lock"
+"$DL" release host-cpu me-j >/dev/null
 # a slice reads the caller's stdin (a background job would get /dev/null)
 out="$(echo piped | "$DL" slice me-f cat 2>&1)" || fail "slice: cat failed: $out"
 grep -q '^piped$' <<<"$out" || fail "slice: the command got no stdin: $out"

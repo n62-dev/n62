@@ -14,6 +14,13 @@ export const enUnits = {
   "units.check.differ": "Units match: {unit}. The values differ: {a} and {b}",
   "units.check.inexact": "Units match: {unit}. {a} and {b}, not compared exactly",
   "units.check.letters": "Units match: {unit} (values not compared: letters)",
+  // G500: Solve with units (units/solveJob.ts solveUnitErrorText); {n} an equation's number, {a} {b} dimensions
+  "units.solve.mismatch": "Units don't match in E{n}: {a} vs {b}",
+  "units.solve.nofit": "No unit of {name} fits E{n}",
+  "units.solve.unfixed": "E1 does not fix the unit of {name}: give {name} a unit in its row",
+  "units.solve.unfixedSystem": "The equations do not fix the unit of {name}: give {name} a unit in its row",
+  "units.solve.inside": "{name} sits inside {fn}(): give {name} a unit in its row",
+  "units.solve.uncertainty": "± comes to Solve later",
   "units.relation": "The unit view checks = only",
   "units.equationEnd": "An equation has no end slot",
   "units.equationMany": "An equation has one =",

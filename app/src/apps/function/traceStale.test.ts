@@ -94,7 +94,7 @@ describe("R257: the trace y follows the function and the angle unit", () => {
   it("an angle change clears the last analysis's readout and marks", async () => {
     const { app, settings } = make();
     app.define(0, "\\sin\\left(x\\right)");
-    app.readout = { lines: [{ label: "x", value: "0" }], info: "", warn: false };
+    app.readout = { lines: [{ label: "x", value: "0" }], info: [], warn: false };
     app.marks = [{ x: 0, y: 0, slot: 0 }];
     settings.angle = "deg";
     app.syncAngle();

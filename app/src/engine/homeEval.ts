@@ -51,6 +51,7 @@ import { assumeAnswer } from "./assumeWords.ts";
 import { budgetCommand, regrouped } from "./regrouped.ts";
 import { zeroIntegral } from "./zeroIntegral.ts";
 import { build, provedByNormal, provedRational, undecidedResult, type Built, type HomePath, type HomeResult } from "./homeResult.ts";
+import { failedFacts, unaudited } from "./trust.ts";
 
 export type { Giac };
 
@@ -443,7 +444,7 @@ export function homeEval(
   const failed = (text: string, path: HomePath, exact?: string): HomeResult => {
     const stop = isTimeout(text);
     const display = stop ? enEngine["error.timeout"] : text;
-    const r = done({ ok: false, display, ...(exact !== undefined ? { exact } : {}), path, approximate: true, facts: { exact: false, reliableDigits: null } });
+    const r = done({ ok: false, display, ...(exact !== undefined ? { exact } : {}), path, approximate: true, facts: failedFacts() });
     return stop ? { ...r, error: "timeout" } : r;
   };
   const refuse = (code: Refusal, path: HomePath): HomeResult => ({ ...failed(enEngine[`error.${code}`], path), error: code, approximate: false });
@@ -476,7 +477,7 @@ export function homeEval(
     if (d === null) return failed(error, path, exact);
     store();
     const why = { unaudited: unauditedIn(asg ? asg.rhs : input, "typed") };
-    if ("text" in d) return done({ ok: true, display: d.text, exact: d.text, path, approximate: true, facts: { exact: false, reliableDigits: null, warn: "unaudited", why } });
+    if ("text" in d) return done({ ok: true, display: d.text, exact: d.text, path, approximate: true, facts: unaudited(why.unaudited) });
     const b = build(d.facts, d.shape, s.digits, path, true);
     return fromBuilt(b, path, true, exact, b.decimal, why);
   };
@@ -539,7 +540,7 @@ export function homeEval(
   };
   // G623 (F437): about(x) or purge(x) of an assumed name: its assumption in words, Ans the name, never Giac's assume vector
   const said = asg ? null : assumeAnswer(giac, ans, input, exactOut);
-  if (said) return done({ ok: true, display: said.text, exact: said.name, full: said.name, latex: said.latex, path: "exact", approximate: false, facts: { exact: false, reliableDigits: null } });
+  if (said) return done({ ok: true, display: said.text, exact: said.name, full: said.name, latex: said.latex, path: "exact", approximate: false, facts: failedFacts() });
   // G814: Giac kept the call (cos(2*pi*10^2000) is 1) or its exact run failed (3^(10!) past powLimit): ⚠ with no digit at
   // once, Ans and the copy keep the exact text; with a free name Giac's text, no value asked (`asked`: no lostNumber)
   const hugeOut = huge ? hugeAnswer(giac, ans, exactOut, value, exactBody, Boolean(asg), P, userFn) : null;

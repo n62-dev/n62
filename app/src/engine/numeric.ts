@@ -31,6 +31,7 @@ import { callsOf, functionsIn, isTimeout, splitList } from "./giacPrint.ts";
 import { complexReads, complexReplacedIn, complexSafe, forValue, nonReal, purgeReads } from "./complex.ts";
 import { LEVELS_ABOVE, literalStart, uncheckedPastCap } from "./literalPrec.ts";
 import { noiseFreeStores, withoutDoubleNoise, zeroInDouble } from "./rootofNoise.ts";
+import { nextToPole } from "./gammaPole.ts";
 import {
   atParts,
   confirmedComplex,
@@ -565,6 +566,12 @@ function floatFactsOf(
     // G847: Giac's gamma or beta inverse not polished here (a program, an unaudited function beside it) is cut the same
     // at every precision (0 for gammad_icdf(2,3,10^-13)): the two reads confirm no digit of it, ⚠ without a count
     const counted = (f: ElementFacts[]): ElementFacts[] => (run !== null && giacCutsOurs(run) ? integratedFacts(f) : f);
+    // G856: Γ next to a pole is decided by the reads at S and S + 20, which take over `name` and the slot of M
+    if (D && nextToPole(expr, D, M, digits, P)) {
+      const r = agreed(run);
+      if (r && "facts" in r && r.facts.every((f) => !f.warn && f.value.im.digits === "" && (f.reliableDigits ?? 0) >= digits)) return r.facts;
+      M &&= at(P, "pasm");
+    }
     if (D && M) {
       // G324: a part 0 in the double and not at P is read once more at P + 20; G60's noise is shown as 0 (rootofNoise.ts)
       const B = M.some((m, k) => zeroInDouble(D[k]!, m)) ? at(P + 20, "pasm2") : null;

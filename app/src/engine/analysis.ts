@@ -9,7 +9,7 @@ import { confirmAtMost, numericResult, SECOND_POLISH, SOLVE_HARD_TIMEOUT_S, solv
 import { IDENT, type AnalysisRequest, type AnalysisResult, type TableRequest } from "./types.ts";
 import { refusalOf } from "./converge.ts";
 import { hasBoundUnknown, keepingAns, pasxAtHome } from "./rootAtHome.ts";
-import { enEngine } from "../i18n/enEngine.ts";
+import { hasCode, info as part, only, type Info, type InfoPart } from "./infoCodes.ts";
 import { zeroProved } from "./zeroProof.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { confirmedDigits, decimalFromString, decimalToString, isZero } from "./format.ts";
@@ -69,7 +69,7 @@ function realOf(r: HomeResult): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function failed(error: AnalysisResult["error"], info: string, method: string, t0: number): AnalysisResult {
+function failed(error: AnalysisResult["error"], info: Info, method: string, t0: number): AnalysisResult {
   return { ok: false, warn: false, info, method, error, ms: performance.now() - t0 };
 }
 
@@ -96,7 +96,7 @@ function bound(giac: Giac, x: string | undefined): number | undefined {
 export function analyze(giac: Giac, req: AnalysisRequest, h: HomeSettings): AnalysisResult {
   const t0 = performance.now();
   const v = req.variable ?? "x";
-  if (!IDENT.test(v)) return failed("bad-input", `bad variable name ${v}`, "none", t0);
+  if (!IDENT.test(v)) return failed("bad-input", only("badVariable", { name: v }), "none", t0);
   try {
     return withUnassigned(giac, [v], () => run(giac, req, v, h, t0));
   } finally {
@@ -114,14 +114,27 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
   /** A root of `eq` near x0 (inside lo..hi), via the 1-D Solve strategy; leaves it in pasx. */
   const rootOf = (eq: string, x0: string, lo?: string, hi?: string): { r: ReturnType<typeof solve1>; s2: SolveSettings } | AnalysisResult => {
     const s2: SolveSettings = { ...s, lo: bound(giac, lo), hi: bound(giac, hi) };
-    if ((lo !== undefined && s2.lo === undefined) || (hi !== undefined && s2.hi === undefined)) return failed("bad-input", "window is not real", "none", t0);
+    if ((lo !== undefined && s2.lo === undefined) || (hi !== undefined && s2.hi === undefined)) return failed("bad-input", only("windowNotReal"), "none", t0);
     // G607: a root of an integral, sum or product to x is substituted back on Home's road too.
     const check = hasBoundUnknown(eq, v) ? () => pasxAtHome(giac, eq, v, new Map(), h, W, SOLVE_HARD_TIMEOUT_S) : undefined;
     const r = solve1(giac, eq, v, ex(x0), s2, undefined, check);
     return { r, s2 };
   };
+  /** G844. f at the exact point c where f′ changed sign with no value: the extremum, exact, when f has a value at c and
+   *  lies above it (min) or below it (max) on both sides (|c|·1E-6 away, as the flat test below). */
+  const corner = (f: string, c: string): AnalysisResult | undefined => {
+    ev(`Digits:=${W}`);
+    const fc = ev(`pasyc:=simplify(${at(`(${f})`, c)})`);
+    if (fc.startsWith("GIAC_ERROR") || ev("pasyc==undef or abs(pasyc)==infinity") === "true" || num(ev(`evalf(pasyc,${W})`)) === undefined) return undefined;
+    ev(`pasdl:=evalf(max(abs(${c}),1)*10^(-6),${W})`);
+    const [l, rr] = ["-", "+"].map((d) => num(ev(`evalf(${at(`(${f})`, `${c}${d}pasdl`)}-pasyc,${W})`)));
+    const extremum = l! > 0 && rr! > 0 ? "min" : l! < 0 && rr! < 0 ? "max" : undefined;
+    if (extremum === undefined) return undefined;
+    const [x, y] = [c, "pasyc"].map((e) => numericResult(giac, e, s.digits, W));
+    return { ok: x!.ok && y!.ok, x, y, extremum, warn: false, info: only("cornerExtremum", { at: c }), method: "corner", ms: performance.now() - t0 };
+  };
   const notFound = (r: ReturnType<typeof solve1>): AnalysisResult =>
-    failed(r.info === "bad equation" ? "syntax" : r.display.startsWith("guess") ? "bad-input" : "no-root", r.info || r.display, "none", t0);
+    failed(hasCode(r.info, "badEquation") ? "syntax" : r.why?.code === "guessNotReal" ? "bad-input" : "no-root", r.info.length || !r.why ? r.info : [r.why], "none", t0);
 
   switch (req.kind) {
     case "root":
@@ -132,6 +145,12 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       const found = rootOf(eq, req.x0, req.lo, req.hi);
       if (!("r" in found)) return found;
       const { r } = found;
+      // G844: f′ changes sign where it has no value (abs(x) at 0): f's corner there is the extremum, when no root of f′
+      // is nearer the guess (abs(x²−1) from 0.8: the corner 1, not the maximum at 0)
+      const from = (e: string) => Math.abs((num(ev(`evalf(${e})`)) ?? Infinity) - (num(ev(`evalf(${ex(req.x0)})`)) ?? NaN));
+      const nearer = (c: string) => !r.ok || from(c) < from("pasx");
+      const k = req.kind === "extremum" ? (r.breaks ?? []).reduce<AnalysisResult | undefined>((k, c) => k ?? (nearer(c) ? corner(f, c) : undefined), undefined) : undefined;
+      if (k) return k;
       if (!r.ok) return notFound(r);
       ev(`Digits:=${W}`);
       ev(`pasxr:=pasx`);
@@ -161,7 +180,7 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
         else if (zeroY) y = confirmAtMost(y, 0, s.digits);
       }
       let extremum: AnalysisResult["extremum"];
-      let info = r.info;
+      let info: Info = r.info;
       if (req.kind === "extremum") {
         // G601: the second derivative decides only when it is the same at both polishes: f″ at pasxr (W digits) and at
         // pasxr2 (W+20) of one sign and agreeing on 2 significant digits. At a simple root of f′ they agree to about W
@@ -195,7 +214,7 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           }
           extremum = l !== undefined && rr !== undefined && l > 0 && rr > 0 ? "min" : l !== undefined && rr !== undefined && l < 0 && rr < 0 ? "max" : "flat";
         }
-        info = `f'=0 (${r.info})${extremum === "flat" ? "; not a minimum or maximum (inflection)" : ""}`;
+        info = [part("derivZero", { inner: r.info }), ...(extremum === "flat" ? [part("inflection")] : [])];
       }
       return { ok: x.ok && y.ok, x, y, extremum, warn: r.warn, info, method: r.method, ms: performance.now() - t0 };
     }
@@ -203,14 +222,14 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       const f = ex(req.f);
       ev(`Digits:=${W}`);
       ev(`pasxr:=evalf(${ex(req.x0)},${W})`);
-      if (num(ev("pasxr")) === undefined) return failed("bad-input", "x is not a real number", "none", t0);
+      if (num(ev("pasxr")) === undefined) return failed("bad-input", only("xNotReal"), "none", t0);
       // G330 (F227): f' and f at x0 take Home's road (homeEval: the typed x0 exact, exact-first, the second precision
       // and the marks of a Home line). Giac's unsimplified diff in floats at W cancels an exact 0 to 1E-31, shown with
       // 12 digits.
       const [value, yHome] = homeLines(giac, [`subst(diff((${req.f}),${v}),${v}=(${req.x0}))`, `subst((${req.f}),${v}=(${req.x0}))`] as const, h, W);
       const y: HomeResult = yHome.ok ? yHome : { ...yHome, error: "engine" };
       const dv = realOf(value);
-      if (dv === undefined) return failed("no-root", `f' is not defined here (${value.display})`, "diff", t0);
+      if (dv === undefined) return failed("no-root", only("derivNotDefined", { text: value.display }), "diff", t0);
       // Consistency: a central difference at work precision must agree with the exact derivative.
       ev(`pash:=evalf(max(abs(pasxr),1)*10^(-${Math.floor(W / 3)}),${W})`);
       const cd = num(ev(`evalf((${at(`(${f})`, "pasxr+pash")}-${at(`(${f})`, "pasxr-pash")})/(2*pash),${W})`));
@@ -221,7 +240,7 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
         y,
         value,
         warn: !agree,
-        info: agree ? "exact derivative, matches a central difference" : "exact derivative and central difference disagree (kink or jump?)",
+        info: only(agree ? "derivMatches" : "derivDisagrees"),
         method: "diff",
         ms: performance.now() - t0,
       };
@@ -230,10 +249,10 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       const integrand = req.g === undefined ? `(${ex(req.f)})` : `(${ex(req.f)})-(${ex(req.g)})`;
       const a = bound(giac, req.a);
       const b = bound(giac, req.b);
-      if (a === undefined || b === undefined) return failed("bad-input", "bounds must be real numbers", "none", t0);
+      if (a === undefined || b === undefined) return failed("bad-input", only("boundsNotReal"), "none", t0);
       if (a === b) {
         ev("pasar:=0");
-        return { ok: true, value: numericResult(giac, "pasar", s.digits, W), warn: false, info: "a = b", method: "none", ms: performance.now() - t0 };
+        return { ok: true, value: numericResult(giac, "pasar", s.digits, W), warn: false, info: only("equalBounds"), method: "none", ms: performance.now() - t0 };
       }
       // 1. Romberg at work precision: one number when it converges, two estimates when it does not
       //    (kink, steep part), undef on a singularity (1/x across 0: no area, even though the
@@ -304,32 +323,32 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
       };
       let check: typeof second | undefined;
       let method = "romberg";
-      let info = "Romberg";
+      let info: InfoPart[] = [part("romberg")];
       let warn = false;
       // Step 4 only when gaussquad gave a number: without one there is nothing that says Romberg's value is wrong.
       const missed = !rom.startsWith("[") && !noNumber && gq !== undefined && !agrees();
       if (rom.startsWith("[") || noNumber || missed) {
-        const why = noNumber ? "Romberg found no value" : missed ? "Romberg and Gauss quadrature disagree" : "Romberg did not converge";
+        const why = part(noNumber ? "rombergNoValue" : missed ? "rombergDisagree" : "rombergNoConverge");
         const exact = exactInt();
         const refused = refusedBy(exact.text);
         // Giac's timeout stopped the divergence check: keep the value, as Home does, but say it is unverified.
         const unchecked = refused === "unchecked";
         if (refused === "integralDiverges") {
-          return failed("no-root", enEngine["error.integralDiverges"], "int", t0);
+          return failed("no-root", only("integralDiverges"), "int", t0);
         } else if (exact.isNumber) {
           check = useExact();
           method = "int";
-          info = `${why}; exact integral`;
+          info = [why, part("exactIntegral")];
           if (unchecked) {
             warn = true;
-            info += "; divergence check did not finish";
+            info.push(part("divergenceUnfinished"));
           }
         } else if (gq !== undefined) {
           ev("pasar:=pasgq");
           method = "gaussquad";
-          info = `${why}; Gauss quadrature (double precision)`;
+          info = [why, part("gaussDouble")];
           warn = true;
-          if (unchecked) info += "; divergence check did not finish";
+          if (unchecked) info.push(part("divergenceUnfinished"));
         } else {
           // G839: no step gave a value (the exact integral cut by EXACT_INT_S, Romberg an interval, gaussquad none: 1/x^0.99
           // on 0..1). That proves no divergence: Home's integral road once, with Home's value and marks; its refusal
@@ -338,10 +357,10 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
           const [home] = homeLines(giac, [`int(${typed},${v},(${req.a}),(${req.b}))`] as const, h, W);
           if (realOf(home) === undefined) {
             const diverges = home.error === "integralDiverges";
-            return failed("no-root", enEngine[diverges ? "error.integralDiverges" : "error.noValue"], diverges ? "home" : "romberg", t0);
+            return failed("no-root", only(diverges ? "integralDiverges" : "noValue"), diverges ? "home" : "romberg", t0);
           }
           const marked = home.facts.warn !== undefined;
-          return { ok: true, value: home, warn: marked, info: `${why}; Home's integral${marked ? " (unverified)" : ""}`, method: "home", ms: performance.now() - t0 };
+          return { ok: true, value: home, warn: marked, info: [why, part(marked ? "homeIntegralUnverified" : "homeIntegral")], method: "home", ms: performance.now() - t0 };
         }
       } else {
         // Step 5: Romberg converged and matches gaussquad to 10^-8; a second estimate confirms its other digits. Giac's
@@ -351,7 +370,7 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
         if (exact.isNumber && agrees(`evalf(pasex,${W})`) && refusedBy(exact.text) === null) {
           check = useExact();
           method = "int";
-          info = "Romberg; exact integral";
+          info = [part("romberg"), part("exactIntegral")];
         } else {
           const romberg = (lo: string, hi: string, d: number): string => `romberg(${integrand},${v},${lo},${hi},10^(-${d - 5}),${ROMBERG_STEPS})`;
           if (num(ev(`pasar1:=${romberg(A, B, W)}`)) !== undefined) ev("pasar:=pasar1");
@@ -364,17 +383,17 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
             ev("pasar2:=pasgqw");
             check = second;
           }
-          info = split ? "Romberg, against Romberg on two parts" : "Romberg, against Gauss quadrature";
+          info = [part(split ? "rombergParts" : "rombergAgainstGauss")];
         }
         if (!check) {
           warn = true;
-          info += "; no second estimate";
+          info.push(part("noSecondEstimate"));
         }
       }
       if (method !== "gaussquad") {
         const agree = agrees();
         if (!agree) warn = true;
-        info += agree ? ", matches Gauss quadrature" : ", disagrees with Gauss quadrature";
+        info.push(part(agree ? "matchesGauss" : "disagreesGauss"));
       }
       return { ok: true, value: numericResult(giac, "pasar", s.digits, W, 0, check), warn, info, method, ms: performance.now() - t0 };
     }

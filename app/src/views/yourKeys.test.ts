@@ -13,16 +13,22 @@ import { yourKeysItems, yourKeysSection, type SettingsEnv } from "./yourKeys.ts"
 
 const byId = (items: readonly MenuItem[], id: string): MenuItem | undefined => items.find((x) => x.id === id);
 const sub = (items: readonly MenuItem[], id: string): readonly MenuItem[] => byId(items, id)?.submenu?.items ?? [];
+/** The window on its Unit pad view (R1042). */
+const padSheet = (userKeys: UserKeys): Sheet => {
+  const s = new Sheet("keys", "Your keys", () => [yourKeysSection({ userKeys })], { remember: false });
+  s.activate(0);
+  s.pickOption(0, "pad");
+  return s;
+};
 
 afterEach(() => unitCells.reset());
 
 describe("Your keys' resets (R857)", () => {
   it("Reset all your keys and Reset the unit pad cells carry confirm; Empty this slot and Back to the default do not", () => {
-    const items = yourKeysItems({ userKeys: new UserKeys(fakeKv()) });
-    expect(byId(items, "reset")?.confirm).toBeDefined();
-    expect(byId(sub(items, "unitcells"), "reset")?.confirm).toBeDefined();
-    expect(byId(sub(items, "u1:primary"), "empty")?.confirm).toBeUndefined();
-    const leg = sub(sub(items, "unitcells"), "u1:primary");
+    expect(byId(yourKeysItems({ userKeys: new UserKeys(fakeKv()) }), "reset")?.confirm).toBeDefined();
+    const items = padSheet(new UserKeys(fakeKv())).level.items;
+    expect(byId(items, "resetcells")?.confirm).toBeDefined();
+    const leg = sub(items, "u1:primary");
     expect(byId(leg, "empty")?.confirm).toBeUndefined();
     expect(byId(leg, "default")?.confirm).toBeUndefined();
   });
@@ -66,11 +72,10 @@ describe("Your keys' resets (R857)", () => {
     await unitCells.restore();
     unitCells.set("u1", "tap", null);
     unitCells.set("u2", "up", null);
-    const s = new Sheet("keys", "Your keys", () => yourKeysItems({ userKeys: new UserKeys(fakeKv()) }), { remember: false });
-    s.activate(s.level.items.findIndex((x) => x.id === "unitcells"));
-    const reset = () => byId(s.level.items, "reset");
+    const s = padSheet(new UserKeys(fakeKv()));
+    const reset = () => byId(s.level.items, "resetcells");
     expect(reset()?.confirm).toMatchObject({ label: "Reset the unit pad cells?", note: "Gives 2 cells back their default: U1, U2 ⇧. Tap again." });
-    const i = s.level.items.findIndex((x) => x.id === "reset");
+    const i = s.level.items.findIndex((x) => x.id === "resetcells");
     s.activate(i);
     expect(unitCells.isSet("u1", "tap")).toBe(true);
     s.activate(i);
@@ -133,7 +138,7 @@ describe("Your keys is one window (R849)", () => {
     userKeys.set("u1", "primary", sin);
     userKeys.set("u1", "shift", ncr);
     const s = open(userKeys);
-    expect(ids(s)).toEqual(["key:u1", "key:u2", "key:u3", "key:u4", "key:u5", "key:u6", "u1:primary", "u1:shift", "u1:clear", "unitcells", "units", "alphalayer", "reset"]);
+    expect(ids(s)).toEqual(["view", "key:u1", "key:u2", "key:u3", "key:u4", "key:u5", "key:u6", "u1:primary", "u1:shift", "u1:clear", "units", "alphalayer", "reset"]);
     const cell = (id: string) => byId(s.level.items, id) as MenuItem;
     expect(cell("key:u1").label).toBe("sin");
     expect(cell("key:u1").keyCell).toMatchObject({ set: true, picked: true, shift: "nCr", spoken: "U1, sin, Shift nCr" });
@@ -147,7 +152,7 @@ describe("Your keys is one window (R849)", () => {
     const userKeys = new UserKeys(fakeKv());
     userKeys.set("u3", "shift", ncr);
     const s = open(userKeys);
-    expect(s.activate(2)).toEqual({ kind: "stay" }); // tap U3
+    expect(s.activate(3)).toEqual({ kind: "stay" }); // tap U3 (after the switch row)
     expect(s.depth).toBe(2);
     expect(byId(s.level.items, "key:u3")?.keyCell?.picked).toBe(true);
     expect(byId(s.level.items, "key:u1")?.keyCell?.picked).toBe(false);
@@ -163,7 +168,7 @@ describe("Your keys is one window (R849)", () => {
     expect(byId(s.level.items, "key:u2")?.keyCell?.picked).toBe(true);
     expect(s.level.current?.id).toBe("u2:shift");
     s.level.move(1); // ▼ walks the rows under the grid, past none of the cells
-    expect(s.level.current?.id).toBe("unitcells");
+    expect(s.level.current?.id).toBe("units");
     s.level.move(-1);
     s.level.move(-1);
     expect(s.level.current?.id).toBe("u2:primary");
@@ -222,10 +227,10 @@ describe("Your keys is one window (R849)", () => {
     const s = new Sheet("settings", "Settings", () => [yourKeysSection({ userKeys, shell: shell as never })], { remember: false });
     shell.sheet = s;
     s.activate(0);
-    expect(ids(s).slice(0, 2)).toEqual(["slot2", "key:u1"]);
+    expect(ids(s).slice(0, 3)).toEqual(["view", "slot2", "key:u1"]);
     expect(byId(s.level.items, "slot2")).toMatchObject({ label: "Slot 2", value: "CAS", wide: true });
     expect(s.level.rows.find((r) => r.n === 1)?.item.id).toBe("key:u1"); // (the digits stay U1–U6)
-    expect(s.activate(0)).toEqual({ kind: "stay" });
+    expect(s.activate(1)).toEqual({ kind: "stay" });
     await vi.waitFor(() => expect(shell.sheet).not.toBe(s));
     const slots = shell.sheet as Sheet;
     expect(slots).not.toBe(s);

@@ -9,6 +9,7 @@ import { defaultHomeSettings } from "./homeEval.ts";
 import { decimalFromString, roundSignificant } from "./format.ts";
 import type { HomeResult } from "./types.ts";
 import { giacAvailable, nodeHost } from "./nodeGiac.ts";
+import { infoText } from "../i18n/enInfo.ts";
 
 const settings = (digits: number) => ({ ...defaultHomeSettings, digits, workDigits: Math.max(30, digits + 10) });
 
@@ -31,19 +32,19 @@ describe.skipIf(!giacAvailable())("the root nearest the guess (G843)", () => {
 
   it("sin(x)=1 from 80: the touch root 76.97, not 64.40 (Newton jumped 18 to the left)", () => {
     const o = solve("sin(x)=1", "80");
-    expect(o.ok, o.info).toBe(true);
+    expect(o.ok, infoText(o.info)).toBe(true);
     agrees(o.roots[0]!.result, "76.969020012949934342334762890347820662830650284690", 12, 6);
   });
 
   it("tan(x)=10^6 from 89: 89.5353896273 next to the pole, not 16356.7", () => {
     const o = solve("tan(x)=10^6", "89");
-    expect(o.ok, o.info).toBe(true);
+    expect(o.ok, infoText(o.info)).toBe(true);
     agrees(o.roots[0]!.result, "89.535389627309107296518669756798965532952661358381", 12, 11);
   });
 
   it("Extremum of sin(x) from 10^15: 0.54 below the guess, not 1E13 away", () => {
     const r = host.analyze({ kind: "extremum", f: "sin(x)", x0: "10^15" }, settings(20));
-    expect(r.ok, r.info).toBe(true);
+    expect(r.ok, infoText(r.info)).toBe(true);
     agrees(r.x, "999999999999999.46109820972478402132794010366787582", 20, 16);
   });
 
@@ -55,7 +56,7 @@ describe.skipIf(!giacAvailable())("the root nearest the guess (G843)", () => {
     ["x^3=27", "100", "3"],
   ])("control: %s from %s", (eq, guess, truth) => {
     const o = solve(eq, guess);
-    expect(o.ok, o.info).toBe(true);
+    expect(o.ok, infoText(o.info)).toBe(true);
     agrees(o.roots[0]!.result, truth, 12, 11);
   });
 });

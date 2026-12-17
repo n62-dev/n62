@@ -97,13 +97,16 @@ export function showUnitMenu(shell: Pick<AppShell, "showMenu">, index: FindIndex
   shell.showMenu(unitText("units.menu.title"), unitViewMenu(index, tools, constant), { settings: true });
 }
 
-/** Settings › Your keys › Unit pad cells › a leg › Find: the pick sets that leg. */
-export function showCellFind(shell: Pick<AppShell, "showFind">, index: FindIndex, key: string, leg: CellLeg): void {
+/** Settings › Your keys › Unit pad › a leg › Find: the pick sets that leg. `parent`: the leg's level of the window (R1042), which ‹, ◀, Back and Esc
+ *  return to; a pick goes back past it, to the window with the same cell picked. */
+export function showCellFind(shell: Pick<AppShell, "showFind" | "sheet">, index: FindIndex, key: string, leg: CellLeg, parent: AppShell["sheet"]): void {
   const cat = slotCatalogue(index.items);
   const { categories, search } = unitsMenu(index, {
     pick: (it) => {
       if (it.kind === "unit") unitCells.set(key, leg, cellUnitOf(cat, it));
+      if (parent?.settingsOpen) ((shell.sheet = parent), parent.back());
     },
   });
   shell.showFind(`${cellName(key)} · ${legName(leg)}`, categories, search);
+  if (parent && shell.sheet?.id === "find") shell.sheet.toParent = () => void (shell.sheet = parent);
 }
