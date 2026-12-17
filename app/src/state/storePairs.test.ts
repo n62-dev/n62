@@ -124,6 +124,22 @@ describe("R1001f1: a relaunch or a restore holds the pairs the stored history re
     expect(kv.data.get(NAMES_KEY)).toEqual([{ display: "ΔT", engine: "DeltaT" }]); // (rate, read only, stays out)
   });
 
+  it("R1021: a CAS ω_n row with no store, then a relaunch: Copy writes ω_n*3, the names key stays []", async () => {
+    const kv = memKv({ [NAMES_KEY]: [], history: history([{ latex: "\\omega_{n}\\cdot 3", text: "omega_n*3" }]) });
+    await store.start(kv, ALL_FREE);
+    expect(copyNames("omega_n*3").text).toBe("ω_n*3");
+    expect(kv.data.get(NAMES_KEY)).toEqual([]);
+  });
+
+  it("R1021: an omega_n stored before R997, not yet in the registry: a row that reads it keeps the plain pair, drawn as stored", async () => {
+    const kv = memKv({ [NAMES_KEY]: [] });
+    await store.start(kv, ALL_FREE);
+    await store.noteRow("\\omega_{n}+1", [v("omega_n")]);
+    expect(store.table.byEngine.get("omega_n")).toBe("omega_n");
+    expect(displayOf("omega_n")).toBe("omega_n");
+    expect(copyNames("omega_n+1").text).toBe("omega_n+1");
+  });
+
   it("a Greek name Giac now holds is not held (βd: betad), and no note refuses it; a free one beside it is (ΔT)", async () => {
     const kv = memKv({ [NAMES_KEY]: [], history: history([{ latex: "\\operatorname{\\beta d}\\left(1,2,0.5\\right)", text: "betad(1,2,0.5)" }, { latex: PROBE, text: "DeltaT*3" }]) });
     await store.start(kv, async (ns) => ns.map((n) => n !== "betad"));

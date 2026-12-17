@@ -5,7 +5,7 @@
 // `rate` too) is never given to a new display. Nothing else stored is rewritten. Pure: the seed's Giac free test is
 // handed in (state/nameStore.ts asks the engine). Loaded with the backup's check and the names' start, never in the start
 // chunk.
-import { invalid, isName, MAX_SPELLED, type NamePair, displayOfGroup, type NameToken } from "../engine/nameRegistry.ts";
+import { invalid, isName, MAX_SPELLED, spell, type NamePair, displayOfGroup, type NameToken } from "../engine/nameRegistry.ts";
 import { functionsIn, namesIn } from "../engine/giacPrint.ts";
 import { tokenize, type Tok } from "../input/tokenize.ts";
 import { isObject } from "./guards.ts";
@@ -18,11 +18,14 @@ export const SEED_KEYS: readonly string[] = ["defs", "history", "entry", "app.fu
 
 /** What old data reaches, before Giac's free test: `plain`, names read as themselves (display = engine); `greek`, the
  *  displays of `\operatorname{…}` groups that hold a Greek command, on the engine name v0.1.0 read them as (the group's
- *  letters joined: `\Delta T` DeltaT). `stored`: the definitions' names, the user's own whatever Giac says. */
+ *  letters joined: `\Delta T` DeltaT), and of Greek letters with a subscript (`\omega_{n}` ω_n on omega_n). `stored`: the
+ *  definitions' names, the user's own whatever Giac says. `letters`: the engine names of `greek` read from a letter with a
+ *  subscript (one stored before R997 is a plain name, nameStore.ts noteRow). */
 export interface SeedSources {
   stored: string[];
   plain: string[];
   greek: NamePair[];
+  letters?: string[];
 }
 
 /** The commands whose brace group is no name the seed reads: a chip's key, a unit, a text (their letters are no names). */
@@ -42,8 +45,8 @@ const isCh = (t: Tok | undefined, v: string): boolean => t?.t === "ch" && t.v ==
 const isLatinLetter = (v: string): boolean => v.length === 1 && ((v >= "A" && v <= "Z") || (v >= "a" && v <= "z"));
 
 /** The names one stored LaTeX text reads (an entry, a history row, a slot, a key's insert): each `\operatorname{…}` group
- *  (plain, or Greek with v0.1.0's engine name) and each Latin letter with a subscript (`T_{1}`, `T_1`), as the parser of
- *  v0.1.0 reads them (input/parse.ts atom, symbol). A text the tokenizer refuses reads nothing. */
+ *  (plain, or Greek with v0.1.0's engine name) and each Latin or Greek letter with a subscript (`T_{1}`, `T_1`,
+ *  `\omega_{n}`), as the parser of v0.1.0 reads them (input/parse.ts atom, symbol). A text the tokenizer refuses reads nothing. */
 export function latexNames(latex: string, into: SeedSources): void {
   let toks: Tok[];
   try {
@@ -65,6 +68,15 @@ export function latexNames(latex: string, into: SeedSources): void {
     } else if (t.t === "ch" && isLatinLetter(t.v) && isCh(toks[k + 1], "_")) {
       const sub = subscript(toks, k + 2);
       if (sub && /^[A-Za-z0-9]+$/.test(sub)) into.plain.push(`${t.v}_${sub}`);
+    } else if (t.t === "cmd" && isCh(toks[k + 1], "_")) {
+      // R1021: a command the registry reads as a Greek letter that is a variable (`\pi`, `\sin` are none)
+      const letter = displayOfGroup([t]);
+      const sub = subscript(toks, k + 2);
+      const display = `${letter}_${sub}`;
+      if (!letter || !sub || !/^[A-Za-z0-9]+$/.test(sub) || !isName(display)) continue;
+      const engine = spell(display);
+      into.greek.push({ display, engine });
+      (into.letters ??= []).push(engine);
     }
   }
 }
