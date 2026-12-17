@@ -2,7 +2,7 @@
 // Solve app key-sequence tests on the real engine (docs/shifts/brief.md section 8, item 2).
 // Expected numbers come from tests/golden/solve.yaml (oracle = mpmath 1.3.0 at 30 digits, or derived).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, tap, tapCounts } from "./helpers.ts";
+import { entryValue, flick, inUnits, open, tap, tapCounts } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -497,4 +497,209 @@ test("Solve: a known typed as 2π·50 is stored: after a reload the equation, it
   await tap(page, ["@menu", "d1"]); // Solve
   await expect(value(page, "V")).toHaveAttribute("data-value", "628.318530718");
   expect(errors.filter((e) => /DataCloneError|could not be cloned/.test(e))).toEqual([]);
+});
+
+// R502: a Num row takes a unit: the units key lays out one box after the row's value (Units' way 1 over Solve's line).
+// The pad's cells (spec/unit-pad.yaml): d3 = s, d9 = m, d4 = k, Shift + d3 = h, Shift + space = °C, u1 = dB.
+test.describe("Solve Num: a row takes a unit (R502)", () => {
+  const up = (page: Page): Promise<void> => expect.poll(() => page.evaluate(() => window.n62.unitView !== undefined)).toBe(true);
+  const down = (page: Page): Promise<void> => expect.poll(() => page.evaluate(() => window.n62.unitView !== undefined)).toBe(false);
+  const units = async (page: Page): Promise<void> => {
+    await flick(page, "tmpl", "up");
+    await inUnits(page);
+  };
+  const select = async (page: Page, name: string): Promise<void> => {
+    await page.locator(`[data-testid="solve-table"] tr[data-name="${name}"] th button`).tap();
+    await expect(page.getByTestId("entry-label")).toHaveText(`${name}=`);
+  };
+  const typeOn = async (page: Page, name: string, keys: string[]): Promise<void> => {
+    await select(page, name);
+    await tap(page, ["shift", "esc", ...keys]);
+  };
+  /** The one box's slot as tokens, and the formula before it. */
+  const boxes = (page: Page): Promise<{ ids: readonly string[]; latex: string; checking: boolean }> =>
+    page.evaluate(() => {
+      const v = window.n62.unitView!.view;
+      return { ids: v.ids, latex: v.formula.latex, checking: v.checking };
+    });
+
+  test.beforeEach(async ({ page }) => {
+    await openSolve(page);
+    await page.evaluate(() => (window.n62.shell.instance as unknown as { define(i: number, l: string): void }).define(0, "X\\cdot T=6"));
+    await tap(page, ["@num"]);
+    await expect(value(page, "T")).toBeVisible();
+  });
+
+  test("E1: 2, the units key, one box after the value; s, Enter: T = 2 s", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    expect(await boxes(page)).toEqual({ ids: ["u1"], latex: expect.stringMatching(/^2.*\\placeholder\[u1\]\{\}$/), checking: false });
+    await expect(page.getByTestId("unit-check")).toBeHidden();
+    await tap(page, ["d3", "enter"]);
+    await down(page);
+    await expect(value(page, "T")).toHaveText("2 s");
+    await expect(value(page, "T").getByTestId("solve-unit")).toHaveText("s");
+    expect(await page.evaluate(() => window.n62.session.view)).not.toBe("units");
+    expect(await page.evaluate(() => window.n62.shell.app)).toBe("solve");
+  });
+
+  test("Shift + Enter in the box does the same", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    await tap(page, ["d3", "shift", "enter"]);
+    await down(page);
+    await expect(value(page, "T")).toHaveText("2 s");
+  });
+
+  test("an expression gets one box after the whole of it", async ({ page }) => {
+    await typeOn(page, "T", ["d1", "add", "d1"]);
+    await units(page);
+    const b = await boxes(page);
+    expect(b.ids).toEqual(["u1"]);
+    expect(b.latex.match(/\\placeholder/g)).toHaveLength(1);
+    await tap(page, ["d3", "enter"]);
+    await down(page);
+    await expect(value(page, "T")).toHaveText("2 s");
+  });
+
+  test("Esc in the box: back on the line, the row unchanged", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    await tap(page, ["d3", "esc"]);
+    await down(page);
+    expect(await entryValue(page)).toBe("2");
+    await expect(value(page, "T")).toHaveText("0");
+    await expect(value(page, "T").getByTestId("solve-unit")).toHaveCount(0);
+  });
+
+  test("an empty line: the box after X's shown value, with its stored unit; an empty box, Enter: the unit goes", async ({ page }) => {
+    await select(page, "X");
+    await tap(page, ["shift", "esc"]);
+    await units(page);
+    expect((await boxes(page)).latex).toMatch(/^0/);
+    await tap(page, ["d9", "div", "d3", "enter"]);
+    await down(page);
+    await expect(value(page, "X")).toHaveText("0 m/s");
+    await units(page);
+    expect(await page.evaluate(() => window.n62.unitView?.view.model("u1")?.slot.tokens.map((t) => t.unit))).toEqual(["m", "s"]);
+    await tap(page, ["shift", "esc", "enter"]); // Clear empties the box
+    await down(page);
+    await expect(value(page, "X")).toHaveText("0");
+    await expect(value(page, "X").getByTestId("solve-unit")).toHaveCount(0);
+  });
+
+  test("a reload brings both units back", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    await tap(page, ["d3", "enter"]);
+    await down(page);
+    await select(page, "X");
+    await units(page);
+    await tap(page, ["d9", "enter"]);
+    await down(page);
+    await expect(value(page, "X")).toHaveText("0 m");
+    await page.evaluate(() => window.n62.shell.flush());
+    await flushStored(page, (r) => Object.keys((r as { units?: object }).units ?? {}).length === 2);
+    await page.reload();
+    await page.waitForFunction(() => window.n62?.session.engineState === "ready", undefined, { timeout: 20_000 });
+    await expect(value(page, "T")).toHaveText("2 s");
+    await expect(value(page, "X")).toHaveText("0 m");
+  });
+
+  test("a solve or Polynomial roots with a unit on a row waits for the next step; without it, it solves", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    await tap(page, ["d3", "enter"]);
+    await down(page);
+    await select(page, "X");
+    await tap(page, ["@menu", "d1"]);
+    await expect(page.getByTestId("solve-info")).toHaveText("Units in Solve come with the next step");
+    await expect(value(page, "X")).toHaveText("0");
+    await tap(page, ["@menu", "d2"]);
+    await expect(page.getByTestId("solve-info")).toHaveText("Units in Solve come with the next step");
+    await select(page, "T");
+    await tap(page, ["shift", "esc"]);
+    await units(page);
+    await tap(page, ["shift", "esc", "enter"]);
+    await down(page);
+    await select(page, "X");
+    await tap(page, ["@menu", "d1"]);
+    await expect(value(page, "X")).toHaveText("3"); // X·2 = 6, derived
+  });
+
+  test("°C is taken, as an absolute temperature", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    await tap(page, ["shift", "space", "enter"]);
+    await down(page);
+    await expect(value(page, "T")).toHaveText("2 °C");
+  });
+
+  test("dB is refused on the report line with the unit view's words; nothing is stored", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    await tap(page, ["u1", "enter"]);
+    await down(page);
+    await expect(page.getByTestId("solve-info")).toHaveText("dB converts only");
+    await expect(value(page, "T")).toHaveText("0");
+    await expect(value(page, "T").getByTestId("solve-unit")).toHaveCount(0);
+  });
+
+  test("a value refused as Not a number stores no unit", async ({ page }) => {
+    await typeOn(page, "T", ["x", "add", "d1"]);
+    await units(page);
+    await tap(page, ["d3", "enter"]);
+    await down(page);
+    await expect(page.locator("body")).toContainText("Not a number");
+    await expect(value(page, "T")).toHaveText("0");
+    await expect(value(page, "T").getByTestId("solve-unit")).toHaveCount(0);
+  });
+
+  test("the box leaves Units' boxes alone: the same digits typed in Units get an empty box", async ({ page }) => {
+    await typeOn(page, "T", ["d2"]);
+    await units(page);
+    await tap(page, ["d3", "enter"]);
+    await down(page);
+    await tap(page, ["@place", "d5"]);
+    await expect.poll(() => page.evaluate(() => window.n62.session.view)).toBe("units");
+    await tap(page, ["d2", "enter"]);
+    await up(page);
+    expect(await page.evaluate(() => window.n62.unitView?.view.ids.map((id) => window.n62.unitView?.view.model(id)?.empty))).toEqual([true]);
+  });
+
+  for (const [name, keys] of [["s", ["d3"]], ["km/h", ["d4", "d9", "div", "shift", "d3"]]] as const)
+    test(`${name} takes no more presses than in Units' view`, async ({ page }) => {
+      const count = async (): Promise<number> => {
+        const was = (await tapCounts(page)).presses;
+        await units(page);
+        await tap(page, [...keys, "enter"]);
+        return (await tapCounts(page)).presses - was;
+      };
+      await typeOn(page, "T", ["d2"]);
+      const solve = await count();
+      await down(page);
+      await expect(value(page, "T")).toContainText(name);
+      await tap(page, ["@place", "d5"]);
+      await expect.poll(() => page.evaluate(() => window.n62.session.view)).toBe("units");
+      await tap(page, ["d2", "enter"]);
+      await up(page);
+      await tap(page, ["esc"]);
+      await down(page);
+      const inView = await count();
+      await expect(page.getByTestId("unit-result")).toBeVisible();
+      expect(solve).toBeLessThanOrEqual(inView);
+    });
+
+  test("control: the units key stays dead in Solve's Symb and in Function", async ({ page }) => {
+    await tap(page, ["@symb"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("E1:");
+    await flick(page, "tmpl", "up");
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.n62.unitView === undefined)).toBe(true);
+    await page.evaluate(() => window.n62.shell.open("function", "num"));
+    await expect(page.locator('[data-app="function"]')).toBeVisible();
+    await flick(page, "tmpl", "up");
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.n62.unitView === undefined)).toBe(true);
+  });
 });

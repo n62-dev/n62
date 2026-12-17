@@ -62,6 +62,9 @@ export interface ViewHost {
    *  unit as the app writes it (build.ts slotText: `km/h`), for a formula's key line. */
   angle?(): AngleUnit;
   slotText?(slot: UnitSlot): string;
+  /** R502: the view is one box after `line`, for an app's row: no other slot, no end slot, no evaluation. Enter and
+   *  Shift + Enter give the box's unit here (undefined: the box is empty) instead. */
+  commit?(slot: UnitSlot | undefined): void;
   /** R351: an evaluation's letters with a unit (not a name that holds a value), by Giac name: `units.letters` remembers them. */
   letters?(slots: Readonly<Record<string, UnitSlot>>): void;
 }
@@ -165,17 +168,18 @@ export class UnitView {
    *  `letters` (`units.letters`) remembers for it; never a name that holds a value. */
   constructor(catalogue: SlotCatalogue, line: string, chips: ChipTable, host: ViewHost, seed?: Readonly<Record<string, UnitSlot>>, letters?: Readonly<Record<string, UnitSlot>>) {
     this.line = line;
-    const on = slotFormula(line, true, chips); // R315: a stored name with a unit has a slot too
-    this.#forms = [slotFormula(line, false, chips), on];
+    const one: SlotFormula | undefined = host.commit ? { latex: `${line}\\,\\placeholder[u1]{}`, slots: ["u1"] } : undefined; // R502
+    const on = one ?? slotFormula(line, true, chips); // R315: a stored name with a unit has a slot too
+    this.#forms = [one ?? slotFormula(line, false, chips), on];
     const order = drawnOrder(on); // R1009: ◀ ▶ and Enter walk the boxes left to right, as drawn
-    this.#ids = [order, [...order, END]];
+    this.#ids = [order, one ? order : [...order, END]];
     this.#cat = catalogue;
     this.#chips = chips;
     this.#host = host;
     const from = seed ?? mapBoxes(keptBoxes(), line, on, chips);
     // R349: on for a row or a line kept with an end slot (every row saved before R349 restores as a check), and for a
     // formula with no number (no slot to evaluate in but the end slot)
-    this.#checking = from?.[END] !== undefined || !this.canCheck;
+    this.#checking = !host.commit && (from?.[END] !== undefined || !this.canCheck);
     const after = on.chips ?? {};
     const letterOf = new Map(this.#letterIds().map(([name, id]) => [id, name]));
     for (const id of this.#ids[1]) {
@@ -215,14 +219,14 @@ export class UnitView {
   }
   /** R349: the end slot can be taken off (the formula has a number slot to evaluate in). */
   get canCheck(): boolean {
-    return this.#forms[0].slots.length > 0;
+    return this.#forms[0].slots.length > 0 && !this.#host.commit;
   }
 
   /** R349: → Check (on: the end slot comes, active and empty; from a slot that cannot be left its refusal shows) and
    *  ✕ Check (off: the end slot goes; a result of a request without it stays). */
   setChecking(on: boolean): void {
     if (on === this.#checking) return;
-    if (!on && !this.canCheck) return this.#host.dead();
+    if (!this.canCheck && (!on || this.#host.commit)) return this.#host.dead();
     if (this.#row >= 0) this.up();
     if (on && !this.#leavable()) return;
     this.#setEnd(on);
@@ -608,6 +612,7 @@ export class UnitView {
         return this.#host.dead();
       }
     }
+    if (this.#host.commit) return this.#host.commit(this.#filledSlot("u1"));
     let req: UnitRequest;
     let pairs: readonly NamePair[] = [];
     const asked = this.#run;

@@ -135,3 +135,73 @@ describe.skipIf(!giacAvailable())("G68: Solve's knowns carry every confirmed dig
     expect(app.known("x")).toEqual({ name: "x", value: "2" });
   });
 });
+
+describe("R502: a Num row's unit in the record", () => {
+  const s = { tokens: [{ unit: "s" }] };
+  const make = (stored?: unknown) => {
+    let written: unknown;
+    const kv = { get: async () => stored, set: async (_k: string, v: unknown) => void (written = v) };
+    const calc = { ready: async () => undefined, unknowns: async () => [] } as unknown as Calc;
+    const h = { calc, settings: { ...defaultHomeSettings, digits: 12 }, kv, userNames: [], setEntry: () => undefined, copy: () => undefined, notice: () => undefined } as unknown as AppHost;
+    const app = new SolveApp(h);
+    app.unknowns = ["X", "T"];
+    app.selected = "T";
+    return { app, written: () => written as { units?: unknown; values: Record<string, string> } };
+  };
+  const set = (app: SolveApp, line: string, unit: { slot: typeof s; text: string } | null) => app.unitRow("num", line)!.set(unit);
+
+  it("keeps units: { T: <slot> } with the value, and reads it back", () => {
+    const { app, written } = make();
+    set(app, "2", { slot: s, text: "s" });
+    app.flush();
+    expect(written().units).toEqual({ T: s });
+    expect(written().values).toEqual({ T: "2" });
+    expect(app.unitRow("num", "")!.slot).toEqual(s);
+  });
+  it("restores the unit and its text", async () => {
+    const { app, written } = make();
+    set(app, "2", { slot: s, text: "s" });
+    app.flush();
+    const again = make(written());
+    await again.app.restore();
+    expect(again.app.units["T"]).toEqual({ slot: s, text: "s" });
+  });
+  it("an old record restores with none; a malformed unit is dropped", async () => {
+    const slots = { latex: ["X\\cdot T=6"], on: [true], selected: 0 };
+    const old = make({ slots, values: { T: "2" }, selected: "T" });
+    await old.app.restore();
+    expect(old.app.units).toEqual({});
+    const bad = make({ slots, values: { T: "2" }, selected: "T", units: { T: { tokens: [] }, X: s }, unitTexts: { T: "s", X: "s" } });
+    await bad.app.restore();
+    expect(bad.app.units).toEqual({});
+  });
+  it("an empty box removes the unit", () => {
+    const { app } = make();
+    set(app, "2", { slot: s, text: "s" });
+    set(app, "", null);
+    expect(app.units).toEqual({});
+    expect(app.value("T")).toBe("2");
+  });
+  it("Clear (☰) of the last equation drops the units with the values; Undo brings both back", () => {
+    const { app } = make();
+    app.define(0, "X\\cdot T=6");
+    set(app, "2", { slot: s, text: "s" });
+    app.clearSlot();
+    expect(app.values).toEqual({});
+    expect(app.units).toEqual({});
+    expect(app.undo("symb")).toBe(true);
+    expect(app.values).toEqual({ T: "2" });
+    expect(app.units).toEqual({ T: { slot: s, text: "s" } });
+  });
+  it("Clear of one of two equations keeps them", () => {
+    const { app } = make();
+    app.define(0, "X\\cdot T=6");
+    app.define(1, "X+T=5");
+    set(app, "2", { slot: s, text: "s" });
+    app.clearSlot();
+    expect(app.units["T"]?.text).toBe("s");
+  });
+  it("there is no box outside Num", () => {
+    expect(make().app.unitRow("symb", "2")).toBeUndefined();
+  });
+});

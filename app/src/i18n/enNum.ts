@@ -42,6 +42,7 @@ export const enNum = {
   "why.noAnswerSolve": "No answer yet: solve first",
   /** R261: Symb's Menu row that empties the selected slot (Undo brings it back), and why it is greyed */
   "slot.clear": "Clear",
+  "solve.unitsNext": "Units in Solve come with the next step",
   "why.emptySlot": "This one is empty",
   "function.undefined": "undefined",
   "function.nan": "NaN",

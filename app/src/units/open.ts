@@ -22,7 +22,7 @@ import { lazy, type RouteCtx } from "../keyboard/route.ts";
 import { followCaret } from "../entry/field.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import type { FindItem } from "../find/types.ts";
-import { isFormula } from "./types.ts";
+import { isFormula, type UnitSlot } from "./types.ts";
 import { formulaRow } from "./formulaShown.ts";
 import { engineFormat } from "../calc/port.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
@@ -39,7 +39,8 @@ import { guardTaps } from "../input/tapGuard.ts";
 import { alternatives, readTargets, writeTarget } from "./alternatives.ts";
 import { readLetters, writeLetters } from "./letters.ts";
 import { storeChip } from "./chip.ts";
-import { constUnits, slotText } from "./build.ts";
+import { constUnits, isLog, slotText } from "./build.ts";
+import { unitErrorMessage } from "./messages.ts";
 import { factorTable } from "./factors.ts";
 import { userUnitCells } from "./padCells.ts";
 import { UnitPad, padUnitList } from "./pad.ts";
@@ -123,15 +124,10 @@ function replaceLine(entry: RouteCtx["entry"], latex: string, chips: ChipTable):
   dropLeft();
 }
 
-/** Open the unit view on Units' line, from Home or CAS with what the key points at carried to it (R1010), in Units with a
- *  picked row's input. Dead in an app. `unit`: a unit picked from Find (R893), put in the active slot as Find on units puts
- *  it, through the view's own apply; from Home or CAS on an empty line of Units (`1 ‹unit›`, R1010).
- *  `now`: calculate at once (R1009: Shift + Enter on Units' formula). */
-export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem, now?: boolean): Promise<void> {
-  const session = c.session; // (read once: the chunk is at its size pin)
-  const entryEl = document.querySelector<HTMLElement>(".entry");
-  const fieldEl = entryEl?.querySelector<HTMLElement>(".field");
-  if (visit || c.shell.app !== null || !entryEl || !fieldEl) return c.dead();
+/** R1010: Units' line for this visit, with what the units key points at carried to it. Returns the line before its Ans was
+ *  read (a picked row's boxes are mapped from it) and after, or null: the dead press, nothing changed. */
+function takeLine(c: RouteCtx, row?: HistoryItem, unit?: FindItem): { before: string; next: string } | null {
+  const session = c.session;
   // Ans is the last result of the place where the key was pressed (Home's, CAS's or Units')
   const src = targetRow(session.items);
   const inUnits = session.view === "units";
@@ -151,7 +147,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
   // with the reason, never another value in its place. No result at all: the word Ans stays and the view says there is none (R259)
   if (!inUnits && ((row && !typed) || (typed && hasAns(typed) && src && !resultOn(c, src)))) {
     c.withClip((x) => x.say(unitText("units.carry.none"), 1500));
-    return c.dead();
+    return null;
   }
   const taken = inUnits ? row?.chips : c.entry.chips;
   // R1008: from Home or CAS the view goes to Units (the pick goes, it names that place's row; not App's goTo, whose shell.close is
@@ -174,6 +170,24 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     replaceLine(c.entry, next, c.entry.chips);
     putBoxes(boxes);
   }
+  return { before, next };
+}
+
+/** Open the unit view on Units' line, from Home or CAS with what the key points at carried to it (R1010), in Units with a
+ *  picked row's input. Dead in an app. `unit`: a unit picked from Find (R893), put in the active slot as Find on units puts
+ *  it, through the view's own apply; from Home or CAS on an empty line of Units (`1 ‹unit›`, R1010).
+ *  `now`: calculate at once (R1009: Shift + Enter on Units' formula). */
+export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem, now?: boolean): Promise<void> {
+  const session = c.session; // (read once: the chunk is at its size pin)
+  const entryEl = document.querySelector<HTMLElement>(".entry");
+  const fieldEl = entryEl?.querySelector<HTMLElement>(".field");
+  // R502: in an app, the box of the selected row, when its view has one; Units' line, its boxes and the place stay as they are
+  const inApp = c.shell.app !== null;
+  const box = inApp && !row && !unit && c.shell.loading === null ? c.shell.instance?.unitRow?.(c.shell.view, c.entry.value) : undefined;
+  if (visit || (inApp && !box) || !entryEl || !fieldEl) return c.dead();
+  const taken = box ? { before: "", next: "" } : takeLine(c, row, unit);
+  if (!taken) return c.dead();
+  const { before, next } = taken;
   const line = c.entry.value;
   const chips = c.entry.chips;
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
@@ -194,7 +208,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     unlayer();
     untap();
     unwatch();
-    made?.keep();
+    if (!box) made?.keep(); // R502: a row's box is no box of Units' line (units/kept.ts)
     unitPad.model = null;
     unitPad.on = () => {};
     unitPad.other = undefined;
@@ -255,7 +269,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
       find: (into, dim) =>
         void unitFind().then((m) => {
           if (current?.view !== view) return;
-          const more = dim === undefined ? { constant, tools: tools() } : {};
+          const more = dim === undefined && !box ? { constant, tools: tools() } : {};
           m.showUnitFind({ shell: c.shell, index, cat, apply: dim === undefined ? (a) => view.apply(a) : (a) => view.pickMore(a), refresh: () => (unitPad.model = new UnitPad(unitCells.userSet())), ...more }, into, dim);
         }),
       format: () => {
@@ -280,6 +294,15 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
       angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"
       slotText: (slot) => slotText(slot, table), // R347: and each letter's unit
       letters: (slots) => void writeLetters(idbKv, slots).catch(() => undefined), // R351
+      ...(box ? { commit: (slot: UnitSlot | undefined) => commit(slot) } : {}),
+    };
+    /** R502: Enter in a row's box: the view leaves and the row takes the unit, but none that converts only (dB). */
+    const commit = (slot: UnitSlot | undefined): void => {
+      if (current?.view !== view || !box) return c.dead();
+      const log = slot?.tokens.map((t) => [t.unit, table.units.get(t.unit)] as const).find(([id, u]) => u && isLog(id, u))?.[1];
+      close();
+      if (log) box.refuse(unitErrorMessage({ error: "logarithmic", unit: log.symbol }));
+      else box.set(slot ? { slot, text: slotText(slot, table) } : null);
     };
     /** R92: a constant from the units menu goes on Units' line at its cursor (Find's own pick path); the view leaves
      *  keeping its boxes, which follow the new line text (R1009), and the view opens again on it. */
@@ -357,7 +380,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     const panel = makePanel(() => made, () => session.settings.marks, { run: store, said: () => (said && made?.shown === said.on ? said.text : undefined) }, copy);
     const cat = slotCatalogue(index.items);
     const table = factorTable(index.items);
-    const view = new UnitView(cat, line, parseChips, host, seed, letters);
+    const view = new UnitView(cat, box ? box.latex : line, parseChips, host, box ? (box.slot ? { u1: box.slot } : {}) : seed, letters);
     made = view;
     entryEl.insertBefore((shown = panel.element), fieldEl);
     fieldEl.style.display = "none";
@@ -429,7 +452,8 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     };
     unitPad.other = (c2, key, mods) => {
       // R923: the key's verdict (units/layer.ts); a sheet over the view takes the keys, Settings and Mode open over it (R838)
-      const job = unitJob(layerAction(key, mods), !!c2.shell.sheet);
+      let job = unitJob(layerAction(key, mods), !!c2.shell.sheet);
+      if (box && /^(store|copy|menu|uncertainty)$/.test(job)) job = "dead"; // R502: a row's box has no result and no tools
       if (job === "pass") return false;
       if (job === "leave") {
         close();

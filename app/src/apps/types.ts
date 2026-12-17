@@ -9,6 +9,20 @@ import type { AppRow } from "./appRow.ts";
 import type { Kv } from "../state/storage.ts";
 import type { GroupSep } from "../render/home.ts";
 import type { MatrixGrid } from "../views/matrixGrid.svelte.ts";
+import type { UnitSlot } from "../units/types.ts";
+
+/** R502: the unit box of an app's row, for the units key (units/open.ts): the unit view opens with one box after `latex`
+ *  and ends in `set` (Enter) or `refuse` (Enter on a unit a row cannot hold), after it has closed. */
+export interface UnitRowBox {
+  /** The row's value: the entry line, or the row's shown value on an empty line. */
+  readonly latex: string;
+  /** The unit the row holds, shown in the box. */
+  readonly slot?: UnitSlot;
+  /** The box's unit and its text (units/build.ts slotText), or null: an empty box, the row's unit goes. */
+  set(unit: { readonly slot: UnitSlot; readonly text: string } | null): void;
+  /** Say why the unit is not taken; nothing is stored. */
+  refuse(message: string): void;
+}
 
 export type AppId = "function" | "solve";
 export type ViewId = "symb" | "plot" | "num";
@@ -210,6 +224,8 @@ export interface AppInstance {
   undo?(view: ViewId): boolean;
   /** The view's menu (Menu key), shown on the sheet (docs/05 3.1). */
   menu?(view: ViewId): MenuItem[];
+  /** R502: the units key in the view, with the entry line's LaTeX: the selected row's unit box. Without it, or undefined: a dead press. */
+  unitRow?(view: ViewId, line: string): UnitRowBox | undefined;
   /** Cancel key while busy: stop the app's own job (default: the math engine's). */
   cancel?(): Promise<void>;
   /** Read the stored state (IndexedDB key `app.<id>`). */
