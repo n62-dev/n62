@@ -103,6 +103,7 @@ case "$cmd" in
     done
     [[ -z "${wmark:-}" ]] || { rm -f "$wmark"; wmark=""; }
     printf '%s\n' "$owner" > "$LOCKS/$res/owner"
+    [[ -z "${N62_DEVLOCK_TEST_DELAY:-}" ]] || sleep "$N62_DEVLOCK_TEST_DELAY"  # test only (A313): a window for devlock.test.sh's TERM
     date -Iseconds > "$LOCKS/$res/since"
     # a pid is recorded only when the caller opts in with N62_LOCK_PID=<its own long-lived pid> (build.sh, pipeline.sh, the
     # build-wasm scripts export $$); agents and interactive shells call us from a short-lived shell, so they record none
