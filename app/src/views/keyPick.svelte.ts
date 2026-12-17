@@ -6,4 +6,6 @@ import { USER_KEY_IDS } from "../keyboard/userKeys.svelte.ts";
 export class KeyPick {
   /** The picked key's id: u1 … u6. */
   id = $state(USER_KEY_IDS[0] as string);
+  /** R1042: what the window shows: the free keys or the unit pad's cells. */
+  view = $state<"keys" | "pad">("keys");
 }

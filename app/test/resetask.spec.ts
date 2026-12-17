@@ -63,11 +63,11 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
 
     test("armed, then another row, ‹, ◀ or a key disarms: nothing cleared, the label is back", async ({ page }) => {
       await yourKeys(page);
-      // another row (it opens its level; ‹ comes back)
+      // another row (R1042: the Alpha switch, on and off again)
       await row(page, "reset").tap();
-      await row(page, "unitcells").tap();
-      await expect(title(page)).toHaveText("Settings › Your keys › Unit pad cells");
-      await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
+      await row(page, "alphalayer").tap();
+      await expect(label(page, "reset")).toHaveText("Reset all your keys");
+      await row(page, "alphalayer").tap();
       await expect(label(page, "reset")).toHaveText("Reset all your keys");
       // ‹ itself: armed, out to Settings and back in
       await row(page, "reset").tap();
@@ -94,7 +94,7 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
 
     test("by keys: the row highlighted, Enter arms, Enter again clears", async ({ page }) => {
       await yourKeys(page);
-      await sheetKey(page, ["up"]); // round the top: the last row, Reset all
+      await sheetKey(page, ["up", "up"]); // the Keys | Unit pad switch (R1042), then round the top: the last row, Reset all
       await expect(sheet(page).locator('[data-active="true"]')).toHaveAttribute("data-id", "reset");
       await tap(page, ["enter"]);
       await expect(label(page, "reset")).toHaveText("Reset all your keys?");
@@ -113,23 +113,24 @@ for (const [w, h] of [[412, 915], [360, 740]] as const)
 
     test("Reset the unit pad cells: one tap arms and names the cells, a second gives the defaults back", async ({ page }) => {
       await tap(page, ["help", "d5"]);
-      await row(page, "unitcells").tap();
-      await expect(title(page)).toHaveText("Settings › Your keys › Unit pad cells");
+      await row(page, "view").locator('[data-option="pad"]').tap();
       const first = (await value(page, "u1:primary").textContent()) ?? "";
       expect(first).not.toBe("Empty");
-      for (const id of ["u1:primary", "u2:shift"]) {
+      for (const [cell, id] of [["pad:u1", "u1:primary"], ["pad:u2", "u2:shift"]] as const) {
+        await sheet(page).locator(`[data-id="${cell}"]`).tap(); // R1042: the legs shown are the picked cell's
         await row(page, id).tap();
         await row(page, "empty").tap(); // one tap: emptied (control)
         await sheet(page).getByRole("button", { name: "Back", exact: true }).tap();
       }
+      await sheet(page).locator('[data-id="pad:u1"]').tap();
       await expect(value(page, "u1:primary")).toHaveText("Empty");
-      await row(page, "reset").tap();
+      await row(page, "resetcells").tap();
       await expect(value(page, "u1:primary")).toHaveText("Empty");
-      await expect(label(page, "reset")).toHaveText("Reset the unit pad cells?");
+      await expect(label(page, "resetcells")).toHaveText("Reset the unit pad cells?");
       await expect(note(page)).toHaveText("Gives 2 cells back their default: U1, U2 ⇧. Tap again.");
-      await row(page, "reset").tap();
+      await row(page, "resetcells").tap();
       await expect(value(page, "u1:primary")).toHaveText(first);
-      await expect(label(page, "reset")).toHaveText("Reset the unit pad cells");
+      await expect(label(page, "resetcells")).toHaveText("Reset the unit pad cells");
     });
 
     test("Counters' Reset the counter asks once: the counts stay after one tap, read 0 after two", async ({ page }) => {

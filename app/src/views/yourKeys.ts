@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Settings › Your keys (R4b, docs/05 3.4): one window (R849, the owner 2026-11-22). The bar's slot 2 and the free keys U1–U6 sit in their
+// Settings › Your keys (R4b, docs/05 3.4): one window (R849, the owner 2026-11-22), with a "Keys | Unit pad" switch on top: it opens on the unit
+// pad's six cells while the pad is up, else on the keys (owner, 2026-12-15, R1042). On Keys, the bar's slot 2 and the free keys U1–U6 sit in their
 // keypad places as a grid of cells (each with its face, its Shift legend and, R821 with its switch on, its Alpha legend; a set key is drawn as any key, an
 // empty one is a +); the picked key has a ring and its slots as rows under the grid: Tap, Shift ⇧ and, with the switch on, Alpha α. A tap on a cell, its digit
 // 1–6 or the real key on the keypad picks it (route.ts, Sheet.goKey); the window stays open. A slot row opens Find for it (R847: the pick sets the slot and comes
 // back here; Places inside Find are Home, CAS, Apps, Menu, Mode and Settings, find/slotPlaces.ts); a set slot has an Empty button on its row, and Clear empties the
-// whole key. Under the rows: Unit pad cells, Your units, the Alpha switch, Reset. The slots are in the stamped store under USER_KEYS (keyboard/userKeys.svelte.ts).
+// whole key. Under the rows: Your units, the Alpha switch, Reset. On Unit pad the six user cells are the grid, the picked cell's three legs (R24d) its rows, Reset
+// unit pad cells under them. The slots are in the stamped store under USER_KEYS (keyboard/userKeys.svelte.ts), the legs under UNIT_PAD_CELLS.
 import type { PresetsHost } from "./presetsView.svelte.ts";
 import { ownUnitsItem } from "./ownUnitsRow.svelte.ts";
 import type { MenuItem, SubMenu } from "../apps/types.ts";
 import { appEntry } from "../apps/registry.ts";
 import { shellText } from "../i18n/enShell.ts";
 import { KeyPick } from "./keyPick.svelte.ts";
+import { sheetChunk } from "./sheetView.svelte.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { findText as t, type FindMessageKey } from "../i18n/enFind.ts";
@@ -54,20 +57,39 @@ export function yourKeysItems(env: SettingsEnv, mark: () => DecimalMark = () => 
 function yourKeysRows(env: SettingsEnv, mark: () => DecimalMark = () => "point", pick = new KeyPick()): () => MenuItem[] {
   const u = env.userKeys;
   if (!u) return () => [];
-  const cells: MenuItem[] = [...(env.shell?.setBarSlot ? [slotCell(env)] : []), ...USER_KEY_IDS.map((id, i) => keyCell(u, pick, id, i + 1))];
+  const cells: MenuItem[] = [...(env.shell?.setBarSlot ? [slotCell(env)] : []), ...USER_KEY_IDS.map((id, i) => keyCell(freeSlots(u, id), pick, id, i + 1))];
+  const view = viewRow(pick);
+  const pad = padRows(env, pick);
   const own = new Map(USER_KEY_IDS.map((id) => [id, [...USER_LAYERS.map((layer) => slotRow(env, u, id, layer, t(SLOT_LABEL[layer]))), clearRow(u, id)]]));
-  const under = rows(env, u, mark);
-  return () => [
-    ...cells,
-    ...(own.get(pick.id) ?? []).filter((x) => (x.slot?.layer !== "alpha" || u.alphaLayer) && (x.id !== `${pick.id}:clear` || isSet(u, pick.id))),
-    ...under,
-  ];
+  const yourUnits = ownUnitsItem(env, mark); // R201
+  const under = rows(u);
+  return () =>
+    pick.view === "pad"
+      ? [view, ...pad(), yourUnits]
+      : [view, ...cells, ...(own.get(pick.id) ?? []).filter((x) => (x.slot?.layer !== "alpha" || u.alphaLayer) && (x.id !== `${pick.id}:clear` || isSet(u, pick.id))), yourUnits, ...under];
+}
+
+const VIEWS = ["keys", "pad"] as const;
+const VIEW_LABEL = { keys: "keys.view.keys", pad: "keys.view.pad" } as const;
+/** R1042: the choice row over the grid: a tap on a value, or ◀ ▶, shows the free keys or the unit pad's cells; the window stays. */
+function viewRow(pick: KeyPick): MenuItem {
+  return {
+    id: "view",
+    label: t("keys.view"),
+    top: true,
+    keep: true,
+    get options() {
+      return VIEWS.map((v) => ({ id: v, label: t(VIEW_LABEL[v]), selected: pick.view === v, run: () => void (pick.view = v) }));
+    },
+    adjust: () => void (pick.view = pick.view === "keys" ? "pad" : "keys"),
+  };
 }
 
 /** R849: Settings' row Your keys, as one window: the cells in a grid of two columns (the cluster's left two columns), the first key picked each time it opens. */
 export function yourKeysSection(env: SettingsEnv, mark: () => DecimalMark = () => "point"): MenuItem {
   const pick = new KeyPick();
   const items = yourKeysRows(env, mark, pick);
+  let loaded = false;
   return {
     id: "keys",
     label: t("keys.title"),
@@ -82,7 +104,12 @@ export function yourKeysSection(env: SettingsEnv, mark: () => DecimalMark = () =
       remember: false,
       at: `${USER_KEY_IDS[0]}:primary`,
       window: { cells: 2 },
-      onOpen: () => void (pick.id = USER_KEY_IDS[0] as string),
+      loading: () => (loaded || pick.view !== "pad" ? null : unitCells.restore().then(() => void (loaded = true))),
+      onOpen: () => {
+        pick.id = USER_KEY_IDS[0] as string;
+        pick.view = sheetChunk.pad ? "pad" : "keys";
+        void unitCells.restore();
+      },
     },
   } satisfies MenuItem & { submenu: SubMenu };
 }
@@ -92,31 +119,55 @@ const heldBy = (u: UserKeys, id: string): string[] =>
   USER_LAYERS.flatMap((l) => u.slots(id)[l] ?? []).map((b) => legend(b.label.startsWith("$") ? `$${b.label}` : b.label));
 const isSet = (u: UserKeys, id: string): boolean => heldBy(u, id).length > 0;
 
-/** R849: a free key as a cell of the window: drawn as on the keypad (`keyCell`), a tap, its digit or the real key picks it. */
-function keyCell(u: UserKeys, pick: KeyPick, id: string, n: number): MenuItem {
-  const name = `U${n}`;
+/** What a cell of the window shows of one key or unit pad cell: per layer its `text` (undefined: empty) and, where the face differs, what is `drawn`. */
+interface CellFace {
+  readonly id: string;
+  text(l: Layer): string | undefined;
+  drawn(l: Layer): string | undefined;
+  set(): boolean;
+  /** The Alpha legend shows. */
+  alpha(): boolean;
+}
+
+function freeSlots(u: UserKeys, id: string): CellFace {
   const text = (l: Layer): string | undefined => {
     const v = u.labelOf(id, l);
     return v === undefined ? undefined : legend(v);
   };
-  /** R1037: what the cell draws of a slot: a constant's or unit's symbol (keyboard/keyFace.ts), else `text`; the spoken name keeps the word. */
-  const drawn = (l: Layer): string | undefined => {
-    const b = u.slots(id)[l];
-    const v = text(l);
-    return b && v !== undefined ? faceText(keyFace(b), v) : v;
-  };
   return {
     id: `key:${id}`,
+    text,
+    /** R1037: what the cell draws of a slot: a constant's or unit's symbol (keyboard/keyFace.ts), else `text`; the spoken name keeps the word. */
+    drawn: (l) => {
+      const b = u.slots(id)[l];
+      const v = text(l);
+      return b && v !== undefined ? faceText(keyFace(b), v) : v;
+    },
+    set: () => isSet(u, id),
+    alpha: () => u.alphaLayer,
+  };
+}
+
+/** R1042: a user cell of the unit pad: its three legs, all always there. */
+function padLegs(id: string): CellFace {
+  const text = (l: Layer): string | undefined => unitCells.textOf(id, LEG_OF[l]);
+  return { id: `pad:${id}`, text, drawn: text, set: () => LAYERS.some((l) => text(l) !== undefined), alpha: () => true };
+}
+
+/** R849: a free key, or (R1042) a unit pad cell, as a cell of the window: drawn as on the keypad, a tap, its digit or the real key at its place picks it. */
+function keyCell(f: CellFace, pick: KeyPick, id: string, n: number): MenuItem {
+  return {
+    id: f.id,
     cell: true,
     slot: { key: id, layer: "primary" },
     keep: true,
     get label() {
-      return drawn("primary") ?? "+";
+      return f.drawn("primary") ?? "+";
     },
     get keyCell() {
-      const [tap, shift, alpha] = [text("primary"), text("shift"), text("alpha")];
-      const said = [tap && tap, shift && `${t("keys.shiftWord")} ${shift}`, u.alphaLayer && alpha ? `${t("keys.alphaWord")} ${alpha}` : undefined].filter((x) => x);
-      return { set: isSet(u, id), picked: pick.id === id, shift: drawn("shift") ?? "", ...(u.alphaLayer ? { alpha: drawn("alpha") ?? "" } : {}), spoken: [name, said.length > 0 ? said.join(", ") : t("keys.emptyKey")].join(", ") };
+      const [tap, shift, alpha] = [f.text("primary"), f.text("shift"), f.text("alpha")];
+      const said = [tap && tap, shift && `${t("keys.shiftWord")} ${shift}`, f.alpha() && alpha ? `${t("keys.alphaWord")} ${alpha}` : undefined].filter((x) => x);
+      return { set: f.set(), picked: pick.id === id, shift: f.drawn("shift") ?? "", ...(f.alpha() ? { alpha: f.drawn("alpha") ?? "" } : {}), spoken: [`U${n}`, said.length > 0 ? said.join(", ") : t("keys.emptyKey")].join(", ") };
     },
     run: () => void (pick.id = id),
   };
@@ -202,10 +253,8 @@ export function showKey(shell: AppShell, env: SettingsEnv, slot: { id: string; l
   shell.showMenu(t("slot.title", { name: `U${USER_KEY_IDS.indexOf(slot.id) + 1}` }), keySlotRows(env, slot.id), { remember: false, at: `${slot.id}:${layer}` });
 }
 
-function rows(env: SettingsEnv, u: UserKeys, mark: () => DecimalMark): MenuItem[] {
+function rows(u: UserKeys): MenuItem[] {
   return [
-    unitCellsItem(env),
-    ownUnitsItem(env, mark), // R201
     {
       // R821 (owner, 2026-11-20): the third layer is a switch, a tick row as Key pop-ups (modeSheet.ts); the sheet stays
       id: "alphalayer",
@@ -245,55 +294,44 @@ export function yourKeysValue(env: SettingsEnv): string {
   return n === 0 ? t("keys.none") : t("keys.some", { n: String(n) });
 }
 
-/** Settings › Your keys › Unit pad cells (R24d): the user cells of the unit pad, U1–U6 with a tap, a flick up (Shift) and a
- *  flick down (Alpha), eighteen legs. A leg's level: Find on units (the pick sets it), back to its default, or empty.
- *  The legs are in the stamped store under UNIT_PAD_CELLS (units/userCells.svelte.ts); pressing a free key goes to its row. */
-function unitCellsItem(env: SettingsEnv): MenuItem {
+/** R1042: the rows of the Unit pad view (R24d): the six cells, the picked cell's tap, flick up (Shift) and flick down (Alpha), and the reset. A leg's
+ *  level: Find on units (the pick sets it and comes back to the window), back to its default, or empty. */
+function padRows(env: SettingsEnv, pick: KeyPick): () => MenuItem[] {
   const leg = (key: string, n: number, layer: Layer): MenuItem => {
-    const name = `U${n}${MARK[layer]}`;
     const l = LEG_OF[layer];
     return {
       id: `${key}:${layer}`,
-      label: name,
+      label: t(LEG_LABEL[layer]),
       get value() {
         return unitCells.textOf(key, l) ?? t("keys.empty");
       },
       slot: { key, layer },
       submenu: {
-        title: name,
+        title: `U${n}${MARK[layer]}`,
         items: [
-          { id: "find", label: t("keys.find"), opens: true, run: () => env.chooseFor?.(`${CELL_PREFIX}${key}`, layer) },
+          // (`keep`: the sheet stays under Find as its parent, find/finder.ts)
+          { id: "find", label: t("keys.find"), opens: true, keep: true, run: () => env.chooseFor?.(`${CELL_PREFIX}${key}`, layer) },
           { id: "default", label: t("keys.default"), keep: true, run: () => unitCells.reset(key, l) },
           { id: "empty", label: t("keys.emptyDo"), keep: true, run: () => unitCells.set(key, l, null) },
         ],
       },
     };
   };
-  let loaded = false;
-  return {
-    id: "unitcells",
-    label: t("keys.unitCells"),
-    get value() {
-      return unitCells.count() === 0 ? t("keys.none") : t("keys.some", { n: String(unitCells.count()) });
+  const cells = CELL_KEYS.map((key, i) => keyCell(padLegs(key), pick, key, i + 1));
+  const legs = new Map(CELL_KEYS.map((key, i) => [key, LAYERS.map((layer) => leg(key, i + 1, layer))]));
+  const reset: MenuItem = {
+    id: "resetcells",
+    label: t("keys.resetCells"),
+    keep: true,
+    get confirm() {
+      return asks(RESET_CELLS, CELL_KEYS.flatMap((key, i) => LAYERS.filter((l) => unitCells.isSet(key, LEG_OF[l])).map((l) => `U${i + 1}${MARK[l]}`)));
     },
-    submenu: {
-      title: t("keys.unitCells"),
-      loading: () => (loaded ? null : unitCells.restore().then(() => void (loaded = true))),
-      items: [
-        ...CELL_KEYS.flatMap((key, i) => LAYERS.map((layer) => leg(key, i + 1, layer))),
-        {
-          id: "reset",
-          label: t("keys.resetCells"),
-          keep: true,
-          get confirm() {
-            return asks(RESET_CELLS, CELL_KEYS.flatMap((key, i) => LAYERS.filter((l) => unitCells.isSet(key, LEG_OF[l])).map((l) => `U${i + 1}${MARK[l]}`)));
-          },
-          run: () => unitCells.reset(),
-        },
-      ],
-    },
+    run: () => unitCells.reset(),
   };
+  return () => [...cells, ...(legs.get(pick.id) ?? []), reset];
 }
+
+const LEG_LABEL: Record<Layer, FindMessageKey> = { primary: "keys.tap", shift: "keys.flickUp", alpha: "keys.flickDown" };
 
 /** `chooseFor`'s id for a unit pad cell: "cell:u1" (the free keys' own ids are "u1" …). */
 const CELL_PREFIX = "cell:";
