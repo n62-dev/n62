@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N78 | [R1036f1](packages/R1036f1.md) R1036's late hand-over loses a fast second Shift; only the held sheet layer hands over (F566, c48; on the kept branch) | ron, Sonnet | `p1/ron-tmplbackrace` | A312 |
 | N88 | [A313](packages/A313.md) devlock slice sets its traps before it takes host-cpu | annabell, Sonnet | `p1/annabell-slicetrap` | – |
 | N84 | [R1038](packages/R1038.md) set free keys and unit-pad cells look like plain keys | ron, Sonnet | `p1/ron-userkeyedge` | – |
 | N85 | [R1045](packages/R1045.md) under Shift or Alpha the lit layer takes the face's place | ron, Sonnet | `p1/ron-layerswap` | R1038 |
