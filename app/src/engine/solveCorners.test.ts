@@ -143,8 +143,8 @@ describe.skipIf(!giacAvailable())("Solve's and the Plot's info lines, and the fl
     });
   });
 
-  it("G844f1: a turning point nearer the corner than any distance f is asked at: no corner, the sign change named", () => {
-    // derived: f = |x|^(11/10) − 10^-20·|x| has f′ → −10^-20 from the right: a local maximum at 0, though f′ > 0 from 10^-199 on
+  it("G844f1: f′ falls towards the corner and turns next to it: no corner, the sign change named", () => {
+    // derived: f = |x|^(11/10) − 10^-20·|x| has f′ → −10^-20 from the right: a local maximum at 0, though f′ > 0 from about 10^-200 on
     const r = plot({ kind: "extremum", f: "abs(x)^(11/10)-10^(-20)*abs(x)", x0: "10^(-201)", lo: "-3*10^(-201)", hi: "3*10^(-201)" });
     expect(r.ok, infoText(r.info)).toBe(false);
     expect(infoText(r.info)).toMatch(NAMED);
