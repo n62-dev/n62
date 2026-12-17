@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N80 | [R1022](packages/R1022.md) a power key on a lone □ in a pair takes it bare | ron, Sonnet | `p1/ron-lonebase` | – |
 | N81 | [R1028](packages/R1028.md) typecheck reads app/gallery/ too | ron, Sonnet | `p1/ron-gallerytypecheck` | – |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
