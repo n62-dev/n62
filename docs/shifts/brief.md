@@ -72,7 +72,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B76 | [G502](packages/G502.md) trust facts are built in one module … | gorge, Opus | `p1/gorge-trustmodule` | G407 |
 | B76a | [G829](packages/G829.md) split `app/src/engine/host.ts` under 800 lines, part 2 … | gorge, Opus | `p1/gorge-splithost2` | – |
 | B77 | [G500](packages/G500.md) Solve's unit job builder: equations with uni … | gorge, Opus | `p1/gorge-solvejob` | – |
 | B78 | [G522](packages/G522.md) the golden gate solves with units: a `solveu … | gorge, Opus | `p1/gorge-solveunitsgate` | G500 |
