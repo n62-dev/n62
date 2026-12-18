@@ -77,4 +77,30 @@ describe.skipIf(!giacAvailable())("Area refuses only where Home refuses (G70)", 
     expect(r.error).toBe("no-root");
     expect(infoText(r.info)).toBe(enEngine["error.integralDiverges"]);
   });
+
+  describe("G909: a pole on the interval is refused whatever Romberg and gaussquad say (F573 (2))", () => {
+    // derived: ∫₀¹ c/x dx = +∞ for every c > 0, so ∫₀¹ (k − c/x) dx = −∞ has no value (Home refuses, converge.ts). Romberg and
+    // gaussquad never sample the pole, agree at 3.95, and the exact integral is not a number.
+    it.each([
+      ["(5-1.05)-10^(-12)/x"],
+      ["(5-1.05)-1.5*10^(-15)/x"],
+      ["(5-1.05)-10^(-16)/x"],
+      ["10^(-16)/x"], // no constant
+    ])("Area of %s on 0..1 is refused with Home's reason", (f) => {
+      const r = area(f, "0", "1");
+      expect(r.ok, infoText(r.info)).toBe(false);
+      expect(r.error).toBe("no-root");
+      expect(infoText(r.info)).toBe(enEngine["error.integralDiverges"]);
+    });
+
+    it.each([
+      ["(5-1.05)-1.5*10^(-15)/x", "0.5", "1", "1.975"], // derived: 3.95·0.5 − 1.5E-15·ln 2 = 1.975 − 1.04E-15, shown at 12 digits
+      ["1/sqrt(x)", "0", "1", "2"], // source: derived (2√x from 0 to 1)
+      ["ln(x)", "0", "1", "-1"], // source: derived (x ln x − x from 0 to 1)
+    ])("control: ∫ %s on [%s, %s] = %s still answers", (f, a, b, want) => {
+      const r = area(f, a, b);
+      expect(r.ok, infoText(r.info)).toBe(true);
+      expect(r.value!.display).toBe(want);
+    });
+  });
 });
