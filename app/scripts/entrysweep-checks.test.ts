@@ -5,7 +5,7 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
+  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, walkBack, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
@@ -204,6 +204,14 @@ describe("b6g: ⌫ after a key, the G2 way (R957)", () => {
     expect(walk(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
     const M = (c: string): string => `\\begin{pmatrix}1 & ${c}\\end{pmatrix}`;
     expect(walk(at(M(""), 3), at(M("-"), 4), at(M(PH), 4))).toBeUndefined();
+  });
+  // R1053: Shift + Space at a box's start types `_{}` (a script with no base); ⌫ shows an emptied script as `_{□}`: one line
+  it("walkBack: a baseless script's empty box is `_{}` and `_{□}` alike, a filled one is not back", () => {
+    expect(walkBack(at("_{}", 1), at("_{}", 1))).toBe(true);
+    expect(walkBack(at("_{}", 1), at(`_{${PH}}`, 1, 2, PH, "[[1,2]]"))).toBe(true);
+    expect(walkBack(at(`_{${PH}}`, 1), at("_{}", 1))).toBe(true);
+    expect(walkBack(at("_{}", 1), at("_{7}", 2))).toBe(false);
+    expect(walkBack(at("_{}", 1), at("_7", 2))).toBe(false);
   });
   it("bracketKept: the key's bracket round a part of the line, never a bracket that changes what stood there", () => {
     expect(bracketKept("3\\times1+2", "3\\times\\left(1+2\\right)")).toBe(true);
