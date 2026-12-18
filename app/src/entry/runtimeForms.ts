@@ -18,6 +18,12 @@ export const wrapRest = (latex: string): string => (latex.startsWith("#@") ? lat
 /** The 10ˣ key's insert (Shift + LOG). */
 export const TEN_POW = "10^{#0}";
 
+/** The eˣ key's insert (Shift + LN). */
+export const E_POW = "\\exponentialE^{#0}";
+
+/** R1051: eˣ or 10ˣ, the two keys that are a power of their own (no `#@`, so no base to take). */
+export const isExpKeyInsert = (latex: string): boolean => latex === E_POW || latex === TEN_POW;
+
 /** R585 (F365): ∥ right after a value takes it in, `par(value, □)`: the key's `#0` gets the separator (the `,` key's
  *  own, `;` with the decimal comma, R57) and a box for the second argument. */
 export function infixForm(latex: string, decimalComma: boolean): string {
@@ -39,4 +45,10 @@ export function tenPowAfterDigit(latex: string = TEN_POW): string {
  *  base needs (`□^{□}` then xʸ is `(□^{□})^{□}`, not the double script `(□)^{□}^{□}`). */
 export function baseForm(rest: string): string {
   return `\\left(#@${rest}\\right)`;
+}
+
+/** R1051 (F577): eˣ or 10ˣ on a power's empty base □ fills that box, in R958's bracket and with the key's own `#0`:
+ *  `\\left(\\exponentialE^{#0}\\right)`, so ^2 stays the base's (the key has no `#@`, {@link baseForm} cannot take it). */
+export function keyBaseForm(latex: string): string {
+  return `\\left(${latex}\\right)`;
 }
