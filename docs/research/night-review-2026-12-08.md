@@ -31,7 +31,7 @@ In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's 
 | B97 | [G855](../shifts/packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Opus | `p1/gorge-doublemark` | – |
 | B98 | G856 Γ next to a pole gets its value at the digits asked | gorge, Opus | `p1/gorge-gammapole` | – |
 | B99 | G857 Ci, Ei and ψ near their singular points | gorge, Opus | `p1/gorge-cieinear0` | – |
-| B100 | [G858](../shifts/packages/G858.md) gcd, pow10 and scaled written once | gorge, Opus | `p1/gorge-numhelpers` | – |
+| B100 | G858 gcd, pow10 and scaled written once | gorge, Opus | `p1/gorge-numhelpers` | – |
 | B101 | [G859](../shifts/packages/G859.md) split units/build.ts and units/evaluate.ts | gorge, Opus | `p1/gorge-splitunits` | G508, G500, G388, R502 |
 | B102 | [G860](../shifts/packages/G860.md) the engine's extra requests named on the port | gorge, Opus | `p1/gorge-porttyped` | G829, R993 |
 | B103 | [G862](../shifts/packages/G862.md) the exact discrete icdfs start their walk at the mode | gorge, Opus | `p1/gorge-icdfmode` | – |
