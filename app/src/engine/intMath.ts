@@ -2,20 +2,11 @@
 // G858: the integer helpers written once (they had been copied: seven gcd, three pow10, two of them differing for a negative
 // argument). No imports, so the start chunk, the Worker and the unit files may all take them (import-rules.ts, rule 6).
 
-/** The greatest common divisor of |a| and |b|, never negative; gcd(0, 0) = 0. Both arguments bigint, or both number. */
-export function gcd(a: bigint, b: bigint): bigint;
-export function gcd(a: number, b: number): number;
-export function gcd(a: bigint | number, b: bigint | number): bigint | number {
-  if (typeof a === "bigint") {
-    let x = a < 0n ? -a : a;
-    let y = (b as bigint) < 0n ? -(b as bigint) : (b as bigint);
-    while (y !== 0n) [x, y] = [y, x % y];
-    return x;
-  }
-  let x = Math.abs(a);
-  let y = Math.abs(b as number);
-  while (y !== 0) [x, y] = [y, x % y];
-  return x;
+/** The greatest common divisor of |a| and |b|, never negative; gcd(0, 0) = 0. Both arguments bigint, or both number (one
+ *  body for both: `< 0`, `-x`, `%` and a falsy 0 / 0n read the same). */
+export function gcd<T extends bigint | number>(a: T, b: T): T {
+  while (b) [a, b] = [b, (a % b) as T]; // the remainder takes the dividend's sign: the result is ± the divisor
+  return a < 0 ? (-a as T) : a;
 }
 
 /** 10^k as a BigInt (k a whole number ≥ 0). */

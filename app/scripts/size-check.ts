@@ -199,10 +199,11 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  docs/04 8.3: to its branch's size after merging phase-1 plus 0.05 kB (build noise and merges in flight), rounded up to
  *  10 B; a cut lowers it. Only the newest raise is written here; every earlier one, with its sizes and reason, is in git
  *  (A161; rules section 10): `git log -L '/^export const START_PIN_GZIP/,+1:app/scripts/size-check.ts'` and the package reports.
- *  62,410 → 62,490 B (G500, Solve's unit job): the branch merged with phase-1 c0e536261 measures 62,433 B (176,441 B
- *  raw), 62,400 B without the port's two methods the package adds (EngineCalc.unitDims, WorkerEngine.unitDims; solveJob.ts
- *  stays lazy). 62,433 B + 0.05 kB, up to 10 B. */
-export const START_PIN_GZIP = 62_490;
+ *  62,490 → 62,550 B (G858, gcd and pow10 written once in engine/intMath.ts): phase-1 c3b2a32f8 measures 62.45 kB (176.45 kB
+ *  raw), the branch 62,499 B (176,539 B raw): the start chunk now holds the one gcd (keyboard.ts's lcm reads it) and, with
+ *  it, pow10, which the lazy format.ts, rational.ts and polarDigits.ts import from it; the seven copies were spread over
+ *  lazy chunks. 62,499 B + 0.05 kB, up to 10 B. */
+export const START_PIN_GZIP = 62_550;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

@@ -280,8 +280,8 @@ describe("size-check", () => {
     expect(checkSplits(fakeDist(atStart, { ...files, "assets/sheet.js": 1000 }))[0]).toContain("loaded at start");
   });
 
-  it("pins the start chunk at 62,490 B gzip with hashed names held fixed, under the budget of 63 kB (G500, the port's unitDims: 62,433 B merged with phase-1; the earlier pins: git log -L)", () => {
-    expect(START_PIN_GZIP).toBe(62_490); // G500, the port's unitDims, on R1036's 62_410
+  it("pins the start chunk at 62,550 B gzip with hashed names held fixed, under the budget of 63 kB (G858, gcd and pow10 written once: 62,499 B; the earlier pins: git log -L)", () => {
+    expect(START_PIN_GZIP).toBe(62_550); // G858, on G500's 62_490
     const { manifest } = base(0);
     const at = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 59_400 }, "assets/mathlive.js": 1000 }));
     expect(at.failures).toEqual([]); // inside the budget of 63 kB ...
