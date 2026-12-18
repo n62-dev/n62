@@ -87,7 +87,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C73 | [G861](packages/G861.md) a quantity's name puts its unit category first | gorge, Sonnet | `p1/gorge-quantitywords` | – |
-| C75 | [G875](packages/G875.md) the unit sweep draws a row's FIX mode too | gorge, Sonnet | `p1/gorge-unitsweepfix` | – |
 | C76 | [G876](packages/G876.md) pydiff's three cases skip without the Find index | gorge, Sonnet | `p1/gorge-pydiffindex` | – |
 | C77 | [A305](packages/A305.md) a FAILED nightly tool names its own failure line | annabell, Sonnet | `p1/annabell-nightlywhy` | – |
 | C78 | [A306](packages/A306.md) npm run test:pwa in the gate when the service worker changes | annabell, Sonnet | `p1/annabell-pwacheck` | – |

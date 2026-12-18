@@ -5,6 +5,7 @@
 // (the GUM's formula, units.yaml's header) and checked against units.yaml's g01, g03, g04 rows.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { copyShownText } from "../src/clipboard/text.ts";
 import { decimalFromString, type DecimalValue } from "../src/engine/format.ts";
 import { defaultHomeSettings } from "../src/engine/homeEval.ts";
 import { giacAvailable } from "../src/engine/nodeGiac.ts";
@@ -19,7 +20,7 @@ import { freshHost, root } from "./golden/lib.ts";
 import { requestOf } from "./unit-case.ts";
 import { drawingCheck, placeOf, readNumber, sigmaCheck, sigmaOracle, tripCheck, type DrawingIn } from "./unitsweep-checks.ts";
 import { generateUnitCases, poolsOf } from "./unitsweep-gen.ts";
-import { rowOf, unitSweep } from "./unitsweep.ts";
+import { FORMATS, rowOf, unitSweep } from "./unitsweep.ts";
 
 const dec = (s: string): DecimalValue => decimalFromString(s)!;
 const ts = " ";
@@ -204,6 +205,25 @@ describe.skipIf(!giacAvailable() || !indexItems)("the unit sweep on the hunt's i
   it("the hunt's ln(1 ± 0.5): the view's ⚠ is in the row", () => {
     const r = q("ln(pasupm(1,0.5))");
     expect(rowOf(r, "std", 12).text).toBe("0.00 ± ⚠0.64");
+  });
+
+  it("G875: the drawing stage draws FIX too, its row against the STD headline, and a FIX-only error in the row is caught", async () => {
+    const cases = generateUnitCases(20261123, 6, poolsOf(indexItems!));
+    const seen: string[] = [];
+    const clean = await unitSweep(cases, table, host, (r, f, d) => (seen.push(f), rowOf(r, f, d)));
+    expect(clean.failures).toEqual([]);
+    expect([...new Set(seen)].sort()).toEqual(["eng", "fix", "pfx", "sci", "std"]);
+    expect(seen.filter((f) => f === "fix").length).toBe(seen.filter((f) => f === "std").length);
+    // a planted error that only the FIX row has: σ cut to one digit
+    const doctored = (r: Quantity, f: (typeof FORMATS)[number], d: number): { text: string; copy: string } => {
+      const row = rowOf(r, f, d);
+      if (f !== "fix") return row;
+      const text = row.text.replace(/ ± ⚠?[0-9.]+/, " ± 9");
+      return { text, copy: copyShownText(text) };
+    };
+    const bad = await unitSweep(cases, table, host, doctored);
+    expect(bad.failures.length).toBeGreaterThan(0);
+    expect(bad.failures.every((f) => f.id.startsWith("FIX "))).toBe(true);
   });
 
   it("twenty cases of the gate's seed pass, the σ of 3.8E-178 among them (G807, F490: σ below 1E-154)", async () => {
