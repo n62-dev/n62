@@ -12,11 +12,12 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { functionInsert, prepare, search } from "./rank.ts";
 import type { FindContext, IndexItem } from "./types.ts";
+import { indexState } from "../../scripts/pydiff.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const indexFile = join(here, "_gen/find-index.json");
 const indexJson = existsSync(indexFile) ? readFileSync(indexFile, "utf8") : "[]";
-const hasIndex = (JSON.parse(indexJson) as IndexItem[]).some((it) => it.kind === "unit"); // functions only = --no-units
+const { full: hasIndex, msg: indexMsg } = indexState(indexFile); // G876: the guard scripts/pydiff.test.ts shares; functions only = --no-units
 
 interface Query { query: string; expect: string; where?: "slot"; note?: string; status?: "pending"; needs?: string }
 /** G321: a bare name finds every variant (`items`: id → a word its title holds); `none` is an id no item may have. */
@@ -139,8 +140,6 @@ describe.skipIf(!hasIndex)("Find index and query test", () => {
 
 it("finds the full generated index (otherwise the query test was skipped)", () => {
   if (hasIndex) return;
-  const why = existsSync(indexFile) ? "holds functions only (a --no-units build)" : "is missing";
-  const msg = `app/src/find/_gen/find-index.json ${why}; run npm run index`;
-  if (process.env["FIND_INDEX"] === "required") expect.fail(msg);
-  console.warn(`queries.test: ${msg}; the query test was skipped`);
+  if (process.env["FIND_INDEX"] === "required") expect.fail(indexMsg);
+  console.warn(`queries.test: ${indexMsg}; the query test was skipped`);
 });
