@@ -211,6 +211,34 @@ function factorialLiteral(n: bigint): string {
   return f.toString();
 }
 
+const ARITHMETIC_CHARS = "0123456789 +-*^()";
+const CLOSE = ")";
+const isDigit = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
+
+/** `given` with each `n!` and `factorial(n)` of an integer literal as the digits factorialLiteral gives; null when anything but numbers,
+ *  spaces, + - * ^ and brackets is left (a name, a call, a decimal point). Read by hand, character by character (no pattern, G88). */
+function withFactorials(given: string): string | null {
+  let out = "";
+  for (let i = 0; i < given.length;) {
+    let j = i;
+    if (isDigit(given[i])) {
+      while (isDigit(given[j])) j++;
+      const run = given.slice(i, j);
+      if (given[j] === "!") { out += factorialLiteral(BigInt(run)); i = j + 1; } else { out += run; i = j; }
+    } else if (given.startsWith("factorial(", i) && !isNameChar(given[i - 1] ?? " ")) {
+      j = i + "factorial(".length;
+      const from = j;
+      while (isDigit(given[j])) j++;
+      if (j > from && given[j] === CLOSE) { out += factorialLiteral(BigInt(given.slice(from, j))); i = j + 1; } else return null;
+    } else {
+      if (!ARITHMETIC_CHARS.includes(given[i] ?? "")) return null;
+      out += given[i];
+      i++;
+    }
+  }
+  return out;
+}
+
 /** G903: the digit count of the exact integer `a^e` where the base is an integer literal a >= 2 and the exponent is no literal but
  *  an integer expression of literals: `2^(10!)` (1092378 digits; also typed `factorial(10)`), `2^(10^7)`, `10^(2*20)`. Only
  *  numbers, + - * ^, brackets and n! or factorial(n) of an integer literal stand in the exponent (no name, no call, no decimal), so
@@ -221,8 +249,8 @@ function powerOfLiterals(text: string, p: { base: string; exponent: [number, num
   if (given.length > 200 || p.base.length > 200) return 0; // a deeper text is constantTerms' (deep)
   const base = integerLiteral(arithmeticOf(p.base, q));
   if (!base || Math.abs(base.n) < 2) return 0;
-  const raw = given.replace(/(\d+)!/g, (_m, n: string) => factorialLiteral(BigInt(n))).replace(/\bfactorial\((\d+)\)/g, (_m, n: string) => factorialLiteral(BigInt(n)));
-  if (!/^[\d\s+\-*^()]*$/.test(raw)) return 0;
+  const raw = withFactorials(given);
+  if (raw === null) return 0;
   const e = arithmeticOf(raw, q);
   if (!e || integerLiteral(arithmeticOf(given, q))) return 0;
   const x = Math.abs(constantDouble(e));
@@ -348,5 +376,11 @@ export function uncheckedPastCap<F extends { exact: boolean; reliableDigits: num
  */
 export function canCancel(text: string, q: Quoting): boolean {
   const t = withoutStrings(text, "", q);
-  return !names(t, q).next().done || /[0-9)]\s*[+-]/.test(t);
+  if (!names(t, q).next().done) return true;
+  let last = ""; // the last character that is no space: a + or - after a digit or ) is a binary one
+  for (const c of t) {
+    if ((c === "+" || c === "-") && (isDigit(last) || last === CLOSE)) return true;
+    if (c !== " " && c !== "\t" && c !== "\n") last = c;
+  }
+  return false;
 }
