@@ -107,7 +107,7 @@ export function unitIndex(path = join(app, "src/find/_gen/find-index.json")): Un
 }
 
 /** G876: whether the Find index at `path` is the full one (units too), for the tests that need it: `msg` says what is wrong,
- *  the text queries.test.ts gives; a test skips on it with a warning, and fails with it under FIND_INDEX=required. */
+ *  the text src/find/queries.test.ts also uses; a test skips on it with a warning, and fails with it under FIND_INDEX=required. */
 export function indexState(path = join(app, "src/find/_gen/find-index.json")): { full: boolean; msg: string } {
   let full = false;
   let why = "is missing";
