@@ -1,0 +1,153 @@
+# Upstream: giac 2.1.0 usual.cc _Si (G902; F574, pass 342). _Si returns its argument when is_zero(args), and is_zero of a float is an absolute 1e-12 (epsilon) at any Digits, so Si(10^-13) at 30 digits was 1E-13 (right 9.99999999999999999999999999444E-14 = x - x^3/18: 28 of 30 digits). sici itself is right below 1e-12 for a real float, but not for a complex double (Si(10^-5*i) at Digits 12 has real part -pi/2), which the old short-cut hid. Now only an exact 0 or a float that is exactly 0 (both parts of a complex one) is returned as it is, and a float z with |re z|, |im z| < 2^-20 and z != 0 takes Si(z) = sum((-1)^n*z^(2n+1)/((2n+1)*(2n+1)!)) in MPFR with 64 guard bits, the series stopped by the size of its term (patch 0103's way for Ci and Ei). Other arguments are unchanged.
+# Changed by Pascaline contributors, 2026-12-18
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -11731,13 +11731,147 @@
+     return sin(args,contextptr)/args;
+   }
+   define_partial_derivative_onearg_genop( D_at_Si," D_at_Si",&d_Si);
++  // N62 patch 0105 (G902): _Si returned its argument when is_zero(args), which takes a float within epsilon (1e-12) of 0 for 0 at any
++  // Digits (Si(10^-13) = 10^-13, right 10^-13-10^-39/18). Zero here: an exact 0, or a float that is exactly 0 (both parts of a complex one).
++  static bool si_is_zero_part(const gen & a){
++    switch (a.type){
++    case _INT_:
++      return a.val==0;
++    case _DOUBLE_:
++      return a._DOUBLE_val==0;
++#ifdef HAVE_LIBMPFR
++    case _REAL:
++      return mpfr_zero_p(a._REALptr->inf);
++#endif
++    default:
++      return false;
++    }
++  }
++  static bool si_is_zero_arg(const gen & a){
++    if (a.type==_CPLX)
++      return si_is_zero_part(*a._CPLXptr) && si_is_zero_part(*(a._CPLXptr+1));
++    return si_is_zero_part(a);
++  }
++  // A float z with |re z|, |im z| < 2^-20 and z != 0 takes Si(z) = sum((-1)^n*z^(2n+1)/((2n+1)*(2n+1)!),n,0,inf) in MPFR with 64 guard bits,
++  // stopping by the size of the term (as patch 0103 does for Ci and Ei). False for any other argument.
++  static bool si_near_zero(const gen & z,gen & res,GIAC_CONTEXT){
++#ifdef HAVE_LIBMPFR
++    gen part[2];
++    if (z.type==_CPLX){
++      part[0]=*z._CPLXptr;
++      part[1]=*(z._CPLXptr+1);
++    }
++    else {
++      part[0]=z;
++      part[1]=0;
++    }
++    bool isfloat=false,isdouble=decimal_digits(contextptr)<14;
++    mpfr_prec_t inprec=53;
++    for (int k=0;k<2;++k){
++      switch (part[k].type){
++      case _DOUBLE_:
++        isfloat=isdouble=true;
++        break;
++      case _REAL:
++        isfloat=true;
++        if (mpfr_get_prec(part[k]._REALptr->inf)>inprec)
++          inprec=mpfr_get_prec(part[k]._REALptr->inf);
++        break;
++      case _INT_:
++        break;
++      default:
++        return false;
++      }
++    }
++    if (!isfloat)
++      return false;
++    mpfr_prec_t outprec=isdouble?53:digits2bits(decimal_digits(contextptr)),wp=outprec+64;
++    if (wp<inprec)
++      wp=inprec;
++    mpfr_t a,b,tr,ti,wr,wi,sr,si,u,v;
++    mpfr_inits2(wp,a,b,tr,ti,wr,wi,sr,si,u,v,(mpfr_ptr) 0);
++    for (int k=0;k<2;++k){
++      mpfr_ptr p=k?b:a;
++      if (part[k].type==_REAL)
++        mpfr_set(p,part[k]._REALptr->inf,MPFR_RNDN);
++      else if (part[k].type==_DOUBLE_)
++        mpfr_set_d(p,part[k]._DOUBLE_val,MPFR_RNDN);
++      else
++        mpfr_set_si(p,part[k].val,MPFR_RNDN);
++    }
++    bool ok=mpfr_number_p(a) && mpfr_number_p(b) && !(mpfr_zero_p(a) && mpfr_zero_p(b))
++      && (mpfr_zero_p(a) || mpfr_get_exp(a)<=-20) && (mpfr_zero_p(b) || mpfr_get_exp(b)<=-20);
++    if (ok){
++      long e=mpfr_zero_p(a)?mpfr_get_exp(b):mpfr_get_exp(a);
++      if (!mpfr_zero_p(b) && mpfr_get_exp(b)>e)
++        e=mpfr_get_exp(b);
++      ++e; // |z| < 2^e, e <= -19
++      // w = -z^2
++      mpfr_sqr(wr,b,MPFR_RNDN);
++      mpfr_sqr(u,a,MPFR_RNDN);
++      mpfr_sub(wr,wr,u,MPFR_RNDN);
++      mpfr_mul(wi,a,b,MPFR_RNDN);
++      mpfr_mul_si(wi,wi,-2,MPFR_RNDN);
++      mpfr_set(tr,a,MPFR_RNDN); // t = z, s = z
++      mpfr_set(ti,b,MPFR_RNDN);
++      mpfr_set(sr,a,MPFR_RNDN);
++      mpfr_set(si,b,MPFR_RNDN);
++      for (long n=1;(n-1)*2*-e<wp+8;++n){
++        // t = t*w/(2n*(2n+1)); s += t/(2n+1)
++        mpfr_mul(u,tr,wr,MPFR_RNDN);
++        mpfr_mul(v,ti,wi,MPFR_RNDN);
++        mpfr_sub(u,u,v,MPFR_RNDN);
++        mpfr_mul(v,tr,wi,MPFR_RNDN);
++        mpfr_mul(ti,ti,wr,MPFR_RNDN);
++        mpfr_add(ti,ti,v,MPFR_RNDN);
++        mpfr_set(tr,u,MPFR_RNDN);
++        unsigned long d=(unsigned long)(2*n)*(2*n+1);
++        mpfr_div_ui(tr,tr,d,MPFR_RNDN);
++        mpfr_div_ui(ti,ti,d,MPFR_RNDN);
++        mpfr_div_ui(u,tr,2*n+1,MPFR_RNDN);
++        mpfr_add(sr,sr,u,MPFR_RNDN);
++        mpfr_div_ui(u,ti,2*n+1,MPFR_RNDN);
++        mpfr_add(si,si,u,MPFR_RNDN);
++      }
++      bool real_result=mpfr_zero_p(b);
++      if (isdouble){
++        if (real_result)
++          res=mpfr_get_d(sr,MPFR_RNDN);
++        else
++          res=gen(mpfr_get_d(sr,MPFR_RNDN),mpfr_get_d(si,MPFR_RNDN));
++      }
++      else {
++        mpfr_t out;
++        mpfr_init2(out,outprec);
++        mpfr_set(out,sr,MPFR_RNDN);
++        gen r=real_object(out);
++        if (real_result)
++          res=r;
++        else {
++          mpfr_set(out,si,MPFR_RNDN);
++          res=gen(r,gen(real_object(out)));
++        }
++        mpfr_clear(out);
++      }
++    }
++    mpfr_clears(a,b,tr,ti,wr,wi,sr,si,u,v,(mpfr_ptr) 0);
++    return ok;
++#else
++    return false;
++#endif
++  }
+   gen _Si(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
+     if (args.type==_VECT) return apply(args,_Si,contextptr);
+     if (args.type==_FLOAT_)
+       return evalf2bcd(_Si(get_double(args._FLOAT_val),contextptr),1,contextptr);
+-    if (is_zero(args,contextptr))
++    if (si_is_zero_arg(args)) // N62 patch 0105 (G902)
+       return args;
++    {
++      gen near_zero; // N62 patch 0105 (G902)
++      if (si_near_zero(args,near_zero,contextptr))
++        return near_zero;
++    }
+     if (is_undef(args))
+       return args;
+     if (is_inf(args)){
