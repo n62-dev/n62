@@ -55,7 +55,7 @@ for (const view of ["home", "cas"] as const)
 
 // controls: the same press in other bodies gives □² (pass before and after)
 const CONTROLS: [string, string][] = [
-  ["Σ", "tmpl:sum"],
+  ["Σ", "tmpl:sum x right d1 right d3 right"],
   ["√", "shift+sq"],
   ["fraction", "div"],
   ["sin", "sin"],
@@ -67,6 +67,7 @@ for (const view of ["home", "cas"] as const)
       await keys(page, view, `${open_} x sq`);
       const line = await entryValue(page);
       expect(line).toContain("x^2");
+      if (name === "Σ") expect(line).toMatch(/\\sum_\{x=1\}\^\{?3\}?\\left\(x\^2\\right\)$/); // the x² is typed in the body, not the index
       // the caret between x and ²: the offset right after the x (the exponent box starts one atom later)
       const at = await page.evaluate(() => {
         const mf = window.n62.entry.field;
