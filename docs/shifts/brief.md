@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N102 | [R1055](packages/R1055.md) ⌫ in a ∫ body leaves its ² on the bound; an emptied dx box's wrong message (tester) | ron, Sonnet | `p1/ron-intbody` | – |
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522, the tag (a feature: held, pass 347) |
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
