@@ -6,6 +6,7 @@
 // so a unit Find gains later under the same name never takes a stored row over. `factor` is stored as decimal text with
 // a point whatever the decimal mark (factorText reads what was typed). Plain TS, loaded with the builder (units/calc.ts).
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
+import { gcd } from "../engine/intMath.ts";
 import type { IndexItem } from "../find/types.ts";
 import { rulesById, slotDim, slotFactor } from "./build.ts";
 import { bare, isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
@@ -53,8 +54,6 @@ export function factorText(typed: string, mark: "point" | "comma"): { ok: true; 
   if (!v) return refuse("units.own.factor", { factor: typed });
   return v.n === 0n ? refuse("units.own.zero") : { ok: true, text };
 }
-
-const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a < 0n ? -a : a);
 
 /** An exact factor as Giac text, reduced ("25146/125", "pi/180", "3/(8*pi^2)"). */
 function exactText(e: Exact): string {
