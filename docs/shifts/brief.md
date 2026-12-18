@@ -62,7 +62,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522 |
-| N92 | [R1050](packages/R1050.md) the entry sweep reads a typed comma as a lost box (F577 Home) | ron, Sonnet | `p1/ron-sweepcomma` | – |
 | N93 | [R1048](packages/R1048.md) the bracket table: every bracket shape × caret × ⌫/Del/typed `)` (owner's report, 2026-12-17) | ron, Sonnet | `p1/ron-bkspairs` | R1050 |
 | N94 | [R1051](packages/R1051.md) eˣ or 10ˣ on a power's □ base makes a double script (F577 CAS) | ron, Sonnet | `p1/ron-expbase` | R1048 |
 | N95 | [R1049](packages/R1049.md) a typed `)` with no open pair closes the nearest empty pair (owner, 2026-12-17) | ron, Sonnet | `p1/ron-hwclose` | R1048 |
