@@ -608,3 +608,128 @@ test.describe("R995: the number pad's decimal key", () => {
     await expect(page.locator('[data-status="error"]').last()).toContainText("a comma separates arguments; the decimal mark is the point");
   });
 });
+
+// ---- R1049 (the owner's Q2 of 2026-12-17, K3 of the bracket plan): a ) typed where no pair is open ---------------------
+// closes the nearest EMPTY pair before it on the same level, taking what lies between; otherwise it is a dead press.
+// `→` is ArrowRight, `↶` Ctrl+Z; every other character is typed.
+test.describe("R1049: a ) with no open pair closes the nearest empty pair before it", () => {
+  const PH = "\\placeholder{}";
+  const keys = async (page: Page, line: string): Promise<void> => {
+    for (const ch of line) {
+      if (ch === "→") await page.keyboard.press("ArrowRight");
+      else if (ch === "↶") await page.keyboard.press("Control+z");
+      else await page.keyboard.type(ch);
+    }
+  };
+  /** The line, and whether the caret is at its very end. */
+  const state = (page: Page): Promise<{ value: string; atEnd: boolean }> =>
+    page.evaluate(() => {
+      const mf = window.n62.entry.field;
+      if (!mf) throw new Error("no field");
+      return { value: mf.value, atEnd: mf.position === mf.lastOffset };
+    });
+  for (const view of ["home", "cas"] as const) {
+    test.describe(view, () => {
+      test.beforeEach(async ({ page }) => {
+        await open(page, "");
+        await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+        await page.evaluate((v) => window.n62.session.setView(v), view);
+        await page.evaluate(() => window.n62.entry.clear());
+        await page.evaluate(() => window.n62.entry.focus());
+      });
+      /** `typed` is pressed, then `)`: the line is `line`, the caret at the end. */
+      const closes = async (page: Page, typed: string, line: string): Promise<void> => {
+        await keys(page, typed);
+        await keys(page, ")");
+        expect(await state(page), `${typed})`).toEqual({ value: line, atEnd: true });
+      };
+      /** `typed` then `)`: a dead press, the line and the caret as before it. */
+      const dead = async (page: Page, typed: string): Promise<void> => {
+        await keys(page, typed);
+        const before = await page.evaluate(() => ({ value: window.n62.entry.value, pos: window.n62.entry.field?.position }));
+        await keys(page, ")");
+        expect({ value: await entryValue(page), pos: await page.evaluate(() => window.n62.entry.field?.position) }, `${typed})`).toEqual(before);
+      };
+
+      test("( ▶ 3+4 ) is (3+4): the caret after the ), one Undo gives the pair empty and 3+4 after it, Enter gives 7", async ({ page }) => {
+        await closes(page, "(→3+4", "\\left(3+4\\right)");
+        await keys(page, "↶");
+        expect(await entryValue(page)).toBe(`\\left(${PH}\\right)3+4`);
+        await page.evaluate(() => window.n62.entry.clear());
+        await keys(page, "(→3+4)");
+        await page.keyboard.press("Enter");
+        await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+        await expect(lastResult(page)).toHaveAttribute("data-text", "7");
+      });
+
+      test("2*( ▶ 3 ) is 2×(3)", async ({ page }) => {
+        await closes(page, "2*(→3", "2\\times\\left(3\\right)");
+      });
+
+      test("sin( ▶ 5 ): the name stays", async ({ page }) => {
+        await expect
+          .poll(async () => {
+            await page.evaluate(() => window.n62.entry.clear());
+            await page.keyboard.type("sin(");
+            return entryValue(page);
+          })
+          .toBe(`\\sin\\left(${PH}\\right)`);
+        await keys(page, "→5)");
+        expect(await state(page)).toEqual({ value: "\\sin\\left(5\\right)", atEnd: true });
+      });
+
+      test("the nearest EMPTY pair: (□)(□)7 fills the second; (□)(1)3 skips the nearer non-empty pair", async ({ page }) => {
+        await closes(page, "(→(→7", `\\left(${PH}\\right)\\left(7\\right)`);
+        await page.evaluate(() => window.n62.entry.clear());
+        await closes(page, "(→(1)3", "\\left(\\left(1\\right)3\\right)");
+      });
+
+      test("another level: the caret in a fraction's denominator, the pair on the line: dead", async ({ page }) => {
+        await dead(page, "(→3+1/2");
+      });
+
+      test("a mark between the pair and the caret survives: a fraction, a power, ᴇ", async ({ page }) => {
+        await closes(page, "(→3+1/2→", "\\left(3+\\frac12\\right)");
+        await page.evaluate(() => window.n62.entry.clear());
+        await closes(page, "(→3+2^3→", "\\left(3+2^3\\right)");
+        await page.evaluate(() => window.n62.entry.clear());
+        await closes(page, "(→2e3", "\\left(2\\emark3\\right)");
+        await page.keyboard.press("Enter");
+        await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+        await expect(lastResult(page)).toHaveAttribute("data-text", "2000");
+      });
+
+      test("the line typed as ( 2e3 ) gives the same line (the control)", async ({ page }) => {
+        await keys(page, "(2e3)");
+        expect(await entryValue(page)).toBe("\\left(2\\emark3\\right)");
+      });
+
+      test("dead: nothing between the pair and the caret, a non-empty pair before, no pair at all", async ({ page }) => {
+        await dead(page, "(→");
+        await page.evaluate(() => window.n62.entry.clear());
+        await dead(page, "(1)3");
+        await page.evaluate(() => window.n62.entry.clear());
+        await dead(page, "3");
+        await page.evaluate(() => window.n62.entry.clear());
+        await dead(page, "");
+      });
+
+      test("inside a pair as before: (1+2)*3 and (1/2)*4 are unchanged", async ({ page }) => {
+        await keys(page, "(1+2)*3");
+        expect(await entryValue(page)).toBe("\\left(1+2\\right)\\times3");
+        await page.evaluate(() => window.n62.entry.clear());
+        await keys(page, "(1/2)*4");
+        expect(await entryValue(page)).toBe("\\left(\\frac12\\right)\\times4");
+      });
+
+      test("controls: } and ] keep today's rule (dead with no such pair), | opens an absolute value", async ({ page }) => {
+        await keys(page, "(→3");
+        const before = await entryValue(page);
+        await keys(page, "}]");
+        expect(await entryValue(page)).toBe(before);
+        await keys(page, "|");
+        expect(await entryValue(page)).toContain("\\left|");
+      });
+    });
+  }
+});
