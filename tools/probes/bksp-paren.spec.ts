@@ -6,7 +6,7 @@
 //     npx playwright test test/bksp-paren.spec.ts --project=chromium-phone --no-deps --reporter=line   (then remove the copy)
 // A step is a key id, `@k` repeats the next id k times ("@4 left"), "DEL" is Shift + ⌫.
 import { test, type Page } from "@playwright/test";
-import { open, tap, touch } from "./helpers.ts";
+import { open, tap, touch } from "../../app/test/helpers.ts"; // (copied into app/test/, this is "./helpers.ts")
 
 test.use({ viewport: { width: 412, height: 915 } });
 
