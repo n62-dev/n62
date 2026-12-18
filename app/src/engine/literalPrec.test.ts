@@ -142,6 +142,42 @@ describe("literalStart", () => {
   });
 });
 
+// G903 (nightly 339, F573 (1)): a power of an integer literal whose exponent is an integer expression of literals is an exact
+// integer of that many digits, as 2^3628800 typed is. Digits by hand: 3628800*log10(2) = 1092378.1 → 1092379; 2^(10^7) 3010300;
+// 2^(2*60) 2^120 = 1.3E36 → 37; 10^(2*20) 41
+describe("a power of an integer literal with an expression exponent (G903)", () => {
+  it.each(["2^(10!)", "2^(factorial(10))", "2^factorial(10)", "asinh(acos(2)-2^(10!))", "asinh(acos(2)-2^(factorial(10)))"])("counts %s as the integer's digits", (text) => {
+    expect(literalDigits(text, "typed")).toBe(1092378);
+    expect(literalStart(text, 40, 1000, "typed")).toEqual({ at: 40, unchecked: true });
+  });
+  it("is as 2^3628800 typed, which the literal rule counts", () => {
+    expect(literalDigits("asinh(acos(2)-2^3628800)", "typed")).toBe(1092378);
+    expect(literalStart("asinh(acos(2)-2^3628800)", 40, 1000, "typed")).toEqual({ at: 40, unchecked: true });
+  });
+  it("counts a sum, a product and a power of literals in the exponent, and a factorial past the double as past every cap", () => {
+    expect(literalDigits("2^(10^7)", "typed")).toBe(3010300);
+    expect(literalDigits("2^(5*10^6+3)", "typed")).toBe(1505151);
+    expect(literalDigits("3^(-(10!))", "typed")).toBe(Math.floor(3628800 * Math.log10(3)) + 1);
+    expect(literalDigits("2^(200!)", "typed")).toBe(Infinity);
+    expect(literalStart("1+2^(200!)", 40, 1000, "typed")).toEqual({ at: 40, unchecked: true });
+  });
+  it("starts the check past the digits below the cap, as a literal exponent does", () => {
+    expect(literalDigits("2^(2*60)", "typed")).toBe(37);
+    expect(literalStart("2^(2*60)+1", 40, 1000, "typed")).toEqual({ at: 77, unchecked: false });
+    expect(literalStart("10^(2*20)+1", 40, 1000, "typed")).toEqual({ at: 81, unchecked: false });
+    expect(literalStart("2^(5!)+1", 40, 1000, "typed")).toEqual({ at: 77, unchecked: false }); // 5! = 120
+  });
+  it("reads no name, call, decimal or non-integer base in the exponent or base", () => {
+    expect(literalDigits("2^(10!+x)", "typed")).toBe(2);
+    expect(literalDigits("2^(sqrt(10!))", "typed")).toBe(2);
+    expect(literalDigits("2^(10.5*10^6)", "typed")).toBe(7);
+    expect(literalDigits("x^(10!)", "typed")).toBe(2);
+    expect(literalDigits("1^(10!)", "typed")).toBe(2);
+    expect(literalDigits("1.5^(10!)", "typed")).toBe(2);
+    expect(literalDigits("2^(3!=6)", "typed")).toBe(1);
+  });
+});
+
 // G363 (night review 2026-11-14, be-3): a power of any constant base with an integer literal exponent is a magnitude;
 // digit counts ⌈|n|·|log10 b|⌉ by hand: sin(1)^5000 374.80 → 375, ln(2)^500 79.59 → 80, euler_gamma^5000 1193.31 → 1194,
 // sin(1)^20000 and csc(1)^20000 1499.22 → 1500, cos(1)^10 2.67 → 3, sin(1)^2 0.15 → 1

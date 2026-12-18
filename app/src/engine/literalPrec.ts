@@ -10,7 +10,7 @@
 import type { PrecisionWarn } from "./format.ts";
 import { arithmeticOf, type Arith, callsOf, closing, topLevelArgs, integerLiteral, isNameChar, UNCLOSED, walk as bracketWalk, namesIn, negated, numbers, powersIn, withoutStrings, type Quoting } from "./giacPrint.ts";
 import { PERIODIC } from "./names.ts";
-import { constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
+import { constantDouble, constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
 
 /** A literal with more digits than P minus this raises where the agreement check starts (G141): at P it would leave
  *  fewer than this many digits after its cancellation. */
@@ -202,6 +202,33 @@ function constantTerms(text: string, q: Quoting): { periodic: number; other: num
   return out;
 }
 
+/** The literal text standing for n! in an exponent (powerOfLiterals): the digits of n! for n up to 170, a 309-digit number (past the
+ *  double's range, so Infinity) beyond. */
+function factorialLiteral(n: bigint): string {
+  if (n > 170n) return "9".repeat(309);
+  let f = 1n;
+  for (let k = 2n; k <= n; k++) f *= k;
+  return f.toString();
+}
+
+/** G903: the digit count of the exact integer `a^e` where the base is an integer literal a >= 2 and the exponent is no literal but
+ *  an integer expression of literals: `2^(10!)` (1092378 digits; also typed `factorial(10)`), `2^(10^7)`, `10^(2*20)`. Only
+ *  numbers, + - * ^, brackets and n! or factorial(n) of an integer literal stand in the exponent (no name, no call, no decimal), so
+ *  its value is the double's, a count within a digit; past the double's range the count is Infinity (past every cap). The
+ *  literal exponent (`2^3628800`) is literalCounts' own. 0 for the power that is none of this. */
+function powerOfLiterals(text: string, p: { base: string; exponent: [number, number] }, q: Quoting): number {
+  const given = text.slice(...p.exponent);
+  if (given.length > 200 || p.base.length > 200) return 0; // a deeper text is constantTerms' (deep)
+  const base = integerLiteral(arithmeticOf(p.base, q));
+  if (!base || Math.abs(base.n) < 2) return 0;
+  const raw = given.replace(/(\d+)!/g, (_m, n: string) => factorialLiteral(BigInt(n))).replace(/\bfactorial\((\d+)\)/g, (_m, n: string) => factorialLiteral(BigInt(n)));
+  if (!/^[\d\s+\-*^()]*$/.test(raw)) return 0;
+  const e = arithmeticOf(raw, q);
+  if (!e || integerLiteral(arithmeticOf(given, q))) return 0;
+  const x = Math.abs(constantDouble(e));
+  return Number.isNaN(x) ? 0 : Math.floor(x * Math.log10(Math.abs(base.n))) + 1;
+}
+
 /** literalDigits, and the same count without the powers of a constant or exp (constantPower) that stand outside every place read
  *  modulo a period (periodicPlaces, G348). */
 function literalCounts(text: string, q: Quoting): { digits: number; withoutHuge: number; decided: number; tiny: boolean; deep: boolean } {
@@ -228,6 +255,8 @@ function literalCounts(text: string, q: Quoting): { digits: number; withoutHuge:
     if (a < 2 || b === 0) return;
     count(Math.floor(b * Math.log10(a)) + 1);
   });
+  // G903: a power of an integer literal whose exponent is an integer expression of literals (2^(10!)) is as exact an integer
+  if (text.includes("^")) for (const p of powersIn(text, q)) count(powerOfLiterals(text, p, q));
   // G403: a huge or tiny constant counts as the power of a constant does (constantPower); for a decision
   // (literalPastCap) only in a place read modulo a period, so sqrt(exp(2e8)) is still decided (g58-sqrt-exp-2e8-12)
   // outside such a place only beside a tiny constant, the term a sum rounds away (`1/cosh(1000)` in `1+1/cosh(1000)`):

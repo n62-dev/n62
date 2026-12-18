@@ -30,6 +30,24 @@ describe.skipIf(!giacAvailable())("G182: the why of a value past the cap (real G
     });
   }
 
+  // G903 (nightly 339, F573 (1)): asinh(acos(2)-2^(10!)) showed ≈ with half its imaginary part (1.48E-1092378 for 2.96E-1092378): 2^(10!)
+  // is past powLimit, so the float path read it at W and W + 20 only, both of which leave half of it. The float path starts
+  // its reads where the exact path does (literalStart), and past the cap the value is ⚠ (derived: 2^(10!) has 1092378 digits)
+  for (const input of ["asinh(acos(2)-2^(10!))", "asinh(acos(2)-2^(factorial(10)))", "asinh(acos(2)-2^3628800)", "asinh(acos(2)-2^200000)"]) {
+    it(`${input}: ⚠ unchecked, why pastCap, never ≈ (G903)`, () => {
+      const r = home(input);
+      expect(r.ok).toBe(true);
+      expect(r.facts.warn).toBe("unchecked");
+      expect(r.facts.why).toEqual({ pastCap: true });
+    });
+  }
+  it("a power of two with a few digits stays ≈ with the right imaginary part (G903 control)", () => {
+    // derived: 2^100 has 31 digits, below the cap; mpmath: -70.0078652366+1.03889659871E-30*i
+    const r = home("asinh(acos(2)-2^100)");
+    expect(r.facts.warn).toBeUndefined();
+    expect(r.display).toBe("-70.0078652366+1.03889659871E-30*i");
+  });
+
   it("a value evaluated once still says so (a float in a symbolic result, Home and CAS)", () => {
     expect(home("evalf(x-0.54764225985)").facts.why).toEqual({ once: true });
     expect(host.cas("evalf(x-0.54764225985)", defaultCasSettings).result.facts.why).toEqual({ once: true });

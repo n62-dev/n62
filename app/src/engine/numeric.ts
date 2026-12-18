@@ -630,6 +630,10 @@ export function doubleFallback(giac: Giac, name: string, input: string, digits: 
  * The W+20 value becomes Ans. With `expr` null (a stateful input that cannot run twice) only W is used, unchecked.
  * G833 (F522): `holds` gets the text the two runs evaluated (the copies of complexReads still stored) and says whether its
  * decisions hold between W and W + 20 (homeEval passes G845's floatPivotsHold); `undecided` when they do not.
+ * G903: the two reads start where the exact path's check does for the exact integers of `sized` (the typed input; `expr` may
+ * be rewritten, G576): W, or their digits plus W (literalStart); past MAX_EVAL_DIGITS they stay at W and the value is ⚠
+ * (uncheckedPastCap), as 2^3628800 typed is on the exact path: at W digits the cancellation of asinh(acos(2)-2^3628800)
+ * leaves half its imaginary part in both reads, which agree on it.
  */
 export function floatPathFacts(
   giac: Giac,
@@ -639,7 +643,11 @@ export function floatPathFacts(
   W: number,
   digits: number,
   holds: (ran: string) => boolean = () => true,
+  sized: string = expr,
 ): { facts: ElementFacts[]; shape: Shape; undecided?: true } | { error: string } {
+  // G903: an input that runs once is unchecked at any rate (floatPathFactsOf)
+  const lit = once ? { at: W, unchecked: false } : literalStart(sized, W, MAX_EVAL_DIGITS, "typed");
+  const S = lit.at;
   // G50f1: the names the input reads that hold a call Giac gets wrong on complex arguments are read through copies.
   const reads = complexReads(giac, expr, !once);
   try {
@@ -651,8 +659,9 @@ export function floatPathFacts(
     // (Giac's arithmetic on a vector of floats and exact entries). G832f1: so both reads take each literal as Giac's floats at their Digits
     // (literalsAtDigits); when that read fails, or the input runs once, the input as it is, and nothing is confirmed.
     const mixed = floatBesideVector(safe);
-    const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, W, digits) : null;
-    let out: ReturnType<typeof floatPathFacts> = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, W, digits);
+    const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, S, digits) : null;
+    let out: ReturnType<typeof floatPathFacts> = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, S, digits);
+    if (!("error" in out) && lit.unchecked) out = { ...out, facts: out.facts.map(uncheckedPastCap) };
     if (!("error" in out) && (unreadPrecision(safe) || (mixed && out !== atDigits))) out = { ...out, facts: unreadFacts(out.facts) };
     if (!("error" in out) && !once && !holds(out === atDigits ? literalsAtDigits(value) : value)) out = { ...out, undecided: true };
     if (value !== safe) {
