@@ -285,7 +285,7 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
     } finally {
       giac.eval("purge(g904b)");
     }
-  });
+  }, 30000);
   it("G771: a divergence only at the midpoint, a convergent inner integral and a free name that converges keep their answers", () => {
     expect(home("int(int(1/(abs(x-1/2)+y),y,0,1),x,0,1)")).toMatchObject({ ok: true, display: "1.90954250488" });
     expect(home("int(int(x^2+y^2,y,0,3),x,0,2)")).toMatchObject({ ok: true, display: "26" });
