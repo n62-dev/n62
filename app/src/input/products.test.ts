@@ -25,6 +25,12 @@ describe("productGaps (R354)", () => {
     expect(productGaps("\\frac{d}{dx}x^2")).toEqual([]);
     expect(productGaps("\\int_{0}^{1}x\\,\\mathrm{d}x")).toEqual([]);
   });
+  it("R1055: an integral with its dx box or its integrand emptied says the box is empty, not a unit-name error", () => {
+    for (const latex of ["\\int_0^1x\\,\\mathrm{d}\\placeholder{}", "\\int_0^1\\placeholder{}\\,\\mathrm{d}x"]) {
+      expect(() => latexToGiac(latex)).toThrow(/fill the empty box/);
+      expect(() => latexToGiac(latex)).not.toThrow(/unsupported name|unit/);
+    }
+  });
   it("a chip, a matrix's name and a constant's id hold no gap", () => {
     expect(productGaps("\\res{1}{ab}+\\const{me}{m_{e}}+\\begin{pmatrix}a&b\\end{pmatrix}")).toEqual([]);
   });

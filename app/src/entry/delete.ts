@@ -248,7 +248,8 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   const sole = (b !== undefined && b.s === r0 && b.e === r1) || soleOfScript(mf, r0, r1);
   // (R958, F506: an exponent's base box closes on the atoms before it, `8D^{-1}` ⌫ is 8^{-1}; □ only where no base would be
   // left. A typed subscript is part of a name, `x_1`: its emptied base shows □)
-  const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d);
+  // (R1055: never on a big operator's bound, `\int_0^1`: the body's own start is the edge, so `∫₀¹x²dx` ⌫ after the x gives □²)
+  const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d) && !isBigOp(mf, r0);
   const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0) && !closes;
   mf.selection = { ranges: [[r0, r1]] };
   // (R958, F510: a big operator cut from its template, its bounds filled, `\int_{69}^{□}`, is selected first, as a filled node is)
@@ -364,9 +365,12 @@ function edgeHole(mf: Field, start: number, end: number): boolean {
   return /^\\tfrac(?![A-Za-z])/.test(l) && !/^(?:\d|\\placeholder\{\})$/.test(depthAt(mf, start) === depthAt(mf, q) ? latexAt(mf, start) : "");
 }
 
+/** The atom at `o` is a big operator's (∫ Σ Π lim with its bounds). */
+const isBigOp = (mf: Field, o: number): boolean => /^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, o));
+
 /** F510: the atom `r0`‥`r1` is a big operator (∫ Σ Π lim) on its own, a bound of it holding a value. */
 function filledOp(mf: Field, r0: number, r1: number): boolean {
-  if (!/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, r1))) return false;
+  if (!isBigOp(mf, r1)) return false;
   for (let o = r0 + 1; o < r1; o++) {
     const l = latexAt(mf, o);
     if (depthAt(mf, o) > depthAt(mf, r1) && l !== "" && l !== PLACEHOLDER && !/^(?:=|\\to)$/.test(l)) return true;
