@@ -7,7 +7,7 @@
 // that long. A tiny value stored in a name is not caught here, nor one the double cannot size (S20's intervals are the
 // general cure). The literals are read by giacPrint's number reader. Only erasable TypeScript syntax, so Node runs this
 // file directly.
-import type { PrecisionWarn } from "./format.ts";
+import type { DecimalValue, PrecisionWarn } from "./format.ts";
 import { arithmeticOf, type Arith, callsOf, closing, topLevelArgs, integerLiteral, isNameChar, names, UNCLOSED, walk as bracketWalk, namesIn, negated, numbers, powersIn, withoutStrings, type Quoting } from "./giacPrint.ts";
 import { PERIODIC } from "./names.ts";
 import { constantDouble, constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
@@ -211,32 +211,31 @@ function factorialLiteral(n: bigint): string {
   return f.toString();
 }
 
-const ARITHMETIC_CHARS = "0123456789 +-*^()";
-const CLOSE = ")";
 const isDigit = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
 
-/** `given` with each `n!` and `factorial(n)` of an integer literal as the digits factorialLiteral gives; null when anything but numbers,
- *  spaces, + - * ^ and brackets is left (a name, a call, a decimal point). Read by hand, character by character (no pattern, G88). */
-function withFactorials(given: string): string | null {
-  let out = "";
-  for (let i = 0; i < given.length;) {
-    let j = i;
-    if (isDigit(given[i])) {
-      while (isDigit(given[j])) j++;
-      const run = given.slice(i, j);
-      if (given[j] === "!") { out += factorialLiteral(BigInt(run)); i = j + 1; } else { out += run; i = j; }
-    } else if (given.startsWith("factorial(", i) && !isNameChar(given[i - 1] ?? " ")) {
-      j = i + "factorial(".length;
-      const from = j;
-      while (isDigit(given[j])) j++;
-      if (j > from && given[j] === CLOSE) { out += factorialLiteral(BigInt(given.slice(from, j))); i = j + 1; } else return null;
-    } else {
-      if (!ARITHMETIC_CHARS.includes(given[i] ?? "")) return null;
-      out += given[i];
-      i++;
+/** G903: `a` (arithmeticOf's tree) with each `factorial` call of an integer literal (`10!`, `factorial(10)`) as the number node of
+ *  its digits (factorialLiteral); null when anything is left that is no number, sign, + - * / ^ (a name, another call, a
+ *  decimal point, a factorial of anything but an integer literal). */
+function withFactorials(a: Arith): Arith | null {
+  switch (a.op) {
+    case "num":
+      return a.text !== "" && [...a.text].every(isDigit) ? a : null;
+    case "name":
+      return null;
+    case "call": {
+      const n = a.name === "factorial" ? integerLiteral(a.arg) : null;
+      return n && n.n >= 0 ? { op: "num", text: factorialLiteral(BigInt(Math.min(n.n, 171))), at: 0 } : null;
+    }
+    case "neg": {
+      const x = withFactorials(a.a);
+      return x && { op: "neg", a: x };
+    }
+    default: {
+      const x = withFactorials(a.a);
+      const y = x && withFactorials(a.b);
+      return x && y && { op: a.op, a: x, b: y };
     }
   }
-  return out;
 }
 
 /** G903: the digit count of the exact integer `a^e` where the base is an integer literal a >= 2 and the exponent is no literal but
@@ -249,10 +248,9 @@ function powerOfLiterals(text: string, p: { base: string; exponent: [number, num
   if (given.length > 200 || p.base.length > 200) return 0; // a deeper text is constantTerms' (deep)
   const base = integerLiteral(arithmeticOf(p.base, q));
   if (!base || Math.abs(base.n) < 2) return 0;
-  const raw = withFactorials(given);
-  if (raw === null) return 0;
-  const e = arithmeticOf(raw, q);
-  if (!e || integerLiteral(arithmeticOf(given, q))) return 0;
+  const tree = arithmeticOf(given, q);
+  const e = tree && withFactorials(tree);
+  if (!e || integerLiteral(tree)) return 0;
   const x = Math.abs(constantDouble(e));
   return Number.isNaN(x) ? 0 : Math.floor(x * Math.log10(Math.abs(base.n))) + 1;
 }
@@ -368,19 +366,49 @@ export function uncheckedPastCap<F extends { exact: boolean; reliableDigits: num
   return f.warn ? f : { ...f, warn: "unchecked", pastCap: true };
 }
 
+/** G903: whether the tree `a` holds a name, a call (a factorial of an integer literal is a number, as the exponent reading has
+ *  it) or a binary + or -, by an explicit stack (a left-chained sum is as deep as it has terms). */
+function holdsCancel(a: Arith): boolean {
+  const todo = [a];
+  for (let t = todo.pop(); t; t = todo.pop()) {
+    if (t.op === "name" || t.op === "+" || t.op === "-") return true;
+    if (t.op === "call") {
+      if (t.name !== "factorial" || !integerLiteral(t.arg)) return true;
+    } else if (t.op === "neg") todo.push(t.a);
+    else if (t.op !== "num") todo.push(t.a, t.b);
+  }
+  return false;
+}
+
 /**
  * G903: whether the exact integers of `text` can cancel against smaller terms on Home's float path: it holds a name or a call
  * (`asinh(acos(2)-2^3628800)`: a function of a sum, whose complex square loses the imaginary part) or a binary + or -. A bare
  * product, quotient or power of numbers (`2^1000000`, `(1/2)^(10^6)`) cancels none: MPFR's power is right at every level, the
- * case of G307's huge power alone (g576-*). Past the cap the float path warns only a text that can cancel (numeric.ts).
+ * case of G307's huge power alone (g576-*). Read from arithmeticOf's tree; a text that is no arithmetic (a list, a call of
+ * several arguments) or too deep to read can. Past the cap the float path warns only a text that can cancel (numeric.ts).
  */
 export function canCancel(text: string, q: Quoting): boolean {
   const t = withoutStrings(text, "", q);
-  if (!names(t, q).next().done) return true;
-  let last = ""; // the last character that is no space: a + or - after a digit or ) is a binary one
-  for (const c of t) {
-    if ((c === "+" || c === "-") && (isDigit(last) || last === CLOSE)) return true;
-    if (c !== " " && c !== "\t" && c !== "\n") last = c;
+  if (t.trim() === "") return false;
+  let tree: Arith | null;
+  try {
+    tree = arithmeticOf(t, q);
+  } catch (e) {
+    if (e instanceof RangeError) return true;
+    throw e;
   }
-  return false;
+  return tree === null || holdsCancel(tree);
+}
+
+/**
+ * G903 fix round 2: whether the value `parts` (the re and im of each element, as the float path read it past the cap) has a part
+ * the exact integers of `text` have cancelled: a part below 10^-n, n their digits (literalDigits), or no imaginary part shown
+ * where Giac's own value has one (`noisy`: its im is not 0). It is no digit we can show: asinh(acos(2)-2^(10!)) has an im of
+ * 2.96E-1092378 = Im(acos(2))/2^(10!), which the reads at W and W + 20 give as 1.48E-1092378, and 2^200000 leaves only the noise
+ * -6E-31, which the display zeroes; the right value needs about 2n digits, past what the engine runs. Giac's exact 0 is read as
+ * it is (1+2^1000000 has no im).
+ */
+export function partsLost(text: string, parts: readonly { re: DecimalValue; im: DecimalValue }[], q: Quoting, noisy: () => boolean): boolean {
+  const n = literalDigits(text, q);
+  return parts.some((v) => [v.re, v.im].some((p) => p.digits !== "" && p.exp <= -n)) || (parts.every((v) => v.im.digits === "") && noisy());
 }

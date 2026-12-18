@@ -32,11 +32,23 @@ describe.skipIf(!giacAvailable())("G182: the why of a value past the cap (real G
 
   // G903 (nightly 339, F573 (1)): asinh(acos(2)-2^(10!)) showed ≈ with half its imaginary part (1.48E-1092378 for 2.96E-1092378): 2^(10!)
   // is past powLimit, so the float path read it at W and W + 20 only, both of which leave half of it. The float path starts
-  // its reads where the exact path does (literalStart), and past the cap the value is ⚠ (derived: 2^(10!) has 1092378 digits)
+  // its reads where the exact path does (literalStart); past the cap (derived: 2^(10!) has 1092378 digits) a part below 10^-(their
+  // digits) is lost to the cancellation: refused in our words, never shown under ⚠ with wrong digits (fix round 2). 2^200000 leaves no
+  // part at all, and Giac's own im is noise (-6E-31), which the display zeroes
   for (const input of ["asinh(acos(2)-2^(10!))", "asinh(acos(2)-2^(factorial(10)))", "asinh(acos(2)-2^3628800)", "asinh(acos(2)-2^200000)"]) {
-    it(`${input}: ⚠ unchecked, why pastCap, never ≈ (G903)`, () => {
+    it(`${input}: refused, no value shown (G903)`, () => {
+      const r = home(input);
+      expect(r.ok).toBe(false);
+      expect(r.error).toBe("noValue");
+      expect(r.display).toBe("No value found");
+    });
+  }
+  // the controls: no part is lost to the cancellation, so ⚠ unchecked with the right value (mpmath, derived: 2^1000000 = 9.9006562293E301029)
+  for (const [input, display] of [["1+2^1000000", "9.9006562293E301029"], ["asinh(2^200000)", "138630.129259"]] as const) {
+    it(`${input}: ⚠ unchecked, why pastCap, the right value (G903 control)`, () => {
       const r = home(input);
       expect(r.ok).toBe(true);
+      expect(r.display).toBe(display);
       expect(r.facts.warn).toBe("unchecked");
       expect(r.facts.why).toEqual({ pastCap: true });
     });
