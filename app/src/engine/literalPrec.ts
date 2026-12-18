@@ -8,7 +8,7 @@
 // general cure). The literals are read by giacPrint's number reader. Only erasable TypeScript syntax, so Node runs this
 // file directly.
 import type { PrecisionWarn } from "./format.ts";
-import { arithmeticOf, type Arith, callsOf, closing, topLevelArgs, integerLiteral, isNameChar, UNCLOSED, walk as bracketWalk, namesIn, negated, numbers, powersIn, withoutStrings, type Quoting } from "./giacPrint.ts";
+import { arithmeticOf, type Arith, callsOf, closing, topLevelArgs, integerLiteral, isNameChar, names, UNCLOSED, walk as bracketWalk, namesIn, negated, numbers, powersIn, withoutStrings, type Quoting } from "./giacPrint.ts";
 import { PERIODIC } from "./names.ts";
 import { constantDouble, constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
 
@@ -338,4 +338,15 @@ export function uncheckedPastCap<F extends { exact: boolean; reliableDigits: num
   if (f.exact || (f.reliableDigits !== null && f.reliableDigits <= 0)) return f;
   // G182: the warn this sets is `pastCap` (two evaluations were compared), not an evaluation that ran once
   return f.warn ? f : { ...f, warn: "unchecked", pastCap: true };
+}
+
+/**
+ * G903: whether the exact integers of `text` can cancel against smaller terms on Home's float path: it holds a name or a call
+ * (`asinh(acos(2)-2^3628800)`: a function of a sum, whose complex square loses the imaginary part) or a binary + or -. A bare
+ * product, quotient or power of numbers (`2^1000000`, `(1/2)^(10^6)`) cancels none: MPFR's power is right at every level, the
+ * case of G307's huge power alone (g576-*). Past the cap the float path warns only a text that can cancel (numeric.ts).
+ */
+export function canCancel(text: string, q: Quoting): boolean {
+  const t = withoutStrings(text, "", q);
+  return !names(t, q).next().done || /[0-9)]\s*[+-]/.test(t);
 }

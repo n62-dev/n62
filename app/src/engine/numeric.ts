@@ -29,7 +29,7 @@ import { ICDF_DIGITS, ICDF_FAILED, erfValueText, giacCutsOurs, icdfCalls, icdfPo
 import type { GiacValue } from "./bridge.ts";
 import { callsOf, functionsIn, isTimeout, splitList } from "./giacPrint.ts";
 import { complexReads, complexReplacedIn, complexSafe, forValue, nonReal, purgeReads } from "./complex.ts";
-import { LEVELS_ABOVE, literalStart, uncheckedPastCap } from "./literalPrec.ts";
+import { canCancel, LEVELS_ABOVE, literalStart, uncheckedPastCap } from "./literalPrec.ts";
 import { noiseFreeStores, withoutDoubleNoise, zeroInDouble } from "./rootofNoise.ts";
 import { nextToPole } from "./gammaPole.ts";
 import {
@@ -631,9 +631,9 @@ export function doubleFallback(giac: Giac, name: string, input: string, digits: 
  * G833 (F522): `holds` gets the text the two runs evaluated (the copies of complexReads still stored) and says whether its
  * decisions hold between W and W + 20 (homeEval passes G845's floatPivotsHold); `undecided` when they do not.
  * G903: the two reads start where the exact path's check does for the exact integers of `sized` (the typed input; `expr` may
- * be rewritten, G576): W, or their digits plus W (literalStart); past MAX_EVAL_DIGITS they stay at W and the value is ⚠
- * (uncheckedPastCap), as 2^3628800 typed is on the exact path: at W digits the cancellation of asinh(acos(2)-2^3628800)
- * leaves half its imaginary part in both reads, which agree on it.
+ * be rewritten, G576): W, or their digits plus W (literalStart); past MAX_EVAL_DIGITS they stay at W and a text that can cancel
+ * them (canCancel) is ⚠ (uncheckedPastCap), as on the exact path: at W digits asinh(acos(2)-2^3628800) leaves half its
+ * imaginary part in both reads, which agree on it. A bare power (2^1000000, g576-*) is right at every level.
  */
 export function floatPathFacts(
   giac: Giac,
@@ -646,7 +646,8 @@ export function floatPathFacts(
   sized: string = expr,
 ): { facts: ElementFacts[]; shape: Shape; undecided?: true } | { error: string } {
   // G903: an input that runs once is unchecked at any rate (floatPathFactsOf)
-  const lit = once ? { at: W, unchecked: false } : literalStart(sized, W, MAX_EVAL_DIGITS, "typed");
+  const start = once ? { at: W, unchecked: false } : literalStart(sized, W, MAX_EVAL_DIGITS, "typed");
+  const lit = start.unchecked && !canCancel(sized, "typed") ? { at: W, unchecked: false } : start;
   const S = lit.at;
   // G50f1: the names the input reads that hold a call Giac gets wrong on complex arguments are read through copies.
   const reads = complexReads(giac, expr, !once);

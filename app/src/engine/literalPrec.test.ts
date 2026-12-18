@@ -2,7 +2,7 @@
 // G141: the precision a long exact literal needs (literalPrec.ts). Engine-free; the values are counted by hand.
 import { cpus, loadavg } from "node:os";
 import { describe, expect, it } from "vitest";
-import { literalDigits, literalPastCap, literalStart, uncheckedPastCap } from "./literalPrec.ts";
+import { canCancel, literalDigits, literalPastCap, literalStart, uncheckedPastCap } from "./literalPrec.ts";
 
 const ONE_E100 = "1" + "0".repeat(100);
 
@@ -175,6 +175,15 @@ describe("a power of an integer literal with an expression exponent (G903)", () 
     expect(literalDigits("1^(10!)", "typed")).toBe(2);
     expect(literalDigits("1.5^(10!)", "typed")).toBe(2);
     expect(literalDigits("2^(3!=6)", "typed")).toBe(1);
+  });
+});
+
+describe("canCancel (G903)", () => {
+  it.each(["asinh(acos(2)-2^3628800)", "2^(10!)-1", "1+2^1000000", "sin(2^1000000)", "x*2^1000000", "2^1000000-2^999999", "(1+1/10^5)^(10^5)"])("%s can cancel", (text) => {
+    expect(canCancel(text, "typed")).toBe(true);
+  });
+  it.each(["2^1000000", "(1/2)^(10^6)", "2^(-1073741000)", "7^(10^6)", "3*2^1000000/5", "-2^1000000", '"a-b"', "1.5*10^100000"])("%s can cancel nothing", (text) => {
+    expect(canCancel(text, "typed")).toBe(false);
   });
 });
 
