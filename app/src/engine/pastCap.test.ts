@@ -32,9 +32,11 @@ describe.skipIf(!giacAvailable())("G182: the why of a value past the cap (real G
 
   // G903 (nightly 339, F573 (1)): asinh(acos(2)-2^(10!)) showed ≈ with half its imaginary part (1.48E-1092378 for 2.96E-1092378): 2^(10!)
   // is past powLimit, so the float path read it at W and W + 20 only, both of which leave half of it. The float path starts
-  // its reads where the exact path does (literalStart); past the cap (derived: 2^(10!) has 1092378 digits) a part below 10^-(their
-  // digits) is lost to the cancellation: refused in our words, never shown under ⚠ with wrong digits (fix round 2). 2^200000 leaves no
-  // part at all, and Giac's own im is noise (-6E-31), which the display zeroes
+  // its reads where the exact path does (literalStart); past the cap (derived: 2^(10!) has 1092378 digits) a value with a part lost to the
+  // cancellation is refused in our words, never shown under ⚠ with wrong digits (partsLost, literalPrec.ts, G903f1): a part is lost when it
+  // is smaller than the largest part of its element by more than the working digits S of the read, or when the imaginary part is zero where
+  // Giac's own value has noise; a lone tiny real part is no loss (pi/2^3628800 is right). 2^200000 leaves no part at all, and Giac's own im
+  // is noise (-6E-31), which the display zeroes
   for (const input of ["asinh(acos(2)-2^(10!))", "asinh(acos(2)-2^(factorial(10)))", "asinh(acos(2)-2^3628800)", "asinh(acos(2)-2^200000)"]) {
     it(`${input}: refused, no value shown (G903)`, () => {
       const r = home(input);
