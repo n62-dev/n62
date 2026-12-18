@@ -6,7 +6,7 @@
 //            STD); σ/value is the same in both units;
 //   sigma    σ of a product, quotient or power of independent inputs against the GUM, first order plus G41's second-order term, and
 //            its ⚠ (a singular point reached; else the second order over 10 % of σ²);
-//   drawing  every result with σ, in STD, SCI, ENG and PFX at the case's digits: Home's unit row (units/row.ts unitRow drawn as
+//   drawing  every result with σ, in STD, SCI, ENG, PFX and FIX at the case's digits: Home's unit row (units/row.ts unitRow drawn as
 //            Session.display draws it: renderNumeric with the tidy chunk's sigmaRow and muter, then withSigma), the view's headline
 //            (units/result.ts shownOf) and Copy as shown (clipboard/text.ts copyShownText) draw value and σ by the one rule (R885),
 //            and a σ ⚠ in the view is in the row (R886).
@@ -43,14 +43,16 @@ import { isUnitError, type Quantity } from "../src/units/types.ts";
 export const KNOWN_FILE = "tests/golden/unitsweep-known.yaml";
 const GATE_SEED = 20261123;
 const BUDGET_S = 30;
-const FORMATS = ["std", "sci", "eng", "pfx"] as const;
+// FIX is a row-only format (G875, F523): a result's own mode (FmtMode "fix"), not a global setting, and the view has no FIX, so its row
+// is compared against the STD headline (headFormat)
+export const FORMATS = ["std", "sci", "eng", "pfx", "fix"] as const;
+const headFormat = (f: (typeof FORMATS)[number]): string => (f === "fix" ? "std" : f);
 
 const num = (d: DecimalValue): number => Number(decimalToString(d));
 
 /** Home's unit row of `q` as Session.display draws it at `format` and `digits` (the tidy chunk in), and Copy as shown of it. */
-export function rowOf(q: Quantity, format: (typeof FORMATS)[number] | "fix", digits: number): { text: string; copy: string } {
-  // FIX is not a global setting (calc/port.ts NumberFormat) but a result's own mode (FmtMode "fix"); the sweep's FORMATS leave it out
-  // (drawn for real it shows 61 rows cut at more digits than the headline), the hunt's cases in unitsweep.test.ts draw it
+export function rowOf(q: Quantity, format: (typeof FORMATS)[number], digits: number): { text: string; copy: string } {
+  // FIX is not a global setting (calc/port.ts NumberFormat) but a result's own mode (FmtMode "fix"): the row carries it as `fmt`
   const item = { ...unitRow({ line: "", chips: {}, q, slots: {}, input: "", digits }), id: 1, ...(format === "fix" ? { fmt: "fix" as const } : {}) };
   const ctx: DisplayContext = { format: format === "fix" ? "std" : format, digits, fixDecimals: 4, angle: "rad", mute: muter, sigma: sigmaRow, round: false };
   const r = renderNumeric(item as unknown as NumericResult, undefined, ctx);
@@ -60,8 +62,8 @@ export function rowOf(q: Quantity, format: (typeof FORMATS)[number] | "fix", dig
 
 const headOf = (q: Quantity, format: string, digits: number): UnitShown => shownOf(q, { format: format.toUpperCase() as "STD", digits }) as UnitShown;
 
-/** The sweep's cases run and checked: the failures (id, check, detail) and the number of checks made. */
-export async function unitSweep(cases: readonly UnitCase[], table: FactorTable, host: EngineHost): Promise<{ failures: InvariantFailure[]; runs: number }> {
+/** The sweep's cases run and checked: the failures (id, check, detail) and the number of checks made (`draw` stands in for rowOf in the tests). */
+export async function unitSweep(cases: readonly UnitCase[], table: FactorTable, host: EngineHost, draw: typeof rowOf = rowOf): Promise<{ failures: InvariantFailure[]; runs: number }> {
   const failures: InvariantFailure[] = [];
   let runs = 0;
   const fail = (id: string, f: { check: string; detail: string }[]): void => {
@@ -78,8 +80,8 @@ export async function unitSweep(cases: readonly UnitCase[], table: FactorTable, 
     const sv = q.unc?.value.value?.re, v = q.value.value;
     if (!sv || !v || sv.digits === "" || v.im.digits !== "" || q.unc?.value.value?.im.digits !== "") return;
     for (const f of FORMATS) {
-      const row = rowOf(q, f, digits);
-      const h = headOf(q, f, digits);
+      const row = draw(q, f, digits);
+      const h = headOf(q, headFormat(f), digits);
       runs++;
       fail(`${f.toUpperCase()} ${id}`, drawingCheck({ value: v.re, sigma: sv, reliable: q.value.facts.reliableDigits ?? null, row: row.text, unit: q.unit, copy: row.copy, head: h.text, viewWarn: h.warn, digits }));
     }
