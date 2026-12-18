@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N98 | [G908](packages/G908.md) the sweep oracle's false "no value" for 0^z and long results (F559) | gorge, Sonnet | `p1/gorge-oracle0pow` | – |
 | N99 | [R1053](packages/R1053.md) ⌫ after a typed `_` at a box's start (F573) | ron, Sonnet | `p1/ron-bkspscript` | – |
 | N100 | [G907](packages/G907.md) the view sweep's root check and a refused f with limit 0 (F573) | gorge, Sonnet | `p1/gorge-vsrootlimit` | – |
 | N101 | [R1052](packages/R1052.md) the entry sweep's c4 false positives: comma, R985's × (F573) | ron, Sonnet | `p1/ron-c4falsepos` | – |
