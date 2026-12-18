@@ -3,7 +3,6 @@
 import raw from "../../../spec/keyboard.yaml";
 import type { Chip } from "../input/chips.ts";
 import { isObject } from "../state/guards.ts";
-import { gcd } from "../engine/intMath.ts";
 
 export type Special =
   | "shift" | "alpha" | "enter" | "clear" | "esc" | "settings" | "mode" | "fmt" | "tmpl"
@@ -304,7 +303,12 @@ export function loadKeyboard(input: unknown): Keyboard {
     byId.set(id, key);
   }
   const rows = keys.reduce((m, k) => Math.max(m, k.row + 1), 0);
-  const units = [columns, ...rowColumns.values()].reduce((a, b) => (a * b) / gcd(a, b), 1);
+  // G858: the least common multiple of the column counts (small, positive); a loop, not gcd, keeps engine/intMath.ts out of the start chunk
+  const units = [columns, ...rowColumns.values()].reduce((a, b) => {
+    let m = a;
+    while (m % b) m += a;
+    return m;
+  }, 1);
   if (SPEC) checkRuns(doc["runs"], byId);
   const pal = (k: keyof typeof PALETTES): Palette => loadPalette(doc[PALETTES[k]], PALETTES[k], byId, shipped);
   return { columns, rowColumns, units, rows, keys, byId, palette: pal("palette"), relations: pal("relations"), symbols: pal("symbols"), chars: pal("chars"), runs: (doc["runs"] ?? []) as string[][] };

@@ -197,6 +197,12 @@ describe("one plain-object guard (R1000)", () => {
 });
 
 describe("gcd and pow10 are written once (G858)", () => {
+  it("keeps intMath.ts out of the start chunk (the start does not grow), a lazy chunk may take it", () => {
+    const base = { "src/engine/intMath.ts": "export const gcd = 1;", "src/views/lazy.ts": 'import { gcd } from "../engine/intMath.ts";' };
+    const atStart = checkDirection(tree({ ...base, "src/main.ts": 'import "./keyboard/k.ts";', "src/keyboard/k.ts": 'import { gcd } from "../engine/intMath.ts";' }));
+    expect(atStart.failures.join("\n")).toMatch(/src\/keyboard\/k\.ts:1: the start chunk reaches src\/engine\/intMath\.ts/);
+    expect(checkDirection(tree({ ...base, "src/main.ts": "" })).failures).toEqual([]);
+  });
   it("fails on a local gcd or pow10 outside src/engine/intMath.ts, whatever its form, not on a use or a longer name", () => {
     const v = checkDirection(tree({
       "src/engine/intMath.ts": "export const gcd = 1;\nexport function pow10() {}\n",

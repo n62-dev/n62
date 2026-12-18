@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G858: the integer helpers written once (they had been copied: seven gcd, three pow10, two of them differing for a negative
-// argument). No imports, so the start chunk, the Worker and the unit files may all take them (import-rules.ts, rule 6).
+// argument). No imports, so the Worker and the unit files may take them (import-rules.ts, rule 6); the start chunk does not (keyboard.ts computes its least common multiple by a loop), so it does not grow.
 
 /** The greatest common divisor of |a| and |b|, never negative; gcd(0, 0) = 0. Both arguments bigint, or both number (one
  *  body for both: `< 0`, `-x`, `%` and a falsy 0 / 0n read the same). */
