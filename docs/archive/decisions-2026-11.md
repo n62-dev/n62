@@ -308,3 +308,6 @@ Moved here as they stood (links adjusted to this folder): decided entries of Opu
 
 ## Moved from decisions.md by Opus pass 346 (2026-12-18; word for word)
 - **Pass 296's defaults:** an old row's frozen Ans whose `{,}` fits neither reading draws its plain-decimal `value` (R963: the stored value, not a guess, decides); an app added to the registry is a new barSlot value, so it bumps the settings schema (R966); Home takes no σ from a ratio chip, so no Home Python line writes a ufloat from one; the session line keeps σ over 10^n for when one does (R968); one σ input alone, a stored name too, is never "treated as independent" (R365; R551 keeps it). Would change if: the owner says otherwise.
+
+## Moved from decisions.md by Opus pass 347 (2026-12-18; word for word)
+- **A Num line's unit or ± (R367; pass 290):** a Solve known, Function's Start or Step whose value has a unit or a ± (a name stored with a unit, Ans with σ) is refused with "Not a number" and the old value stays; such a name starts no unknown. R502 (rsu-2, after R367) gives the line its unit; ± in Solve comes later (r-solveunits.md section 6). Would change if: R502 merges.
