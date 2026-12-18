@@ -300,6 +300,7 @@ describe("sweep edge generator (G116)", () => {
       "((POW(mpf('0'),ASIN(mpf('5'))))*(mpf('7')))-(mpf('3'))",
       "POW(mpf('0'),mpc('1e-60','2'))",
       "POW(mpf('0'),((sqrt(mpf('3')))*(sqrt(mpf('3')))-(mpf('3')))+(ACOS(mpf('6'))))",
+      "POW((mpf('0'))*(ASIN(mpf('5'))),ASIN(mpf('5')))", // the base is mpc(0,0): mpf(0)*mpc(…) is complex
     ];
     const out = oracleFor(cases.map((mp) => ({ latex: mp, mp, angle: "rad" as const, digits: 12 as const })), pythonFor(repo, mainCheckout), resolve(repo, "tools/probes/sweep/oracle.py"));
     expect(out[0]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
@@ -310,6 +311,7 @@ describe("sweep edge generator (G116)", () => {
     expect(out[5]).toEqual({ kind: "novalue" });
     expect(out[6]).toMatchObject({ kind: "skip", reason: "0^0" });
     expect(out[7]).toEqual({ kind: "value", re: "-3.0", im: "0.0" });
+    expect(out[10]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
     for (const i of [8, 9]) {
       expect(out[i], cases[i]).toMatchObject({ kind: "skip" });
       expect(out[i]!.kind === "skip" ? out[i]!.reason : "").toMatch(/within the noise/);

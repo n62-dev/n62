@@ -123,7 +123,7 @@ def POW(a, b):
             raise Skip("0^0")
         if a == 0 and b < 0:
             raise ZeroDivisionError
-    elif a == 0 and isinstance(b, mpc) and b.imag != 0 and not isinstance(a, mpc):
+    elif a == 0 and isinstance(b, mpc) and b.imag != 0:  # a may be mpc(0,0), mpf(0)*mpc(…) is one (the _cut wrapper of POW turns it to a real first)
         # G908 (G830f1): 0^z is 0 for Re z > 0 and a pole for Re z <= 0 (mpmath gives nan). The sign of Re z must not rest on round-off:
         # a Re z within 10^-(dps-10) of |z| (ASIN(12) - π/2: 0 in exact maths) has no decidable side, a skip.
         if b.real == 0:
