@@ -148,7 +148,8 @@ case "\$*" in
   *"run -s test:e2e"*) : > "$ab/e2e-running"; echo "e2e \$(git rev-parse HEAD)" >> "$ab/seen"
      ! w "$ab/audit-on" || echo "e2e beside the audit" >> "$ab/seen"; w "$ab/audit-saw-e2e"
      if [ -n "\$AB_E2E_HANG" ] && { [ "\$AB_E2E_HANG" = always ] || [ ! -e "$ab/hung-once" ]; }; then  # A276: a dev server child on PW_PORT, then a long wait (once, or every round)
-       : > "$ab/hung-once"; node -e "require('net').createServer().listen(+process.env.PW_PORT)" & echo \$! > "$ab/vite.pid"; echo "\$PW_PORT" >> "$ab/pwport"; sleep 120
+       : > "$ab/hung-once"; node -e "require('net').connect(+process.env.PW_PORT, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))" && echo "\$PW_PORT" >> "$ab/pwbusy"  # a port another real run holds (job numbers repeat every 100)
+       node -e "require('net').createServer().listen(+process.env.PW_PORT)" & echo \$! > "$ab/vite.pid"; echo "\$PW_PORT" >> "$ab/pwport"; sleep 120
      fi
      [ -z "\$AB_E2E_SLOW" ] || sleep 4; rm -f "$ab/e2e-running"
      [ -z "\$AB_E2E_FAIL" ] || [ -e ../fix.txt ] || { echo "  ✘ c1 the stand-in e2e failure"; exit 1; };;
@@ -171,7 +172,7 @@ Tests: none."; jout "\$*" done;;
 esac
 STUB
 chmod +x "$ab/bin/"* "$ab/tools/devlock.sh"; git -C "$ab" add -A; gc "$ab" init; git -C "$ab" branch phase-1
-abrun() { rm -f "$ab/seen" "$ab/locks" "$ab"/audit-* "$ab/e2e-running" "$ab/fixed-once" "$ab/vite.pid" "$ab/pwport" "$ab/hung-once"
+abrun() { rm -f "$ab/seen" "$ab/locks" "$ab"/audit-* "$ab/e2e-running" "$ab/fixed-once" "$ab/vite.pid" "$ab/pwport" "$ab/pwbusy" "$ab/hung-once"
   (cd "$ab" && unset N62_COORD PW_PORT N62_LOCK_PID && PATH="$ab/bin:$PATH" GIAC_OUT="$ab/engine" N62_BEHAVIOUR_TOOL="$ab/behaviour.mjs" "$@"); }
 out="$(abrun "$script" annabell "ab task" --id B1 --branch p1/b1 --checks docs,typecheck,golden,e2e 2>&1)"
 grep -q '^RESULT #[0-9]* B1: MERGED' <<<"$out" || fail "A84: a passing round with APPROVED does not merge: $out"
@@ -251,13 +252,13 @@ if [[ -n "$vp" ]]; then
   st="$(ps -o stat= -p "$vp" 2>/dev/null)"; [[ -z "$st" || "$st" == Z* ]] || { fail "A276: the stopped check left its dev-server child $vp running"; kill -9 "$vp" 2>/dev/null; }
 else fail "A276: the stand-in e2e did not start its child"; fi
 pp="$(head -n1 "$ab/pwport" 2>/dev/null)"
-[[ -n "$pp" ]] && tport_free "$pp" || fail "A276: the stopped check's PW_PORT ${pp:-?} is still held (or never recorded)"
+[[ -n "$pp" ]] && { grep -qx "$pp" "$ab/pwbusy" 2>/dev/null || tport_free "$pp"; } || fail "A276: the stopped check's PW_PORT ${pp:-?} is still held (or never recorded)"
 # a FIX every round, a long e2e every round: three stopped rounds, each counted; two fix rounds, then NOT MERGED ("never free")
 out="$(AB_E2E_HANG=always AB_FIX=always abrun "$script" annabell "ab task" --id S2 --branch p1/s2 --checks docs,typecheck,e2e 2>&1)"
 grep -q '^RESULT #[0-9]* S2: NOT MERGED (the audit asked for fixes twice' <<<"$out" || fail "A276: a stopped round does not count as the audit's FIX round: $out"
 [[ "$(grep -cE 'S2: checks stopped after audit FIX' "$ab/.coord/log.md")" -eq 3 ]] || fail "A276: three stopped rounds expected: $(grep S2 "$ab/.coord/log.md" | tr '\n' ';' | cut -c1-600)"
 grep -q 'S2: round [0-9] free' "$ab/.coord/log.md" && fail "A276: a stopped round is free"
-for pt in $(sort -u "$ab/pwport"); do tport_free "$pt" || fail "A276: port $pt is held after three stopped rounds"; done
+for pt in $(sort -u "$ab/pwport"); do grep -qx "$pt" "$ab/pwbusy" 2>/dev/null || tport_free "$pt" || fail "A276: port $pt is held after three stopped rounds"; done
 # the audit APPROVED while the long check runs: the check runs to the end
 out="$(AB_E2E_SLOW=1 abrun "$script" annabell "ab task" --id S3 --branch p1/s3 --checks docs,typecheck,golden,e2e 2>&1)"
 grep -q '^RESULT #[0-9]* S3: MERGED' <<<"$out" || fail "A276: an APPROVED audit beside a slow e2e does not merge: $out"
