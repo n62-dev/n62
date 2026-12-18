@@ -106,8 +106,11 @@ const inside = (t: Tree, i: number, from: number, to: number): Set<number> => {
   return out;
 };
 
-/** A stacked fraction's token (not the mixed number's \tfrac, nor ∂'s derivative): R985 puts a × between a typed digit and it. */
-const STACKED = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/;
+const STACKED = /^\\d?frac(?![A-Za-z])/;
+/** Whether token `k` of `box` is a stacked fraction (not the mixed number's \tfrac, nor ∂'s derivative: a fraction whose numerator
+ *  box starts with \partial): R985 puts a × between a typed digit and it. The numerator is the box at `<path>/<k>.above`. */
+const stackedAt = (t: Tree, box: Box, k: number): boolean =>
+  STACKED.test(box.toks[k] ?? "") && !/^\\partial(?![A-Za-z])/.test(t.boxes.find((b) => b.path === `${box.path}/${k}.above`)?.toks[0] ?? "");
 
 // ---- c3 --------------------------------------------------------------------------------------------------------------
 /** c3: a digit typed at a caret (no selection, or an empty box shown selected) lands in the caret's box: the box's text gains
@@ -124,7 +127,7 @@ export function landProblem(before: Tree, after: Tree, digit: string): string | 
   if (!b || !a) return `the caret is in no box`;
   const at = a.toks.map((t, k) => (t.startsWith(digit) ? k : -1)).filter((k) => k >= 0);
   // R985: a digit typed straight before a stacked fraction (not the mixed number's \tfrac, nor ∂'s derivative) gains a × after it, 3×½
-  const frac = STACKED.test(b.toks[before.caret.at] ?? "");
+  const frac = stackedAt(before, b, before.caret.at);
   const keep = (k: number) => (t: string, j: number): boolean => (j !== k || t !== "") && !(frac && j === k + 1 && t === "\\times");
   const gains = at.some((k) => own({ path: "", toks: a.toks.map((t, j) => (j === k ? t.slice(digit.length) : t)).filter(keep(k)) }) === own(b));
   return gains ? undefined : `the caret's box ${show(b)} became ${show(a)}, not the box with ${digit} added`;
@@ -248,7 +251,7 @@ export function replaceProblem(before: Tree, after: Tree, digit: string): string
   const got = after.boxes.map(own);
   if (want.join("\u0000") === got.join("\u0000")) return undefined;
   // R985 (as landProblem): a digit before a stacked fraction gains a × after it, or not (v1 catches a `2 ½` that computes a product)
-  if (STACKED.test(box.toks[s.to] ?? "") && wanted([digit, "\\times"]).join("\u0000") === got.join("\u0000")) return undefined;
+  if (stackedAt(before, box, s.to) && wanted([digit, "\\times"]).join("\u0000") === got.join("\u0000")) return undefined;
   const i = want.findIndex((w, k) => w !== got[k]);
   return `${digit} on the selection [${box.toks.slice(s.from, s.to).join(" ")}] of ${show(box)} left box ${i} as [${got[i] ?? "(none)"}], not [${want[i] ?? "(none)"}]`;
 }

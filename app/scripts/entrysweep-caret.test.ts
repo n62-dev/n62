@@ -161,11 +161,19 @@ describe("c4: Select takes a term, grows, shrinks back; a digit replaces the sel
     const plus = tree(M(["M", "+", FR]), 0, 1, { box: 0, from: 0, to: 1 });
     expect(replaceProblem(plus, tree(M(["2", "+", FR]), 0, 1), "2")).toBeUndefined();
     expect(replaceProblem(plus, tree(M(["2", "\\times", "+", FR]), 0, 2), "2")).toMatch(/left box 0/);
-    // the mixed number's \tfrac gets no ×, as in landProblem (a derivative's \frac{\partial…} cannot be told from the token alone: treeIn's token is `\frac[above,below]`)
+    // the mixed number's \tfrac gets no ×, as in landProblem
     const T = "\\tfrac[above,below]";
     const s2 = tree(M(["M", T]), 0, 1, { box: 0, from: 0, to: 1 });
     expect(replaceProblem(s2, tree(M(["2", "\\times", T]), 0, 2), "2")).toMatch(/left box 0/);
     expect(replaceProblem(s2, tree(M(["2", T]), 0, 1), "2")).toBeUndefined();
+    // a derivative (the fraction's numerator box starts with \partial) gets no × either: treeIn's token is the same `\frac[above,below]`, the box tells
+    const D = (toks: string[]): Box[] => { const k = toks.indexOf(F); return [{ path: "", toks }, { path: `/${k}.above`, toks: ["\\partial", "f"] }, { path: `/${k}.below`, toks: ["\\partial", "x"] }]; };
+    const s3 = tree(D(["M", F]), 0, 1, { box: 0, from: 0, to: 1 });
+    expect(replaceProblem(s3, tree(D(["2", "\\times", F]), 0, 2), "2")).toMatch(/left box 0/);
+    expect(replaceProblem(s3, tree(D(["2", F]), 0, 1), "2")).toBeUndefined();
+    // landProblem likewise: before a plain fraction a × may follow the digit, before the derivative none
+    expect(landProblem(tree(D([F]), 0, 0), tree(D(["2", "\\times", F]), 0, 1), "2")).toMatch(/not the box with 2 added/);
+    expect(landProblem(tree(D([F]), 0, 0), tree(D(["2", F]), 0, 1), "2")).toBeUndefined();
   });
   it("fails a digit on a selection that lands beside it or takes a neighbour too; passes one that replaces exactly it", () => {
     const sel = tree(SUM, 0, 4, { box: 0, from: 3, to: 4 });
