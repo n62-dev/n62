@@ -3,14 +3,15 @@
 // sympy's in tests/golden/.venv; no expected value is written here but the stage's own verdict. Without the venv's
 // pinned packages these tests fail, as the stage does: they never skip on it.
 import { describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { giacAvailable, nodeHost } from "../src/engine/nodeGiac.ts";
 import { pasdegCommand } from "../src/engine/homeEval.ts";
 import type { PyRow } from "../src/clipboard/python.ts";
 import { decimalFromString, decimalToString } from "../src/engine/format.ts";
-import { INSTALL_LINE, MIN_COMPARED, SIGMA_TOL, corrupt, judgeGroup, judgeSigma, n62Rows, probed, readGroups, unitIndex, venvPython, venvVersions, type Group, type GroupResult, type N62Row } from "./pydiff.ts";
+import { INSTALL_LINE, MIN_COMPARED, SIGMA_TOL, corrupt, indexState, judgeGroup, judgeSigma, n62Rows, probed, readGroups, venvPython, venvVersions, type Group, type GroupResult, type N62Row } from "./pydiff.ts";
 
 const dir = join(resolve(fileURLToPath(import.meta.url), "../.."), "_out/pydiff-test");
 const groups = readGroups();
@@ -22,14 +23,7 @@ const group = (id: string): Group => {
 const py = venvPython();
 // G876: the unit rows read the Find index (npm run index); without it (a fresh worktree) those cases skip, as queries.test.ts does,
 // and fail with the same message under FIND_INDEX=required (the last case below). The venv check above never skips.
-const indexFile = join(resolve(fileURLToPath(import.meta.url), "../.."), "src/find/_gen/find-index.json");
-const hasIndex = (() => {
-  try {
-    return unitIndex(indexFile).items.some((it) => it.kind === "unit"); // functions only = --no-units
-  } catch {
-    return false;
-  }
-})();
+const { full: hasIndex, msg: indexMsg } = indexState();
 async function judge(g: Group): Promise<GroupResult> {
   const host = await nodeHost();
   host.giac.eval(pasdegCommand("rad"));
@@ -176,8 +170,20 @@ describe.skipIf(!giacAvailable())("pydiff: the row set against n62's engine (G21
 
 it("finds the full generated index (otherwise the unit cases above were skipped)", () => {
   if (hasIndex) return;
-  const why = existsSync(indexFile) ? "holds functions only (a --no-units build)" : "is missing";
-  const msg = `app/src/find/_gen/find-index.json ${why}; run npm run index`;
-  if (process.env["FIND_INDEX"] === "required") expect.fail(msg);
-  console.warn(`pydiff.test: ${msg}; the unit cases were skipped`);
+  if (process.env["FIND_INDEX"] === "required") expect.fail(indexMsg);
+  console.warn(`pydiff.test: ${indexMsg}; the unit cases were skipped`);
+});
+
+describe("pydiff: indexState (G876, no engine)", () => {
+  it("names a missing index, a functions-only one and accepts one with units", () => {
+    const d = mkdtempSync(join(tmpdir(), "pydiff-index-"));
+    const write = (name: string, items: unknown): string => { const f = join(d, name); writeFileSync(f, JSON.stringify(items)); return f; };
+    const missing = indexState(join(d, "none.json"));
+    expect(missing.full).toBe(false);
+    expect(missing.msg).toBe("app/src/find/_gen/find-index.json is missing; run npm run index");
+    const fns = indexState(write("fns.json", [{ id: "fn:sin", kind: "function" }]));
+    expect(fns.full).toBe(false);
+    expect(fns.msg).toBe("app/src/find/_gen/find-index.json holds functions only (a --no-units build); run npm run index");
+    expect(indexState(write("full.json", [{ id: "unit:m", kind: "unit" }]))).toEqual({ full: true, msg: "" });
+  });
 });

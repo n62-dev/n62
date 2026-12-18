@@ -106,6 +106,18 @@ export function unitIndex(path = join(app, "src/find/_gen/find-index.json")): Un
   return { table: factorTable(items), items };
 }
 
+/** G876: whether the Find index at `path` is the full one (units too), for the tests that need it: `msg` says what is wrong,
+ *  the text queries.test.ts gives; a test skips on it with a warning, and fails with it under FIND_INDEX=required. */
+export function indexState(path = join(app, "src/find/_gen/find-index.json")): { full: boolean; msg: string } {
+  let full = false;
+  let why = "is missing";
+  try {
+    full = (JSON.parse(readFileSync(path, "utf8")) as IndexItem[]).some((it) => it.kind === "unit");
+    why = "holds functions only (a --no-units build)";
+  } catch { /* unreadable: missing */ }
+  return { full, msg: full ? "" : `app/src/find/_gen/find-index.json ${why}; run npm run index` };
+}
+
 /** G216: a unit row as the unit view runs it (units/view.ts request): the line with a prompt per slot, the empty ones
  *  dropped, the parser's units mode (unitRequest, the view's own), the job on the engine; the history row units/row.ts writes. */
 function unitItem(host: EngineHost, row: RowIn, k: number, s: HomeSettings, ix: UnitIndex): { item: HistoryItem; shown?: string; noShown?: string; value?: ComplexValue; sigma?: DecimalValue } {
