@@ -286,3 +286,10 @@ export const indexPaths: readonly RegExp[] = [/^find\//, /^tools\/find-index\//]
 
 export const selectsGolden = (files: readonly string[]): boolean => files.some((f) => goldenPaths.some((p) => p.test(f)));
 export const regeneratesIndex = (files: readonly string[]): boolean => files.some((f) => indexPaths.some((p) => p.test(f)));
+
+/** A306: the pwa stage's preview-server port: PW_PWA_PORT, else the e2e port + 100 (the pipeline's rule: pwa_port), else null (the config's own default). */
+export function pwaPort(env: Record<string, string | undefined>): string | null {
+  if (env["PW_PWA_PORT"]) return env["PW_PWA_PORT"];
+  const e2e = Number(env["PW_PORT"]);
+  return Number.isInteger(e2e) && e2e > 0 ? String(e2e + 100) : null;
+}

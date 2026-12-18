@@ -61,13 +61,9 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N97 | [R1054](packages/R1054.md) eˣ/10ˣ after content in a power's base: a double script, Enter errors (F577) | ron, Sonnet | `p1/ron-expinbase` | – |
-| N98 | [G908](packages/G908.md) the sweep oracle's false "no value" for 0^z and long results (F559) | gorge, Sonnet | `p1/gorge-oracle0pow` | – |
-| N99 | [R1053](packages/R1053.md) ⌫ after a typed `_` at a box's start (F573) | ron, Sonnet | `p1/ron-bkspscript` | – |
-| N100 | [G907](packages/G907.md) the view sweep's root check and a refused f with limit 0 (F573) | gorge, Sonnet | `p1/gorge-vsrootlimit` | – |
-| N101 | [R1052](packages/R1052.md) the entry sweep's c4 false positives: comma, R985's × (F573) | ron, Sonnet | `p1/ron-c4falsepos` | – |
-| N102 | [R1055](packages/R1055.md) ⌫ in a ∫ body leaves its ² on the bound; an emptied dx box's wrong message (tester) | ron, Sonnet | `p1/ron-intbody` | – |
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522, the tag (a feature: held, pass 347) |
+
+**Lane B's wrong-answer rows in lane A (pass 350; the owner stopped B and C on 12-18 at 16:41):** after the pass's FIX packages, lane A runs G904 (B93, review-only on `p1/gorge-intfloat`), G522 (B78, review-only, once pid 1993940 is gone: F583), G905f1 (B92) and G906 (B96); a row another lane already merged is skipped. B79 onwards wait for the tag.
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
@@ -94,7 +90,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C77 | [A305](packages/A305.md) a FAILED nightly tool names its own failure line | annabell, Sonnet | `p1/annabell-nightlywhy` | – |
-| C78 | [A306](packages/A306.md) npm run test:pwa in the gate when the service worker changes | annabell, Sonnet | `p1/annabell-pwacheck` | – |
 | C79 | [A297](packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
 | D8 | [A310](packages/A310.md) name the Tab One's long task after the first frame | annabell, Sonnet | `p1/annabell-longtask` | A299 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
