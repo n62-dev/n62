@@ -2,19 +2,9 @@
 // G312: how many digits of a polar form r∡θ the confirmed digits of the value it was computed from confirm. Out of the
 // start chunk: cycleForms.ts (fetched when idle) runs it once, where the engine computes r and θ, and the history item
 // keeps the counts (Polar.confirmed), which displayMode.ts draws. Our own decimal arithmetic, never JS Number.
-import { DECIMAL_KEEP, isZero, roundSignificant, type ComplexValue, type DecimalValue } from "./format.ts";
+import { DECIMAL_KEEP, isZero, roundSignificant, scaled, type ComplexValue, type DecimalValue } from "./format.ts";
+import { pow10 } from "./intMath.ts";
 import { decimalFromRational } from "./rational.ts";
-
-const pow10 = (k: number): bigint => 10n ** BigInt(k);
-
-// scaled as format.ts has it for confirmedDigits (which runs in the Worker): kept here, so that the start chunk, which
-// holds format.ts, does not carry it for this lazy module; fromScaled reads decimalFromRational (rational.ts, lazy too)
-/** v as m·10^e (m a signed BigInt). */
-function scaled(v: DecimalValue): { m: bigint; e: number } {
-  if (isZero(v)) return { m: 0n, e: 0 };
-  const m = BigInt(v.digits);
-  return { m: v.neg ? -m : m, e: v.exp + 1 - v.digits.length };
-}
 
 /** m·10^e as a DecimalValue, its first `keep` digits (exact: format.ts's long division, no text pattern, G88). */
 function fromScaled(m: bigint, e: number, keep: number): DecimalValue {
