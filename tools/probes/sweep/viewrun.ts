@@ -303,8 +303,9 @@ async function sweepWith(engine: ViewEngine, cases: Case[], fixed: { at: string;
       const r = await ask(angle, "root", e.c.latex, "analyze", { kind: "root", f: e.k.giac, x0: "1", lo: "-10", hi: "10" }, s);
       await leak(angle, e.c.latex, "root");
       // The residual of the root each app shows: the Function app's Root and the Solve app's answer for f(x)=0 (same settings, same guess),
-      // by the engine (G812): Home's f and f' at the root as shown, 12 digits. A refusal there is a finding; a timeout or a complex f' is not
-      // compared (f' then counts as 1).
+      // by the engine (G812): Home's f and f' at the root as shown, 12 digits. A refusal there is a finding, unless f's limit there is 0
+      // (G907, G838's decision in decisions.md: exp(ln x) at 0, 3.7/ln x: a point where f has no value and its limit is exactly 0 is a root);
+      // a timeout or a complex f' is not compared (f' then counts as 1).
       const residual = async (check: string, ok: boolean, warn: boolean, xv: ComplexValue | undefined, display: string): Promise<void> => {
         if (!ok || warn || !xv || xv.im.digits !== "") return;
         const xr = numView(xv, DIGITS);
@@ -318,7 +319,12 @@ async function sweepWith(engine: ViewEngine, cases: Case[], fixed: { at: string;
         const slope = df.kind === "num" ? df.v : 1;
         const tol = 1e-9 * Math.max(1, Math.abs(xr.v) * Math.abs(slope));
         compared++;
-        if (f.kind === "refused") failures.push({ id: `${angle} ${check} ${e.c.latex}`, check, detail: `Home refuses f(${display})` });
+        if (f.kind === "refused") {
+          // G838's decision: a point where Home gives f no value but f's limit there is exactly 0 is a root (the continuous extension)
+          const lim = (await ask(angle, `${check} limit`, e.c.latex, "home", `limit(${e.k.giac},x,${at})`, s))?.result;
+          const l = lim ? viewOfResult(lim) : other;
+          if (!(l.kind === "num" && Math.abs(l.v) <= tol)) failures.push({ id: `${angle} ${check} ${e.c.latex}`, check, detail: `Home refuses f(${display})` });
+        }
         else if (!(Math.abs(f.v) <= tol)) failures.push({ id: `${angle} ${check} ${e.c.latex}`, check, detail: `f(${display}) = ${Math.abs(f.v).toExponential(2)}, tolerance ${tol.toExponential(2)}` });
       };
       if (r) await residual("root", r.ok, r.warn, r.x?.value, r.x?.display ?? "");
