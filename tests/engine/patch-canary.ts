@@ -418,6 +418,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G856, patch 0104: Gamma calls mpfr_gamma for a positive _REAL only, so Gamma of a negative float that is no integer stays
   // unevaluated at any Digits (evalf(Gamma(-2+10^-10),30)) and only the double reflection gives a number next to a pole
   ["0104-gamma-near-pole-mpfr.patch", "giac-2.1.0/src/usual.cc", /if \(x\.type==_REAL && is_positive\(x,contextptr\)\)\{\s*mpfr_t gam;/, "mpfr_gamma(l,l,GMP_RNDD);"],
+  // G902, patch 0105: _Si returns its argument when is_zero(args), which takes a float within epsilon (1e-12) of 0 for 0 at any Digits
+  // (Si(10^-13) shows 1E-13, 28 of 30 digits right)
+  ["0105-si-tiny.patch", "giac-2.1.0/src/usual.cc", /return evalf2bcd\(_Si\(get_double\(args\._FLOAT_val\),contextptr\),1,contextptr\);\s*if \(is_zero\(args,contextptr\)\)\s*return args;/, "gen _Si(const gen & args,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
