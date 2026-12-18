@@ -15,6 +15,8 @@
 //  4. R979: no cycle of static value imports in src/ (a strongly connected set of two files or more; type-only imports are
 //     erased, import() is lazy): the probes of review-1109/1114 found the last one, apps/shellSheets.ts <-> views/sheet.svelte.ts.
 //  5. R1000: the plain-object guard is written once, src/state/guards.ts's isObject (R267; six copies had come back).
+//  6. G858: gcd and pow10 are written once, src/engine/intMath.ts (seven gcd and three pow10 had been copied, two of the gcd
+//     differing for a negative argument).
 // Imports are read from the source text (import/export ... from, and bare `import "x"`); `import()` is lazy and not
 // counted for rule 1. Tests (*.test.ts) are not checked.
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -37,12 +39,12 @@ export function importsOf(source: string): Import[] {
 }
 
 /** Rule 1: the engine modules the start chunk may import (value imports). Types and helpers with no further imports of
- *  their own into the worker side: types.ts, format.ts, defs.ts, giacPrintStart.ts (giacPrint.ts's part the start reads,
+ *  their own into the worker side: types.ts, intMath.ts (gcd and pow10, G858; no imports), defs.ts, giacPrintStart.ts (giacPrint.ts's part the start reads,
  *  Giac text, no imports; R264: giacPrint.ts itself is the lazy parts'), workerEngine.ts and protocol.ts (the main-thread
  *  client), homeDefaults.ts (Home's defaults, R103), pasdeg.ts (the degree factor's name, R103), standIns.ts (the letters'
  *  names), nameRegistryStart.ts (the name registry's part render/home.ts draws with, G393) and trust.ts (the facts'
  *  constructors, G502: workerEngine.ts and homeDefaults.ts build a placeholder's facts with them). */
-export const START_ENGINE: ReadonlySet<string> = new Set(["types", "format", "defs", "giacPrintStart", "workerEngine", "protocol", "homeDefaults", "pasdeg", "standIns", "nameRegistryStart", "trust"].map((n) => `src/engine/${n}.ts`));
+export const START_ENGINE: ReadonlySet<string> = new Set(["types", "intMath", "defs", "giacPrintStart", "workerEngine", "protocol", "homeDefaults", "pasdeg", "standIns", "nameRegistryStart", "trust"].map((n) => `src/engine/${n}.ts`));
 
 /** Rule 2's named exceptions: "<file> -> <module>" and why. Every other import from outside src/engine/ fails. An exception
  *  nothing uses fails the check ("now passing"). */
@@ -219,13 +221,28 @@ export function guardCopies(sources: Sources): string[] {
   return out;
 }
 
+/** Rule 6: the one file that may define gcd and pow10. */
+const NUM_HOME = "src/engine/intMath.ts";
+const NUM_COPY = /(?:\b(?:const|let|var)\s+|\bfunction\s+)(gcd|pow10)\b/g;
+
+/** Rule 6: "file:line name" of every definition of gcd or pow10 outside NUM_HOME (a const, let, var or function of that name). */
+export function numCopies(sources: Sources): string[] {
+  const out: string[] = [];
+  for (const f of Object.keys(sources).sort()) {
+    if (f === NUM_HOME || isTest(f)) continue;
+    const s = sources[f]!;
+    for (const m of s.matchAll(NUM_COPY)) out.push(`${f}:${s.slice(0, m.index).split("\n").length} ${m[1]}`);
+  }
+  return out;
+}
+
 export interface Verdict {
   ok: boolean;
   detail: string;
   failures: string[];
 }
 
-/** The five rules over `sources`. */
+/** The six rules over `sources`. */
 export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict {
   const failures: string[] = [];
   const used = new Set<string>();
@@ -264,6 +281,7 @@ export function checkDirection(sources: Sources, entry = "src/main.ts"): Verdict
   }
   for (const set of valueCycles(sources)) failures.push(`${set.join(" <-> ")}: a cycle of static value imports (R979): break it with a type-only import, an import(), or a function passed in`);
   for (const at of guardCopies(sources)) failures.push(`${at}: a copy of the plain-object guard (R1000): import isObject from ${GUARD_HOME}`);
+  for (const at of numCopies(sources)) failures.push(`${at.replace(" ", ": a copy of ")} (G858): import it from ${NUM_HOME}`);
   for (const key of Object.keys(ENGINE_EXCEPTIONS)) if (!used.has(key)) failures.push(`ENGINE_EXCEPTIONS lists "${key}", which nothing uses any more: remove it (import-rules.ts)`);
   for (const key of Object.keys(MAIN_UNIT_IMPORTS)) if (!usedUnit.has(key)) failures.push(`MAIN_UNIT_IMPORTS lists "${key}", which nothing uses any more: remove it (import-rules.ts)`);
   const note = `${reach.size} files reached from start, ${Object.keys(ENGINE_EXCEPTIONS).length + Object.keys(MAIN_UNIT_IMPORTS).length} named exceptions`;

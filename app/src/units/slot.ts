@@ -5,6 +5,7 @@
 // and the reading in words comes from Find's titles, with a prefixed pair outside Find's list marked (r7 5.4 guard 3).
 // Plain TS, loaded with the unit view (nothing in the start chunk imports it).
 import type { IndexItem } from "../find/types.ts";
+import { gcd } from "../engine/intMath.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import { isOwnId, OWN_PREFIX } from "./factors.ts";
 import { keepSymbols, unitSymbolLatex } from "./symbol.ts";
@@ -246,8 +247,6 @@ interface Factor {
 /** R313: the letters typed into the slot since the last other key (`text`), with the slot's armed presses when it began
  *  (`took`; ⌫ in the run gives them back) and the factor it reads as, the slot's last (none: the run is no unit, and stays as typed, marked). */
 interface Run { text: string; took: Pending[]; factor?: Factor }
-
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
 
 /** A factor's power as UnitToken text ("2", "-1", "1/2", "-3/2"), the sign turned when `negate`. */
 function powerText(f: Factor, negate: boolean): string {

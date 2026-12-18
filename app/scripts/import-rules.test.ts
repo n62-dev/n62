@@ -196,6 +196,19 @@ describe("one plain-object guard (R1000)", () => {
   });
 });
 
+describe("gcd and pow10 are written once (G858)", () => {
+  it("fails on a local gcd or pow10 outside src/engine/intMath.ts, whatever its form, not on a use or a longer name", () => {
+    const v = checkDirection(tree({
+      "src/engine/intMath.ts": "export const gcd = 1;\nexport function pow10() {}\n",
+      "src/views/a.ts": "const gcd = (a: bigint, b: bigint): bigint => a;\n",
+      "src/units/b.ts": "const x = 1;\nfunction pow10(k: number) { return k; }\n",
+      "src/input/c.ts": "function f() {\n  const gcd = (a: number, b: number): number => a;\n}\n",
+      "src/views/d.ts": "const lcm = gcd(1, 2), gcdOf = 3, pow10s = pow10(2);\n",
+    }));
+    expect(v.failures.filter((f) => f.includes("G858")).map((f) => f.split(": ")[0])).toEqual(["src/input/c.ts:2", "src/units/b.ts:2", "src/views/a.ts:1"]);
+  });
+});
+
 describe("the real tree (G147)", () => {
   it("holds the direction, every exception named", () => {
     const v = checkImportDirection(app);

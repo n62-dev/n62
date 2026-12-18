@@ -3,6 +3,7 @@
 import raw from "../../../spec/keyboard.yaml";
 import type { Chip } from "../input/chips.ts";
 import { isObject } from "../state/guards.ts";
+import { gcd } from "../engine/intMath.ts";
 
 export type Special =
   | "shift" | "alpha" | "enter" | "clear" | "esc" | "settings" | "mode" | "fmt" | "tmpl"
@@ -303,7 +304,6 @@ export function loadKeyboard(input: unknown): Keyboard {
     byId.set(id, key);
   }
   const rows = keys.reduce((m, k) => Math.max(m, k.row + 1), 0);
-  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
   const units = [columns, ...rowColumns.values()].reduce((a, b) => (a * b) / gcd(a, b), 1);
   if (SPEC) checkRuns(doc["runs"], byId);
   const pal = (k: keyof typeof PALETTES): Palette => loadPalette(doc[PALETTES[k]], PALETTES[k], byId, shipped);

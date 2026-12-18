@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // How a value with its uncertainty is written (G18, docs/04 2.6): σ to 2 significant digits, the value rounded to σ's
 // last digit ("39.5 ± 1.2"). Pure text arithmetic on Giac's decimal text, no engine. Only erasable TypeScript syntax.
+import { pow10 } from "../engine/intMath.ts";
 
 /** A decimal as m · 10^k. */
 interface Dec {
@@ -16,8 +17,6 @@ export function parseDecimal(text: string): Dec | null {
   const frac = t[3]!;
   return { neg: t[1] === "-", m: BigInt((t[2]! + frac) || "0"), k: Number(t[4] ?? 0) - frac.length };
 }
-
-const pow10 = (n: number): bigint => 10n ** BigInt(n);
 
 /** m · 10^k rounded half away from zero to a multiple of 10^place, as the integer count of those multiples. */
 function roundTo(d: Dec, place: number): bigint {
