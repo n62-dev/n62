@@ -118,6 +118,8 @@ const PATCHED = [
     [[12, "tsimplify(ln(sin(x)-2))", "ln(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(ln(sin(x)-2)),x=1)))*10^6)", "3141593"], [12, "round(im(evalf(subst(tsimplify(log10(sin(x)-2)),x=1)))*10^6)", "1364376"]]],
   ["0104-gamma-near-pole-mpfr.patch", "Gamma of a negative float that is no integer is MPFR's at the precision asked (a build without the patch leaves evalf(Gamma(-2+10^-10),30) unevaluated; mpmath 5000000000.46139216764, Gamma(-5/2+10^-10) rounds with -945309)",
     [[30, "round(evalf(Gamma(-2+10^-10),30))", "5000000000"], [30, "round(evalf(Gamma(-5/2+10^-10),30)*10^6)", "-945309"]]],
+  ["0105-si-tiny.patch", "Si of a float within 1e-12 of 0 is not the argument (a build without the patch returns Si(10^-13) = 10^-13 at any Digits; mpmath si(10^-13) = 10^-13 - 5.5556E-41)",
+    [[40, "round((evalf(Si(10^-13),40)-10^-13)*10^42)", "-56"]]],
 ];
 
 const { giac } = await loadNodeGiac();

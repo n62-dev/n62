@@ -679,6 +679,8 @@ export const WHOLE_TEXT_LEFT_OUT = new Set([
   // G857: the file is full (920 pc lines), so none of patch 0103's rows is a line of it
   ...["ci-1e-20", "ei-1e-20", "ei-neg-1e-20", "ci-1e-40", "psi-1p1e-20-gamma", "psi-1p1e-20"].flatMap((k) => [`g857-${k}-12`, `g857-${k}-30`]),
   ...["psi-1m1e-20-gamma-12", "psi-101-100-gamma-30", "ci-neg-1e-20-12", "ci-i-1e-20-12", "ei-neg-1e-20-i-1e-20-12", "ei-1e-20-minus-ln-12"].map((k) => `g857-${k}`),
+  // G902: as G857's, none of patch 0105's rows is a line of it
+  ...["1e-13", "5e-13", "neg-1e-13", "i-1e-13", "1e-13-1i-13"].map((k) => `g902-si-${k}-30`),
   // G856f1: as G857's, none of patch 0104's rows is a line of it
   "g856-gamma-2-1e-10-12", "g856-home-evalf-gamma-2-1e-10-12", "g856-gamma-2-1e-20-12", "g856-home-evalf-gamma-2-1e-20-12", "g856-gamma-3-1e-9-12", "g856-home-evalf-gamma-3-1e-9-12", "g856-gamma-2.0000000001-12", "g856-home-evalf-gamma-2.0000000001-12", "g856-beta-2-1e-10-12", "g856-gamma-2-1e-10-30", "g856-home-evalf-gamma-2-1e-10-30", "g856-gamma-2-1e-20-30", "g856-home-evalf-gamma-2-1e-20-30", "g856-gamma-3-1e-9-30", "g856-home-evalf-gamma-3-1e-9-30", "g856-gamma-2.0000000001-30", "g856-home-evalf-gamma-2.0000000001-30", "g856-beta-2-1e-10-30", "g856-gamma-2-pi-1e-35-12",
 ]);

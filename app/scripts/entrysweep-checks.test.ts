@@ -157,6 +157,24 @@ describe("b7: no stray left by a ⌫ (R958)", () => {
   });
 });
 
+// R1050 (F577): Home `tan 3 EQ ⌫ ( ) ⌫ , 6 ◀ ⌫` leaves `tan(3,)`: the typed comma is no box mark (R973), only EQ's and ∥'s own is
+describe("b7: a typed comma next to a bracket is no lost box (R1050)", () => {
+  const EQ = (x: string): string => `\\operatorname{EQ}\\left(${x}\\right)`;
+  it("passes the typed comma Del or ⌫ leaves in a bracket or a list", () => {
+    expect(strayLeft(at("\\tan\\left(3,6\\right)", 4), at("\\tan\\left(3,\\right)", 4))).toBeUndefined();
+    expect(strayLeft(at("\\left(1,2\\right)", 4), at("\\left(1,\\right)", 4))).toBeUndefined();
+    expect(strayLeft(at("\\left\\{1,2\\right\\}", 4), at("\\left\\{1,\\right\\}", 4))).toBeUndefined();
+    expect(strayLeft(at("\\left(1,2\\right)", 2), at("\\left(,2\\right)", 2))).toBeUndefined();
+  });
+  it("still fails EQ's and ∥'s comma without its box, a lost box included", () => {
+    expect(strayLeft(at(EQ("3,4"), 8), at(EQ("3,"), 8))).toMatch(/EQ without a box/);
+    expect(strayLeft(at(PAR("1,2"), 8), at(PAR(",2"), 8))).toMatch(/EQ without a box/);
+    expect(strayLeft(at(EQ("1,2"), 8), at(EQ(","), 8))).toMatch(/EQ without a box/);
+    expect(strayLeft(at(EQ("1,2"), 8), at(`${EQ(",")}+\\left(1,\\right)`, 8))).toMatch(/EQ without a box/);
+    expect(straysOf(EQ(`${PH},${PH}`))).toEqual([]);
+  });
+});
+
 describe("b6g: ⌫ after a key, the G2 way (R957)", () => {
   /** A walk: the lines after each ⌫, all checked in turn; the first failure. */
   const walk = (before: Snap, key: Snap, ...steps: Snap[]): string | undefined => {

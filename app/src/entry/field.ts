@@ -22,7 +22,7 @@ import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./
 import { termRange } from "./term.ts";
 import { undoStep } from "./undoStep.ts";
 import { linePowerStart } from "./linePower.ts";
-import { baseForm, CARET, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
+import { baseForm, CARET, infixForm, isDmsInsert, isExpKeyInsert, isPowerInsert, keyBaseForm, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
 
@@ -450,6 +450,10 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // keeps the bracket, F502); not on the degrees □ of another DMS, where the bare form reads as a different number
     const bare = isPlainTerm(sel) || ((isDms(a) || a.latex.startsWith("#@^")) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
     apply(mf, { ...a, latex: sel.trim() === PLACEHOLDER && beforeScript(mf) ? baseForm(rest) : wrapForm(rest, bare) });
+  } else if (a.kind === "insert" && isExpKeyInsert(a.latex) && !mf.selectionIsCollapsed && mf.getValue(mf.selection, "latex").trim() === PLACEHOLDER && beforeScript(mf)) {
+    // R1051 (F577): eˣ and 10ˣ on a power's lone □ base fill it in the same bracket, (e^□)², never the double script e^□^2; a
+    // selected term is not touched (they have no #@: the selection is their exponent)
+    apply(mf, { ...a, latex: keyBaseForm(a.latex) });
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
     // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets
     apply(mf, a);

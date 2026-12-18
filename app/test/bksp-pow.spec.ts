@@ -7,6 +7,7 @@
 // are the key's own: they go with their exponent. By keys; expected lines, selections and cursors derived from the rule.
 import { expect, test, type Page } from "@playwright/test";
 import { bksp, entryValue, lastResult, open, tap } from "./helpers.ts";
+import { straysOf } from "./entrysweep/checks.ts";
 import { pressOf } from "./entrysweep/gen.ts";
 import { pressOn, reset } from "./entrysweep/runner.ts";
 
@@ -406,4 +407,53 @@ for (const [name, presses, line] of [
   test(`R1022 control: ${name}`, async ({ page }) => {
     expect(await after(page, presses)).toBe(line);
   });
+}
+
+// R1051 (F577): eˣ and 10ˣ on a power's lone □ base fill it in R958's bracket, `(e^□)^2`, never the double script `e^□^2` (which
+// Enter refuses and ⌫ half takes). Expected lines derived from R958's rule (baseForm); values: mpmath exp(6) = 403.428793492735122608387180543.
+for (const view of ["home", "cas"] as const) {
+  for (const [name, key, power, shown] of [
+    ["eˣ", "ln", "\\exponentialE", /^(403\.428793493|exp\(3\)\^2|exp\(6\))$/],
+    ["10ˣ", "log", "10", /1000000|10\^?6|10⁶|1E6|1\.0*E6/],
+  ] as const) {
+    test(`R1051: ${view}: x² then ${name} is (${name} □)², a 3 then Enter gives the power's square`, async ({ page }) => {
+      await open(page, ""); // the real engine
+      await page.evaluate((v) => window.n62.session.setView(v), view);
+      await page.evaluate(() => window.n62.entry.clear());
+      await tap(page, ["sq", "shift", key]);
+      expect(await entryValue(page)).toBe(`\\left(${power}^{${PH}}\\right)^2`);
+      await tap(page, ["d3"]);
+      expect(await entryValue(page)).toBe(`\\left(${power}^3\\right)^2`);
+      await tap(page, ["enter"]);
+      await expect(lastResult(page)).toHaveAttribute("data-text", shown); // CAS keeps Giac's form exp(3)^2 (= e⁶), as typed in brackets
+    });
+
+    test(`R1051: ${view}: ⌫ from x² then ${name} leaves no ^ without its base at any press`, async ({ page }) => {
+      await page.evaluate((v) => window.n62.session.setView(v), view);
+      await page.evaluate(() => window.n62.entry.clear());
+      await tap(page, ["sq", "shift", key]);
+      const lines = [await entryValue(page)];
+      for (let i = 0; i < 5; i++) {
+        await tap(page, ["bksp"]);
+        lines.push(await entryValue(page));
+      }
+      expect(lines.flatMap((l) => straysOf(l).map((s) => `${s}: ${l}`))).toEqual([]);
+    });
+  }
+
+  // controls: eˣ and 10ˣ on a typed base, on a selected term and on an empty line stay as they were
+  for (const [name, keys, line] of [
+    ["eˣ after a 5", ["d5", "shift", "ln"], `5\\exponentialE^{${PH}}`],
+    ["10ˣ after a 5", ["d5", "shift", "log"], `5\\times10^{${PH}}`],
+    ["eˣ on an empty line", ["shift", "ln"], `\\exponentialE^{${PH}}`],
+    ["10ˣ on an empty line", ["shift", "log"], `10^{${PH}}`],
+    ["eˣ on a selected term", ["d1", "add", "d2", "select", "select", "shift", "ln"], `\\exponentialE^{1+2}`],
+  ] as const) {
+    test(`R1051 control: ${view}: ${name} is as before`, async ({ page }) => {
+      await page.evaluate((v) => window.n62.session.setView(v), view);
+      await page.evaluate(() => window.n62.entry.clear());
+      await tap(page, [...keys]);
+      expect(await entryValue(page)).toBe(line);
+    });
+  }
 }

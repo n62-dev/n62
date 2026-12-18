@@ -68,7 +68,8 @@ export function lineProblems(raw: string): string[] {
   if (/\\left(?:[(|[.]|\\\{)\s*\\right/.test(line)) out.push("an emptied box without □");
   // no box deleted: an empty group, an empty slot next to a mark, two marks side by side
   if (/\{\}/.test(line)) out.push("empty group");
-  if (/[(,;]\s*[,;]|[,;]\s*\\right\)|\\left\(\s*[,;]/.test(line)) out.push("EQ without a box");
+  // (R1050: only inside EQ's and ∥'s own bracket: a typed comma in `tan(3,)` or a list is no box mark, R973)
+  if (separatorNodes(line).some((n) => /[(,;]\s*[,;]|[,;]\s*\\right\)|\\left\(\s*[,;]/.test(n))) out.push("EQ without a box");
   // (R973: a template's = and → stand in a subscript, Σ's, Π's, evaluate-at's and lim's; a typed = at a box's edge, Solve's `0=` in
   // a numerator, is the user's own line)
   if (/(\\to|=)\s*(\\to|=)/.test(line) || subscriptsOf(line).some((c) => /^\s*(\\to|=)|(\\to|=)\s*$/.test(c))) out.push("a box lost next to →, = or }");
@@ -222,16 +223,21 @@ export function drainProblem(presses: number, last: number, ends: boolean): stri
 }
 
 // ---- b5: separators -------------------------------------------------------------------------------------------------
-/** The separators (`,` `;`) of a line that stand outside every two-box node's own brackets (`\operatorname{par}\left(…\right)` at
- *  its top level): typed ones, or ones a press left behind. */
-export function looseSeparators(line: string): number {
-  let loose = 0;
-  const stack: boolean[] = []; // per open group: is it a node's own bracket (its top level holds the node's separator)
+/** One walk over a line's groups (a bracket, a brace, a bracket `[`): `open` gets each group's start offset and, for a
+ *  node's own bracket (`\operatorname{NAME}\left(`), the node's name; `close` the offset after its closing token (so the
+ *  node's text is `line.slice(start, close)`); `sep` each `,` or `;` and whether it stands at a node's own top level. */
+function walkGroups(
+  line: string,
+  on: { open?: (start: number, name: string | undefined) => void; close?: (end: number) => void; sep?: (inNode: boolean) => void },
+): void {
+  const stack: (string | undefined)[] = []; // per open group: the node's name when it is a node's own bracket (its top level holds the node's separator)
   for (let i = 0; i < line.length; ) {
     const rest = line.slice(i);
-    const open = /^\\operatorname\{[A-Za-z]+\}\\left\(/.exec(rest) ?? /^\\left(?:\\\{|[([|.])/.exec(rest) ?? /^[{[]/.exec(rest);
+    const node = /^\\operatorname\{([A-Za-z]+)\}\\left\(/.exec(rest);
+    const open = node ?? /^\\left(?:\\\{|[([|.])/.exec(rest) ?? /^[{[]/.exec(rest);
     if (open) {
-      stack.push(open[0].startsWith("\\operatorname"));
+      stack.push(node?.[1]);
+      on.open?.(i, node?.[1]);
       i += open[0].length;
       continue;
     }
@@ -239,16 +245,37 @@ export function looseSeparators(line: string): number {
     if (close) {
       stack.pop();
       i += close[0].length;
+      on.close?.(i);
       continue;
     }
     if (rest.startsWith("\\")) {
       i += (/^\\(?:[A-Za-z]+|.)/.exec(rest)?.[0].length ?? 1);
       continue;
     }
-    if ((rest[0] === "," || rest[0] === ";") && stack.at(-1) !== true) loose++;
+    if (rest[0] === "," || rest[0] === ";") on.sep?.(stack.at(-1) !== undefined);
     i++;
   }
+}
+/** The separators (`,` `;`) of a line that stand outside every two-box node's own brackets (`\operatorname{par}\left(…\right)` at
+ *  its top level): typed ones, or ones a press left behind. */
+export function looseSeparators(line: string): number {
+  let loose = 0;
+  walkGroups(line, { sep: (inNode) => { if (!inNode) loose++; } });
   return loose;
+}
+/** R1050: the texts of the line's EQ and ∥ nodes (`\operatorname{EQ}\left(…\right)`, `par`, nested ones too): the only place a
+ *  `,` or `;` next to a bracket is a node's mark. A typed comma in a plain bracket or a list's braces is no box mark (R973). */
+function separatorNodes(line: string): string[] {
+  const out: string[] = [];
+  const starts: { at: number; node: boolean }[] = [];
+  walkGroups(line, {
+    open: (at, name) => starts.push({ at, node: name === "EQ" || name === "par" }),
+    close: (end) => {
+      const o = starts.pop();
+      if (o?.node) out.push(line.slice(o.at, end));
+    },
+  });
+  return out;
 }
 /** b5, the grid's (e): a press never leaves a node's separator behind: the loose separators never grow by a ⌫ or Del. */
 export function separatorLeft(prev: Snap, now: Snap): string | undefined {
