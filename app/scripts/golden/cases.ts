@@ -24,7 +24,7 @@ function confirmedN(r: HomeResult, digits: number): { n: number | undefined; war
 }
 
 /** The results' texts, ⚠ n per result, and whether any is ⚠. */
-function shownOf(rs: HomeResult[], digits: number): { shown: string[]; n: (number | undefined)[]; warn: boolean } {
+export function shownOf(rs: HomeResult[], digits: number): { shown: string[]; n: (number | undefined)[]; warn: boolean } {
   const cs = rs.map((r) => confirmedN(r, digits));
   return { shown: rs.map((r) => r.display), n: cs.map((c) => c.n), warn: cs.some((c) => c.warn) };
 }

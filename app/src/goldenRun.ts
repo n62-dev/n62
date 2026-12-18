@@ -37,6 +37,10 @@ export interface Case {
   guess?: string | string[];
   /** solve.yaml (R367): the knowns the Solve app sends, each as Home keeps it (an exact text such as `2*pi*50`, or digits). */
   knowns?: Record<string, string>;
+  /** solve-units.yaml (G522): the equations with unit slots, and the unknowns with their guesses (`2.5`, or `2.5*{m}` for a row's slot),
+   *  all in unit-case.ts syntax; `knowns` there may carry a slot (`3*{p:C}`). */
+  eqs?: string[];
+  targets?: Record<string, string>;
   f?: string | string[];
   g?: string;
   x0?: string;
@@ -102,8 +106,9 @@ export interface Case {
   define?: { name: string; factor: string; of: string }[];
   exact?: string;
   dim?: string | null;
-  /** units.yaml, G25: the unit the value is shown in ("" for a pure number) and the dimension as text. */
-  unit?: string;
+  /** units.yaml, G25: the unit the value is shown in ("" for a pure number) and the dimension as text; solve-units.yaml (G522):
+   *  the unit of each answer (a list for a system), as the plain request is solved in it. */
+  unit?: string | string[];
   dimtext?: string;
   si?: string;
   si_oracle?: string;

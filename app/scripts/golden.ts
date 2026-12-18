@@ -4,7 +4,7 @@
 // A283: with GITHUB_ACTIONS=true the wall-clock bars (invariants' seconds, units' p95, home's and precision's per-case limits, two steps cases, two flags timeouts) only report: "TIMING (GitHub runner, not gated)", scripts/golden/clock.ts; GOLDEN_LIMIT_SCALE=0.001 lowers every limit to test it.
 //   npm run golden                                  # engine: $GIAC_MJS, else $GIAC_OUT/giac.mjs, else engine/giac/_out/gsl
 //   GIAC_MJS=/path/giac.mjs ROUNDS=5 npm run golden
-//   ONLY=home,parser npm run golden                 # stages: interrupt, steps, flags, home, precision, solve, function, bench, calls, invariants, units, parser, rpn
+//   ONLY=home,parser npm run golden                 # stages: interrupt, steps, flags, home, precision, solve, function, bench, calls, invariants, units, solveunits, parser, rpn
 // Typed Giac text in a case (`input`, `before`, step inputs, `eq`, `f`, `g`) gets the parser's angle rule first (G46).
 // Stages:
 //   interrupt  tests/engine/interrupt-test.mjs (Giac patch 0002): 16 forced interrupts, no escapes
@@ -56,6 +56,11 @@
 //   units      tests/golden/units.yaml: the unit view (G16) on the Find index's factors (app/src/find/_gen, `npm run index`):
 //              value, mark, exact text and dimension, or the refusal's message, the same in every round; desktop p95 of
 //              an evaluation ≤ 5 ms (docs/04 8.3), warm, each case at its fastest of five passes
+//   solveunits G522: Solve with units end to end (units/solveJob.ts, G500) on tests/golden/solve-units.yaml: the value and unit of each
+//              answer, or the refusal's words, the same in every round; then the scale sweep: every solve.yaml case but `kind: poly` with
+//              each unknown v as V/L (L a known of 1 km, V an unknown in m, guess × 1000) must give ok, "no root found" and ⚠ as the plain
+//              case through host.solve, and 1000 × its answer on every digit both show (needs the Find index, as units does); prints the
+//              p95 of a case beside units'
 //   parser     LaTeX → Giac (our parser) equals the intended expression, decided by Giac; gaps never fail.
 //              A case with `error: true` passes when the parser rejects the input (a message, never a guess);
 //              `chips:` is the entry's chip table (\res, \ans, \const; docs/04 section 3.6). R28: a case with
@@ -66,7 +71,7 @@
 //              give what their own line gives: the text, mark, σ and copy text (Home), the value, unit, σ or refusal (unit view);
 //              two fresh engines per case (golden/rpn.ts)
 // The stages are one module each under scripts/golden/ (lib.ts: the shared helpers and the report).
-import { mjs, want, summary } from "./golden/lib.ts";
+import { mjs, want, summary, report, unknownOnly } from "./golden/lib.ts";
 import { stageFlags, stageInterrupt, stageSteps } from "./golden/engine.ts";
 import { stageHome } from "./golden/home.ts";
 import { stagePrecision } from "./golden/precision.ts";
@@ -75,10 +80,12 @@ import { stageBench } from "./golden/bench.ts";
 import { stageCalls } from "./golden/calls.ts";
 import { stageInvariants } from "./golden/invariants.ts";
 import { stageUnits } from "./golden/units.ts";
+import { stageSolveUnits } from "./golden/solveUnits.ts";
 import { stageParser } from "./golden/parser.ts";
 import { stageRpn } from "./golden/rpn.ts";
 
 console.log(`golden: engine ${mjs}`);
+if (unknownOnly.length) report("only", false, `ONLY names no stage: ${unknownOnly.join(", ")}`);
 if (want("interrupt")) stageInterrupt();
 if (want("steps")) await stageSteps();
 if (want("flags")) stageFlags();
@@ -90,6 +97,7 @@ if (want("bench")) await stageBench();
 if (want("calls")) await stageCalls();
 if (want("invariants")) await stageInvariants();
 if (want("units")) await stageUnits();
+if (want("solveunits")) await stageSolveUnits();
 if (want("parser")) await stageParser();
 if (want("rpn")) await stageRpn();
 const failed = summary.filter((s) => !s.ok);
