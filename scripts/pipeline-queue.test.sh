@@ -36,6 +36,7 @@ grep -q 'ONLY=home' "$tmp/golden-ran" || fail "A36: the golden stage run is not 
 rm -f "$tmp/golden-ran"; w="$(rfwt p1/g2)"; red_first "$w" "$tmp/spec-red" "$tmp/eng" "$tmp/rf.log" >/dev/null || fail "A36: a g2.yaml case does not skip"
 [[ ! -e "$tmp/golden-ran" ]] || fail "A36: g2.yaml ran a golden stage"; noscratch g2
 unset N62_REDFIRST_VITEST N62_REDFIRST_GOLDEN
+[[ "$(red_first_stage tests/golden/solve-units.yaml)" == solveunits && "$(red_first_stage tests/golden/solve.yaml)" == solve && -z "$(red_first_stage tests/golden/g2.yaml)" ]] || fail "G522: red_first_stage does not map solve-units.yaml to the stage solveunits"
 red_first_wanted "$tmp/spec-red" && ! red_first_wanted "$tmp/spec-plain" || fail "A36: red_first_wanted"
 # want_checks: redfirst only when the spec says so (the real function, extracted)
 eval "$(sed -n '/^want_checks() {/,/^}/p' "$pipeline_src")"

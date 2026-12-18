@@ -18,7 +18,9 @@ export const only = process.env.ONLY?.split(",").map((s) => s.trim());
 export const want = (stage: string) => !only || only.includes(stage);
 /** Every stage of scripts/golden.ts. G522: a name in ONLY that is none of them fails the gate (a typo never passes). */
 export const STAGES = ["interrupt", "steps", "flags", "home", "precision", "solve", "function", "bench", "calls", "invariants", "units", "solveunits", "parser", "rpn"];
-export const unknownOnly = (only ?? []).filter((s) => !STAGES.includes(s));
+/** The names of an ONLY list that are no stage. */
+export const unknownStages = (names: string[]): string[] => names.filter((s) => !STAGES.includes(s));
+export const unknownOnly = unknownStages(only ?? []);
 
 /** Files whose `input`-style fields are what the user types, in Giac's spelling (not the parser's LaTeX). */
 export const TYPED_FILES = new Set(["home.yaml", "precision.yaml", "bench.yaml", "solve.yaml", "function.yaml", "units.yaml"]);

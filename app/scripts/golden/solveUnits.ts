@@ -99,12 +99,12 @@ const NAME = (v: string) => new RegExp(`(?<![\\w.])${v}(?![\\w(])`, "g");
 
 /** Cases whose sweep is red today, and not the builder's (the same equation typed without units, `x/1000` for the scale, is as
  *  red on host.solve): the id and why. One that now passes fails the gate, so the line is cut when the solver's fix lands.
- *  tan-pole (a pole taken as a root at scale 1000, sofia's review 2026-11-16) passes since G524. */
+ *  tan-pole (a pole taken as a root at scale 1000, sofia's review 2026-11-16) passes since G524. Each entry names its backlog finding (docs/backlog.md). */
 const SWEEP_KNOWN = new Map<string, string>([
-  ["g823-sinc-hole-2", "the removable-singularity check (G823) sees a root of sin(V/L)/(V/L) = 1 at the scale 1000 from the guess 2000, as the plain one does not"],
-  ["g823-sinc-hole-sqrt2", "as g823-sinc-hole-2, at the hole sqrt(2) × 1000"],
-  ["g842-pow10-overflow", "no root found for 10^(x/1000) = 10^250 from 1000: the search does not reach the root 250000 before double overflow"],
-  ["g842-pow2-overflow", "as g842-pow10-overflow for 2^(x/1000) = 10^200"],
+  ["g823-sinc-hole-2", "F578: the removable-singularity check (G823) sees a root of sin(V/L)/(V/L) = 1 at the scale 1000 from the guess 2000, as the plain one does not"],
+  ["g823-sinc-hole-sqrt2", "F578: as g823-sinc-hole-2, at the hole sqrt(2) × 1000"],
+  ["g842-pow10-overflow", "F579: no root found for 10^(x/1000) = 10^250 from 1000: the search does not reach the root 250000 before double overflow"],
+  ["g842-pow2-overflow", "F579: as g842-pow10-overflow for 2^(x/1000) = 10^200"],
 ]);
 
 /** A solve.yaml case with every unknown v replaced by (v/L): L a known of 1 km, v an unknown of m, its guess × 1000. */
