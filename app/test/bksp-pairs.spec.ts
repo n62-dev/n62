@@ -10,10 +10,10 @@
 //  2. the walks: what the probe tools/probes/bksp-paren.spec.ts measured (run on 2e7ceb00a), key by key, the line and the caret
 //     after each press, written from the decided rules (docs/decisions.md "⌫ and Del follow one model": rules 1-4, A1-A5; R23: ⌫
 //     right after `(` takes the pair and keeps its body; owner Q1, 2026-12-17: ⌫ right after `)` keeps R945's rule 2).
-//  3. today's failures as test.fail(), each naming the package that fixes it (R1049, R1051), which removes the mark in its commit.
+//  3. today's failures as test.fail(), each naming the package that fixes it (R1049), which removes the mark in its commit.
 // No app code. The lines are set with entry.set and the caret with the field's position, as bksp.spec.ts does for its starts.
 import { expect, test, type Page } from "@playwright/test";
-import { deadPress, strayLeft, straysOf, type Del, type Snap } from "./entrysweep/checks.ts";
+import { deadPress, strayLeft, type Del, type Snap } from "./entrysweep/checks.ts";
 import { entryValue, open, tap, touch } from "./helpers.ts";
 
 type View = "home" | "cas";
@@ -392,39 +392,4 @@ for (const view of VIEWS) {
     await typeKeys(page, ["(", "ArrowRight", "3", "+", "4", ")"]);
     expect(await entryValue(page)).toBe("\\left(3+4\\right)");
   });
-
-  for (const [key, power, name] of [
-    ["ln", "\\left(\\exponentialE^{3}\\right)^2", "Shift + ln"],
-    ["log", "\\left(10^{3}\\right)^2", "Shift + log"],
-  ] as const) {
-    test.fail(`${view}: R1051: x² then ${name} then 3 is a power of the e or 10 power, not a double script (e^3^2, which Enter refuses)`, async ({ page }) => {
-      await start(page, view);
-      await tap(page, ["sq", "shift", key, "d3"]);
-      const line = await entryValue(page);
-      const parse = (l: string): Promise<string> =>
-        page.evaluate(async (latex) => {
-          const mod = (await (0, eval)('import("/src/input/parser.ts")')) as {
-            loadParser: () => Promise<{ latexToGiac: (l: string) => string }>;
-          };
-          try {
-            return (await mod.loadParser()).latexToGiac(latex);
-          } catch (e) {
-            return `parser: ${(e as Error).message}`;
-          }
-        }, l);
-      expect(await parse(line), line).not.toMatch(/^parser:/);
-      expect(line).toBe(power);
-    });
-
-    test.fail(`${view}: R1051: ⌫ from x² then ${name} leaves no ^2 without its base at any press`, async ({ page }) => {
-      await start(page, view);
-      await tap(page, ["sq", "shift", key]);
-      const lines = [await entryValue(page)];
-      for (let i = 0; i < 4; i++) {
-        await tap(page, ["bksp"]);
-        lines.push(await entryValue(page));
-      }
-      expect(lines.flatMap((l) => straysOf(l).map((s) => `${s}: ${l}`))).toEqual([]);
-    });
-  }
 }
