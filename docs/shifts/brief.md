@@ -94,7 +94,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C77 | [A305](packages/A305.md) a FAILED nightly tool names its own failure line | annabell, Sonnet | `p1/annabell-nightlywhy` | – |
-| C78 | [A306](packages/A306.md) npm run test:pwa in the gate when the service worker changes | annabell, Sonnet | `p1/annabell-pwacheck` | – |
 | C79 | [A297](packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
 | D8 | [A310](packages/A310.md) name the Tab One's long task after the first frame | annabell, Sonnet | `p1/annabell-longtask` | A299 |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user func … | ron, Sonnet | `p1/ron-plotuserfn` | G507, R370 |
