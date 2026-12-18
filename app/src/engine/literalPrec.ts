@@ -401,14 +401,20 @@ export function canCancel(text: string, q: Quoting): boolean {
 }
 
 /**
- * G903 fix round 2: whether the value `parts` (the re and im of each element, as the float path read it past the cap) has a part
- * the exact integers of `text` have cancelled: a part below 10^-n, n their digits (literalDigits), or no imaginary part shown
- * where Giac's own value has one (`noisy`: its im is not 0). It is no digit we can show: asinh(acos(2)-2^(10!)) has an im of
- * 2.96E-1092378 = Im(acos(2))/2^(10!), which the reads at W and W + 20 give as 1.48E-1092378, and 2^200000 leaves only the noise
- * -6E-31, which the display zeroes; the right value needs about 2n digits, past what the engine runs. Giac's exact 0 is read as
- * it is (1+2^1000000 has no im).
+ * G903 fix round 2: whether the value `parts` (the re and im of each element, as the float path read it past the cap, at `S`
+ * working digits) has a part the exact integers of the input have cancelled: a part smaller than the largest part of its
+ * element by more than S digits (G903f1: the read's digits end there, the part is rounding noise or a remainder no digit of it
+ * is right), or no imaginary part shown where Giac's own value has one (`noisy`: its im is not 0). asinh(acos(2)-2^(10!)) has an
+ * im of 2.96E-1092378 = Im(acos(2))/2^(10!) beside a re of 2.5E6, which the reads at W and W + 20 give as 1.48E-1092378; and
+ * 2^200000 leaves only the noise -6E-31, which the display zeroes; the right value needs about 2n digits, past what the
+ * engine runs. A lone tiny part is no loss (pi/2^3628800 = 7.06E-1092378: nothing cancelled, MPFR's quotient is right), and
+ * Giac's exact 0 is read as it is (1+2^1000000 has no im).
  */
-export function partsLost(text: string, parts: readonly { re: DecimalValue; im: DecimalValue }[], q: Quoting, noisy: () => boolean): boolean {
-  const n = literalDigits(text, q);
-  return parts.some((v) => [v.re, v.im].some((p) => p.digits !== "" && p.exp <= -n)) || (parts.every((v) => v.im.digits === "") && noisy());
+export function partsLost(parts: readonly { re: DecimalValue; im: DecimalValue }[], noisy: () => boolean, S: number): boolean {
+  const lost = parts.some((v) => {
+    const exps = [v.re, v.im].filter((p) => p.digits !== "").map((p) => p.exp);
+    const top = Math.max(...exps);
+    return exps.some((e) => top - e > S);
+  });
+  return lost || (parts.every((v) => v.im.digits === "") && noisy());
 }

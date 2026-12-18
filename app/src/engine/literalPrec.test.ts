@@ -143,7 +143,7 @@ describe("literalStart", () => {
 });
 
 // G903 (nightly 339, F573 (1)): a power of an integer literal whose exponent is an integer expression of literals is an exact
-// integer of that many digits, as 2^3628800 typed is. Digits by hand: 3628800*log10(2) = 1092378.1 → 1092379; 2^(10^7) 3010300;
+// integer of that many digits, as 2^3628800 typed is. Digits by hand: 3628800*log10(2) = 1092377.65 → 1092378; 2^(10^7) 3010300;
 // 2^(2*60) 2^120 = 1.3E36 → 37; 10^(2*20) 41
 describe("a power of an integer literal with an expression exponent (G903)", () => {
   it.each(["2^(10!)", "2^(factorial(10))", "2^factorial(10)", "asinh(acos(2)-2^(10!))", "asinh(acos(2)-2^(factorial(10)))", "2^10!", "2^ factorial( 10 )", "2^((10)!)"])("counts %s as the integer's digits", (text) => {
@@ -386,24 +386,38 @@ describe("a long chain of terms (G403f1)", () => {
   });
 });
 
-// G903 fix round 2: a part the exact integers cancelled. 2^200000 has 60206 digits (200000*log10(2) = 60205.99 → 60206); 2^(10!) 1092378
+// G903 fix round 2 and G903f1: a part the exact integers cancelled is one smaller than the largest part of its element by more
+// than the working digits S (the read's digits end there). 2^200000 has 60206 digits (200000*log10(2) = 60205.99 → 60206); 2^(10!) 1092378
 describe("partsLost (G903)", () => {
   const dec = (digits: string, exp: number, neg = false): { neg: boolean; digits: string; exp: number; sticky: boolean } => ({ neg, digits, exp, sticky: false });
   const zero = dec("", 0);
   const never = (): boolean => false;
-  it("a part below 10^-(the digits) is lost; a part above, and a zero part, are not", () => {
-    expect(partsLost("asinh(acos(2)-2^(10!))", [{ re: dec("25152931", 6, true), im: dec("148005018038", -1092378) }], "typed", never)).toBe(true);
-    expect(partsLost("asinh(acos(2)-2^200000)", [{ re: dec("1386301", 5, true), im: dec("6", -61) }], "typed", never)).toBe(false);
-    expect(partsLost("asinh(acos(2)-2^200000)", [{ re: dec("1386301", 5, true), im: dec("13", -60206) }], "typed", never)).toBe(true);
-    expect(partsLost("1+2^1000000", [{ re: dec("99006562293", 301029), im: zero }], "typed", never)).toBe(false);
+  it("a part more than S digits below the largest of its element is lost; one within S, and a zero part, are not", () => {
+    expect(partsLost([{ re: dec("25152931", 6, true), im: dec("148005018038", -1092378) }], never, 40)).toBe(true);
+    expect(partsLost([{ re: dec("1386301", 5, true), im: dec("6", -61) }], never, 70)).toBe(false);
+    expect(partsLost([{ re: dec("1386301", 5, true), im: dec("13", -60206) }], never, 70)).toBe(true);
+    expect(partsLost([{ re: dec("99006562293", 301029), im: zero }], never, 40)).toBe(false);
   });
-  it("reads each element, the real part too", () => {
-    expect(partsLost("[2^200000+i,1]", [{ re: dec("1", 0), im: dec("1", 0) }, { re: dec("1", -70000), im: zero }], "typed", never)).toBe(true);
-    expect(partsLost("[2^200000+i,1]", [{ re: dec("1", 0), im: dec("1", 0) }, { re: dec("1", 0), im: zero }], "typed", never)).toBe(false);
+  it("is exact at S: a difference of S digits is kept, S + 1 is lost", () => {
+    expect(partsLost([{ re: dec("1", 5), im: dec("1", -35) }], never, 40)).toBe(false);
+    expect(partsLost([{ re: dec("1", 5), im: dec("1", -36) }], never, 40)).toBe(true);
+    expect(partsLost([{ re: dec("1", -36), im: dec("1", 5) }], never, 40)).toBe(true);
+  });
+  it("a lone tiny part is not lost, whatever its size (pi/2^3628800 = 7.06E-1092378; was true: below 10^-(the digits))", () => {
+    expect(partsLost([{ re: dec("70612960132989", -1092378), im: zero }], never, 40)).toBe(false);
+    expect(partsLost([{ re: dec("22476803303032", -1092378), im: zero }], never, 40)).toBe(false);
+    expect(partsLost([{ re: zero, im: dec("7", -1092378) }], never, 40)).toBe(false);
+    // two tiny parts of one size beside each other
+    expect(partsLost([{ re: dec("7", -1092378), im: dec("3", -1092379) }], never, 40)).toBe(false);
+  });
+  it("reads each element on its own: a tiny element beside a large one is not lost", () => {
+    expect(partsLost([{ re: dec("1", 0), im: dec("1", 0) }, { re: dec("1", -70000), im: zero }], never, 40)).toBe(false);
+    expect(partsLost([{ re: dec("1", 0), im: dec("1", -70000) }, { re: dec("1", 0), im: zero }], never, 40)).toBe(true);
   });
   it("a zero im where Giac's value has a noise im is lost; a zero im that Giac holds as 0 is not; a shown im is no case for it", () => {
-    expect(partsLost("asinh(acos(2)-2^200000)", [{ re: dec("1386301", 5, true), im: zero }], "typed", () => true)).toBe(true);
-    expect(partsLost("1+2^1000000", [{ re: dec("99006562293", 301029), im: zero }], "typed", () => false)).toBe(false);
-    expect(partsLost("1+2^1000000", [{ re: dec("1", 0), im: dec("1", 0) }], "typed", () => true)).toBe(false);
+    expect(partsLost([{ re: dec("1386301", 5, true), im: zero }], () => true, 40)).toBe(true);
+    expect(partsLost([{ re: dec("70612960132989", -1092378), im: zero }], () => true, 40)).toBe(true);
+    expect(partsLost([{ re: dec("99006562293", 301029), im: zero }], () => false, 40)).toBe(false);
+    expect(partsLost([{ re: dec("1", 0), im: dec("1", 0) }], () => true, 40)).toBe(false);
   });
 });

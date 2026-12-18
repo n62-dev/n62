@@ -659,7 +659,7 @@ export function floatPathFacts(
     const mixed = floatBesideVector(safe);
     const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, S, digits) : null;
     let out: ReturnType<typeof floatPathFacts> = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, S, digits);
-    if (!("error" in out) && lit.unchecked && partsLost(sized, out.facts.map((f) => f.value), "typed", () => nonReal(giac, name))) return { error: "noValue", refused: "noValue" };
+    if (!("error" in out) && lit.unchecked && partsLost(out.facts.map((f) => f.value), () => nonReal(giac, name), S)) return { error: "noValue", refused: "noValue" };
     if (!("error" in out) && lit.unchecked) out = { ...out, facts: out.facts.map(uncheckedPastCap) };
     if (!("error" in out) && (unreadPrecision(safe) || (mixed && out !== atDigits))) out = { ...out, facts: unreadFacts(out.facts) };
     if (!("error" in out) && !once && !holds(out === atDigits ? literalsAtDigits(value) : value)) out = { ...out, undecided: true };
