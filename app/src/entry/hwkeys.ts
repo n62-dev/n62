@@ -228,7 +228,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   }
   const closes = CLOSES[ch];
   if (closes) {
-    if (!sheet && (leave(mf, closes) || (ch === ")" && closeEmptyPair(mf)))) {
+    if (!sheet && (leave(mf, closes) || (closes === CLOSES[")"] && closeEmptyPair(mf)))) {
       mf.focus();
       tg.onPress(ev.repeat);
     } else if (ch === "|") tg.onKey("neg", "shift", ev.repeat);

@@ -26,7 +26,7 @@ export function emptyPairBefore(mf: Field): EmptyPair | undefined {
     if (depth > d) continue; // a part of an atom on the level
     const l = latexAt(mf, o);
     if (depth < d || l === "") return undefined; // the box's own start (its sentinel), or above it
-    if (!/^\\left\(/.test(l)) continue;
+    if (!l.startsWith("\\left(")) continue;
     const x = atomStart(mf, o);
     const atoms = o - x - 2; // the body's atoms after its sentinel (x + 1)
     if (atoms > 1 || (atoms === 1 && latexAt(mf, o - 1) !== PLACEHOLDER)) continue;
