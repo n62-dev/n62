@@ -285,7 +285,10 @@ export function separatorLeft(prev: Snap, now: Snap): string | undefined {
 
 // ---- b6g: ⌫ after a key, the G2 way (R957) --------------------------------------------------------------------------
 /** A matrix's empty cells written alike: a grown cell holds nothing, a cell ⌫ emptied holds □ (rule 1); the field draws both as □. */
-const emptyCells = (v: string): string => v.replace(/(&|\\\\|\\begin\{[a-z]*matrix\})\s*(?:\\placeholder\{\})?\s*(?=&|\\\\|\\end\{)/g, "$1");
+const emptyCells = (v: string): string =>
+  v.replace(/(&|\\\\|\\begin\{[a-z]*matrix\})\s*(?:\\placeholder\{\})?\s*(?=&|\\\\|\\end\{)/g, "$1")
+    // (R1053: a script's empty box, `_{}` as Shift + Space types it with no base, `_{□}` as ⌫ shows an emptied one)
+    .replace(/_\{(?:\\placeholder\{\})?\}/g, "_{}");
 /** A4: `line` is `before` with one bracket pair added round a part of it (the bracket a power key put round its base, which stays as a
  *  typed one does: the code cannot tell them apart, and stripping one could change the value, `3×(1+2)²`). */
 export function bracketKept(before: string, line: string): boolean {
