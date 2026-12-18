@@ -630,10 +630,8 @@ export function doubleFallback(giac: Giac, name: string, input: string, digits: 
  * The W+20 value becomes Ans. With `expr` null (a stateful input that cannot run twice) only W is used, unchecked.
  * G833 (F522): `holds` gets the text the two runs evaluated (the copies of complexReads still stored) and says whether its
  * decisions hold between W and W + 20 (homeEval passes G845's floatPivotsHold); `undecided` when they do not.
- * G903: the two reads start where the exact path's check does for the exact integers of `sized` (the typed input; `expr` may
- * be rewritten, G576): W, or their digits plus W (literalStart); past MAX_EVAL_DIGITS they stay at W and a text that can cancel
- * them (canCancel) is ⚠ (uncheckedPastCap), as on the exact path: at W digits asinh(acos(2)-2^3628800) leaves half its
- * imaginary part in both reads, which agree on it. A bare power (2^1000000, g576-*) is right at every level.
+ * G903: the two reads start where the exact path's check does for the exact integers of `sized` (the typed input, `expr` may be
+ * rewritten, G576): at W + their digits, ⚠ past MAX_EVAL_DIGITS when canCancel (asinh(acos(2)-2^3628800) lost half its im at W).
  */
 export function floatPathFacts(
   giac: Giac,
@@ -645,7 +643,6 @@ export function floatPathFacts(
   holds: (ran: string) => boolean = () => true,
   sized: string = expr,
 ): { facts: ElementFacts[]; shape: Shape; undecided?: true } | { error: string } {
-  // G903: an input that runs once is unchecked at any rate (floatPathFactsOf)
   const start = once ? { at: W, unchecked: false } : literalStart(sized, W, MAX_EVAL_DIGITS, "typed");
   const lit = start.unchecked && !canCancel(sized, "typed") ? { at: W, unchecked: false } : start;
   const S = lit.at;
