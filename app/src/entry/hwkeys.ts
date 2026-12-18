@@ -11,7 +11,8 @@
 // - `*` is ×, `/` is ÷ (a stacked fraction in textbook entry), `^` is xʸ (R986: in one-line entry the caret as typed, which
 //   never brackets a base that ends in a power, so 2^3^2 stays 2^(3²); counted as the key, `pow:hw`), `(` is the bracket pair ( ), `|` the absolute
 //   value |x|, `{` the list braces { } and `[` the matrix [ ] (R131); `)`, a second `|`, `}` and `]` leave the pair they
-//   close (with no such pair, a dead press).
+//   close (with no such pair, a dead press); R1049 (the owner, 2026-12-17): a `)` with no pair around the caret closes the nearest
+//   EMPTY pair before it on the same level and takes what lies between (`(□)3+4` then `)` is `(3+4)`; closeEmpty.ts).
 // - `e` or `E` right after a number's digits (or its point) is the exponent key ᴇ; R312: at `(`, a ᴇ right after a
 //   number followed by letters that with `e` form a known name (`2exp(`, `3erf(`) becomes that function (callKey).
 // - `<`, `>` and `!` insert the Shift palettes' own symbols (Shift + 6, Shift + 9). `%` is Shift + 0 (R323), which
@@ -43,6 +44,7 @@ import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
 import { depthAt } from "./boxes.ts";
+import { closeEmptyPair } from "./closeEmpty.ts";
 import { EMARK } from "./macros.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
@@ -226,7 +228,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   }
   const closes = CLOSES[ch];
   if (closes) {
-    if (!sheet && leave(mf, closes)) {
+    if (!sheet && (leave(mf, closes) || (closes === CLOSES[")"] && closeEmptyPair(mf)))) {
       mf.focus();
       tg.onPress(ev.repeat);
     } else if (ch === "|") tg.onKey("neg", "shift", ev.repeat);

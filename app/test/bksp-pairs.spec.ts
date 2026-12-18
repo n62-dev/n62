@@ -10,7 +10,7 @@
 //  2. the walks: what the probe tools/probes/bksp-paren.spec.ts measured (run on 2e7ceb00a), key by key, the line and the caret
 //     after each press, written from the decided rules (docs/decisions.md "⌫ and Del follow one model": rules 1-4, A1-A5; R23: ⌫
 //     right after `(` takes the pair and keeps its body; owner Q1, 2026-12-17: ⌫ right after `)` keeps R945's rule 2).
-//  3. today's failures as test.fail(), each naming the package that fixes it (R1049), which removes the mark in its commit.
+//  3. (R1048 listed today's failures as test.fail(); R1049, the typed ) that closes an empty pair, was the last and its case is hwkeys.spec.ts's.)
 // No app code. The lines are set with entry.set and the caret with the field's position, as bksp.spec.ts does for its starts.
 import { expect, test, type Page } from "@playwright/test";
 import { deadPress, strayLeft, type Del, type Snap } from "./entrysweep/checks.ts";
@@ -378,18 +378,3 @@ test("home: (1,2) with the caret after it, ⌫ takes the 2, the comma, shows (�
     ],
   );
 });
-
-// ---- today's failures: each is a test.fail() until its package removes the mark ---------------------------------------
-/** The hardware keyboard's keys: `(`, an arrow, characters, `)`. */
-async function typeKeys(page: Page, keys: string[]): Promise<void> {
-  await page.evaluate(() => window.n62.entry.field?.focus());
-  for (const k of keys) await page.keyboard.press(k);
-}
-
-for (const view of VIEWS) {
-  test.fail(`${view}: R1049: a typed ) with no open pair closes the nearest empty pair: ( ▶ 3+4 ) gives (3+4) (a dead press today)`, async ({ page }) => {
-    await start(page, view);
-    await typeKeys(page, ["(", "ArrowRight", "3", "+", "4", ")"]);
-    expect(await entryValue(page)).toBe("\\left(3+4\\right)");
-  });
-}
