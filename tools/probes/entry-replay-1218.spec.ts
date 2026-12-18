@@ -6,10 +6,10 @@
 //     npx playwright test test/entry-replay-1218.spec.ts --project=chromium-phone --no-deps --reporter=line   (then remove the copy)
 // CASES env: a JSON list of [name, view, entry, clip, comma, "press press …"] replaces the built-in cases.
 import { test } from "@playwright/test";
-import { open } from "./helpers.ts";
-import { pressOf, type Line } from "./entrysweep/gen.ts";
-import { TREE_SRC } from "./entrysweep/caret.ts";
-import { runnerOf, runSequence } from "./entrysweep/runner.ts";
+import { open } from "../../app/test/helpers.ts"; // (copied into app/test/, this is "./helpers.ts"; the path also resolves from app/test/)
+import { pressOf, type Line } from "../../app/test/entrysweep/gen.ts";
+import { TREE_SRC } from "../../app/test/entrysweep/caret.ts";
+import { runnerOf, runSequence } from "../../app/test/entrysweep/runner.ts";
 
 test.use({ viewport: { width: 412, height: 915 }, permissions: ["clipboard-read", "clipboard-write"] });
 
