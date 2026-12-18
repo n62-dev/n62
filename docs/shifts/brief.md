@@ -61,7 +61,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N96 | [G909](packages/G909.md) Area of a divergent integral shows 3.95, unmarked (F573) | gorge, Sonnet | `p1/gorge-areadiverge` | – |
 | N97 | [R1054](packages/R1054.md) eˣ/10ˣ after content in a power's base: a double script, Enter errors (F577) | ron, Sonnet | `p1/ron-expinbase` | – |
 | N98 | [G908](packages/G908.md) the sweep oracle's false "no value" for 0^z and long results (F559) | gorge, Sonnet | `p1/gorge-oracle0pow` | – |
 | N99 | [R1053](packages/R1053.md) ⌫ after a typed `_` at a box's start (F573) | ron, Sonnet | `p1/ron-bkspscript` | – |
