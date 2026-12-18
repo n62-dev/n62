@@ -45,7 +45,9 @@ export function treeIn(field: unknown): Tree {
     if (a && !ids.has(a)) ids.set(a, ids.size);
     return `${a ? ids.get(a) : -1}|${name(b)}`;
   };
-  const leaf = (a: A): string => (a.type === "placeholder" ? "□" : a.command?.startsWith("\\") ? a.command : a.value || a.command || a.type);
+  // (R1052: the decimal comma, R57, is a group atom whose body holds the typed `,`: its LaTeX `{,}`, no "group")
+  const comma = (a: A): boolean => a.type === "group" && (a.branch("body") ?? []).filter((x) => x.type !== "first").map((x) => x.value).join("") === ",";
+  const leaf = (a: A): string => (a.type === "placeholder" ? "□" : comma(a) ? "{,}" : a.command?.startsWith("\\") ? a.command : a.value || a.command || a.type);
   /** A name (`\operatorname{par}`, R27b: the caret skips it) or a chip is one token: nothing inside it is a box. */
   const closed = (a: A): boolean => a.captureSelection === true || a.command === "\\operatorname" || a.command === "\\operatorname*";
   const name = (b: unknown): string => (typeof b === "string" ? b : JSON.stringify(b));
@@ -104,6 +106,9 @@ const inside = (t: Tree, i: number, from: number, to: number): Set<number> => {
   return out;
 };
 
+/** A stacked fraction's token (not the mixed number's \tfrac, nor ∂'s derivative): R985 puts a × between a typed digit and it. */
+const STACKED = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/;
+
 // ---- c3 --------------------------------------------------------------------------------------------------------------
 /** c3: a digit typed at a caret (no selection, or an empty box shown selected) lands in the caret's box: the box's text gains
  *  exactly that digit, and no other box changes (bug list 5: `3÷4 ▶ xʸ 2 3 ◀◀ ⌫ 7` put the exponent on the 7). */
@@ -119,7 +124,7 @@ export function landProblem(before: Tree, after: Tree, digit: string): string | 
   if (!b || !a) return `the caret is in no box`;
   const at = a.toks.map((t, k) => (t.startsWith(digit) ? k : -1)).filter((k) => k >= 0);
   // R985: a digit typed straight before a stacked fraction (not the mixed number's \tfrac, nor ∂'s derivative) gains a × after it, 3×½
-  const frac = /^\\d?frac(?![A-Za-z])(?!\{\\partial(?![A-Za-z]))/.test(b.toks[before.caret.at] ?? "");
+  const frac = STACKED.test(b.toks[before.caret.at] ?? "");
   const keep = (k: number) => (t: string, j: number): boolean => (j !== k || t !== "") && !(frac && j === k + 1 && t === "\\times");
   const gains = at.some((k) => own({ path: "", toks: a.toks.map((t, j) => (j === k ? t.slice(digit.length) : t)).filter(keep(k)) }) === own(b));
   return gains ? undefined : `the caret's box ${show(b)} became ${show(a)}, not the box with ${digit} added`;
@@ -187,7 +192,8 @@ export function turnProblem(at: number, moved: number, back: number, keys: "▶�
 }
 
 // ---- c4 --------------------------------------------------------------------------------------------------------------
-const NUMERIC = /^(?:\d|\.|,|\{,\})$/;
+// (R1052: a bare `,` is no number character: a typed comma is a separator, only the decimal comma `{,}` is part of a number)
+const NUMERIC = /^(?:\d|\.|\{,\})$/;
 const OPERATOR = /^(?:[+\-=<>]|\\times|\\cdot|\\div|\\pm|\\le|\\ge|\\ne)$/;
 /** c4, Select from a caret: the selection is a whole term: in one box, not empty, not only operators, and no number cut in two. */
 export function termProblem(t: Tree): string | undefined {
@@ -237,9 +243,12 @@ export function replaceProblem(before: Tree, after: Tree, digit: string): string
   const gone = inside(before, s.box, s.from, s.to);
   const kept = before.boxes.filter((_, i) => !gone.has(i));
   const box = before.boxes[s.box] as Box;
-  const want = kept.map((b) => (b === box ? own({ path: b.path, toks: [...b.toks.slice(0, s.from), digit, ...b.toks.slice(s.to)] }) : own(b)));
+  const wanted = (mid: string[]): string[] => kept.map((b) => (b === box ? own({ path: b.path, toks: [...b.toks.slice(0, s.from), ...mid, ...b.toks.slice(s.to)] }) : own(b)));
+  const want = wanted([digit]);
   const got = after.boxes.map(own);
   if (want.join("\u0000") === got.join("\u0000")) return undefined;
+  // R985 (as landProblem): a digit before a stacked fraction gains a × after it, or not (v1 catches a `2 ½` that computes a product)
+  if (STACKED.test(box.toks[s.to] ?? "") && wanted([digit, "\\times"]).join("\u0000") === got.join("\u0000")) return undefined;
   const i = want.findIndex((w, k) => w !== got[k]);
   return `${digit} on the selection [${box.toks.slice(s.from, s.to).join(" ")}] of ${show(box)} left box ${i} as [${got[i] ?? "(none)"}], not [${want[i] ?? "(none)"}]`;
 }
