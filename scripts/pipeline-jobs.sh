@@ -241,7 +241,7 @@ if [[ "${1:-}" == "nightly" ]]; then
     echo "DRY RUN: nightly step $n: ${NIGHTLY_TOOLS[*]%%:*} (in this order) from $integ/app on GIAC_OUT=$GIAC_OUT; output in $run"
     echo "1. before each tool: tools/devlock.sh acquire host-cpu nightly-$n ${N62_NIGHTLY_WAIT:-1800} (waits logged), released after it; busy past the wait: NIGHTLY $n: SKIPPED (host-cpu)"
     for t in "${NIGHTLY_TOOLS[@]}"; do read -ra targs <<<"${t#*:}"; echo "2. (cd $integ/app && timeout -k 60 $tmax node ${targs[0]} --nightly${targs[1]:+ ${targs[*]:1}}) = ${t%%:*}, at most $tmax s"; done
-    echo "3. log: - HH:MM pipeline nightly $n: NIGHTLY $n <tool>: <runs> runs, <known> known, <new> new (seed <s>)  or  NIGHTLY $n <tool>: FAILED (<first line>); the report $out_md"
+    echo "3. log: - HH:MM pipeline nightly $n: NIGHTLY $n <tool>: <runs> runs, <known> known, <new> new (seed <s>)  or  NIGHTLY $n <tool>: FAILED (<reason: its last WORD FAILED or Error line, else its first line>); the report $out_md"
     echo "never failed (exit 0)"; echo "RESULT nightly $n: DRY RUN"; exit 0
   fi
   ensure_integ; mkdir -p "$run"; t0=$SECONDS
@@ -258,7 +258,9 @@ if [[ "${1:-}" == "nightly" ]]; then
     fi
     ts=$SECONDS
     own_sh 'cd "$1/app" && timeout -k 60 "$2" node "$3" --nightly "${@:4}"' "$integ" "${N62_NIGHTLY_TIMEOUT:-1200}" "${targs[@]}" > "$f" 2>&1 < /dev/null || rc=$?
-    first="$(grep -m1 -vE '^[[:space:]]*$' "$f" | cut -c1-160 || true)"
+    # A305: the reason is the last line "WORD FAILED..." or "Error..." (the tool's own verdict), else the first non-empty line (npm's echo comes first)
+    first="$(grep -E '^([A-Z]+ FAILED|Error)' "$f" | tail -n1 | cut -c1-160 || true)"
+    [[ -n "$first" ]] || first="$(grep -m1 -vE '^[[:space:]]*$' "$f" | cut -c1-160 || true)"
     if [[ $rc -eq 0 ]] && cnt="$(nightly_counts "$f")"; then
       read -r nruns nknown nnew nseed <<<"$cnt"; line="NIGHTLY $n $name: $nruns runs, $nknown known, $nnew new (seed $nseed)"
     else
