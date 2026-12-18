@@ -52,3 +52,10 @@ export function baseForm(rest: string): string {
 export function keyBaseForm(latex: string): string {
   return `\\left(${latex}\\right)`;
 }
+
+/** R1054 (F577): eˣ or 10ˣ at the end of a power's base that holds atoms: the `base` (its LaTeX) and the key's power in one
+ *  bracket, `(83×10^□)`, the key's box `#?` and the × R27a puts after a digit (`afterDigit`) as on a plain line. */
+export function contentBaseForm(base: string, latex: string, afterDigit: boolean): string {
+  const key = latex.replace("#0", "#?");
+  return `\\left(${base}${afterDigit ? tenPowAfterDigit(key) : key}\\right)`;
+}
