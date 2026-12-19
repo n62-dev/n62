@@ -21,7 +21,7 @@ const { parse } = createRequire(join(HERE, "..", "..", "app", "package.json"))("
 export const REPO_ROOT = resolve(HERE, "..", "..");
 
 /** The golden files that hold recorded answers, and the two that do not (their rows are counted, not claimed). */
-export const ANSWER_FILES = ["home.yaml", "precision.yaml", "units.yaml", "solve.yaml", "function.yaml"] as const;
+export const ANSWER_FILES = ["home.yaml", "precision.yaml", "units.yaml", "solve.yaml", "solve-units.yaml", "function.yaml"] as const;
 export const OTHER_FILES = ["parser.yaml", "bench.yaml"] as const;
 
 /** The fixed forms of the Status column in engine/giac/patches/README.md. */

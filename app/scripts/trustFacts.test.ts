@@ -23,6 +23,7 @@ const STALE_GOLDEN_README = `# Golden cases
 | \`home.yaml\` | 485 | x |
 | \`precision.yaml\` | 1079 (6 \`pending\`) | x |
 | \`solve.yaml\` | 1 | x |
+| \`solve-units.yaml\` | 1 | x |
 | \`function.yaml\` | 1 | x |
 | \`bench.yaml\` | 1 | x |
 | \`units.yaml\` | 186 | x |
