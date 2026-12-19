@@ -24,6 +24,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 23. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
 24. **A stronger charger for the Tab One** (A294): on USB power its battery fell from 17 to 11 % in a run; device steps stop at 10 %; A300's map run never started (12-15: 47 % and falling on USB, under 50 %).
 25. **R502 without R521** (decisions.md): the units key in Solve if R521 misses the tag.
+26. **A readable Giac source for patch packages** (decisions.md): G906 and G905f1 wait for your answer.
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive**, filed 2026-10-19: [#3122](https://github.com/arnog/mathlive/issues/3122) (⌫ at `\left…\right`), [#3123](https://github.com/arnog/mathlive/issues/3123) (touch caret), [#3124](https://github.com/arnog/mathlive/issues/3124) (focus restore); [#3125](https://github.com/arnog/mathlive/issues/3125) (Redo after ⌫, 2026-10-20); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -46,7 +47,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
   - **nr1208-vg-2 (G853 ✓).** Left: `(x-1/3)^2+10^(-40)` ∩ `0` reports a crossing (there is none).
   - **nr1208-be-2 (G851, G851f1) ✓, be-3 (G852) ✓.** Left: `int` of `(x/x^4)^(1/3)`, `(-1/x^3)^(1/3)` (∞), `(1/x^y)^(1/2)` (error).
   - **F554:** [G905](shifts/packages/G905.md) holds the evidence.
-- **F573 (nightly 339, `.tasks/nightly-2026-12-16-339.md`):** (1) `asinh`, half the imaginary part: G903. Rest: background stream.
+- **F573 (nightly 339, `.tasks/nightly-2026-12-16-339.md`):** (1) fixed by G903. Rest: background stream.
 - **G856's step 2b (pass 342; no package; after G855 and G856f1):** a double next to a pole of Γ, ψ or Beta draws the mark alone by G855's rule, the call from the bridge's tree (rows `g856-keep-psi-2-1e-10-*`); beside it, `evalf(Gamma(-2+10^-10+i*10^-10))` shows 2499999984.17-2499714556.82*i ⚠ (right 2500000000.46-2500000000.0*i, mpmath). Family 5.
 - **F576 (G844's rest, pass 343; after the tag, honest refusals "1 sign change(s) without a root"):** `sign(x−√2)` stays refused (no exact candidate) and `floor(x)−x/2` from 1.5 misses its touch root 0; Extremum of `floor(x)` from 0.5 answers (0.5, 0) as an inflection and prints `f(0.5)=0` where f′ is 0. The text baseline is one too high for `find/finder.ts` and `units/factors.ts` (G829's report: `npm run gate -- --update-text-baseline`). Family 3.
 - **Flaky e2e (reruns pass; find the wait, not a longer timeout):** the tests, each with its fixing row (R1024) if any, are in [known-flakes.txt](../app/test/known-flakes.txt).
