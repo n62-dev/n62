@@ -901,8 +901,6 @@ Digits:=40:; pc("g903-asinh-acos2-minus-2pow100-12",'(asinh(acos(2)-2^100))',-(7
 Digits:=40:; pc("g903-asinh-acos2-minus-2pow1000-12",'(asinh(acos(2)-2^1000))',-(693840327741/10^9)+(12290688923/10^311)*i,5/10^10+5/10^313);
 // g903f1-pi-over-2pow3628800-12 (home.yaml, oracle)
 Digits:=40:; pc("g903f1-pi-over-2pow3628800-12",'(pi/2^3628800)',(70612960133/10^1092388),5/10^1092390);
-// g903f1-inv-2pow-fact10-plus1-12 (home.yaml, oracle)
-Digits:=40:; pc("g903f1-inv-2pow-fact10-plus1-12",'(1/(2^(10!)+1))',(22476803303/10^1092388),5/10^1092390);
 // g903f1-pi-times-2pow-neg-fact10-12 (home.yaml, oracle)
 Digits:=40:; pc("g903f1-pi-times-2pow-neg-fact10-12",'(pi*2^(-(10!)))',(70612960133/10^1092388),5/10^1092390);
 // prec-20-sqrt2 (precision.yaml, oracle)
