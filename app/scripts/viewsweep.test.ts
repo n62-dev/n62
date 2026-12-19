@@ -119,3 +119,36 @@ describe("the view sweep's references (G812)", () => {
     expect(r.skipped.some((k) => k.id === `rad 2 ${acos}`)).toBe(false);
   });
 });
+
+// G907 (nightly 347, F573 (3)): Home refuses exp(ln 0), but the limit there is exactly 0, and G838's decision calls such a point a root
+// (the continuous extension). The check asks `limit(f,x,root)` of Home where Home refuses f; only a 0 passes.
+describe("the view sweep's Root and Solve where Home refuses f at the root (G907)", () => {
+  const standIn = resolve(dirname(fileURLToPath(import.meta.url)), "viewsweep-standin.ts");
+  const eln = "\\exponentialE^{\\ln\\left(x\\right)}";
+  const giac = compileDefinition(eln, "rad").giac;
+  const run = async (limit: string | number): Promise<ViewSweepResult> => {
+    const answers: Record<string, string | number> = {
+      [`root ${giac}`]: 0,
+      [`solve (${giac})=0`]: 0,
+      [definitionAt(eln, "0")]: "refused",
+      [`limit(${giac},x,0)`]: limit,
+    };
+    return viewSweep(1, 0, { roots: 10, slopes: 0, areas: 0 }, { logDir: null, host: standIn, hostArg: { answers }, cases: [{ latex: eln, mp: "", angle: false }] });
+  };
+  const of = (r: ViewSweepResult, check: string): ViewFailure | undefined => r.failures.find((f) => f.check === check && f.id === `rad ${check} ${eln}`);
+  it("a limit of exactly 0 is no finding", async () => {
+    const r = await run(0);
+    expect(of(r, "root")).toBeUndefined();
+    expect(of(r, "solve")).toBeUndefined();
+  }, 60_000);
+  it("a limit of 1 is still a finding", async () => {
+    const r = await run(1);
+    expect(of(r, "root")?.detail).toMatch(/^Home refuses f\(0\)|^f\(0\) = /);
+    expect(of(r, "solve")?.detail).toMatch(/^Home refuses f\(0\)|^f\(0\) = /);
+  }, 60_000);
+  it("a refused limit is still a finding", async () => {
+    const r = await run("refused");
+    expect(of(r, "root")?.detail).toBe("Home refuses f(0)");
+    expect(of(r, "solve")?.detail).toBe("Home refuses f(0)");
+  }, 60_000);
+});

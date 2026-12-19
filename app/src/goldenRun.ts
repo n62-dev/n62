@@ -54,6 +54,8 @@ export interface Case {
   expect?: Expect;
   /** home.yaml, precision.yaml: the mark before the result (docs/04 2.4), checked by oracle.py; by this gate once the engine reports it. */
   mark?: "=" | "≈" | "⚠";
+  /** precision.yaml (G904): with mark "⚠", the mark carries no count (never "⚠13": no digit confirmed, G90's numeric integration). */
+  bare?: boolean;
   source?: string;
   g2?: number;
   status?: string;

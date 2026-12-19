@@ -249,6 +249,43 @@ describe.skipIf(!giacAvailable())("G39 on the real engine", () => {
       expect(cas(input), input).toMatchObject({ ok: false, error: "integralDiverges" });
     }
   });
+  it("G904 (F567): a float answer of a definite int (an abs over a root Giac cannot write) is numeric integration: ⚠ without a count", () => {
+    const run = (input: string): string => giac.eval(input);
+    for (const input of ["int(abs(x^3-2*x-5),x,0,3)", "int(abs(x^3+x^2-5),x,0,3)"]) {
+      const out = run(input);
+      expect(out, input).toMatch(/^\d+\.\d+$/); // Giac's own answer is a float at once, no integrate(…) left
+      expect(integratedNumerically(giac, input, out), input).toBe(true);
+      expect(integratedNumerically(giac, `2*${input}`, run(`2*${input}`)), `2*${input}`).toBe(true);
+      expect(home(input), input).toMatchObject({ ok: true, facts: { reliableDigits: null, warn: "unaudited" } });
+      expect(cas(input), input).toMatchObject({ ok: true, numeric: { facts: { reliableDigits: null, warn: "unaudited" } } });
+      // CAS at 30 digits: the float-bounds run is stopped too; the display is a double's digits, no zero padding or e-notation
+      const c30 = host.cas(input, { ...defaultCasSettings, digits: 30 }).result;
+      expect(c30, input).toMatchObject({ ok: true, numeric: { facts: { reliableDigits: null, warn: "unaudited", why: { unaudited: ["int"] } } } });
+      const shown = c30.numeric!.display;
+      expect(shown, input).toMatch(/^\d+\.\d+$/);
+      expect(shown.replace(/\D/g, "").length, input).toBeLessThanOrEqual(15);
+      // at 30 digits and Home's own step budget the float-bounds run is stopped: the float answer is still ⚠ without a count
+      expect(host.home(input, { ...defaultHomeSettings, digits: 30, workDigits: 40 }).result, input).toMatchObject({ ok: true, facts: { reliableDigits: null, warn: "unaudited" } });
+    }
+    // controls: a closed form (≈, many digits), an unevaluated integral (G90's route), a float typed by the user, evalf of a closed form
+    for (const input of ["int(abs(x^2-2),x,0,3)", "int(abs(sin(x)),x,0,4)"]) {
+      expect(integratedNumerically(giac, input, run(input)), input).toBe(false);
+      expect(home(input), input).toMatchObject({ ok: true, facts: { reliableDigits: expect.any(Number) } });
+    }
+    expect(home("int(abs(x^2-2),x,0,3)").facts?.reliableDigits).toBeGreaterThan(30);
+    expect(integratedNumerically(giac, "int(sin(x^3),x,0,1)", run("int(sin(x^3),x,0,1)"))).toBe(true);
+    expect(home("int(sin(x^3),x,0,1)")).toMatchObject({ ok: true, facts: { reliableDigits: null, warn: "unaudited" } });
+    expect(integratedNumerically(giac, "int(0.5*x,x,0,1)", run("int(0.5*x,x,0,1)"))).toBe(false);
+    expect(integratedNumerically(giac, "evalf(int(x^2,x,0,1))", run("evalf(int(x^2,x,0,1))"))).toBe(false);
+    expect(integratedNumerically(giac, "int(x^2,x)", run("int(x^2,x)"))).toBe(false);
+    // a stored float in the integral's bounds is an inexact input, not Giac's numeric integration of an exact one
+    giac.eval("g904b:=0.5");
+    try {
+      expect(integratedNumerically(giac, "int(x^2,x,0,g904b)", run("int(x^2,x,0,g904b)"))).toBe(false);
+    } finally {
+      giac.eval("purge(g904b)");
+    }
+  }, 30000);
   it("G771: a divergence only at the midpoint, a convergent inner integral and a free name that converges keep their answers", () => {
     expect(home("int(int(1/(abs(x-1/2)+y),y,0,1),x,0,1)")).toMatchObject({ ok: true, display: "1.90954250488" });
     expect(home("int(int(x^2+y^2,y,0,3),x,0,2)")).toMatchObject({ ok: true, display: "26" });

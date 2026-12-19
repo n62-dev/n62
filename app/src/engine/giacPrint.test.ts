@@ -168,8 +168,18 @@ describe("arithmeticOf and integerLiteral (G363 fix round 2)", () => {
     expect(show("1/2/3")).toBe("{{1/2}/3}");
     expect(show("((pi))")).toBe("pi");
   });
-  it("gives null for any other text: a string, a comma, a list, a factorial, an unclosed bracket, two operands", () => {
-    for (const t of ['"1"+2', "sin(1,2)", "[1]", "2!", "(1", "1)", "", "2 pi", "f(1)(2)", "sin[1]"]) expect(show(t), t).toBe("null");
+  it("gives null for any other text: a string, a comma, a list, an unclosed bracket, two operands", () => {
+    for (const t of ['"1"+2', "sin(1,2)", "[1]", "!2", "(1", "1)", "", "2 pi", "f(1)(2)", "sin[1]"]) expect(show(t), t).toBe("null");
+  });
+  it("reads a postfix ! (not !=) as the call factorial of its operand, binding tighter than ^ and a sign (G903)", () => {
+    expect(show("10!")).toBe("factorial[10]");
+    expect(show("2^(10!)")).toBe("{2^factorial[10]}");
+    expect(show("2^3!")).toBe("{2^factorial[3]}");
+    expect(show("-3! + (2)! * 4!!")).toBe("{~factorial[3]+{factorial[2]*factorial[factorial[4]]}}");
+    expect(show("2 !")).toBe("factorial[2]");
+    expect(show("3!=3")).toBe("null");
+    expect(show("!")).toBe("null");
+    expect(powersIn("2^10!+1", "typed").map((p) => "2^10!+1".slice(...p.exponent))).toEqual(["10!"]);
   });
   it("integerLiteral: a literal with a sign, in brackets or not, and where its digits start", () => {
     expect(integerLiteral(arithmeticOf(" ( -200 ) ", "typed"))).toEqual({ n: -200, at: 4 });

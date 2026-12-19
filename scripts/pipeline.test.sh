@@ -98,7 +98,7 @@ git -C "$r" add note.md
 
 # A17 point 1: only the audited commit is merged; a branch left behind a detached HEAD stops the merge
 # shellcheck source=scripts/pipeline-lib.sh
-source "$here/pipeline-lib.sh"; source "$here/pipeline-redfirst.sh"  # A274: red_first moved to its own file
+source "$here/pipeline-lib.sh"; source "$here/pipeline-redfirst.sh"; source "$here/pipeline-pwa.sh"  # A274: red_first moved to its own file
 g="$tmp/heads"; mkdir -p "$g"; git -C "$g" init -q -b main
 gc() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "$2"; }
 gc "$g" base; git -C "$g" branch p1/x; git -C "$g" worktree add -q "$tmp/heads-wt" p1/x
@@ -615,6 +615,19 @@ out="$(N62_NIGHT_REPLIES="$tmp/replies" N62_NIGHT_NOW=22:00 "$here/night.sh" --d
 seq="$(grep -E '^[0-9:]+ run: ' <<<"$out" | sed -E 's/^[0-9:]+ run: //')"
 want=$'scripts/pipeline.sh pass 7 "A1" "none"\nscripts/pipeline.sh device 7\nscripts/pipeline.sh nightly 7\nscripts/pipeline.sh pass 8 "A2" "none"\nscripts/pipeline.sh pass 8 "A2" "none"\nscripts/pipeline.sh device 8\nscripts/pipeline.sh nightly 8\nscripts/pipeline.sh ron "R1" --model sonnet --audit-model auto'
 [[ "$seq" == "$want" ]] || fail "A273: the run sequence is not pass, device, nightly per pass: $seq"
+
+# A306: a change to the service worker's files plans the pwa check (npm run test:pwa), a change elsewhere does not; its port is the job's own
+for f in app/src/pwa.ts app/vite-plugin-pwa-lite.ts app/vite.config.ts app/test-pwa/harden.spec.ts app/test-pwa/offline.spec.ts app/playwright.pwa.config.ts app/pwa/sw.js app/pwa/kill/sw.js app/vite-plugin-csp.ts; do
+  printf '%s\n' "$f" | pwa_selected || fail "A306: a diff touching only $f does not plan the pwa check"
+done
+for f in app/src/ui/Key.svelte app/src/state/updateOffer.svelte.ts app/playwright.config.ts app/test/core.spec.ts docs/backlog.md scripts/pipeline.sh; do
+  printf '%s\n' "$f" | pwa_selected && fail "A306: a diff touching only $f plans the pwa check"
+done
+printf '%s\n' docs/backlog.md app/src/pwa.ts | pwa_selected || fail "A306: a mixed diff with app/src/pwa.ts does not plan the pwa check"
+[[ "$(pwa_port 5234)" == 5334 && "$(pwa_port 5200)" == 5300 ]] || fail "A306: pwa_port is not the job's PW_PORT + 100: $(pwa_port 5234)"
+grep -q 'pwa_selected <<<"$f"' "$pipeline_src" && grep -q '^      pwa)  ' "$pipeline_src" && grep -qE 'long_check\(\) \{ case "\$1" in golden\|stages\|e2e\|pwa' "$pipeline_src" || fail "A306: pipeline.sh does not plan pwa (pwa_selected), run it (a pwa) case) or count it a long check"
+grep -q 'PW_PWA_PORT="$2" timeout 1800 npm run -s test:pwa' "$pipeline_src" || fail "A306: the pwa check does not take PW_PWA_PORT from the run's PW_PORT"
+grep '^checks: ' <<<"$("$script" ron "$ron_pkg" --dry-run 2>&1)" | grep -q 'pwa' || fail "A306: the dry run's checks line does not say when pwa runs"
 
 source "$here/pipeline-queue.test.sh"  # A290
 source "$here/pipeline-children.test.sh"  # A290
