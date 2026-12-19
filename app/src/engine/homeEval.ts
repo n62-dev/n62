@@ -454,7 +454,9 @@ export function homeEval(
 
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
     // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count
-    const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits));
+    const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits), body);
+    // G903: a part lost to the cancellation of an integer past the cap is refused in our words
+    if ("error" in f && f.refused) return refuse(f.refused, path);
     // G78 (F50): undef or an infinity where a number was asked for (no free name) is refused with its reason.
     const lost = "error" in f && !once ? lostFloat(giac, exactBody, f.error) : null;
     if ("error" in f && lost) return refuse(lost, path);

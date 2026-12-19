@@ -7,10 +7,10 @@
 // that long. A tiny value stored in a name is not caught here, nor one the double cannot size (S20's intervals are the
 // general cure). The literals are read by giacPrint's number reader. Only erasable TypeScript syntax, so Node runs this
 // file directly.
-import type { PrecisionWarn } from "./format.ts";
-import { arithmeticOf, type Arith, callsOf, closing, topLevelArgs, integerLiteral, isNameChar, UNCLOSED, walk as bracketWalk, namesIn, negated, numbers, powersIn, withoutStrings, type Quoting } from "./giacPrint.ts";
+import type { DecimalValue, PrecisionWarn } from "./format.ts";
+import { arithmeticOf, type Arith, callsOf, closing, topLevelArgs, integerLiteral, isNameChar, names, UNCLOSED, walk as bracketWalk, namesIn, negated, numbers, powersIn, withoutStrings, type Quoting } from "./giacPrint.ts";
 import { PERIODIC } from "./names.ts";
-import { constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
+import { constantDouble, constantLog10, flatErfc, type Sizes } from "./constDouble.ts";
 
 /** A literal with more digits than P minus this raises where the agreement check starts (G141): at P it would leave
  *  fewer than this many digits after its cancellation. */
@@ -202,6 +202,59 @@ function constantTerms(text: string, q: Quoting): { periodic: number; other: num
   return out;
 }
 
+/** The literal text standing for n! in an exponent (powerOfLiterals): the digits of n! for n up to 170, a 309-digit number (past the
+ *  double's range, so Infinity) beyond. */
+function factorialLiteral(n: bigint): string {
+  if (n > 170n) return "9".repeat(309);
+  let f = 1n;
+  for (let k = 2n; k <= n; k++) f *= k;
+  return f.toString();
+}
+
+const isDigit = (c: string | undefined): boolean => c !== undefined && c >= "0" && c <= "9";
+
+/** G903: `a` (arithmeticOf's tree) with each `factorial` call of an integer literal (`10!`, `factorial(10)`) as the number node of
+ *  its digits (factorialLiteral); null when anything is left that is no number, sign, + - * / ^ (a name, another call, a
+ *  decimal point, a factorial of anything but an integer literal). */
+function withFactorials(a: Arith): Arith | null {
+  switch (a.op) {
+    case "num":
+      return a.text !== "" && [...a.text].every(isDigit) ? a : null;
+    case "name":
+      return null;
+    case "call": {
+      const n = a.name === "factorial" ? integerLiteral(a.arg) : null;
+      return n && n.n >= 0 ? { op: "num", text: factorialLiteral(BigInt(Math.min(n.n, 171))), at: 0 } : null;
+    }
+    case "neg": {
+      const x = withFactorials(a.a);
+      return x && { op: "neg", a: x };
+    }
+    default: {
+      const x = withFactorials(a.a);
+      const y = x && withFactorials(a.b);
+      return x && y && { op: a.op, a: x, b: y };
+    }
+  }
+}
+
+/** G903: the digit count of the exact integer `a^e` where the base is an integer literal a >= 2 and the exponent is no literal but
+ *  an integer expression of literals: `2^(10!)` (1092378 digits; also typed `factorial(10)`), `2^(10^7)`, `10^(2*20)`. Only
+ *  numbers, + - * ^, brackets and n! or factorial(n) of an integer literal stand in the exponent (no name, no call, no decimal), so
+ *  its value is the double's, a count within a digit; past the double's range the count is Infinity (past every cap). The
+ *  literal exponent (`2^3628800`) is literalCounts' own. 0 for the power that is none of this. */
+function powerOfLiterals(text: string, p: { base: string; exponent: [number, number] }, q: Quoting): number {
+  const given = text.slice(...p.exponent);
+  if (given.length > 200 || p.base.length > 200) return 0; // a deeper text is constantTerms' (deep)
+  const base = integerLiteral(arithmeticOf(p.base, q));
+  if (!base || Math.abs(base.n) < 2) return 0;
+  const tree = arithmeticOf(given, q);
+  const e = tree && withFactorials(tree);
+  if (!e || integerLiteral(tree)) return 0;
+  const x = Math.abs(constantDouble(e));
+  return Number.isNaN(x) ? 0 : Math.floor(x * Math.log10(Math.abs(base.n))) + 1;
+}
+
 /** literalDigits, and the same count without the powers of a constant or exp (constantPower) that stand outside every place read
  *  modulo a period (periodicPlaces, G348). */
 function literalCounts(text: string, q: Quoting): { digits: number; withoutHuge: number; decided: number; tiny: boolean; deep: boolean } {
@@ -228,6 +281,8 @@ function literalCounts(text: string, q: Quoting): { digits: number; withoutHuge:
     if (a < 2 || b === 0) return;
     count(Math.floor(b * Math.log10(a)) + 1);
   });
+  // G903: a power of an integer literal whose exponent is an integer expression of literals (2^(10!)) is as exact an integer
+  if (text.includes("^")) for (const p of powersIn(text, q)) count(powerOfLiterals(text, p, q));
   // G403: a huge or tiny constant counts as the power of a constant does (constantPower); for a decision
   // (literalPastCap) only in a place read modulo a period, so sqrt(exp(2e8)) is still decided (g58-sqrt-exp-2e8-12)
   // outside such a place only beside a tiny constant, the term a sum rounds away (`1/cosh(1000)` in `1+1/cosh(1000)`):
@@ -309,4 +364,57 @@ export function uncheckedPastCap<F extends { exact: boolean; reliableDigits: num
   if (f.exact || (f.reliableDigits !== null && f.reliableDigits <= 0)) return f;
   // G182: the warn this sets is `pastCap` (two evaluations were compared), not an evaluation that ran once
   return f.warn ? f : { ...f, warn: "unchecked", pastCap: true };
+}
+
+/** G903: whether the tree `a` holds a name, a call (a factorial of an integer literal is a number, as the exponent reading has
+ *  it) or a binary + or -, by an explicit stack (a left-chained sum is as deep as it has terms). */
+function holdsCancel(a: Arith): boolean {
+  const todo = [a];
+  for (let t = todo.pop(); t; t = todo.pop()) {
+    if (t.op === "name" || t.op === "+" || t.op === "-") return true;
+    if (t.op === "call") {
+      if (t.name !== "factorial" || !integerLiteral(t.arg)) return true;
+    } else if (t.op === "neg") todo.push(t.a);
+    else if (t.op !== "num") todo.push(t.a, t.b);
+  }
+  return false;
+}
+
+/**
+ * G903: whether the exact integers of `text` can cancel against smaller terms on Home's float path: it holds a name or a call
+ * (`asinh(acos(2)-2^3628800)`: a function of a sum, whose complex square loses the imaginary part) or a binary + or -. A bare
+ * product, quotient or power of numbers (`2^1000000`, `(1/2)^(10^6)`) cancels none: MPFR's power is right at every level, the
+ * case of G307's huge power alone (g576-*). Read from arithmeticOf's tree; a text that is no arithmetic (a list, a call of
+ * several arguments) or too deep to read can. Past the cap the float path warns only a text that can cancel (numeric.ts).
+ */
+export function canCancel(text: string, q: Quoting): boolean {
+  const t = withoutStrings(text, "", q);
+  if (t.trim() === "") return false;
+  let tree: Arith | null;
+  try {
+    tree = arithmeticOf(t, q);
+  } catch (e) {
+    if (e instanceof RangeError) return true;
+    throw e;
+  }
+  return tree === null || holdsCancel(tree);
+}
+
+/**
+ * G903 fix round 2: whether the value `parts` (the re and im of each element, as the float path read it past the cap, at `S`
+ * working digits) has a part the exact integers of the input have cancelled: a part smaller than the largest part of its
+ * element by more than S digits (G903f1: the read's digits end there, the part is rounding noise or a remainder no digit of it
+ * is right), or no imaginary part shown where Giac's own value has one (`noisy`: its im is not 0). asinh(acos(2)-2^(10!)) has an
+ * im of 2.96E-1092378 = Im(acos(2))/2^(10!) beside a re of 2.5E6, which the reads at W and W + 20 give as 1.48E-1092378; and
+ * 2^200000 leaves only the noise -6E-31, which the display zeroes; the right value needs about 2n digits, past what the
+ * engine runs. A lone tiny part is no loss (pi/2^3628800 = 7.06E-1092378: nothing cancelled, MPFR's quotient is right), and
+ * Giac's exact 0 is read as it is (1+2^1000000 has no im).
+ */
+export function partsLost(parts: readonly { re: DecimalValue; im: DecimalValue }[], noisy: () => boolean, S: number): boolean {
+  const lost = parts.some((v) => {
+    const exps = [v.re, v.im].filter((p) => p.digits !== "").map((p) => p.exp);
+    const top = Math.max(...exps);
+    return exps.some((e) => top - e > S);
+  });
+  return lost || (parts.every((v) => v.im.digits === "") && noisy());
 }

@@ -145,6 +145,7 @@ case "\$*" in
   ci*) mkdir -p node_modules/x;;
   *"run -s typecheck"*) [ -z "\$AB_TC_FAIL" ] || { echo "error TS2322: the stand-in type error"; exit 1; };;
   *"run -s golden"*) echo "golden \$(git rev-parse HEAD)" >> "$ab/seen"; ! w "$ab/audit-on" || echo "golden beside the audit" >> "$ab/seen";;
+  *"run -s test:pwa"*) echo "pwa port \$PW_PWA_PORT pw \$PW_PORT" >> "$ab/seen"; [ -z "\$AB_PWA_FAIL" ] || [ -e "$ab/pwa-failed-once" ] || { : > "$ab/pwa-failed-once"; echo "  ✘ 1 [chromium-phone] › harden.spec.ts:90:1 › the stand-in pwa failure"; exit 1; };;
   *"run -s test:e2e"*) : > "$ab/e2e-running"; echo "e2e \$(git rev-parse HEAD)" >> "$ab/seen"
      ! w "$ab/audit-on" || echo "e2e beside the audit" >> "$ab/seen"; w "$ab/audit-saw-e2e"
      if [ -n "\$AB_E2E_HANG" ] && { [ "\$AB_E2E_HANG" = always ] || [ ! -e "$ab/hung-once" ]; }; then  # A276: a dev server child on PW_PORT, then a long wait (once, or every round)
@@ -171,7 +172,7 @@ Tests: none."; jout "\$*" done;;
 esac
 STUB
 chmod +x "$ab/bin/"* "$ab/tools/devlock.sh"; git -C "$ab" add -A; gc "$ab" init; git -C "$ab" branch phase-1
-abrun() { rm -f "$ab/seen" "$ab/locks" "$ab"/audit-* "$ab/e2e-running" "$ab/fixed-once" "$ab/vite.pid" "$ab/pwport" "$ab/hung-once"
+abrun() { rm -f "$ab/seen" "$ab/locks" "$ab"/audit-* "$ab/e2e-running" "$ab/fixed-once" "$ab/vite.pid" "$ab/pwport" "$ab/hung-once" "$ab/pwa-failed-once"
   (cd "$ab" && unset N62_COORD PW_PORT N62_LOCK_PID && PATH="$ab/bin:$PATH" GIAC_OUT="$ab/engine" N62_BEHAVIOUR_TOOL="$ab/behaviour.mjs" "$@"); }
 out="$(abrun "$script" annabell "ab task" --id B1 --branch p1/b1 --checks docs,typecheck,golden,e2e 2>&1)"
 grep -q '^RESULT #[0-9]* B1: MERGED' <<<"$out" || fail "A84: a passing round with APPROVED does not merge: $out"
@@ -223,6 +224,14 @@ grep -q 'B2: checks failed (round 0)' "$ab/.coord/log.md" && grep -q 'B2: audit 
 out="$(AB_TC_FAIL=1 abrun "$script" annabell "ab task" --id B3 --branch p1/b3 --checks docs,typecheck,e2e 2>&1)"
 grep -q '^RESULT #[0-9]* B3: NOT MERGED (the checks failed twice' <<<"$out" || fail "A84 (d): a failing typecheck does not end as NOT MERGED after two fix rounds: $out"
 grep -q '^audit' "$ab/seen" 2>/dev/null && fail "A84 (d): a failed cheap check started an audit: $(cat "$ab/seen")"
+# A306 (after B2: a fix round commits a file to phase-1): the pwa check runs npm run test:pwa with a port of the job's own (PW_PORT + 100); its failure is a fix round whose input names it
+out="$(abrun "$script" annabell "ab task" --id B8 --branch p1/b8 --checks docs,pwa 2>&1)"
+grep -q '^RESULT #[0-9]* B8: MERGED' <<<"$out" || fail "A306: a passing pwa check does not merge: $out"
+pl="$(grep -E '^pwa port ' "$ab/seen" | head -n1)"
+[[ "$pl" =~ ^pwa\ port\ (5[3][0-9]{2})\ pw\ (5[2][0-9]{2})$ && "$((BASH_REMATCH[1] - BASH_REMATCH[2]))" -eq 100 ]] || fail "A306: the pwa check's PW_PWA_PORT is not PW_PORT + 100 (5300-5399): ${pl:-no pwa line}"
+out="$(AB_PWA_FAIL=1 abrun "$script" annabell "ab task" --id B9 --branch p1/b9 --checks docs,pwa 2>&1)"
+f1="$(ls "$ab"/.tasks/*-b9/fix-1.in 2>/dev/null | head -n1)"
+grep -q '^## pwa failed' "$f1" 2>/dev/null && grep -q 'the stand-in pwa failure' "$f1" && grep -q '^RESULT #[0-9]* B9: MERGED' <<<"$out" || fail "A306: a failing pwa check is not a fix round with its output: $(head -n 8 "$f1" 2>/dev/null) $out"
 
 # A276: an audit FIX stops the round's long checks. The stand-in e2e starts a dev-server child on PW_PORT and waits 120 s; the stand-in audit
 # answers FIX within seconds (the verdict lands while e2e runs). The check must end in a few seconds with the stop line, integ and host-cpu

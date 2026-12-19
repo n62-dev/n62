@@ -122,6 +122,7 @@ function act(mf: Field, c: number, dir: -1 | 1): void {
     const p = dir > 0 ? nodeOwning(mf, c + 1) : undefined;
     if (isPowerNode(p)) return atBoxEdge(mf, p, p.script, dir);
   }
+  if (!sel && dir < 0 && emptySubscript(mf, c)) return;
   // (R958, F508: a selected □ that is a power's empty base is that power's, the innermost node, before the start of the box around
   // it: `(□^{□})^{□}` ⌫ there removes the inner power, typed last)
   const inner = sel && dir < 0 ? powerAfter(mf, c + 1) : undefined;
@@ -244,10 +245,11 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   const p = powerAfter(mf, r1);
   if (p?.baseKind === "empty" || p?.baseKind === "mark") return atBoxEdge(mf, p, p.baseKind === "empty" ? 0 : p.script, dir);
   const b = at && !at.gap ? (at.n.boxes[at.k] as Box) : undefined;
-  const sole = b !== undefined && b.s === r0 && b.e === r1;
+  const sole = (b !== undefined && b.s === r0 && b.e === r1) || soleOfScript(mf, r0, r1);
   // (R958, F506: an exponent's base box closes on the atoms before it, `8D^{-1}` ⌫ is 8^{-1}; □ only where no base would be
   // left. A typed subscript is part of a name, `x_1`: its emptied base shows □)
-  const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d);
+  // (R1055: never on a big operator's bound, `\int_0^1`: the body's own start is the edge, so `∫₀¹x²dx` ⌫ after the x gives □²)
+  const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d) && !isBigOp(mf, r0);
   const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0) && !closes;
   mf.selection = { ranges: [[r0, r1]] };
   // (R958, F510: a big operator cut from its template, its bounds filled, `\int_{69}^{□}`, is selected first, as a filled node is)
@@ -363,9 +365,12 @@ function edgeHole(mf: Field, start: number, end: number): boolean {
   return /^\\tfrac(?![A-Za-z])/.test(l) && !/^(?:\d|\\placeholder\{\})$/.test(depthAt(mf, start) === depthAt(mf, q) ? latexAt(mf, start) : "");
 }
 
+/** The atom at `o` is a big operator's (∫ Σ Π lim with its bounds). */
+const isBigOp = (mf: Field, o: number): boolean => /^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, o));
+
 /** F510: the atom `r0`‥`r1` is a big operator (∫ Σ Π lim) on its own, a bound of it holding a value. */
 function filledOp(mf: Field, r0: number, r1: number): boolean {
-  if (!/^\\(?:int|sum|prod|lim)(?![A-Za-z])/.test(latexAt(mf, r1))) return false;
+  if (!isBigOp(mf, r1)) return false;
   for (let o = r0 + 1; o < r1; o++) {
     const l = latexAt(mf, o);
     if (depthAt(mf, o) > depthAt(mf, r1) && l !== "" && l !== PLACEHOLDER && !/^(?:=|\\to)$/.test(l)) return true;
@@ -386,6 +391,16 @@ function baselessScript(mf: Field, c: number): boolean {
   if (fillsRange(mf, s, q)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
   return true;
+}
+
+/**
+ * R1053: the atom `r0`‥`r1` is all that a script with no base holds (`_7` typed by Shift + Space at a box's start): ⌫ leaves its □, as the
+ * last atom of any box does (R958), and the next ⌫ removes the script (baselessScript). MathLive's own delete took the script with the 7.
+ */
+function soleOfScript(mf: Field, r0: number, r1: number): boolean {
+  const d = depthAt(mf, r1);
+  const q = r1 + 1;
+  return d > 0 && latexAt(mf, r0) === "" && depthAt(mf, r0) === d && q <= mf.lastOffset && depthAt(mf, q) === d - 1 && isScript(mf, q) && !nodeAt(mf, q);
 }
 
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
@@ -468,6 +483,23 @@ function baseTemplate(mf: Field, s: number): PowerNode | undefined {
   if (!isPowerNode(p) || p.start !== s || p.baseKind === "empty" || p.baseKind === "mark") return undefined;
   const n = nodeAt(mf, p.base);
   return n && n.start === s && n.boxes.every((b) => !holdsValue(mf, b)) ? p : undefined;
+}
+
+/**
+ * R1053: ⌫ in the empty subscript of a □ base (`□_{}²`: Shift + Space typed `_` into a power's empty base; MathLive makes one script atom
+ * of the subscript and the exponent) takes the `_{}` back, the exponent staying on the □, selected as before the key (R989), never
+ * selecting the whole power. True: handled.
+ */
+function emptySubscript(mf: Field, c: number): boolean {
+  const p = c >= 2 ? powerAfter(mf, c - 1) : undefined;
+  if (!p || p.baseKind !== "empty" || p.base !== c - 1 || !latexAt(mf, p.end).startsWith("_") || latexAt(mf, c) !== "") return false;
+  const o = c + 1; // (the exponent's sentinel, or the script atom itself when it has none)
+  if (o !== p.end && !(latexAt(mf, o) === "" && depthAt(mf, o) === depthAt(mf, c))) return false;
+  const sup = o === p.end ? "" : mf.getValue(o, p.end - 1, "latex");
+  mf.selection = { ranges: [[p.start, p.end]] };
+  // (a one-character exponent without braces, as the key made it: the line before the key is `□^2`)
+  mf.insert(sup === "" ? PLACEHOLDER : `${PLACEHOLDER}^${sup.length === 1 ? sup : `{${sup}}`}`, { format: "latex", selectionMode: "placeholder" });
+  return true;
 }
 
 /** ⌫ right after a key keyDone marked, the line as the key left it: the key goes. True: handled. */

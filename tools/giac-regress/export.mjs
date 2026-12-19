@@ -102,7 +102,7 @@ export function caseLine(c, file) {
   // G111: Home shows the double of a function with no MPFR path (igamma), which Giac keeps unevaluated at Digits 40 (G848's controls: past 2x <= a+1)
   if (/^g(111|848)-/.test(c.id) && c.mark === "⚠" && /no MPFR path/.test(c.note ?? "")) return { leftOut: "a double of a function with no MPFR path (Home's value, G111)" };
   if (WHOLE_TEXT_LEFT_OUT.has(c.id)) return { leftOut: "over the 920 pc lines Giac parses as one text (G879)" };
-  if (CANCELS_IDS.has(c.id)) return { leftOut: "an exact answer whose evalf at Digits 40 cancels (a large k*pi: Home raises the precision, G122; G325f1)" };
+  if (CANCELS_IDS.has(c.id)) return { leftOut: "an exact answer pc() cannot compare: its evalf at Digits 40 cancels (G122, G325f1) or it is too slow (G903f2)" };
   if (c.expect === undefined) return { leftOut: "mark only (no value)" };
   if (partsOf(c.expect) === null) return { leftOut: "not a number (refusal, text, list or truth value)" };
   const digits = file === "home.yaml" ? 12 : (s.digits ?? 12); // the home stage evaluates at 12 digits whatever settings.digits says
