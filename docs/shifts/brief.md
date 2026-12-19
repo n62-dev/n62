@@ -63,7 +63,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | R502, G522, the tag (a feature: held, pass 347) |
 
-**Lane B's wrong-answer rows in lane A (pass 350; the owner stopped B and C on 12-18 at 16:41):** after the pass's FIX packages, lane A runs G904 (B93, review-only on `p1/gorge-intfloat`), G522 (B78, review-only, once pid 1993940 is gone: F583) and G906 (B96); G905f1 (B92) waits for the tag (owner, 2026-12-19: usage); a row another lane already merged is skipped. B79 onwards wait for the tag.
+**Lane B's wrong-answer rows in lane A (pass 350; the owner stopped B and C on 12-18 at 16:41):** after the pass's FIX packages, lane A runs G904 (B93, review-only on `p1/gorge-intfloat`), G522 (B78 ✓, merged pass 351) and G906 (B96, held: the patch needs a readable Giac source, decisions.md "Needs the user"); G905f1 (B92) waits for the tag (owner, 2026-12-19: usage); a row another lane already merged is skipped. B79 onwards wait for the tag.
 
 ### Lane B queue (owner, 2026-11-22: gorge's maths fixes, wrong answers first; then G797–G800, the tag's bar)
 
