@@ -903,6 +903,24 @@ Digits:=40:; pc("g903-asinh-acos2-minus-2pow1000-12",'(asinh(acos(2)-2^1000))',-
 Digits:=40:; pc("g903f1-pi-over-2pow3628800-12",'(pi/2^3628800)',(70612960133/10^1092388),5/10^1092390);
 // g903f1-pi-times-2pow-neg-fact10-12 (home.yaml, oracle)
 Digits:=40:; pc("g903f1-pi-times-2pow-neg-fact10-12",'(pi*2^(-(10!)))',(70612960133/10^1092388),5/10^1092390);
+// g906-quot-sqrt-pi-minus-4-over-4-minus-pi (home.yaml, oracle)
+Digits:=40:; pc("g906-quot-sqrt-pi-minus-4-over-4-minus-pi",'(sqrt(pi-4)/sqrt(4-pi))',i,5/10^12);
+// g906-quot-sqrt-e-minus-3-over-3-minus-e (home.yaml, oracle)
+Digits:=40:; pc("g906-quot-sqrt-e-minus-3-over-3-minus-e",'(sqrt(e-3)/sqrt(3-e))',i,5/10^12);
+// g906-quot-sqrt-3-minus-e-over-e-minus-3 (home.yaml, oracle)
+Digits:=40:; pc("g906-quot-sqrt-3-minus-e-over-e-minus-3",'(sqrt(3-e)/sqrt(e-3))',-i,5/10^12);
+// g906-quot-sqrt-e-minus-3-over-3-minus-e-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g906-quot-sqrt-e-minus-3-over-3-minus-e-plus-1",'(sqrt(e-3)/sqrt(3-e)+1)',1+i,5/10^12+5/10^12);
+// g906-keep-quot-sqrt-neg2-over-2 (home.yaml, oracle)
+Digits:=40:; pc("g906-keep-quot-sqrt-neg2-over-2",'(sqrt(-2)/sqrt(2))',i,5/10^12);
+// g906-keep-prod-sqrt-e-minus-3-sqrt-3-minus-e (home.yaml, oracle)
+Digits:=40:; pc("g906-keep-prod-sqrt-e-minus-3-sqrt-3-minus-e",'(sqrt(e-3)*sqrt(3-e))',(281718171541/10^12)*i,5/10^13);
+// g906-keep-quot-sqrt-2-over-8 (home.yaml, oracle)
+Digits:=40:; pc("g906-keep-quot-sqrt-2-over-8",'(sqrt(2)/sqrt(8))',(5/10^1),5/10^13);
+// g906-keep-quot-sqrt-neg4-over-4 (home.yaml, oracle)
+Digits:=40:; pc("g906-keep-quot-sqrt-neg4-over-4",'(sqrt(-4)/sqrt(4))',i,5/10^12);
+// g906-normal-prod-sqrt-e-minus-3-sqrt-3-minus-e (home.yaml, oracle)
+Digits:=40:; pc("g906-normal-prod-sqrt-e-minus-3-sqrt-3-minus-e",'(normal(sqrt(e-3)*sqrt(3-e)))',(281718171541/10^12)*i,5/10^13);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
