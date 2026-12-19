@@ -1579,6 +1579,10 @@ Digits:=40:; pc("hunt-4.6-c",'(sin((10^22)))',-(852200849767188801772705893753/1
 Digits:=40:; pc("hunt-4.7-c",'((1/10^1)+(2/10^1)-(3/10^1))',0,1/10^30);
 // hunt-4.10-c (precision.yaml, derived)
 Digits:=40:; pc("hunt-4.10-c",'(factorial(100)/factorial(98))',9900,5/10^27);
+// g904-int-abs-closed-form-home30 (precision.yaml, derived)
+Digits:=40:; pc("g904-int-abs-closed-form-home30",'(int(abs(x^2-2),x,0,3))',(677123616632825346347116993123/10^29),5/10^30);
+// g904-int-abs-sin-home30 (precision.yaml, derived)
+Digits:=40:; pc("g904-int-abs-sin-home30",'(int(abs(sin(x)),x,0,4))',(23463563791363880853608318169/10^28),5/10^30);
 // hunt2-floorceil-120-home30 (precision.yaml, derived)
 Digits:=40:; pc("hunt2-floorceil-120-home30",'(floor(1000000*sqrt(2)*sqrt(2)))',2000000,5/10^24);
 // hunt2-sign-148-home30 (precision.yaml, derived)
