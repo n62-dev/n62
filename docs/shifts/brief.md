@@ -71,7 +71,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554) | gorge, Sonnet | `p1/gorge-eqirr` | – |
-| B93 | [G904](packages/G904.md) a definite `int` Giac answers with a float: ⚠ without a count (F567) | gorge, Sonnet | `p1/gorge-intfloat` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i, exact and unmarked (F581) | gorge, Sonnet | `p1/gorge-sqrtquot` | – |
 | B78 | [G522](packages/G522.md) the golden gate solves with units: a `solveu … | gorge, Opus | `p1/gorge-solveunitsgate` | G500 |
 | B79 | [G508](packages/G508.md) `max`, `min` and `mod` in a unit formula, wi … | gorge, Opus | `p1/gorge-unitmaxmod` | – |
