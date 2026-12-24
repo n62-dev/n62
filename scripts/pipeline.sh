@@ -92,6 +92,7 @@ source "$self_dir/pipeline-books.sh"  # A287: the books after a merge, the resol
 source "$self_dir/pipeline-lockwaits.sh"  # A301: the work budget (lock waits not counted) and the queue's lock tries
 source "$self_dir/pipeline-pwa.sh"  # A306: PWA_RE, pwa_selected, pwa_port
 source "$self_dir/pipeline-e2efirst.sh"  # A309: the specs of an e2e red run first in the next round
+source "$self_dir/pipeline-giacsrc.sh"  # A315: the patched Giac source for a patch package
 source "$self_dir/pipeline-rounds.sh"  # A290: the agents, checks, queue entry and audit of a run's rounds
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 

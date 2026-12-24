@@ -17,8 +17,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=engine/giac/build-wasm.sh
 source "$HERE/build-wasm.sh"   # the pin, DL, giac_tree; runs nothing when sourced
 
-mode=make
-[[ "${1:-}" != --path ]] || { mode=path; shift; }
+mode="make"
+[[ "${1:-}" != --path ]] || { mode="path"; shift; }
 [[ $# -eq 1 && -n "$1" ]] || { echo "usage: src-view.sh [--path] <out dir>" >&2; exit 2; }
 [[ "$GIAC_PATCHES" == all ]] || { echo "src-view.sh: GIAC_PATCHES=$GIAC_PATCHES: it shows the patched source only" >&2; exit 1; }
 out="$1"; [[ "$out" == /* ]] || out="$PWD/$out"
@@ -33,7 +33,7 @@ if [[ $mode == path ]]; then echo "$dir"; exit 0; fi
 
 mkdir -p "$out"
 exec 9> "$out/.lock"; flock 9    # two runs at once make it once
-stamp="$({ echo "$GIAC_SHA256"; cd "$HERE/patches" && sha256sum -- *.patch 2>/dev/null || true; } | sha256sum | cut -d' ' -f1)"
+stamp="$({ echo "$GIAC_SHA256"; (cd "$HERE/patches" && sha256sum -- *.patch 2>/dev/null) || true; } | sha256sum | cut -d' ' -f1)"
 if [[ -f "$dir/.n62-src-view" && "$(cat "$dir/.n62-src-view")" == "$stamp" ]]; then echo "$dir"; exit 0; fi
 
 [[ -f "$DL/$GIAC_TARBALL" ]] || fetch_giac >&2
