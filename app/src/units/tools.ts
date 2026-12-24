@@ -32,16 +32,21 @@ export interface ToolActs {
   store(): void;
   /** R353: why the result cannot be stored with its unit; undefined: it can. */
   storeRefused(): string | undefined;
+  /** R348: why no end slot can come (an equation); undefined or absent: it can. */
+  endRefused?(): string | undefined;
 }
 
 /** The rows for the view as it stands (`shown`): built on each Math press, so they never go stale. */
 export function unitTools(shown: Shown, act: ToolActs): UnitTool[] {
   const need = unitText("units.tool.needsResult");
   const off = (id: ToolId, reason: string): UnitTool => ({ id, reason });
-  const end: UnitTool = { id: "end", run: () => act.end() };
+  const refused = act.endRefused?.();
+  const end: UnitTool = refused === undefined ? { id: "end", run: () => act.end() } : off("end", refused);
+  // R347, R348: neither a formula nor an equation's verdict has a number for Home or a name
+  const num = unitText("units.tool.needsNumber");
+  if (shown.kind === "verdict") return [end, off("si", num), off("alts", num), off("number", num), off("store", num)];
   if (shown.kind === "formula") {
-    // R347: a formula has no number for Home or a name; its row of other units is there (SI without a prefix)
-    const num = unitText("units.tool.needsNumber");
+    // a formula's row of other units is there (SI without a prefix)
     const si = shown.alts.find((a) => a.kind === "si");
     return [end, si ? { id: "si", run: () => act.alt(si) } : off("si", unitText("units.tool.isSI")), { id: "alts", run: () => act.alts() }, off("number", num), off("store", num)];
   }

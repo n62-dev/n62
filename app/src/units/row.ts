@@ -5,7 +5,7 @@
 // slots and end slot), the Quantity summary (unit, dimension, σ, note) and R61's chip. One row per visit of the view: a
 // later result of the same visit (an alternative tapped, a slot changed) takes its place. Loaded with the unit view.
 import type { ChipTable } from "../input/chips.ts";
-import { unitLatex, validSlots } from "../input/chipUnit.ts";
+import { textLatex, unitLatex, validSlots } from "../input/chipUnit.ts";
 import { homeResultToLatex } from "../render/home.ts";
 import { homeItem, readsAngleOf } from "../state/resultItem.ts";
 import { uncDigitsOf } from "../engine/constUnc.ts";
@@ -14,7 +14,7 @@ import type { AngleUnit } from "../calc/port.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { quantityChip } from "./chip.ts";
 import { unitNamesText, unitWhyText } from "./messages.ts";
-import type { FormulaResult, Quantity, UnitRow, UnitSlot } from "./types.ts";
+import type { FormulaResult, Quantity, UnitCheck, UnitRow, UnitSlot } from "./types.ts";
 
 export interface RowIn {
   /** The entry line the view was opened on, and its chips. */
@@ -77,6 +77,26 @@ export function unitRow({ line, chips, q, slots, input, digits, job }: RowIn & {
     text: q.value.display,
     ...home,
     ...(inexact ? { inexactInput: true } : {}),
+    ...(Object.keys(chips).length ? { chips } : {}),
+    units,
+    ...(job ? { angle: job.angle } : {}),
+    ...(readsAngleOf(job?.formula) ? { readsAngle: true as const } : {}),
+    startedAt: performance.now(),
+  };
+}
+
+/** R348: the row of an equation's verdict (G388; `words`: messages.ts unitCheckText), as R347's formula row: no chip, no
+ *  value, no `full`, so Ans is refused after it and a tap puts its request back (units/formulaRow.ts). The words are its
+ *  text. */
+export function verdictRow({ line, chips, slots, input, job }: Omit<RowIn, "q">, c: UnitCheck, words: string): Omit<HistoryItem, "id"> {
+  const units: UnitRow = { slots, slotNames: job?.names, letters: job?.letters, unit: c.unit, dim: c.dimension, dimText: c.dimensionText, latex: "", text: "", input };
+  return {
+    view: "home",
+    latex: line,
+    status: "done",
+    resultLatex: textLatex(words),
+    text: words,
+    approximate: false,
     ...(Object.keys(chips).length ? { chips } : {}),
     units,
     ...(job ? { angle: job.angle } : {}),
