@@ -77,6 +77,9 @@ describe("compileDefinition with user functions (R504)", () => {
     for (const src of ["m\\left(x\\right):=\\left\\{local\\ y\\right\\}", "m\\left(x\\right):=\\{x,1\\}"])
       refused("m\\left(x\\right)", { m: fn(src) }, "F1: m is a program or a list: not drawn");
   });
+  it("a parameter called as a function is not the function of that name", () => {
+    refused("m\\left(x\\right)", { m: fn("m\\left(f\\right):=f\\left(2\\right)") }, "F1: the definition of m cannot be read: not drawn");
+  });
   it("a src that is no definition of the name", () => {
     for (const src of ["x^{2}", "n\\left(x\\right):=x", "m\\left(x\\right):=\\frac{"])
       refused("m\\left(x\\right)", { m: fn(src) }, "F1: the definition of m cannot be read: not drawn");

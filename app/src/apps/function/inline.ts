@@ -77,7 +77,10 @@ export function inlineCalls(
     if (typeof t === "string") return args.get(t) ?? t;
     if (!Array.isArray(t)) return t;
     const [head, ...rest] = t as [string, ...Json[]];
-    if (head === "Call") return [head, rest[0] as Json, ...rest.slice(1).map((a) => bind(a, args, name))];
+    if (head === "Call") {
+      if (args.has(rest[0] as string)) refuse("plot.fnUnread", name); // a parameter called as a function is not the function of that name
+      return [head, rest[0] as Json, ...rest.slice(1).map((a) => bind(a, args, name))];
+    }
     return [head === "Power" ? "PrincipalPower" : head, ...rest.map((a) => bind(a, args, name))];
   };
   const walk = (t: Json, stack: readonly string[]): Json => {
