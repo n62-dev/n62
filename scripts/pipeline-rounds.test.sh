@@ -332,6 +332,22 @@ stage_ports_clear "$tmp/dp.log" "$dpp" && grep -qxF "stale dev server on $dpp (p
 kill -9 "$dp_pid" 2>/dev/null  # a failed case leaves it listening
 dpp="$(dp_free_port)"; dp_start "$dpw" other.js "$dpp"; : > "$tmp/dp.log"
 ! stage_ports_clear "$tmp/dp.log" "$dpp" && grep -q 'refusing to stop it' "$tmp/dp.log" || fail "A316: stage_ports_clear passes a refused port: $(cat "$tmp/dp.log")"
+kill -9 "$dp_pid" 2>/dev/null
+# the selftest job has runlog but no $run: under set -u, stopping a detached child and logging a refused port must not end the script
+cat > "$tmp/dp-norun.sh" <<'DPS'
+set -euo pipefail
+unset run
+source "$1/pipeline-lib.sh"
+eval "$(grep '^runlog()' "$1/pipeline.sh")"
+declare -F runlog >/dev/null
+own_sh 'setsid sleep 60 & echo $! > "$1"' "$2"
+! stage_ports_clear "$3" "$4"
+echo survived
+DPS
+dpp="$(dp_free_port)"; dp_start "$dpw" other.js "$dpp"; rm -f "$tmp/dp.pid"
+out="$(timeout 60 bash "$tmp/dp-norun.sh" "$here" "$tmp/dp.pid" "$tmp/dp.log" "$dpp" 2>&1 < /dev/null)"; rc=$?
+[[ $rc -eq 0 && "$out" == survived ]] || fail "A316: without \$run a stopped child or a refused port ends the script (rc $rc): $out"
+[[ -s "$tmp/dp.pid" ]] && dp_dead "$(cat "$tmp/dp.pid")" || { fail "A316: the detached child is not stopped when \$run is unset"; kill -9 "$(cat "$tmp/dp.pid")" 2>/dev/null; }
 kill -9 "$dp_pid" 2>/dev/null; unset N62_WT_ROOT
 # the wiring: the e2e run, the pwa check and the e2e rerun clear their port first
 [[ "$(cat "$here/pipeline-rounds.sh" "$here/pipeline-e2efirst.sh" | grep -c 'stage_ports_clear')" -ge 3 ]] || fail "A316: the e2e run, the pwa check and the e2e rerun do not call stage_ports_clear"

@@ -22,7 +22,7 @@ own_tag_end() { [[ -z "${owned_tag[$1]:-}" ]] || { tag_kill "${owned_tag[$1]}"; 
 tagged_pids() {
   grep -laz -x -F "N62_OWN_TAG=$1" /proc/[0-9]*/environ 2>/dev/null | sed -n 's|^/proc/\([0-9]*\)/environ$|\1|p' || true
 }
-# tag_kill <tag>: stops what still carries the tag and says so in the run log (when there is one).
+# tag_kill <tag>: stops what still carries the tag and says so in the run log (when there is one: the selftest job has runlog but no $run).
 tag_kill() {
   local tag="$1" pids p i alive grace="${N62_TAG_GRACE:-10}"
   pids="$(tagged_pids "$tag")"; [[ -n "$pids" ]] || return 0
@@ -32,7 +32,7 @@ tag_kill() {
     [[ $alive -eq 1 ]] || break; sleep 0.2
   done
   for p in $pids; do ! pid_running "$p" || kill -KILL "$p" 2>/dev/null || true; done
-  if declare -F runlog >/dev/null; then runlog "stage $tag left running, stopped: $(tr '\n' ' ' <<<"$pids")"; fi
+  if [[ -n "${run:-}" ]] && declare -F runlog >/dev/null; then runlog "stage $tag left running, stopped: $(tr '\n' ' ' <<<"$pids")"; fi
   return 0
 }
 # dev_port_clear <port>: a listener on a job's dev-server port before a stage (a leftover of a run that was killed before this fix, or of a
@@ -64,7 +64,7 @@ stage_ports_clear() {
   local log="$1" port msg rc=0; shift; : > "$log"
   for port in "$@"; do
     msg="$(dev_port_clear "$port")" || rc=1
-    [[ -z "$msg" ]] || { echo "$msg" >> "$log"; if declare -F runlog >/dev/null; then runlog "$msg"; fi; }
+    [[ -z "$msg" ]] || { echo "$msg" >> "$log"; if [[ -n "${run:-}" ]] && declare -F runlog >/dev/null; then runlog "$msg"; fi; }
   done
   return $rc
 }
