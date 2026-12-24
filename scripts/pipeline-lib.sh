@@ -782,6 +782,13 @@ id_merged() {
   if s="$(grep -m1 -E "$p: $1$f \(pipeline run" <<<"$s")"; then [[ -z "$p" ]] || echo "${s%% *}"; return 0; fi
   [[ -z "$p" ]] && package_shaped "$1" && [[ "$(git cat-file -t "$2:docs/shifts/packages/$1.md" 2>/dev/null)" != blob ]]
 }
+# merge_subject_of <id> <git ref> (A297, gc.sh's list of merged package files): prints "<short hash> <subject>" of the newest merge commit on
+# the ref that matches id_merged's first clause, `: <id>(f<k>)? (pipeline run`; fails when there is none.
+merge_subject_of() {
+  local s
+  s="$(git log "$2" --merges --format='%h %s' 2>/dev/null)"  # captured first, as in id_merged
+  grep -m1 -E ": $1(f[0-9]+)? \(pipeline run" <<<"$s"
+}
 # after_waits <brief file> <package id> <git ref>: prints the After ids of the package's row that are not merged (", " apart) and succeeds
 # when there are any.
 after_waits() {

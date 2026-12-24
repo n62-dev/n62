@@ -480,8 +480,8 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
   if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter
-  if (isDms(a)) keyDone(mf, { dms: true });
-  else if (base !== undefined) keyDone(mf, { base });
+  if (base !== undefined) keyDone(mf, { base }); // (R1056: DMS too: ⌫ takes back its brackets on a power's □ base with it)
+  else if (isDms(a)) keyDone(mf, { dms: true });
   else if (at !== undefined) keyDone(mf, { before: at });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
   if (a.kind === "cmd") settle(mf, a.name); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box

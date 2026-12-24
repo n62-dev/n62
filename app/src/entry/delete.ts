@@ -120,7 +120,7 @@ function act(mf: Field, c: number, dir: -1 | 1): void {
     if (n) return into(mf, n, dir);
     // Del at the end of a power's base: the start of its exponent (rule 3)
     const p = dir > 0 ? nodeOwning(mf, c + 1) : undefined;
-    if (isPowerNode(p)) return atBoxEdge(mf, p, p.script, dir);
+    if (isPowerNode(p)) return atBoxEdge(mf, p, p.boxes.findIndex((b) => b.from === c + 1), dir);
   }
   if (!sel && dir < 0 && emptySubscript(mf, c)) return;
   // (R958, F508: a selected □ that is a power's empty base is that power's, the innermost node, before the start of the box around
@@ -145,7 +145,7 @@ function into(mf: Field, n: BoxNode, dir: -1 | 1): void {
   const b = n.boxes[k] as Box;
   // A1 (R957; the owner, 2026-12-02, the G2 way): ⌫ right after a power only goes into its exponent's end, an empty one's □
   // selected; from there each ⌫ takes one character (rule 1) and the emptied exponent goes on the next (rule 3)
-  if (dir < 0 && isPowerNode(n) && latexAt(mf, n.end).startsWith("^")) return enterEnd(mf, b);
+  if (dir < 0 && isPowerNode(n) && hasExponent(mf, n)) return enterEnd(mf, b);
   if (boxEmpty(mf, b)) return atBoxEdge(mf, n, k, dir);
   act(mf, dir < 0 ? b.e : b.s, dir);
   if (k === n.main) return;
@@ -172,6 +172,7 @@ function enterEnd(mf: Field, b: Box): void {
  * `5 xʸ ⌫` gives 5‸: ⌫ goes on from there); `side` says it where the press does (rule 2).
  */
 function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before" | "after"): void {
+  if (isPowerNode(n) && dropScript(mf, n, k)) return;
   const main = n.main === undefined ? undefined : (n.boxes[n.main] as Box);
   const caret = caretAfter(mf, n);
   if (caret !== undefined && main && k === n.main && bare(mf, n) && !holdsValue(mf, main)) return caretBase(mf, n.start, caret);
@@ -194,6 +195,28 @@ function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before
     }
   } else if (holeAt(mf, n.start, n.reach)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
+}
+
+/** A power's script is an exponent: `^…`, or the second box of `_{…}^{…}` (R1057). */
+const hasExponent = (mf: Field, p: PowerNode): boolean => p.boxes.length === 3 || latexAt(mf, p.end).startsWith("^");
+
+/** A script's latex, one character without braces, as a key makes it. */
+const scriptLatex = (mark: "_" | "^", x: string): string => `${mark}${x.length === 1 ? x : `{${x}}`}`;
+
+/**
+ * R1057 (F585): the emptied box `k` of `_{…}^{…}` goes and the atom stays with the other script, the cursor after it (MathLive's
+ * own delete keeps an empty group, `10_{∠}^{}`). With nothing in the other one either, rule 3 as for one script. True: handled.
+ */
+function dropScript(mf: Field, p: PowerNode, k: number): boolean {
+  if (p.boxes.length !== 3 || k === p.main || !boxEmpty(mf, p.boxes[k] as Box)) return false;
+  const other = p.boxes[3 - k] as Box;
+  if (boxEmpty(mf, other)) return false;
+  const script = scriptLatex(k === p.script ? "_" : "^", mf.getValue(other.s, other.e, "latex"));
+  // (a □ base is written with its script: MathLive drops a □ it puts a script after)
+  const hole = p.baseKind === "empty";
+  mf.selection = { ranges: [[hole ? p.start : p.base, p.end]] };
+  mf.insert(hole ? `${PLACEHOLDER}${script}` : script, { format: "latex", selectionMode: "after" });
+  return true;
 }
 
 /**
@@ -249,7 +272,9 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   // (R958, F506: an exponent's base box closes on the atoms before it, `8D^{-1}` ⌫ is 8^{-1}; □ only where no base would be
   // left. A typed subscript is part of a name, `x_1`: its emptied base shows □)
   // (R1055: never on a big operator's bound, `\int_0^1`: the body's own start is the edge, so `∫₀¹x²dx` ⌫ after the x gives □²)
-  const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d) && !isBigOp(mf, r0);
+  // (R1057: beside a filled subscript the base is a name's, `x_1`, and keeps its □)
+  const power = p !== undefined && hasExponent(mf, p) && !(p.boxes.length === 3 && holdsValue(mf, p.boxes[1] as Box));
+  const closes = power && valueAt(mf, r0, d) && !isBigOp(mf, r0);
   const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0) && !closes;
   mf.selection = { ranges: [[r0, r1]] };
   // (R958, F510: a big operator cut from its template, its bounds filled, `\int_{69}^{□}`, is selected first, as a filled node is)
@@ -405,7 +430,7 @@ function soleOfScript(mf: Field, r0: number, r1: number): boolean {
 
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
-/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it
+/** What ⌫ takes back right after a key (keyDone): DMS on a pair or before a script, a template in a power's □ base from `base`, a sign typed before it
  *  at `sign`, an empty template from `before` put before a one-line caret. */
 export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number };
 /** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
@@ -418,6 +443,8 @@ const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.se
  * there selected the whole power, the ² typed before the key), or a sign typed before that base (signBeforeBase). Every other key
  * forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line as `paren right tmpl:dms`, and there ⌫ takes back the
  * ( ), the key typed last (b6g).
+ * R1056 (b6g): and DMS put before a power or a subscript: the script, typed before the key, is the DMS's from then on, so rule 3
+ * selected the base and the power with it; ⌫ right after takes °□′□″ only.
  * R1020 (F542): and an empty template the key put right before a one-line caret that stood there (xʸ, ◀, then asin): rule 3 took
  * that `^` as the template's own (F502: the line `(□)^` that xʸ makes of an empty box), so ⌫ right after takes the key only.
  */
@@ -425,7 +452,7 @@ export function keyDone(mf: Field, key?: KeyBack): void {
   const ok =
     key !== undefined &&
     ("dms" in key
-      ? dmsPair(mf) !== undefined
+      ? dmsPair(mf) !== undefined || dmsBeforeScript(mf) !== undefined
       : "base" in key
         ? baseTemplate(mf, key.base) !== undefined
         : "sign" in key
@@ -474,7 +501,10 @@ export function emptyBase(mf: Field): number | undefined {
   return b === a + 1 && latexAt(mf, b) === PLACEHOLDER && powerAfter(mf, b)?.baseKind === "empty" ? a : undefined;
 }
 
-/** R989: the power whose base, from `s`, is a template with no value in any box (a key's own, as it left it), or undefined. */
+/**
+ * R989: the power whose base, from `s`, is a template with no value in any box (a key's own, as it left it), or undefined.
+ * R1056: or the bracket DMS put around its own empty boxes there (`(□°□′□″)²`).
+ */
 function baseTemplate(mf: Field, s: number): PowerNode | undefined {
   const d = depthAt(mf, s);
   let q = s + 1;
@@ -482,7 +512,14 @@ function baseTemplate(mf: Field, s: number): PowerNode | undefined {
   const p = q <= mf.lastOffset && depthAt(mf, q) === d ? nodeAt(mf, q) : undefined;
   if (!isPowerNode(p) || p.start !== s || p.baseKind === "empty" || p.baseKind === "mark") return undefined;
   const n = nodeAt(mf, p.base);
-  return n && n.start === s && n.boxes.every((b) => !holdsValue(mf, b)) ? p : undefined;
+  return n && n.start === s && (n.boxes.every((b) => !holdsValue(mf, b)) || bracketedDms(mf, n)) ? p : undefined;
+}
+
+/** True if pair `n` holds one DMS with no value in any box, and nothing else. */
+function bracketedDms(mf: Field, n: BoxNode): boolean {
+  const b = n.boxes[0] as Box;
+  const t = n.kind === "pair" && latexAt(mf, b.e) === "\\doubleprime" ? boxTemplate(mf, b.e) : undefined;
+  return t !== undefined && t.start === b.s && t.boxes.every((x) => !holdsValue(mf, x));
 }
 
 /**
@@ -497,8 +534,8 @@ function emptySubscript(mf: Field, c: number): boolean {
   if (o !== p.end && !(latexAt(mf, o) === "" && depthAt(mf, o) === depthAt(mf, c))) return false;
   const sup = o === p.end ? "" : mf.getValue(o, p.end - 1, "latex");
   mf.selection = { ranges: [[p.start, p.end]] };
-  // (a one-character exponent without braces, as the key made it: the line before the key is `□^2`)
-  mf.insert(sup === "" ? PLACEHOLDER : `${PLACEHOLDER}^${sup.length === 1 ? sup : `{${sup}}`}`, { format: "latex", selectionMode: "placeholder" });
+  // (the line before the key is `□^2`)
+  mf.insert(sup === "" ? PLACEHOLDER : `${PLACEHOLDER}${scriptLatex("^", sup)}`, { format: "latex", selectionMode: "placeholder" });
   return true;
 }
 
@@ -542,15 +579,22 @@ function beforeCaret(mf: Field, s: number): BoxNode | undefined {
   return n && n.start === s && n.reach === q - 1 && n.boxes.every((b) => !holdsValue(mf, b)) ? n : undefined;
 }
 
-/** R973f1: ⌫ right after DMS on a pair, the line as the key left it: the DMS goes, the pair stays, its □ selected. True: handled. */
+/**
+ * ⌫ right after DMS, the key's ° ′ ″ and their boxes go and no script after them: R973f1, on a pair, which stays, its □ selected;
+ * R1056, before a power or a subscript, the caret back before it. True: handled.
+ */
 function dmsBack(mf: Field): boolean {
   const p = dmsPair(mf);
-  if (!p) return false;
-  mf.selection = { ranges: [[p.pair.end, p.dms.reach]] };
+  const n = p?.dms ?? dmsBeforeScript(mf);
+  if (!n) return false;
+  mf.selection = { ranges: [[p ? p.pair.end : (n.boxes[1] as Box).from - 1, n.end]] };
   mf.executeCommand("deleteBackward");
-  enterEnd(mf, p.box);
+  enterEnd(mf, p ? p.box : (n.boxes[0] as Box)); // (an empty degrees □, a power's empty base, is selected again)
   return true;
 }
+
+/** True if DMS `n` holds no value in its minutes and seconds (its scripts, there before the key, do not count: boxes.ts `bare` does). */
+const bareMarks = (mf: Field, n: BoxNode): boolean => n.boxes.every((b, i) => i === n.main || !holdsValue(mf, b));
 
 /** The empty pair at the cursor that is the degrees of a DMS with no value in its other boxes, with that DMS, or undefined. */
 function dmsPair(mf: Field): { pair: BoxNode; box: Box; dms: BoxNode } | undefined {
@@ -561,7 +605,14 @@ function dmsPair(mf: Field): { pair: BoxNode; box: Box; dms: BoxNode } | undefin
   if (!n || !b || n.kind !== "pair" || at?.k !== n.main || n.reach !== n.end || holdsValue(mf, b) || n.end >= mf.lastOffset) return undefined;
   const t = dmsMark(mf, n.end + 1);
   const dms = t?.start === n.start && depthAt(mf, n.end + 1) === depthAt(mf, n.end) ? templateNode(mf, t) : undefined;
-  return dms && bare(mf, dms) ? { pair: n, box: b, dms } : undefined;
+  return dms && bareMarks(mf, dms) ? { pair: n, box: b, dms } : undefined;
+}
+
+/** R1056: the DMS the cursor is in, no value in its minutes and seconds, with a script after it, or undefined. */
+function dmsBeforeScript(mf: Field): BoxNode | undefined {
+  const c = cursor(mf, -1);
+  const n = c === undefined ? undefined : where(mf, c, false)?.n;
+  return n && n.scripts.length > 0 && latexAt(mf, n.end) === "\\doubleprime" && bareMarks(mf, n) ? n : undefined;
 }
 
 // ---- where the cursor is -------------------------------------------------------------------------------------------------
