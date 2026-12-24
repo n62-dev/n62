@@ -8,7 +8,6 @@
 // Not seen: a name a `local` or an arrow inside a body binds (bridge-2 lists it with a sum's index), a function passed as
 // an argument, one that a running program defines. Worker side; only erasable TypeScript syntax.
 import type { GiacBridge, GiacParse } from "./bridge.ts";
-import { enEngine } from "../i18n/enEngine.ts";
 import type { FactsHost } from "./facts.ts";
 import { isName } from "./giacPrint.ts";
 import { shownName } from "./listIndex.ts";
@@ -20,6 +19,8 @@ export type CaptureRefusal = "captured";
 export interface CaptureState {
   readonly bridge: GiacBridge;
   readonly host: Pick<FactsHost, "byName" | "stored">;
+  /** The refusal's sentence, with {inner}, {name} and {outer} (i18n error.captured). */
+  readonly words: string;
   /** Giac's tree of a stored text, parsed once per text (hostTree.ts). */
   treeFrom(text: string): GiacParse;
 }
@@ -58,7 +59,7 @@ export class Captures {
         const params = node(outer)!.params(free);
         for (const inner of down) {
           const read = inner === outer ? undefined : params.find((p) => node(inner)!.free.has(p));
-          if (read !== undefined) return worded(inner, read, outer);
+          if (read !== undefined) return this.s.words.replace("{inner}", say(inner)).replace("{name}", say(read)).replace("{outer}", say(outer));
         }
       }
     }
@@ -119,8 +120,5 @@ function reach(from: string, next: (name: string) => readonly string[]): string[
   return [...seen];
 }
 
-function worded(inner: string, name: string, outer: string): string {
-  const say = (n: string): string => shownName(n) ?? n;
-  const args: Record<string, string> = { inner: say(inner), name: say(name), outer: say(outer) };
-  return enEngine["error.captured"].replace(/\{(\w+)\}/g, (_, k: string) => args[k]!);
-}
+/** A name as the user typed it, where the worker knows it (listIndex.ts), else the engine's. */
+const say = (n: string): string => shownName(n) ?? n;

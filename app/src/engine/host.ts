@@ -159,7 +159,7 @@ export class EngineHost implements FactsHost {
     this.giac = giac;
     this.bridge = bridge;
     this.tree = new HostTree({ bridge, host: this, listChips: this.listChips });
-    this.captures = new Captures({ bridge, host: this, treeFrom: (text) => this.tree.treeFrom(text) });
+    this.captures = new Captures({ bridge, host: this, words: enEngine["error.captured"], treeFrom: (text) => this.tree.treeFrom(text) });
     this.inputReads = new HostReads({ bridge, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input) });
     this.afterInput = new HostAfter({ giac, bridge, host: this, tree: this.tree, pending: this.pending, skipped: () => this.skipped, modeDigits: () => this.modeDigits, modeAgain: () => { this.modeKey = ""; }, oursGone: () => this.oursGone() });
     this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input), formFor: (input) => this.tree.formFor(input), src: () => this.lineSrc, side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
