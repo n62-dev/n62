@@ -149,6 +149,7 @@ function cj(e: Json, vars: ReadonlySet<string>, deg: boolean, values: NameValues
       const odd = oddRootExponent(a[1]);
       return odd === undefined ? `C.pow(${r(0)},${r(1)})` : `C.oddroot(${r(0)},${odd.p},${odd.q})`;
     }
+    case "PrincipalPower": return `C.pow(${r(0)},${r(1)})`; // R504: as emit-js.ts
     case "Delimiter": return r(0);
     case "Degrees": return deg ? r(0) : `C.mul(${r(0)},${RAD_PER_DEG})`;
     case "Root":

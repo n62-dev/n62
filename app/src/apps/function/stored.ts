@@ -3,9 +3,10 @@
 // 3 ▶ A) at the value the engine gave for it (engine/plotValues.ts, bridge-3's parts): a value with σ at its central
 // value, a value with a unit at its number, each named in a note under the board; any other value (complex, a list, a
 // matrix, an expression with a free name) or a name with none is not drawn, and the note says why. The drawing is a
-// picture (D7): Num, trace and the readouts stay the engine's. User functions (`f(x)` from Home) stay undrawn, silent.
+// picture (D7): Num, trace and the readouts stay the engine's. A user function (`f(x)` from Home) is drawn from its
+// defining line (inline.ts, R504).
 import type { PlotValue } from "../../engine/plotValues.ts";
-import type { NameValues } from "../../input/emit-js.ts";
+import type { DrawName, DrawNames } from "./inline.ts";
 import { numText } from "../../i18n/enNum.ts";
 import { shownWithUncertainty } from "../../units/uncertainty.ts";
 
@@ -19,16 +20,17 @@ export function nameRead(v: PlotValue | undefined): NameRead {
   return { value: v.re, ...(v.sigma ? { sigma: v.sigma } : {}), ...(v.unit ? { unit: v.unit } : {}) };
 }
 
-/** R361f1: the names a slot reads as the Plot asks of them, from the engine's answer for its Giac text; a stored user
- *  function is left out (undrawn, silent). */
+/** R361f1: the stored names a slot reads, from the engine's answer for its Giac text (with those the bodies of its
+ *  functions read, R504); a user function holds no value and is none (it gets no note here, inline.ts). */
 export function usesOf(answer: readonly PlotValue[]): string[] {
   return answer.filter((v) => v.kind !== "fn").map((v) => v.name);
 }
 
-/** The values to compile with: each name read as a real. */
-export function drawValues(reads: ReadonlyMap<string, NameRead>): NameValues {
-  const out = new Map<string, number>();
-  for (const [n, r] of reads) if ("value" in r) out.set(n, r.value);
+/** The names to compile with: each name read as a real, and each user function of `fns` with its defining line. */
+export function drawNames(reads: ReadonlyMap<string, NameRead>, fns: ReadonlyMap<string, string | undefined> = new Map()): DrawNames {
+  const out = new Map<string, DrawName>();
+  for (const [n, r] of reads) if ("value" in r) out.set(n, { kind: "var", value: r.value });
+  for (const [n, src] of fns) out.set(n, src === undefined ? { kind: "fn" } : { kind: "fn", src });
   return out;
 }
 
