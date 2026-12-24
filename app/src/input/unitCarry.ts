@@ -4,6 +4,7 @@
 // (clipboard/actions.svelte.ts), so an app row's answer goes on either line drawn the same.
 import { commaResult } from "../state/displayMode.ts";
 import type { Chip } from "./chips.ts";
+import { chipUnit, unitLatex } from "./chipUnit.ts";
 
 const ANS = /\\ans(?![A-Za-z])/g;
 
@@ -21,10 +22,12 @@ export function chipForAns(latex: string, make: () => string | undefined): strin
 }
 
 /** R368: what an app row's (first) answer is drawn as on a line, as the app's To Home draws it (apps/toHome.ts
- *  answerShown): `E-7` as ×10⁻⁷, in the decimal mark, or the bare ⚠ when no digit is confirmed. Read from the row's own
+ *  answerShown): `E-7` as ×10⁻⁷, in the decimal mark, or the bare ⚠ when no digit is confirmed; then its chip's unit (R521). Read from the row's own
  *  parts, not through apps/appRow.ts, so no chunk joins the start's preload list. */
 export function appShown(a: { value: string; chip: Chip }, decimalComma: boolean): string {
-  if (a.chip.reliableDigits === 0 && !a.chip.warn) return "⚠";
+  const u = chipUnit(a.chip);
+  const unit = u ? unitLatex(u.text) : "";
+  if (a.chip.reliableDigits === 0 && !a.chip.warn) return `⚠${unit}`;
   const latex = a.value.replace(/E\+?(-?\d+)$/, "\\times10^{$1}");
-  return decimalComma ? commaResult(latex, true) : latex;
+  return (decimalComma ? commaResult(latex, true) : latex) + unit;
 }

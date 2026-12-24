@@ -147,7 +147,8 @@ const FIND_ID: Readonly<Record<string, string>> = { "Ω": "ohm" };
 const PREFIX_ID: Readonly<Record<string, string>> = { f: "f", p: "p", n: "n", "µ": "u", m: "m", k: "k", M: "M", G: "G", T: "T", P: "P" };
 
 /** R60: the coherent SI unit of a dimension (siUnit) as slot tokens: a named unit (N, Ω as `ohm`), a base unit (kg), else
- *  the bases with their powers, the negative ones below the ÷ (m/s, m²/s²). With `text`, siUnit's symbol with an SI
+ *  the bases with their powers, the negative ones below the ÷ (m/s, m²/s²); with no positive power (1/m, 1/s²) they stay
+ *  negative and there is no ÷, as the slot model writes 1/s (slot.ts; the builder refuses a ÷ with nothing above it). With `text`, siUnit's symbol with an SI
  *  prefix before it as the evaluator chose it ("mm", "kJ", "µs", "mg"), that prefixed unit; a text that is not one is
  *  read as no prefix. Empty tokens for a pure number. */
 export function siSlot(key: string, text?: string): UnitSlot {
@@ -163,6 +164,8 @@ export function siSlot(key: string, text?: string): UnitSlot {
   const exps = parseDimKey(key);
   const tok = (k: string, e: string): UnitToken => ({ unit: k, ...(e === "1" ? {} : { power: e }) });
   const up = BASES.filter((b) => exps.has(b.key) && !exps.get(b.key)!.startsWith("-")).map((b) => tok(b.key, exps.get(b.key)!));
-  const down = BASES.filter((b) => exps.get(b.key)?.startsWith("-")).map((b) => tok(b.key, exps.get(b.key)!.slice(1)));
+  const below = BASES.filter((b) => exps.get(b.key)?.startsWith("-"));
+  if (!up.length) return { tokens: below.map((b) => tok(b.key, exps.get(b.key)!)) };
+  const down = below.map((b) => tok(b.key, exps.get(b.key)!.slice(1)));
   return down.length ? { tokens: [...up, ...down], per: up.length } : { tokens: up };
 }

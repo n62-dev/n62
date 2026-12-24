@@ -89,6 +89,8 @@ export interface RowAnswer {
   text: string;
   /** The plain decimal (point), for a CSV's number cell before its own comma rule. */
   value: string;
+  /** R521: its row's unit as written (`cm`), which `latex` and `text` hold too and `value` never does. */
+  unit?: string;
   chip: Chip;
 }
 
@@ -131,7 +133,7 @@ export function rowParts(r: AppRow, comma: boolean): { request: string; answers:
     request: r.equations.join(sep) + (knowns ? `\\quad\\mid\\quad ${knowns}` : ""),
     answers: r.answers.map((a) => {
       const v = answer(nameLatex(a.name), typedName(a.name), a);
-      return a.unit ? { ...v, latex: v.latex + unit(a.unit), text: `${v.text} ${a.unit}` } : v;
+      return a.unit ? { ...v, unit: a.unit, latex: v.latex + unit(a.unit), text: `${v.text} ${a.unit}` } : v;
     }),
   };
 }
@@ -154,14 +156,14 @@ export function rowShown(r: AppRow, comma: boolean): { text: string; latex: stri
 export const rowRequest = (r: AppRow, comma: boolean): string => rowParts(r, comma).request;
 
 /** The row as an export writes it: the request as text (each equation or the function through `plain`, the clipboard's
- *  LaTeX-to-text, plaintext.ts entryText; the knowns with their marks, `I = 2`, `X ≈ 1.41421356237`, the readout's name and x as words) and the answers. */
+ *  LaTeX-to-text, plaintext.ts entryText; the knowns with their marks and units, `I = 2 A`, `X ≈ 1.41421356237`, the readout's name and x as words) and the answers. */
 export function rowText(r: AppRow, comma: boolean, plain: (latex: string) => string): { input: string; answers: RowAnswer[]; result: string } {
   const { answers } = rowParts(r, comma);
   const sep = comma ? "; " : ", ";
   const input =
     r.kind === "readout"
       ? `${r.slot}(x) = ${plain(r.fn)} | ${valueText(r.name, comma)}${isArea(r) ? "" : `, x = ${valueText(r.x, comma)}`}`
-      : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} ${k.mark} ${valueText(k.value, comma)}`).join(sep)}` : "");
+      : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} ${k.mark} ${valueText(k.value, comma)}${k.unit ? ` ${k.unit}` : ""}`).join(sep)}` : "");
   return { input, answers, result: answersText(answers, comma) };
 }
 

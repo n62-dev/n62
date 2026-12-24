@@ -376,6 +376,35 @@ describe.skipIf(!giacAvailable())("R521: Solve with the rows' units", () => {
     expect(app.units["d"]?.text).toBe("cm");
   });
 
+  it("an answer whose SI unit has only negative powers is typed and solved again: X = B/A with B = 2, A = 4 m gives 0.5 1/m, twice; then A from X: 4 m", async () => {
+    const { app } = make();
+    const PER_M = { tokens: [{ unit: "m", power: "-1" }] }; // as the slot model gives 1/m (units/slot.ts): no ÷ place
+    setUp(app, "B=X\\cdot A", ["B", "X", "A"], { B: "2", X: "1", A: "4" }, { A: { slot: slot("m"), text: "m" } }, "X");
+    for (const _ of [1, 2]) {
+      await app.solve();
+      expect(app.report?.ok).toBe(true);
+      expect(app.value("X")).toBe("0.5");
+      expect(app.units["X"]).toEqual({ slot: PER_M, text: "1/m" });
+    }
+    app.values = { ...app.values, A: "1" };
+    app.selected = "A";
+    await app.solve();
+    expect(app.report?.ok).toBe(true);
+    expect(app.value("A")).toBe("4");
+    expect(app.units["A"]?.text).toBe("m");
+  });
+
+  it("an answer in 1/s² keeps the power below the ÷: X = B/(T·T) with B = 8, T = 2 s gives 2 1/s², twice", async () => {
+    const { app } = make();
+    setUp(app, "B=X\\cdot T\\cdot T", ["B", "X", "T"], { B: "8", X: "1", T: "2" }, { T: { slot: slot("s"), text: "s" } }, "X");
+    for (const _ of [1, 2]) {
+      await app.solve();
+      expect(app.report?.ok).toBe(true);
+      expect(app.value("X")).toBe("2");
+      expect(app.units["X"]).toEqual({ slot: { tokens: [{ unit: "s", power: "-2" }] }, text: "1/s²" });
+    }
+  });
+
   it.each(["rad", "deg"] as const)("an answer in rad keeps it: X = W·T with W = 2 rad/s, T = 3 s gives 6 rad (%s mode)", async (angle) => {
     const { app } = make({ angle });
     const RADS = { tokens: [{ unit: "rad" }, { unit: "s" }], per: 1 };

@@ -11,6 +11,7 @@ import type { HistoryItem } from "../state/session.svelte.ts";
 import { parseDec } from "./decimal.ts";
 import { appRowItem, rowCount, rowParts, rowShown, rowText, type AppRow } from "./appRow.ts";
 import { sessionLine } from "../state/sessionLine.ts";
+import { sessionCsv } from "../clipboard/text.ts";
 import { pythonText } from "../clipboard/pyExport.ts";
 import { NameTable, setNames } from "../engine/nameRegistry.ts";
 import { homeResultToLatex } from "../render/home.ts";
@@ -78,6 +79,11 @@ describe("R368: the check of an app's row", () => {
     expect(p.answers[0]!.text).toBe(`${r.answers[0]!.value} cm`);
     expect(p.answers[0]!.latex.endsWith("\\,\\text{cm}")).toBe(true);
     expect(p.answers[0]!.value).toBe(r.answers[0]!.value);
+    expect(p.answers[0]!.unit).toBe("cm");
+    // every export writes a known's unit as History draws it (the session text, the work report, the session line)
+    const t = rowText(r, false, (l) => l);
+    expect(t.input).toBe("V=I\\cdot R | I = 2 m/s, R = 4700");
+    expect(t.result).toBe("V = 9400 cm");
     for (const bad of ["", 3, "x".repeat(41)]) {
       const k = clone(r);
       (k.knowns[0] as unknown as Record<string, unknown>)["unit"] = bad;
@@ -196,6 +202,21 @@ describe("R368: an app's row in the session line and in Copy as Python", () => {
   it("one answer: its mark and its value", () => {
     expect([line(solveItem)["mark"], line(solveItem)["value"], line(solveItem)["input"]]).toEqual(["=", "9400", "V=I· R | I = 2, R = 4700"]);
     expect(line(readoutItem)["mark"]).toBe("≈");
+  });
+  it("R521: an answer's unit is a field of its own in the line, and stands after its value in the Python comment and in the CSV's unit column", () => {
+    const d: AppRow = {
+      kind: "solve",
+      equations: ["d=v\\cdot t"],
+      knowns: [{ name: "v", value: "2", mark: "=", unit: "m/s" }, { name: "t", value: "3", mark: "=", unit: "s" }],
+      answers: [{ name: "d", value: "600", mark: "=", unit: "cm", chip: { value: "600", exact: true, unit: { text: "cm", dim: "m1", slot: { tokens: [{ prefix: "c", unit: "m" }] } } } }],
+    };
+    const i = { ...item, ...appRowItem(d) } as HistoryItem;
+    const l = line(i);
+    expect(l["input"]).toBe("d=v· t | v = 2 m/s, t = 3 s");
+    expect(l["value"]).toBe("600"); // the number alone, as a unit row's
+    expect(l["answers"]).toEqual([{ name: "d", mark: "=", value: "600", unit: "cm", chip: { value: "600", exact: true } }]);
+    expect(pythonText([i], "0.1.0", new Date(0))).toContain("d = 600 cm");
+    expect(sessionCsv([i], {}, { format: "std", digits: 12, fixDecimals: 4, angle: "rad" }).split("\r\n")[1]).toBe('"d=v· t | v = 2 m/s, t = 3 s ⇒ d",600,=,cm,');
   });
   it("Copy as Python leaves it untranslated and writes each answer with its mark, ⚠ kept", () => {
     const py = pythonText([item], "0.1.0", new Date(0));
