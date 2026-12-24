@@ -120,7 +120,7 @@ function act(mf: Field, c: number, dir: -1 | 1): void {
     if (n) return into(mf, n, dir);
     // Del at the end of a power's base: the start of its exponent (rule 3)
     const p = dir > 0 ? nodeOwning(mf, c + 1) : undefined;
-    if (isPowerNode(p)) return atBoxEdge(mf, p, p.script, dir);
+    if (isPowerNode(p)) return atBoxEdge(mf, p, p.boxes.findIndex((b) => b.from === c + 1), dir);
   }
   if (!sel && dir < 0 && emptySubscript(mf, c)) return;
   // (R958, F508: a selected □ that is a power's empty base is that power's, the innermost node, before the start of the box around
@@ -145,7 +145,7 @@ function into(mf: Field, n: BoxNode, dir: -1 | 1): void {
   const b = n.boxes[k] as Box;
   // A1 (R957; the owner, 2026-12-02, the G2 way): ⌫ right after a power only goes into its exponent's end, an empty one's □
   // selected; from there each ⌫ takes one character (rule 1) and the emptied exponent goes on the next (rule 3)
-  if (dir < 0 && isPowerNode(n) && latexAt(mf, n.end).startsWith("^")) return enterEnd(mf, b);
+  if (dir < 0 && isPowerNode(n) && hasExponent(mf, n)) return enterEnd(mf, b);
   if (boxEmpty(mf, b)) return atBoxEdge(mf, n, k, dir);
   act(mf, dir < 0 ? b.e : b.s, dir);
   if (k === n.main) return;
@@ -172,6 +172,7 @@ function enterEnd(mf: Field, b: Box): void {
  * `5 xʸ ⌫` gives 5‸: ⌫ goes on from there); `side` says it where the press does (rule 2).
  */
 function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before" | "after"): void {
+  if (isPowerNode(n) && dropScript(mf, n, k)) return;
   const main = n.main === undefined ? undefined : (n.boxes[n.main] as Box);
   const caret = caretAfter(mf, n);
   if (caret !== undefined && main && k === n.main && bare(mf, n) && !holdsValue(mf, main)) return caretBase(mf, n.start, caret);
@@ -194,6 +195,28 @@ function atBoxEdge(mf: Field, n: BoxNode, k: number, dir: -1 | 1, side?: "before
     }
   } else if (holeAt(mf, n.start, n.reach)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
+}
+
+/** A power's script is an exponent: `^…`, or the second box of `_{…}^{…}` (R1057). */
+const hasExponent = (mf: Field, p: PowerNode): boolean => p.boxes.length === 3 || latexAt(mf, p.end).startsWith("^");
+
+/** A script's latex, one character without braces, as a key makes it. */
+const scriptLatex = (mark: "_" | "^", x: string): string => `${mark}${x.length === 1 ? x : `{${x}}`}`;
+
+/**
+ * R1057 (F585): the emptied box `k` of `_{…}^{…}` goes and the atom stays with the other script, the cursor after it (MathLive's
+ * own delete keeps an empty group, `10_{∠}^{}`). With nothing in the other one either, rule 3 as for one script. True: handled.
+ */
+function dropScript(mf: Field, p: PowerNode, k: number): boolean {
+  if (p.boxes.length !== 3 || k === p.main || !boxEmpty(mf, p.boxes[k] as Box)) return false;
+  const other = p.boxes[3 - k] as Box;
+  if (boxEmpty(mf, other)) return false;
+  const script = scriptLatex(k === p.script ? "_" : "^", mf.getValue(other.s, other.e, "latex"));
+  // (a □ base is written with its script: MathLive drops a □ it puts a script after)
+  const hole = p.baseKind === "empty";
+  mf.selection = { ranges: [[hole ? p.start : p.base, p.end]] };
+  mf.insert(hole ? `${PLACEHOLDER}${script}` : script, { format: "latex", selectionMode: "after" });
+  return true;
 }
 
 /**
@@ -249,7 +272,9 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   // (R958, F506: an exponent's base box closes on the atoms before it, `8D^{-1}` ⌫ is 8^{-1}; □ only where no base would be
   // left. A typed subscript is part of a name, `x_1`: its emptied base shows □)
   // (R1055: never on a big operator's bound, `\int_0^1`: the body's own start is the edge, so `∫₀¹x²dx` ⌫ after the x gives □²)
-  const closes = latexAt(mf, p?.end ?? 0).startsWith("^") && valueAt(mf, r0, d) && !isBigOp(mf, r0);
+  // (R1057: beside a filled subscript the base is a name's, `x_1`, and keeps its □)
+  const power = p !== undefined && hasExponent(mf, p) && !(p.boxes.length === 3 && holdsValue(mf, p.boxes[1] as Box));
+  const closes = power && valueAt(mf, r0, d) && !isBigOp(mf, r0);
   const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0) && !closes;
   mf.selection = { ranges: [[r0, r1]] };
   // (R958, F510: a big operator cut from its template, its bounds filled, `\int_{69}^{□}`, is selected first, as a filled node is)
@@ -509,8 +534,8 @@ function emptySubscript(mf: Field, c: number): boolean {
   if (o !== p.end && !(latexAt(mf, o) === "" && depthAt(mf, o) === depthAt(mf, c))) return false;
   const sup = o === p.end ? "" : mf.getValue(o, p.end - 1, "latex");
   mf.selection = { ranges: [[p.start, p.end]] };
-  // (a one-character exponent without braces, as the key made it: the line before the key is `□^2`)
-  mf.insert(sup === "" ? PLACEHOLDER : `${PLACEHOLDER}^${sup.length === 1 ? sup : `{${sup}}`}`, { format: "latex", selectionMode: "placeholder" });
+  // (the line before the key is `□^2`)
+  mf.insert(sup === "" ? PLACEHOLDER : `${PLACEHOLDER}${scriptLatex("^", sup)}`, { format: "latex", selectionMode: "placeholder" });
   return true;
 }
 
