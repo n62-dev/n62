@@ -64,3 +64,19 @@ Build-time tools (no device):
 Release (A7): `release-guard.sh` is what `./build.sh --release` checks before any step (keys, keystore, alias, version files); `release-verify.sh <apk>` checks the signed APK's certificate against `android/release-cert.sha256`; `release-guard.test.sh` tests both without Gradle or an engine (in SELFTESTS, A75).
 
 Release gate (A42): `tools/release-gate.sh` runs the golden gate, the canaries and the core list on `_out/release` (the engine the APK carries), rebuilding it first unless its `.release-key` stamp matches; one line per stage, last line `RELEASE GATE PASSED` or `RELEASE GATE FAILED: <stages>`. Test: `tools/release-gate.test.sh` (A55: run by `pipeline.sh selftest` and the `shell` check with the others, as is `tools/manifest-backup.test.sh`, A23's guard that `android:allowBackup="false"` stays in the manifest, decisions S8). Needs `npm run index` done in the checkout; run it when the host is quiet (under load, `invariants` and core c46/c47 time out).
+
+## The emulator
+
+On win99 the Android emulator is a night device (A317): the device step's CORE DEVICE and `uiwalk-device.sh` run on it while no physical device is there. The release bar's runs on the Fairphone and the Tab One stay physical. SDK `~/Android/Sdk`, AVD `n62-api34` (`system-images;android-34;default;x86_64`, pixel_6, so the walk takes the `phone` map), default RAM.
+
+```bash
+tools/emulator.sh start    # headless, waits for the boot (at most 180 s), prints the serial: emulator-5554
+tools/emulator.sh status   # `running emulator-5554`, or `stopped` (exit 3)
+tools/emulator.sh stop     # stops the one `start` started (.coord/emulator.pid), and no other
+ANDROID_SERIAL=emulator-5554 scripts/night.sh --lane A --until HH:MM   # a lane whose device step runs on it (start it first)
+```
+
+- `/dev/kvm` must be writable. It comes up `root:systemd-resolve 660` after each distro restart, and nordmu has no sudo: `start` then stops and names the owner's command, `wsl -d Ubuntu-24.04 -u root -- chmod 666 /dev/kvm`.
+- adb is the bridge to the Windows server the lanes use: never `adb kill-server` or `adb start-server`; always `-s <serial>`. Never close or restart WSL. Stop only the emulator you started; one at a time.
+- No `host-cpu` lock: it is a device, and its `devlock.sh` lock is its serial. The device step has no battery stop for it on AC and allows 60 minutes there, not 30 (the core list takes about 30 on it), and `stay-awake.sh` saves and restores nothing for it.
+- What it does not check: touch feel, haptics, timings against the bars (software GPU on a shared host). Its WebView is the image's (113), not a device's current one.

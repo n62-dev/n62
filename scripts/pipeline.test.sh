@@ -653,5 +653,6 @@ source "$here/pipeline-lockheal.test-part.sh"  # A311: a worker's host-cpu dies 
 source "$here/pipeline-idonce.test-part.sh"  # A288: a run refuses an id that a merge on phase-1 already carries
 source "$here/pipeline-e2efirst.test-part.sh"  # A309: a fix round after an e2e red runs the failed specs first
 source "$here/pipeline-giacsrc.test-part.sh"  # A315: a patch package reads the patched Giac source in .tasks/giac-src
+source "$here/pipeline-emulator.test-part.sh"  # A317: the emulator as a night device
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"
