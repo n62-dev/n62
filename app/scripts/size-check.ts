@@ -121,9 +121,10 @@ export function extraStartFiles(manifest: Record<string, ManifestChunk>): string
  *  grow unseen (decisions.md R24b and R24c: G163, Opus pass 62); raised only with its reason in a report, as START_PIN_GZIP
  *  is: to the branch's measure plus 0.05 kB, rounded up to the next 0.01 kB. Only the newest raise is written here; the
  *  earlier ones are in git (A161): `git log -L '/^export const UNIT_VIEW_PIN_RAW/,+1:app/scripts/size-check.ts'`.
- *  102.35 → 102.41 kB (G858, gcd and pow10 written once in engine/intMath.ts, a shared chunk of its own that the unit
- *  chunks import): the branch measures 102.352 kB, 2 B over the old pin; + 0.05 kB, up to 0.01 kB. */
-export const UNIT_VIEW_PIN_RAW = 102_410;
+ *  102.41 → 102.85 kB (R521, Solve with units: G500's units/solveJob.ts now runs, from Solve's lazy withUnits.ts, so the
+ *  modules it shares with the unit view, units/messages.ts the largest, are cut out of open.ts into shared chunks, and
+ *  units/calc.ts exports the factor table's loader): the branch measures 102.800 kB; + 0.05 kB, up to 0.01 kB. */
+export const UNIT_VIEW_PIN_RAW = 102_850;
 
 /** The budgets of docs/04 section 8.3 that apply to files of the build; the device bars are not here. */
 function subjects(manifest: Record<string, ManifestChunk>, all: string[], modules: Record<string, string[]> | null): { present: Subject[]; absent: string[]; missing: string[] } {

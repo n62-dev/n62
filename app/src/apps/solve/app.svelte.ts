@@ -110,6 +110,9 @@ function enteredKnown(name: string, e: Entered): KnownValue {
   return f.exact && !f.warn ? { name, value: e.text } : { name, value: e.text, facts: f };
 }
 
+/** R521: Solve with units (withUnits.ts), loaded by the first solve or chip with a unit; one import, so one preload list. */
+const withUnits = () => import("./withUnits.ts");
+
 /** R368: a stored value as an app's row keeps it: a plain decimal with `E` (the app's store writes `e`). */
 const rowDecimal = (v: string): string => v.toUpperCase(); // digits, a point, a sign and the exponent's e
 
@@ -421,7 +424,7 @@ export class SolveApp implements AppInstance {
   private async chipOf(name: string, k: KnownValue): Promise<ReturnType<typeof answerChip>> {
     const chip = answerChip(k.value, k.facts);
     const held = this.units[name];
-    const unit = held && (await (await import("./withUnits.ts")).chipUnit(held, this.unitSource));
+    const unit = held && (await (await withUnits()).chipUnit(held, this.unitSource));
     return unit ? { ...chip, unit } : chip;
   }
 
@@ -572,7 +575,7 @@ export class SolveApp implements AppInstance {
     const guesses = names.map((u) => this.value(u));
     const s = this.host.settings;
     if (!this.unknowns.some((u) => u in this.units)) return { r: await this.calc.solve({ kind: "equations", equations, unknowns: names, guesses, knowns }, s) };
-    const m = await import("./withUnits.ts");
+    const m = await withUnits();
     const targets = names.map((name, i) => ({ name, guess: guesses[i]!, ...(this.units[name] ? { slot: this.units[name].slot } : {}) }));
     const job = await m.unitRequest(this.calc, { equations, knowns, targets }, this.unitSource);
     return "refused" in job ? job : m.inRowUnits(await this.calc.solve(job.request, s), job.units, s.digits);
