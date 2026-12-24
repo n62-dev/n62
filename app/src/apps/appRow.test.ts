@@ -80,10 +80,10 @@ describe("R368: the check of an app's row", () => {
     expect(p.answers[0]!.value).toBe(r.answers[0]!.value);
     for (const bad of ["", 3, "x".repeat(41)]) {
       const k = clone(r);
-      (k.knowns[0] as Record<string, unknown>)["unit"] = bad;
+      (k.knowns[0] as unknown as Record<string, unknown>)["unit"] = bad;
       expect(validAppRow(k), String(bad)).toBeUndefined();
       const a = clone(r);
-      (a.answers[0] as Record<string, unknown>)["unit"] = bad;
+      (a.answers[0] as unknown as Record<string, unknown>)["unit"] = bad;
       expect(validAppRow(a), String(bad)).toBeUndefined();
     }
   });
