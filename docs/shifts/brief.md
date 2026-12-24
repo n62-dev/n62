@@ -64,6 +64,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B110 | [G912](packages/G912.md) a definition that would make one function read another's parameter is refused (F590) | gorge, Opus | `p1/gorge-capture` | – |
+| B111 | [G913](packages/G913.md) det of a non-square matrix is refused; row × row says the sizes (F593) | gorge, Sonnet | `p1/gorge-detshape` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, rerun: its file's last line) | gorge, Sonnet | `p1/gorge-sqrtquot` | A315 |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
 
@@ -73,6 +74,13 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| C86 | [R1059](packages/R1059.md) no caret stop between a bracket and its power (F591) | ron, Sonnet | `p1/ron-bracketpowerstop` | – |
+| C87 | [R1060](packages/R1060.md) a Units chip is drawn as its number; its unit lives in its box (F592) | ron, Sonnet | `p1/ron-unitchipbox` | – |
+| C89 | [R1062](packages/R1062.md) Polynomial roots loads the root onto Solve's line (F595) | ron, Sonnet | `p1/ron-polyrootsline` | – |
+| C90 | [R1063](packages/R1063.md) line-entry ⌫ that empties a power's base takes the ^ (F596) | ron, Sonnet | `p1/ron-linebaseback` | R1059 |
+| C88 | [R1061](packages/R1061.md) an empty variable box in lim, Σ, ∂ says fill the empty box (F594) | ron, Sonnet | `p1/ron-calcemptyvar` | – |
+| C91 | [R1064](packages/R1064.md) Plot's Window rows read π and 1/2 (F597) | ron, Sonnet | `p1/ron-windowlinedec` | – |
+| C92 | [R1065](packages/R1065.md) a readout's To Home row draws F1 (F598) | ron, Sonnet | `p1/ron-readoutslotname` | – |
 | C81 | [A250](packages/A250.md) the branch weight guard | annabell, Sonnet | `p1/annabell-repoweight` | – |
 | C82 | [A251](packages/A251.md) docs-check refuses a tracked binary outside the allow-list | annabell, Sonnet | `p1/annabell-binaryrule` | A250 |
 | C83 | [A252](packages/A252.md) a pre-push hook refuses a heavy push | annabell, Sonnet | `p1/annabell-prepush` | A250 |
