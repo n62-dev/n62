@@ -63,6 +63,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| B109 | [G911](packages/G911.md) Home's float path refuses a part through an infinity (F588) | gorge, Opus | `p1/gorge-floatnovalue` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, rerun: its file's last line) | gorge, Sonnet | `p1/gorge-sqrtquot` | A315 |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
 
@@ -72,6 +73,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| C85 | [R1058](packages/R1058.md) the entry sweep's checker stops two nightly false hits | ron, Sonnet | `p1/ron-sweepfalsehits` | – |
 | C84 | [A317](packages/A317.md) the Android emulator on win99 is a night device | annabell, Sonnet | `p1/annabell-emulator` | – |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and methods in plain words | ron, Sonnet | `p1/ron-solvewords` | – |
 | C81 | [A250](packages/A250.md) the branch weight guard | annabell, Sonnet | `p1/annabell-repoweight` | – |
