@@ -7,9 +7,9 @@
    }
  
 +  // N62 patch 0106 (G905): v is a finite number, real or complex
-+  static bool n62_finite(const gen & v){
++  static bool cst_finite(const gen & v){
 +    if (v.type==_CPLX)
-+      return n62_finite(*v._CPLXptr) && n62_finite(*(v._CPLXptr+1));
++      return cst_finite(*v._CPLXptr) && cst_finite(*(v._CPLXptr+1));
 +    if (v.type==_DOUBLE_)
 +      return v._DOUBLE_val-v._DOUBLE_val==0;
 +    if (v.type==_REAL)
@@ -18,7 +18,7 @@
 +  }
 +
 +  // the value of g at nd digits when it is a finite number, undef otherwise (a free name, an infinity, an error)
-+  gen n62_value_at(const gen & g,int nd,GIAC_CONTEXT){
++  gen cst_value_at(const gen & g,int nd,GIAC_CONTEXT){
 +    int save=decimal_digits(contextptr);
 +    set_decimal_digits(nd,contextptr);
 +    gen v;
@@ -35,11 +35,11 @@
 +      throw;
 +    }
 +    set_decimal_digits(save,contextptr);
-+    return n62_finite(v)?v:gen(undef);
++    return cst_finite(v)?v:gen(undef);
 +  }
 +
 +  // a holds no root, no rootof and no power with a non-integer exponent: pi, exp(1), sin(1) and integers
-+  static bool n62_plain(const gen & a){
++  static bool cst_plain_radicand(const gen & a){
 +    if (!lop(a,at_rootof).empty() || !lop(a,at_sqrt).empty())
 +      return false;
 +    vecteur w=lop(a,at_pow);
@@ -52,21 +52,21 @@
 +  }
 +
 +  // a is an exact constant whose value is a negative real, the same at 30 and at 60 digits and with an imaginary part
-+  // that shrinks with them (rounding). Only a plain one (n62_plain): the algebraic numbers simplify builds are left to Giac
-+  static bool n62_negative_constant(const gen & a,GIAC_CONTEXT){
-+    if (has_num_coeff(a) || !n62_plain(a))
++  // that shrinks with them (rounding). Only a plain one (cst_plain_radicand): the algebraic numbers simplify builds are left to Giac
++  static bool cst_negative(const gen & a,GIAC_CONTEXT){
++    if (has_num_coeff(a) || !cst_plain_radicand(a))
 +      return false;
-+    gen v=n62_value_at(a,60,contextptr);
++    gen v=cst_value_at(a,60,contextptr);
 +    if (is_undef(v))
 +      return false;
 +    gen r=re(v,contextptr),m=abs(im(v,contextptr),contextptr);
 +    if (!is_strictly_positive(-r,contextptr) || is_strictly_greater(m*pow(gen(10),45,contextptr),-r,contextptr))
 +      return false;
-+    gen w=n62_value_at(a,30,contextptr);
++    gen w=cst_value_at(a,30,contextptr);
 +    return !is_undef(w) && is_strictly_greater(-r,2*abs(w-v,contextptr),contextptr);
 +  }
 +
-+  static bool n62_half_power(const gen & g){
++  static bool sqrt_half_power(const gen & g){
 +    if (g.type!=_SYMB || g._SYMBptr->sommet!=at_pow)
 +      return false;
 +    const gen & f=g._SYMBptr->feuille;
@@ -77,41 +77,41 @@
 +  }
 +
 +  // the radicands of the square roots of g that are in no other square root
-+  static void n62_radicands(const gen & g,vecteur & v){
++  static void sqrt_outer_radicands(const gen & g,vecteur & v){
 +    if (g.type==_VECT){
 +      for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
-+        n62_radicands(*it,v);
++        sqrt_outer_radicands(*it,v);
 +      return;
 +    }
 +    if (g.type!=_SYMB)
 +      return;
 +    const gen & f=g._SYMBptr->feuille;
-+    if (g._SYMBptr->sommet==at_sqrt || n62_half_power(g)){
++    if (g._SYMBptr->sommet==at_sqrt || sqrt_half_power(g)){
 +      const gen & a=g._SYMBptr->sommet==at_sqrt?f:f._VECTptr->front();
 +      if (!equalposcomp(v,a))
 +        v.push_back(a);
 +      return;
 +    }
-+    n62_radicands(f,v);
++    sqrt_outer_radicands(f,v);
 +  }
 +
 +  // every such square root of a negative constant a as i*sqrt(-a)
-+  static gen n62_roots_of_negative_out(const gen & g,GIAC_CONTEXT){
++  static gen sqrt_negative_out(const gen & g,GIAC_CONTEXT){
 +    if (g.type==_VECT){
 +      vecteur v;
 +      for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
-+        v.push_back(n62_roots_of_negative_out(*it,contextptr));
++        v.push_back(sqrt_negative_out(*it,contextptr));
 +      return gen(v,g.subtype);
 +    }
 +    if (g.type!=_SYMB)
 +      return g;
 +    const unary_function_ptr & u=g._SYMBptr->sommet;
-+    bool root=u==at_sqrt || n62_half_power(g);
-+    gen f=root?g._SYMBptr->feuille:n62_roots_of_negative_out(g._SYMBptr->feuille,contextptr);
++    bool root=u==at_sqrt || sqrt_half_power(g);
++    gen f=root?g._SYMBptr->feuille:sqrt_negative_out(g._SYMBptr->feuille,contextptr);
 +    if (root){
 +      gen a=u==at_sqrt?f:f._VECTptr->front();
 +      gen c=u==at_sqrt?gen(1):f._VECTptr->back()._FRACptr->num;
-+      if (a.type!=_INT_ && a.type!=_ZINT && a.type!=_FRAC && n62_negative_constant(a,contextptr))
++      if (a.type!=_INT_ && a.type!=_ZINT && a.type!=_FRAC && cst_negative(a,contextptr))
 +        return pow(cst_i,c,contextptr)*symb_pow(recursive_normal(-a,contextptr),u==at_sqrt?gen(fraction(1,2)):f._VECTptr->back());
 +    }
 +    return symbolic(u,f);
@@ -126,24 +126,24 @@
 +    // related as for a positive e-3 (and, with an exp or a ln, by a logarithm whose branch depended on Digits):
 +    // simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1))) was (-1-i)*sqrt(3-exp(1)) at 40 digits, right 0. Where there is more
 +    // than one radicand, a negative constant one is written i*sqrt(-a) first
-+    static int n62_depth=0;
-+    vecteur n62_rads;
-+    if (n62_depth==0)
-+      n62_radicands(e_orig,n62_rads);
-+    if (n62_rads.size()>1){
-+      for (const_iterateur it=n62_rads.begin();it!=n62_rads.end();++it){
-+        if (it->type!=_INT_ && it->type!=_ZINT && it->type!=_FRAC && n62_negative_constant(*it,contextptr)){
-+          gen e0=n62_roots_of_negative_out(e_orig,contextptr);
++    static int sqrt_rewrite_depth=0;
++    vecteur sqrt_rads;
++    if (sqrt_rewrite_depth==0)
++      sqrt_outer_radicands(e_orig,sqrt_rads);
++    if (sqrt_rads.size()>1){
++      for (const_iterateur it=sqrt_rads.begin();it!=sqrt_rads.end();++it){
++        if (it->type!=_INT_ && it->type!=_ZINT && it->type!=_FRAC && cst_negative(*it,contextptr)){
++          gen e0=sqrt_negative_out(e_orig,contextptr);
 +          if (e0!=e_orig){
-+            ++n62_depth;
++            ++sqrt_rewrite_depth;
 +            gen r;
 +            try {
 +              r=simplify(e0,contextptr);
 +            } catch (...){
-+              --n62_depth;
++              --sqrt_rewrite_depth;
 +              throw;
 +            }
-+            --n62_depth;
++            --sqrt_rewrite_depth;
 +            return r;
 +          }
 +          break;
@@ -159,7 +159,7 @@
    extern const unary_function_ptr * const  at_tsimplify;
  
    gen simplify(const gen & e,GIAC_CONTEXT);
-+  gen n62_value_at(const gen & g,int nd,GIAC_CONTEXT); // N62 patch 0106
++  gen cst_value_at(const gen & g,int nd,GIAC_CONTEXT); // N62 patch 0106
    gen _simplify(const gen & args,GIAC_CONTEXT);
    extern const unary_function_ptr * const  at_simplify;
  
@@ -174,14 +174,14 @@
 +  // 1: simplify proves them equal; 2: neither. a==b was false for every such pair (sqrt(pi-4)==sqrt(4-pi)*i); now
 +  // it is true for 1, and for 2 it stays false and a warning says so, which the host reads. The test keeps a
 +  // boolean value: an unevaluated a==b is read as true by or, select and remove, and skips a while (a!=b) loop.
-+  static int n62_same_constants(const gen & a,const gen & b,GIAC_CONTEXT){
++  static int cst_same(const gen & a,const gen & b,GIAC_CONTEXT){
 +    if (has_num_coeff(a) || has_num_coeff(b) || !lop(a,at_rootof).empty() || !lop(b,at_rootof).empty())
 +      return 0;
-+    gen av=n62_value_at(a,30,contextptr),bv=n62_value_at(b,30,contextptr);
++    gen av=cst_value_at(a,30,contextptr),bv=cst_value_at(b,30,contextptr);
 +    if (is_undef(av) || is_undef(bv))
 +      return 0;
 +    gen d=a-b;
-+    gen prev=n62_value_at(d,30,contextptr);
++    gen prev=cst_value_at(d,30,contextptr);
 +    if (is_undef(prev))
 +      return 0;
 +    gen scale=abs(av,contextptr),bs=abs(bv,contextptr);
@@ -189,7 +189,7 @@
 +      scale=bs;
 +    if (is_strictly_greater(abs(prev,contextptr)*pow(gen(10),20,contextptr),scale,contextptr)){
 +      for (int nd=60;nd<=240;nd*=2){
-+        gen cur=n62_value_at(d,nd,contextptr);
++        gen cur=cst_value_at(d,nd,contextptr);
 +        if (is_undef(cur))
 +          return 0;
 +        if (is_strictly_greater(abs(cur,contextptr),2*abs(cur-prev,contextptr),contextptr))
@@ -207,11 +207,11 @@
  	  res=res._SYMBptr->sommet(res._SYMBptr->feuille,contextptr);
  	res=is_zero(res,contextptr);
 +        if (is_zero(res,contextptr)){ // N62 patch 0106 (G905)
-+          int decided=n62_same_constants(af,ab,contextptr);
++          int decided=cst_same(af,ab,contextptr);
 +          if (decided==1)
 +            res=1;
 +          else if (decided==2)
-+            *logptr(contextptr) << "Warning: N62 cannot decide an equality of two constants" << '\n';
++            *logptr(contextptr) << "Warning: cannot decide an equality of two constants" << '\n';
 +        }
        }
      }

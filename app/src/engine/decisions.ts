@@ -69,7 +69,9 @@ const nonRealText = (text: string): boolean => namesIn(text, "printed").includes
  *  warning) is refused, unless the answer is itself the open test (the typed block keeps `A==B`; no true or false in
  *  it): then it claims nothing. The false may sit anywhere in the input (or, select, a condition, our definitions). */
 export function unprovedRefuses(unproved: boolean, answer: string): boolean {
-  return unproved && !(/==|<>/.test(answer) && !/\b(true|false)\b/.test(answer));
+  if (!unproved) return false;
+  const open = answer.includes("==") || answer.includes("<>");
+  return !open || namesIn(answer, "printed").some((n) => n === "true" || n === "false");
 }
 
 /** G325: `input` calls asin, acos or acosh on an argument `complexArg` finds not real, and `result` is not real. */

@@ -62,7 +62,7 @@ const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
 /** G905: patch 0106's warning (a==b of two constants answered false with nothing that proves it). */
-const UNPROVED_EQUALITY = /cannot decide an equality of two constants/;
+const UNPROVED_EQUALITY = "cannot decide an equality of two constants";
 
 /** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts drops a stored one over the same 2000). */
 const SRC_MAX = 2000;
@@ -179,7 +179,7 @@ export class EngineHost implements FactsHost {
       msg = giac.messages();
       ambiguous = AMBIGUOUS_POWER.test(msg);
       rounded = ROUNDED_PIVOT.test(msg);
-      unproved = UNPROVED_EQUALITY.test(msg);
+      unproved = msg.includes(UNPROVED_EQUALITY);
       return out;
     };
     const read = (input: string): string => heard(() => giac.eval(input));
