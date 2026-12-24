@@ -120,6 +120,8 @@ const PATCHED = [
     [[30, "round(evalf(Gamma(-2+10^-10),30))", "5000000000"], [30, "round(evalf(Gamma(-5/2+10^-10),30)*10^6)", "-945309"]]],
   ["0105-si-tiny.patch", "Si of a float within 1e-12 of 0 is not the argument (a build without the patch returns Si(10^-13) = 10^-13 at any Digits; mpmath si(10^-13) = 10^-13 - 5.5556E-41)",
     [[40, "round((evalf(Si(10^-13),40)-10^-13)*10^42)", "-56"]]],
+  ["0106-sqrt-quotient-negative-constant.patch", "normal joins two square roots of opposite constants with the right sign (a build without the patch gives -i for sqrt(e-3)/sqrt(3-e), i; mpmath 1j)",
+    [[12, "normal(sqrt(e-3)/sqrt(3-e))", "i"], [12, "normal(sqrt(pi-e)/sqrt(e-pi))", "-i"], [12, "normal(sqrt(e-3)*sqrt(3-e))", "(-i)*exp(1)+3*i"]]],
 ];
 
 const { giac } = await loadNodeGiac();

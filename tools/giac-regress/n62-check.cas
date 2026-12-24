@@ -911,6 +911,8 @@ Digits:=40:; pc("g906-quot-sqrt-e-minus-3-over-3-minus-e",'(sqrt(e-3)/sqrt(3-e))
 Digits:=40:; pc("g906-quot-sqrt-3-minus-e-over-e-minus-3",'(sqrt(3-e)/sqrt(e-3))',-i,5/10^12);
 // g906-quot-sqrt-e-minus-3-over-3-minus-e-plus-1 (home.yaml, oracle)
 Digits:=40:; pc("g906-quot-sqrt-e-minus-3-over-3-minus-e-plus-1",'(sqrt(e-3)/sqrt(3-e)+1)',1+i,5/10^12+5/10^12);
+// g906-quot-sqrt-pi-minus-e-over-e-minus-pi (home.yaml, oracle)
+Digits:=40:; pc("g906-quot-sqrt-pi-minus-e-over-e-minus-pi",'(sqrt(pi-e)/sqrt(e-pi))',-i,5/10^12);
 // g906-keep-quot-sqrt-neg2-over-2 (home.yaml, oracle)
 Digits:=40:; pc("g906-keep-quot-sqrt-neg2-over-2",'(sqrt(-2)/sqrt(2))',i,5/10^12);
 // g906-keep-prod-sqrt-e-minus-3-sqrt-3-minus-e (home.yaml, oracle)
