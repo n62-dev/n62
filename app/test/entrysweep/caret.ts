@@ -8,7 +8,7 @@
 //       R985), no other box changes (landProblem);
 //   c4  Select takes a whole term, Select again grows it, Deselect shrinks back, a digit on a selection replaces exactly it
 //       (growProblem, shrinkProblem, replaceProblem);
-//   t1  a tap on a glyph's left half puts the caret before it, on its right half after it (tapProblem).
+//   t1  a tap on a glyph's left half puts the caret before it, on its right half after it; before a mark is no stop (tapProblem).
 
 /** One box of the line (a branch of an atom: the root's body, a numerator, an exponent, a bracket's body, a cell…): `path` names
  *  it (`` for the root, `<parent path>/<token index>.<branch>` below), `toks` are its own atoms in order (a leaf's LaTeX, `□` for an
@@ -258,11 +258,15 @@ export function replaceProblem(before: Tree, after: Tree, digit: string): string
 
 // ---- t1 --------------------------------------------------------------------------------------------------------------
 /** t1: a tap on the left half of the glyph at offset `k` puts the caret at k − 1 (before it), on its right half at k (after it).
+ *  R1058: right before a mark (∂) is no stop (R27b, entry/stops.ts MARK_AHEAD), so there both halves put it after the glyph
+ *  (`if ` and ∫'s d, the other marks, are no glyphs of t1's: runner.ts leaves them out; a typed letter d is a plain glyph).
  *  `hole`: the range of a lone □ the tap selected (MathLive's caret in an empty box: lineTouch.ts selects the □ at or right after
  *  the point, R47); R974: it is the caret on that side when one of its ends is there (`∂□`, the right half of ∂ selects the □). */
 export function tapProblem(k: number, half: "l" | "r", glyph: string, pos: number, collapsed: boolean, hole?: readonly [number, number]): string | undefined {
-  const want = half === "l" ? k - 1 : k;
-  if (!collapsed) return `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k}) selected, not a caret`;
-  if (hole && Math.min(...hole) === want - (half === "l" ? 1 : 0) && Math.max(...hole) - Math.min(...hole) === 1) return undefined;
-  return pos === want ? undefined : `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k}) put the caret at ${pos}, not ${want} (${half === "l" ? "before" : "after"} it)`;
+  const after = half === "r" || glyph === "∂";
+  const want = after ? k : k - 1;
+  const tap = `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k})`;
+  if (!collapsed) return `${tap} selected, not a caret`;
+  if (hole && Math.min(...hole) === (after ? want : want - 1) && Math.max(...hole) - Math.min(...hole) === 1) return undefined;
+  return pos === want ? undefined : `${tap} put the caret at ${pos}, not ${want} (${after ? "after" : "before"} it)`;
 }
