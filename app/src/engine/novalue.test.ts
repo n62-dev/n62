@@ -9,8 +9,9 @@ import { defaultHomeSettings } from "./homeEval.ts";
 import { defaultCasSettings } from "./types.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 import { rewriteAngles } from "./angles.ts";
+import { toExactLiterals } from "./exactLiterals.ts";
 import type { Giac } from "./numeric.ts";
-import { approxRange, climbLevels, CLIMB_TOP, finiteLevel, lostNumber, overflowAt, powerAtTop, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
+import { approxRange, climbLevels, CLIMB_TOP, finiteLevel, hasSource, lostNumber, overflowAt, powerAtTop, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 
 describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
   let host: EngineHost;
@@ -282,6 +283,19 @@ describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
     expect(cas("1/0")).toMatchObject({ ok: true, text: "infinity" });
     expect(cas("1/(1/2)")).toMatchObject({ ok: true, text: "2" });
   });
+  it("G910 (F584): refuses a division by a computed zero in brackets and a computed negative power of 0, Home and CAS", () => {
+    const inputs = [
+      "(tanh(12)/(5-5))^(0-(pi*0.1))", "1/(1/(3-3))", "(1/(5-5))^(0-(pi*0.1))", "1/(1/(2*0))", "1/(1/(3-3)^2)",
+      "exp(-(1/(4-4))^2)", "1/(1+0^(0-1))", "exp(-(3-3)^(0-2))", "2/(1/(7-7))+3",
+    ];
+    for (const input of inputs) {
+      for (const angle of ["rad", "deg"] as const) expect(home(input, angle), `${input} ${angle}`).toMatchObject({ ok: false, error: "divisionByZero", display: "Division by zero" });
+      expect(host.cas(input, defaultCasSettings).result, `cas ${input}`).toMatchObject({ ok: false, error: "divisionByZero", text: "Division by zero" });
+    }
+    // controls: a non-zero denominator in brackets, and powers with a computed or fractional exponent, keep their values
+    const kept: [string, string][] = [["1/(1/2)", "2"], ["12/(5)", "2.4"], ["1/(2^3)", "0.125"], ["1/(1/(5-3))", "2"], ["2^(0-1)", "0.5"], ["4^(1/2)", "2"], ["0^(3-1)", "0"]];
+    for (const [input, display] of kept) expect(home(input), input).toMatchObject({ ok: true, display, facts: { exact: true } });
+  });
   // G815 (F145): lostCas asked evalf of a periodic call of an angle past the cap, MPFR's deaf reduction: 7.9 s
   it("G815: CAS answers cos(e^(10!)) as Giac's text at once; a lost number still gets its note", () => {
     const t0 = performance.now();
@@ -353,6 +367,20 @@ describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
     // Before the fix the walk evaluated factorial(10^6) twice more after Home's own run (about 2 s more).
     expect(performance.now() - t0 - r.exactMs).toBeLessThan(700);
   }, 30_000); // factorial(10^6) is one GMP call of about 1 s that ignores the interrupt; with 87 test files in parallel it took 6 s (run 150), so the overhead check above decides, not vitest's 5 s
+});
+
+// G910 (F584): what makes throughInfinity walk: a division left after the safe ones, or a power whose exponent is no
+// positive integer literal.
+describe("G910 hasSource", () => {
+  it("counts a division whose bracket is no positive literal, and no safe one", () => {
+    for (const t of ["1/(5-5)", "1/(0)", "1/((3-3))", "1/(2*0)", "1/(3*x)", "1/2^(0-1)", "1/(2)^(0-1)", "1/(5", "1/0", "1/x"]) expect(hasSource(t), t).toBe(true);
+    for (const t of ["1/2", "12/(5)", "x/pasdeg", "x/(pasdeg)", "1/2^3", "1/(10^2)", "x/(981/10^2)", "x/( 981 / 10^2 )", "x/(6*10^3)"]) expect(hasSource(t), t).toBe(false);
+    for (const t of ["x/9.81", "x/6.02e23", "x/2.5e-3"]) expect(hasSource(toExactLiterals(t)), t).toBe(false);
+  });
+  it("counts a power unless its exponent is a positive integer literal", () => {
+    for (const t of ["0^-1", "0^(-2)", "0^(0-2)", "0^ ( -2)", "0^0", "0^(0)", "0^x", "0^2^(0-1)", "0^(2-3)"]) expect(hasSource(t), t).toBe(true);
+    for (const t of ["x^2", "x^12+1", "x^(3)", "x^ 2", "x+1"]) expect(hasSource(t), t).toBe(false);
+  });
 });
 
 // G148 (step 4), G148f1: the rule asks the engine nothing for an output with no infinity that does not read as 0, inside
