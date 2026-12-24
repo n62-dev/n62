@@ -41,6 +41,7 @@ import { namesAssuming } from "./assumed.ts";
 import { readMatrices, type MatrixRead } from "./matrixRead.ts";
 import { plotNames, readPlotValues, type PlotValue } from "./plotValues.ts";
 import { exportText, importText } from "./library.ts";
+import { Captures } from "./capture.ts";
 import { DefsReplay } from "./defsReplay.ts";
 import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
 import { icdfForms, typedError } from "./icdfForms.ts";
@@ -104,6 +105,8 @@ export class EngineHost implements FactsHost {
   private readonly tree: HostTree;
   private readonly inputReads: HostReads;
   private readonly afterInput: HostAfter;
+  /** G912: the refusal of a definition that would make one function read another's parameter (capture.ts). */
+  private readonly captures: Captures;
   /** `giac.eval` that throws GiacSyntaxError instead of quietly returning `undef` (which would
    *  otherwise leave the previous answer in place and show it again). */
   private readonly strict: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; digits(d: number): void };
@@ -137,6 +140,8 @@ export class EngineHost implements FactsHost {
   private skipped = new Set<string>();
   /** G507: the LaTeX of the line being entered (home() and cas() set it for their run), which a function it defines keeps. */
   private lineSrc: string | undefined;
+  /** G912: the names a library import defines again after this definition (cas() sets it for its run). */
+  private later: ReadonlySet<string> = new Set();
 
   /** G83: the user's functions restore() has not given to Giac yet, by name; loaded on first use (need). */
   private pending = new Map<string, DefEntry>();
@@ -161,6 +166,7 @@ export class EngineHost implements FactsHost {
     this.giac = giac;
     this.bridge = bridge;
     this.tree = new HostTree({ bridge, host: this, listChips: this.listChips });
+    this.captures = new Captures({ bridge, host: this, treeFrom: (text) => this.tree.treeFrom(text) });
     this.inputReads = new HostReads({ bridge, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input) });
     this.afterInput = new HostAfter({ giac, bridge, host: this, tree: this.tree, pending: this.pending, skipped: () => this.skipped, modeDigits: () => this.modeDigits, modeAgain: () => { this.modeKey = ""; }, oursGone: () => this.oursGone() });
     this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input), formFor: (input) => this.tree.formFor(input), src: () => this.lineSrc, side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
@@ -235,6 +241,11 @@ export class EngineHost implements FactsHost {
   private unstored(input: string): string | null {
     const name = mayStore(input) ? functionTarget(input, this.tree.treeOf(input)) : null;
     return name !== null && this.giac.value(name, []).kind === "function" ? parseText("parse.builtInName", { name }) : null;
+  }
+
+  /** G912: the words that refuse a definition by which one function would read another's parameter, before it runs. */
+  private captured(input: string): string | null {
+    return mayStore(input) ? this.captures.refusal(input, this.tree.treeOf(input), this.later) : null;
   }
 
   /** G174 (F87): restart, restart_vars or rm_all_vars alone (stores.ts clearingCall). Giac's answer lists every name it
@@ -411,10 +422,11 @@ export class EngineHost implements FactsHost {
     this.useHomeMode(s);
     const t0 = performance.now();
     const first = this.refusedFirst(input);
-    if (first) {
-      const display = enEngine[`error.${first}`];
+    const captured = first ? null : this.captured(input);
+    if (first || captured) {
+      const display = captured ?? enEngine[`error.${first!}`];
       const ms = performance.now() - t0;
-      return { result: { ok: false, display, path: "float-error", approximate: false, exactMs: ms, totalMs: ms, error: first, ...safePrecision(display) }, defs: [] };
+      return { result: { ok: false, display, path: "float-error", approximate: false, exactMs: ms, totalMs: ms, error: first ?? "captured", ...safePrecision(display) }, defs: [] };
     }
     let result: HomeResult;
     // G100: a chip's or constant's input brings the form of its typed text (homeTabled), the value cut from this one
@@ -464,12 +476,14 @@ export class EngineHost implements FactsHost {
     return { result, defs };
   }
 
-  cas(typed: string, s: CasSettings, src?: string): { result: CasResult; defs: DefChange[] } {
+  cas(typed: string, s: CasSettings, src?: string, later: ReadonlySet<string> = new Set()): { result: CasResult; defs: DefChange[] } {
     this.lineSrc = this.srcOf(src, true);
+    this.later = later;
     try {
       return this.casEnter(typed, s);
     } finally {
       this.lineSrc = undefined;
+      this.later = new Set();
     }
   }
 
@@ -507,6 +521,8 @@ export class EngineHost implements FactsHost {
     });
     const first = this.refusedFirst(input);
     if (first) return fail(enEngine[`error.${first}`], first);
+    const captured = this.captured(input);
+    if (captured) return fail(captured, "captured");
     // P9 (docs/04 section 2.9): typed decimals are exact rationals, as in Home; approx() gives decimals.
     const test = input.includes(EQ_INEXACT_FLAG);
     if (test) this.giac.eval(`purge(${EQ_INEXACT_FLAG},${EQ_DIFF})`);
