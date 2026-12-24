@@ -122,3 +122,7 @@
 - **Giac text on the main thread (G407, pass 340):** `clipboard/python.ts` `valueOut` (18 lines) and `pySigma.ts` `floatText` read Giac's print by regexp; move them into `engine/giacPrint.ts`. `state/resultItem.ts` `readsWordOf` scans a row's stored Giac text: the worker sets `readsWord` beside `programs` (`host.ts`). Gorge, a package each.
 - **A review's probes skip typecheck (pass 292):** review 12-04 merged `tools/probes/review-1204` imports of its worktree; phase-1's typecheck was red until G578f1 (7b840c61c). Its merge should run probe-imports.
 - **R948's gap (pass 353):** the Plot of `sin(x+10^22)` draws with x lost next to the number and no ⚠ (at x = 1 it draws -0.852, Home gives -0.0202): `hugeAbsorbsX` (`app/src/apps/function/compile.ts`) sees a typed literal ≥ 2^53, not a power. Family 6.
+
+## For the next Parisse email (filed by Opus pass 354)
+
+- **Giac degree mode, complex `asin`/`acos` (R1058; reproduced by pass 354 on the engine of 16701ce3d):** with `angle_radian:=0`, `evalf(asin(25515*tan(1)),30)` = 89.999999999999990905-646.479263733*i (tan(1) taken in radians); `evalf(asin(25515*evalf(tan(1),30)),30)` = 90-389.155357776684961940*i (right; mpmath). `acos` the same. The app computes in radians (R64), so no user sees it; the entry sweep's checker evaluates the argument first (`app/test/entrysweep/value.ts`).
