@@ -67,6 +67,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N97 | [R1072](packages/R1072.md) an app reopens in the view it was left in (F606) | ron, Sonnet | `p1/ron-appviewback` | – |
 | N98 | [R1068](packages/R1068.md) ▶ steps over a key's fixed exponent (F602) | ron, Sonnet | `p1/ron-fixedexpstep` | R1059 |
 | N99 | [R1069](packages/R1069.md) line-entry x² on an empty line gives (□)^2 (F603) | ron, Sonnet | `p1/ron-linesqempty` | R1063 |
+| N100 | [R1076](packages/R1076.md) a share sheet closed without sharing does not say Shared (F615) | ron, Sonnet | `p1/ron-sharecancel` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
@@ -97,6 +98,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C92 | [R1065](packages/R1065.md) a readout's To Home row draws F1 (F598) | ron, Sonnet | `p1/ron-readoutslotname` | – |
 | C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
 | C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
+| C95 | [A318](packages/A318.md) a system font-size change keeps the half-typed line (emulator; F614) | annabell, Sonnet | `p1/annabell-fontscalekeep` | – |
 | C81 | [A250](packages/A250.md) the branch weight guard (finished, not yet audited: run it with `--no-worker`, pass 354) | annabell, Sonnet | `p1/annabell-repoweight` | – |
 | C82 | [A251](packages/A251.md) docs-check refuses a tracked binary outside the allow-list | annabell, Sonnet | `p1/annabell-binaryrule` | A250 |
 | C83 | [A252](packages/A252.md) a pre-push hook refuses a heavy push | annabell, Sonnet | `p1/annabell-prepush` | A250 |
