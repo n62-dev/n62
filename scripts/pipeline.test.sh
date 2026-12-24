@@ -629,6 +629,12 @@ grep -q 'pwa_selected <<<"$f"' "$pipeline_src" && grep -q '^      pwa)  ' "$pipe
 grep -q 'PW_PWA_PORT="$2" timeout 1800 npm run -s test:pwa' "$pipeline_src" || fail "A306: the pwa check does not take PW_PWA_PORT from the run's PW_PORT"
 grep '^checks: ' <<<"$("$script" ron "$ron_pkg" --dry-run 2>&1)" | grep -q 'pwa' || fail "A306: the dry run's checks line does not say when pwa runs"
 
+# A297: id_merged answers as before (merge_subject_of beside it is gc's): a FIX id, a plain id, a package id with no file
+im="$tmp/im"; mkdir -p "$im/docs/shifts/packages"; git init -q -b main "$im"; for p in R1 R2 R4; do echo x > "$im/docs/shifts/packages/$p.md"; done
+git -C "$im" add -A; gc "$im" init; gc "$im" 'Merge p1/a: R1f1 (pipeline run 1)'; gc "$im" 'Merge p1/b: R2 (pipeline run 2)'; gc "$im" 'Merge p1/c: R4 research (R4 and more)'
+( builtin cd "$im" || exit 1
+  id_merged R1f1 main && id_merged R1 main && id_merged R2 main && id_merged R3 main && ! id_merged R4 main && ! id_merged R3f1 main && ! id_merged -x R1 main ) \
+  || fail "A297: id_merged does not answer as before for a FIX id, a plain id and a no-file id"
 source "$here/pipeline-queue.test.sh"  # A290
 source "$here/pipeline-children.test.sh"  # A290
 source "$here/pipeline-rounds.test.sh"  # A290
