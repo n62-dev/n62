@@ -61,6 +61,8 @@ export type { AfterInput } from "./hostAfter.ts";
 const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
+/** G905: patch 0106's warning (a==b of two constants answered false with nothing that proves it). */
+const UNPROVED_EQUALITY = /cannot decide an equality of two constants/;
 
 /** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts drops a stored one over the same 2000). */
 const SRC_MAX = 2000;
@@ -106,10 +108,10 @@ export class EngineHost implements FactsHost {
   private readonly afterInput: HostAfter;
   /** `giac.eval` that throws GiacSyntaxError instead of quietly returning `undef` (which would
    *  otherwise leave the previous answer in place and show it again). */
-  private readonly strict: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; digits(d: number): void };
+  private readonly strict: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; unprovedEquality(): boolean; digits(d: number): void };
   /** G97: `giac.eval` that reads Giac's messages after each eval for ambiguousPower(), and throws nothing (Num's
    *  cells, where a syntax error is a cell's own error). Without it a power's shape walk would run on every cell. */
-  private readonly watched: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; digits(d: number): void };
+  private readonly watched: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; unprovedEquality(): boolean; digits(d: number): void };
 
   /** Our definitions already loaded into this Giac instance (ENGINE_DEFINITIONS, loaded on first use). */
   private readonly loaded = new Set<string>();
@@ -168,7 +170,7 @@ export class EngineHost implements FactsHost {
     // R64, G46: Giac in radians, and pasdeg (our parser's degree factor) set before any input: the units, raw eval and
     // replay paths have no mode setup of their own
     giac.eval(angleCommand("rad"));
-    let [ambiguous, rounded] = [false, false]; // G806: rounded, patch 0071's warning
+    let [ambiguous, rounded, unproved] = [false, false, false]; // G806: rounded, patch 0071's warning; G905: patch 0106's
     let msg = "";
     // Giac's messages of one call (an eval, or G103's bridge-3 value)
     const heard = <T>(call: () => T): T => {
@@ -177,6 +179,7 @@ export class EngineHost implements FactsHost {
       msg = giac.messages();
       ambiguous = AMBIGUOUS_POWER.test(msg);
       rounded = ROUNDED_PIVOT.test(msg);
+      unproved = UNPROVED_EQUALITY.test(msg);
       return out;
     };
     const read = (input: string): string => heard(() => giac.eval(input));
@@ -197,9 +200,10 @@ export class EngineHost implements FactsHost {
       },
       ambiguousPower: () => ambiguous,
       roundedPivot: () => rounded,
+      unprovedEquality: () => unproved,
       digits: giac.digits,
     };
-    this.watched = { eval: read, value, ambiguousPower: () => ambiguous, roundedPivot: () => rounded, digits: giac.digits };
+    this.watched = { eval: read, value, ambiguousPower: () => ambiguous, roundedPivot: () => rounded, unprovedEquality: () => unproved, digits: giac.digits };
   }
 
   /** Replays definitions (a fresh engine: at init, or the stored log on first launch; defsReplay.ts) and adds them to
@@ -534,9 +538,10 @@ export class EngineHost implements FactsHost {
     const run = (e = body): string => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.strict.eval(`pcasans:=(${e})`));
     let text: string;
     let ambiguous: boolean;
+    let unproved: boolean;
     try {
       text = run(); if (isError(text) && body === exactInput && exactInput !== typedExact) text = once ? typedError(this.giac, text, typedExact) : run(typedExact); // G847: as typed
-      ambiguous = this.strict.ambiguousPower();
+      [ambiguous, unproved] = [this.strict.ambiguousPower(), this.strict.unprovedEquality()];
     } catch (e) {
       if (e instanceof GiacSyntaxError) return fail(e.message, "syntax");
       throw e;
@@ -548,7 +553,7 @@ export class EngineHost implements FactsHost {
     // G314: the steps are casSteps.ts's; r carries the run and its current answer
     const r: CasRun<AfterInput> = {
       giac: this.giac, watched: this.watched, host: this, byName: () => this.byName, input, s, t0, exactInput, test, form, asg0, guarded, digitsSet, body, bare: held?.bare ?? null, run,
-      ambiguousPower: this.strict.ambiguousPower, single, onceRun, userFn, icdfHidden, text, ambiguous, fail,
+      ambiguousPower: this.strict.ambiguousPower, unproved, single, onceRun, userFn, icdfHidden, text, ambiguous, fail,
       shapes: () => onceRun && form.noValue ? false : nonSquarePower(this.giac, onceRun && asg0 ? asg0.rhs : body, r.text, r.ambiguous, () => false, performance.now() - t0, userFn, this.tree.bodiesFor(input), onceRun, "pcasans"),
       // G65: the call after the input (its checks ran it again; nothing after this does but print the result).
       after: () => this.afterInput.after(input, true, single, r.text),

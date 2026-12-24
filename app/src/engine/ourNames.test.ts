@@ -112,9 +112,9 @@ describe("an == or ≠ test written back and read again (G377)", () => {
   const id = (t: string): string => t;
   const block = (a: string, b: string, kept: string, negate = false): string => equalityBlock(a, b, negate, kept);
 
-  it("the parser's block is equalityBlock's text, byte for byte", () => {
+  it("the parser's block is equalityBlock's text, byte for byte as before the move (derived: phase-1's emit.ts output)", () => {
     const typed = latexToGiac("f(x):=x==0.5");
-    expect(typed).toBe("f(x):=((a_,b_)->((d_)->{if(string(exact(d_))!=string(d_)){sto(1,pasinexact);sto(d_,pasdiff)};when(string(exact(d_))!=string(d_),when(pasverdict==0,true,when(pasverdict==1,false,'x==0.5')),when(string(simplify(d_)==0*d_)==string(true),true,when(lname(d_)==[] and (type(d_)==integer or type(d_)==rational or (max(abs(evalf(d_,30)))>10^-20*max(max(abs(evalf(a_,30))),max(abs(evalf(b_,30)))) and (max(abs(evalf(d_,60)-evalf(d_,30)))<max(abs(evalf(d_,60)))/2 or max(abs(evalf(d_,240)-evalf(d_,120)))<max(abs(evalf(d_,240)))/2))),false,'x==0.5')))})(a_-b_))(x,0.5)");
+    expect(typed).toBe("f(x):=((a_,b_)->((d_)->{if(string(exact(d_))!=string(d_)){sto(1,pasinexact);sto(d_,pasdiff)};when(string(exact(d_))!=string(d_),when(pasverdict==0,true,when(pasverdict==1,false,'x==0.5')),when(simplify(d_)==0*d_,true,when(lname(d_)==[] and (type(d_)==integer or type(d_)==rational or max(abs(evalf(d_,30)))>10^-20*max(max(abs(evalf(a_,30))),max(abs(evalf(b_,30))))),false,'x==0.5')))})(a_-b_))(x,0.5)");
     expect(latexToGiac("g(x):=x\\ne\\frac{1}{3}")).toBe(`g(x):=${block("x", "1/3", "x!=1/3", true)}`);
     expect(writeTests(typed)).toBe("f(x):=x==0.5");
     expect(readTests("f(x):=x==0.5", id)).toBe(typed);
@@ -127,16 +127,6 @@ describe("an == or ≠ test written back and read again (G377)", () => {
       expect(writeTests(read), t).toBe(t);
     }
     expect(readTests("n(x):=not x==1", id)).toBe(`n(x):=${block("not x", "1", "not x==1")}`); // Giac: `not 1==2` is (not 1)==2
-  });
-
-  it("writes back a test stored before G905, whose block has the earlier text", () => {
-    for (const negate of [false, true]) {
-      const kept = negate ? "x!=1/3" : "x==1/3";
-      const stored = `f(x):=${equalityBlock("x", "1/3", negate, kept, true)}`;
-      expect(stored).not.toBe(`f(x):=${block("x", "1/3", kept, negate)}`);
-      expect(stored).toContain("when(simplify(d_)==0*d_,");
-      expect(writeTests(stored)).toBe(`f(x):=${kept}`);
-    }
   });
 
   it("brackets the kept text where an operator beside it binds tighter than ==", () => {

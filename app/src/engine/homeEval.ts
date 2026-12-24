@@ -37,7 +37,7 @@ import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matr
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
 import { complexSafe, readsReplaced } from "./complex.ts";
 import { floatPivotsHold } from "./floatPivots.ts";
-import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
+import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision, unprovedRefuses } from "./decisions.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { ESERIES_CUT } from "./eseries.ts";
 import { STATS_DEFINITIONS } from "./stats.ts";
@@ -338,6 +338,7 @@ export function homeEval(
   // Digits reset after it is an eval of its own).
   let ambiguous: boolean | undefined;
   let rounded = false; // G806: the run's rank or det decided a pivot within the rounding (patch 0071's warning), read at once too
+  let unproved = false; // G905: a run answered an a==b of two constants with a false nothing proves (patch 0106's warning)
   // G103: through bridge-3: the value's kind, num/den and elements come with the print (a print cut at 2 kB is read
   // whole for the text; the value keeps num/den, the elements and at[]).
   let value: GiacValue = { kind: "error", text: "GIAC_ERROR: not run" };
@@ -356,6 +357,7 @@ export function homeEval(
       const first = giac.value(`${ans}:=(${e})`, at, true); // G187: with its tree (powerPastRange)
       ambiguous = giac.ambiguousPower?.();
       rounded = giac.roundedPivot?.() ?? false;
+      unproved ||= giac.unprovedEquality?.() ?? false;
       const v = plainRows(giac, ans, first, at);
       value = v;
       return v.cut ? giac.eval(ans) : v.text;
@@ -380,12 +382,13 @@ export function homeEval(
   // an input that cannot run twice, a test with a float side (decideFloatTest decided it, and its verdict is gone), or a
   // float result, whose value check runs it at two precisions anyway. An exact == or ≠ test is a decision too.
   // G48: an input that runs once and rests on a decision is ⚠ (it cannot be decided again).
-  let undecided = once && !inexactTest && onceUndecided(giac, form, exactBody, exactOut);
+  const unsure = unprovedRefuses(unproved, exactOut); // G905 (F554)
+  let undecided = once && (unsure || (!inexactTest && onceUndecided(giac, form, exactBody, exactOut)));
   if (rounded && hasFloat(exactOut)) undecided = true; // G806: det(exp(approx(M))) is 0 for e^19.31: no digit to confirm
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused (any value would be a guess).
   // G847f1: a test over a user function that hides a polished call (icdfHidden) compares Giac's cut, which no run at any
   // precision separates (its 0 for 1.49E-7 showed true): refused as G846's tie, unless icdfTestVerdict decided it
-  let refusedCut: boolean | "branch" = icdfTest === "tie" || (test && icdfHidden && icdfTest === null);
+  let refusedCut: boolean | "branch" = (unsure && !once) || icdfTest === "tie" || (test && icdfHidden && icdfTest === null);
   let decidedBelow = false; // G358: decided with the value not asked at P (`at`), so not from its climb: ⚠ when it climbs
   // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), float result too
   const icdfDecided = once || inexactTest || isError(exactOut) ? null : icdfDecides(giac, exactBody, s.digits);
