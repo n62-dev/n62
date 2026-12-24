@@ -302,8 +302,8 @@ dpr="$tmp/dp-root"; dpw="$dpr/.claude/worktrees/pl-001-x/app"; mkdir -p "$dpw" "
 for d in "$dpw" "$tmp/dp-else"; do echo 'require("net").createServer().listen(+process.argv[3]); setInterval(() => {}, 1e6);' > "$d/vite.js"; done
 echo 'require("net").createServer().listen(+process.argv[3]); setInterval(() => {}, 1e6);' > "$dpw/other.js"
 dp_start() {  # <dir> <script> <port> [env assignments]: a detached listener, its pid in $dp_pid
-  rm -f "$tmp/dp.pid"; (cd "$1" && env A=1 "${@:4}" setsid node "$2" --port "$3" > /dev/null 2>&1 & echo $! > "$tmp/dp.pid"); dp_pid="$(cat "$tmp/dp.pid")"
-  dp_wait_listen "$3" || fail "A316: the stand-in listener on $3 did not start"
+  (cd "$1" && env A=1 "${@:4}" setsid node "$2" --port "$3" > /dev/null 2>&1 &); dp_wait_listen "$3" || fail "A316: the stand-in listener on $3 did not start"
+  dp_pid="$(ss -ltnpH "sport = :$3" | grep -o 'pid=[0-9]*' | head -n 1 | cut -d= -f2)"  # setsid may fork: the listener's own pid
 }
 export N62_WT_ROOT="$dpr/.claude/worktrees"
 dpp="$(dp_free_port)"; dp_start "$dpw" vite.js "$dpp"
@@ -320,7 +320,7 @@ dpp="$(dp_free_port)"; dp_start "$tmp/dp-else" vite.js "$dpp"
 out="$(dev_port_clear "$dpp")"; rc=$?
 [[ $rc -eq 1 && "$out" == *"refusing to stop it" ]] && ! dp_dead "$dp_pid" || fail "A316: a vite outside .claude/worktrees/ is not refused and left alone (rc $rc): $out"
 kill -9 "$dp_pid" 2>/dev/null
-sleep 60 & dplive=$!
+sleep 60 > /dev/null 2>&1 & dplive=$!
 dpp="$(dp_free_port)"; dp_start "$dpw" vite.js "$dpp" "N62_OWN_TAG=own.$dplive.3"
 out="$(dev_port_clear "$dpp")"; rc=$?
 [[ $rc -eq 1 && "$out" == *"belongs to the live run $dplive"* ]] && ! dp_dead "$dp_pid" || fail "A316: a vite of another live run is stopped or not named (rc $rc): $out"
