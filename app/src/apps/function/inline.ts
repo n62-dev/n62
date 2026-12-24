@@ -26,8 +26,10 @@ interface Definition {
 }
 
 class Refused extends Error {
-  constructor(readonly refusal: Refusal) {
+  readonly refusal: Refusal;
+  constructor(refusal: Refusal) {
     super(refusal.key);
+    this.refusal = refusal;
   }
 }
 const refuse = (key: NumKey, name: string, vars: Record<string, string> = {}): never => {
