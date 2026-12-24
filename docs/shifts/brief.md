@@ -64,7 +64,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B110 | [G912](packages/G912.md) a definition that would make one function read another's parameter is refused (F590) | gorge, Opus | `p1/gorge-capture` | – |
-| B109 | [G911](packages/G911.md) Home's float path refuses a part through an infinity (F588) | gorge, Opus | `p1/gorge-floatnovalue` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, rerun: its file's last line) | gorge, Sonnet | `p1/gorge-sqrtquot` | A315 |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
 
