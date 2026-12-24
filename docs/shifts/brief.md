@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N90 | [R348](packages/R348.md) the unit view on an equation: the verdict drawn | ron, Sonnet | `p1/ron-unitequation` | G388 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 

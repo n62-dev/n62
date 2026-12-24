@@ -8,13 +8,12 @@
 import type { ChipTable } from "../input/chips.ts";
 import { chipSlot } from "../input/chipUnit.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { unitCheckText } from "./messages.ts";
 import { END, constLabels, namedRequest, slotFormula, slotReading, unitRequest, type Namer, type NamesFound, type SlotFormula } from "../input/unitFormula.ts";
 import type { NamePair } from "../engine/nameRegistry.ts";
 import { holdPairs } from "../input/unitHold.ts";
 import type { Alternative } from "./alternatives.ts";
 import type { PadEmit } from "./pad.ts";
-import { shownOf, type Shown, type UnitFormat } from "./result.ts";
+import { shownOf, verdictShown, type Shown, type UnitFormat } from "./result.ts";
 import { formulaKey, formulaShownOf } from "./formulaShown.ts";
 import type { CellLeg } from "./userCells.svelte.ts";
 import { SlotModel, type PadAction, type Reading, type SlotCatalogue } from "./slot.ts";
@@ -58,6 +57,8 @@ export interface ViewHost {
   /** R63: a result is in (as shown: the unit a tapped chip names): it becomes Home's history row of this visit. R347: a
    *  formula result with its key line (FormulaShown.key), which the row keeps beside it. */
   result?(q: Quantity | FormulaResult, key?: string): void;
+  /** R348: an equation's verdict (G388) is in, with its words: it becomes a row too, with no value. */
+  verdict?(c: UnitCheck): void;
   /** R347: the angle unit of the request (a formula that calls sin, cos or tan in RAD says "angles in rad"), and a slot's
    *  unit as the app writes it (build.ts slotText: `km/h`), for a formula's key line. */
   angle?(): AngleUnit;
@@ -112,7 +113,7 @@ export class UnitView {
   #undo: string[] = [];
   #redo: string[] = [];
   /** R838: what the result shown was drawn from (the engine's answer, its row and the format as JSON), for a redraw with no request. */
-  #result: [Quantity | UnitError, readonly Alternative[], string] | undefined;
+  #result: [Quantity | UnitError | UnitCheck, readonly Alternative[], string] | undefined;
   /** R351: the letter slots filled from `units.letters`, by id, with that slot as JSON: while a slot holds it, its reading and
    *  the key line say "(last used)". */
   readonly #remembered = new Map<string, string>();
@@ -179,7 +180,7 @@ export class UnitView {
     const from = seed ?? mapBoxes(keptBoxes(), line, on, chips);
     // R349: on for a row or a line kept with an end slot (every row saved before R349 restores as a check), and for a
     // formula with no number (no slot to evaluate in but the end slot)
-    this.#checking = !host.commit && (from?.[END] !== undefined || !this.canCheck);
+    this.#checking = !host.commit && (on.slots.length === 0 || (from?.[END] !== undefined && !on.equation)); // R348: an equation keeps no end slot
     const after = on.chips ?? {};
     const letterOf = new Map(this.#letterIds().map(([name, id]) => [id, name]));
     for (const id of this.#ids[1]) {
@@ -217,16 +218,20 @@ export class UnitView {
   get checking(): boolean {
     return this.#checking;
   }
-  /** R349: the end slot can be taken off (the formula has a number slot to evaluate in). */
+  /** R349: the end slot can be taken off (the formula has a number slot to evaluate in). R348: never on an equation. */
   get canCheck(): boolean {
-    return this.#forms[0].slots.length > 0 && !this.#host.commit;
+    return this.#forms[0].slots.length > 0 && !this.#host.commit && !this.#forms[0].equation;
+  }
+  /** R348: why no end slot can come (an equation's two sides are shown in one unit already); undefined: it can. */
+  get endRefused(): string | undefined {
+    return this.#forms[0].equation ? unitText("units.equationEnd") : undefined;
   }
 
   /** R349: → Check (on: the end slot comes, active and empty; from a slot that cannot be left its refusal shows) and
    *  ✕ Check (off: the end slot goes; a result of a request without it stays). */
   setChecking(on: boolean): void {
     if (on === this.#checking) return;
-    if (!this.canCheck && (!on || this.#host.commit)) return this.#host.dead();
+    if (!this.canCheck && (!on || this.#host.commit || this.#forms[0].equation)) return this.#host.dead();
     if (this.#row >= 0) this.up();
     if (on && !this.#leavable()) return;
     this.#setEnd(on);
@@ -633,10 +638,12 @@ export class UnitView {
     this.shown = { kind: "working" };
     try {
       const got = await this.#host.evaluate(req);
-      // G388: an equation's verdict is a line of words: no row of alternatives, no Home row
+      // G388, R348: an equation's verdict is a line of words: no row of alternatives, a row with no value
       if (isCheck(got)) {
-        if (run === this.#run) [this.shown, this.#result] = [{ kind: "message", text: unitCheckText(got, this.#host.format()) }, undefined];
-        return;
+        if (run !== this.#run) return;
+        const f = this.#host.format();
+        [this.shown, this.#result] = [verdictShown(got, f), [got, [], JSON.stringify(f)]];
+        return this.#host.verdict?.(got);
       }
       // R347: a formula's row has no SI with a prefix (a formula has no size to pick one by)
       const alts = "error" in got ? [] : await this.#host.alternatives(isFormula(got) ? { dimension: got.dimension, shownSlot: got.shownSlot, siPrefixed: "" } : got, req).catch(() => []);
@@ -717,9 +724,9 @@ export class UnitView {
     const f = this.#host.format();
     const s = JSON.stringify(f);
     const row = this.#row;
-    if (this.#shown.kind !== "result" || !r || s === r[2]) return;
+    if ((this.#shown.kind !== "result" && this.#shown.kind !== "verdict") || !r || s === r[2]) return;
     r[2] = s;
-    this.shown = shownOf(r[0], f, r[1]);
+    this.shown = isCheck(r[0]) ? verdictShown(r[0], f) : shownOf(r[0], f, r[1]);
     this.#row = Math.min(row, this.chips);
   }
 

@@ -128,6 +128,8 @@ export interface UnitsInfo {
   names?: { name: string; at: number; slot?: string }[];
   /** R346: the whole formula is one name times its slot: that slot's index in `slots` (G387's `lone`). */
   lone?: number;
+  /** R348: the line has one top-level `=` (an equation: the unit view gives it no end slot). */
+  equation?: true;
 }
 
 /** What the parser found besides the expression. */

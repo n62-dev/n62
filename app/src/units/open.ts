@@ -41,7 +41,7 @@ import { alternatives, readTargets, writeTarget } from "./alternatives.ts";
 import { readLetters, writeLetters } from "./letters.ts";
 import { storeChip } from "./chip.ts";
 import { constUnits, isLog, slotText, specialIn } from "./build.ts";
-import { unitErrorMessage } from "./messages.ts";
+import { unitCheckText, unitErrorMessage } from "./messages.ts";
 import { factorTable } from "./factors.ts";
 import { userUnitCells } from "./padCells.ts";
 import { UnitPad, padUnitList } from "./pad.ts";
@@ -50,7 +50,7 @@ import { slotCatalogue } from "./slot.ts";
 import { makePanel, type PanelCopy } from "./panel.ts";
 import { ownUnits } from "./ownUnits.ts";
 import { unitCells } from "./userCells.svelte.ts";
-import { putRow, unitRow, type RowIn } from "./row.ts";
+import { putRow, unitRow, verdictRow, type RowIn } from "./row.ts";
 import { targetRow } from "../state/pickRows.ts";
 import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
@@ -288,15 +288,15 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
       changed: () => (panel.draw(), followCaret(mf)), // R577: the line follows the active slot
       reset: (latex, ids) => lockedValue(mf, latex, ids),
       constUnit: (id) => constUnits({ formula: "", slots: [], consts: [id] }, table)[0]?.text, // R929
-      result: (q, key) => {
-        const r = { line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job };
-        rowId = putRow(session, isFormula(q) ? formulaRow(r, q) : unitRow({ ...r, q }), rowId, "units"); // R347: a formula's row (its chunk is in); R1008: in Units' list
-      },
+      result: (q, key) => put(isFormula(q) ? formulaRow(rowIn(key), q) : unitRow({ ...rowIn(), q })), // R347: a formula's row (its chunk is in)
+      verdict: (v) => put(verdictRow(rowIn(), v, unitCheckText(v, host.format()))), // R348: G388's words as the row's text
       angle: () => session.settings.angle, // R347: a formula's key says "angles in rad"
       slotText: (slot) => slotText(slot, table), // R347: and each letter's unit
       letters: (slots) => void writeLetters(idbKv, slots).catch(() => undefined), // R351
       ...(box ? { commit: (slot: UnitSlot | undefined) => commit(slot) } : {}),
     };
+    const rowIn = (key?: string): Omit<RowIn, "q"> => ({ line, chips, key, slots: view.filled(), input: view.drawn(), digits: session.settings.digits, job });
+    const put = (row: Omit<HistoryItem, "id">): void => void (rowId = putRow(session, row, rowId, "units")); // R1008: in Units' list
     /** R502: Enter in a row's box: the view leaves and the row takes the unit, but none that converts only (dB). */
     const commit = (slot: UnitSlot | undefined): void => {
       if (current?.view !== view || !box) return c.dead();
@@ -325,12 +325,12 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
       c.insertResult(item);
     };
     /** R92: the Tools rows as the view stands, for Find on units and ☰ (R862). */
-    const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
+    const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), endRefused: () => view.endRefused, alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
     const resultRow = (): HistoryItem | undefined =>
-      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula") ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
+      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula" && view.shown.kind !== "verdict") ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
     const storeRefused = (): string | undefined => {
-      if (view.shown.kind === "formula") return unitText("units.tool.needsNumber"); // R347: a formula has no value to store
+      if (view.shown.kind === "formula" || view.shown.kind === "verdict") return unitText("units.tool.needsNumber"); // R347, R348: no value to store
       const item = resultRow();
       // R915 (F376): a result is shown but its row was deleted (a swipe, Delete): say so, not "Eval first"
       if (!item) return unitText(rowId !== undefined && view.shown.kind === "result" ? "units.store.rowGone" : "units.store.first");
@@ -442,7 +442,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
      *  the decimal mark, the digit groups, the marks) draws it again with no request. The focus comes back once no sheet is up. */
     unwatch = watchSheet(c.shell, asked, () => {
       if (current?.view !== view) return;
-      if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "formula" || view.shown.kind === "working")) void view.evaluate();
+      if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "formula" || view.shown.kind === "verdict" || view.shown.kind === "working")) void view.evaluate();
       else view.redraw();
       panel.draw();
       if (c.shell.sheet === null) (keep(), (unitPad.model = new UnitPad(unitCells.userSet()))); // R1042: Your keys may have set a cell
