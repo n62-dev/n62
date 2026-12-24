@@ -162,10 +162,14 @@ export function siSlot(key: string, text?: string): UnitSlot {
   }
   if (p) return { tokens: [{ unit: FIND_ID[si.text] ?? si.text }] };
   const exps = parseDimKey(key);
-  const tok = (k: string, e: string): UnitToken => ({ unit: k, ...(e === "1" ? {} : { power: e }) });
-  const up = BASES.filter((b) => exps.has(b.key) && !exps.get(b.key)!.startsWith("-")).map((b) => tok(b.key, exps.get(b.key)!));
-  const below = BASES.filter((b) => exps.get(b.key)?.startsWith("-"));
-  if (!up.length) return { tokens: below.map((b) => tok(b.key, exps.get(b.key)!)) };
-  const down = below.map((b) => tok(b.key, exps.get(b.key)!.slice(1)));
-  return down.length ? { tokens: [...up, ...down], per: up.length } : { tokens: up };
+  const neg = (b: { key: string }): boolean => !!exps.get(b.key)?.startsWith("-");
+  const up = BASES.filter((b) => exps.has(b.key) && !neg(b));
+  const down = BASES.filter(neg);
+  const per = down.length && up.length;
+  const tokens = [...up, ...down].map((b): UnitToken => {
+    const e = exps.get(b.key)!;
+    const power = per && neg(b) ? e.slice(1) : e;
+    return { unit: b.key, ...(power === "1" ? {} : { power }) };
+  });
+  return per ? { tokens, per } : { tokens };
 }
