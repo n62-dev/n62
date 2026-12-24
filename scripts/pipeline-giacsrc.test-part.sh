@@ -63,3 +63,31 @@ line="$(grep '^Giac source, patched: ' "$gr/stdin.txt" 2>/dev/null)"
 [[ -n "$line" && "$line" == "Giac source, patched: $gr/.tasks/giac-src/giac-2.1.0-p0003"* ]] || fail "A315: the worker's stdin has no 'Giac source, patched: <path>' line (got: ${line:-none})"
 [[ "$(cat "$gr/.tasks/giac-src/giac-2.1.0-p0003/src/a.cc" 2>/dev/null)" == $'ONE\nTWO\nTHREE' ]] || fail "A315: the pipeline did not make the patched source before the worker"
 git -C "$gr" worktree remove --force "$gr"/.claude/worktrees/pl-001-t9 2>/dev/null
+# A315 fix round 1: a kept branch (G906's rerun) cut before src-view.sh and the last patch were on phase-1: the view is made after the
+# branch got phase-1. p1/old has a commit of its own; phase-1 gains both afterwards.
+gk="$tmp/giackept"; cp -a "$gr" "$gk"; rm -rf "$gk/.tasks" "$gk/.coord" "$gk/.claude" "$gk/stdin.txt" "$gk/.git/worktrees"
+git -C "$gk" config user.name t; git -C "$gk" config user.email t@t; git -C "$gk" branch -D p1/t9 >/dev/null 2>&1
+git -C "$gk" checkout -q phase-1; git -C "$gk" rm -q engine/giac/src-view.sh engine/giac/patches/0003-third.patch; gc "$gk" before
+git -C "$gk" checkout -q -b p1/old; echo k > "$gk/kept.txt"; git -C "$gk" add kept.txt; gc "$gk" kept; git -C "$gk" branch p1/nw
+git -C "$gk" checkout -q phase-1; cp "$gr/engine/giac/src-view.sh" "$gk/engine/giac/"; cp "$gr/engine/giac/patches/0003-third.patch" "$gk/engine/giac/patches/"
+git -C "$gk" add engine; gc "$gk" after; git -C "$gk" checkout -q main
+mkdir -p "$gk/bin"; cp "$gr/bin/npm" "$gk/bin/"
+cat > "$gk/bin/claude" <<'STUB'
+#!/bin/sh
+# sofia: FIX once when GR_FIX exists, else APPROVED; a worker keeps its first stdin in GR_STDIN and commits
+. "$JOUT"
+case "$*" in
+  *"--agent sofia"*) cat > /dev/null; if [ -e "$GR_FIX" ]; then rm "$GR_FIX"; jout "$*" FIX; else jout "$*" APPROVED; fi;;
+  *) cat > "$GR_STDIN"; echo f >> f.txt; git add f.txt; git commit -qm work; jout "$*" done;;
+esac
+STUB
+chmod +x "$gk/bin/claude"
+(cd "$gk" && GR_STDIN="$gk/stdin.txt" N62_DL_DIR="$gs/dl" PATH="$gk/bin:$PATH" GIAC_OUT="$gk/engine-out" "$script" gorge "Write a patch, see engine/giac/patches" --id T10 --branch p1/old --checks none --no-merge >"$gk/out" 2>&1) || true
+line="$(grep '^Giac source, patched: ' "$gk/stdin.txt" 2>/dev/null)"
+[[ "$line" == "Giac source, patched: $gk/.tasks/giac-src/giac-2.1.0-p0003"* && -d "$gk/.tasks/giac-src/giac-2.1.0-p0003" ]] || fail "A315: a kept branch cut before src-view.sh and phase-1's last patch: the worker's stdin does not name .tasks/giac-src/giac-2.1.0-p0003 (got: ${line:-none}) $(tail -n 1 "$gk/out")"
+# --no-worker: the fix round's stdin (the audit asks once for a fix) names the view made after the queue's merge
+rm -rf "$gk/.tasks/giac-src"; : > "$gk/fix-first"
+(cd "$gk" && GR_FIX="$gk/fix-first" GR_STDIN="$gk/fix-stdin.txt" N62_DL_DIR="$gs/dl" PATH="$gk/bin:$PATH" GIAC_OUT="$gk/engine-out" "$script" gorge "Write a patch, see engine/giac/patches" --id T11 --branch p1/nw --no-worker --checks none --no-merge >"$gk/out" 2>&1) || true
+line="$(grep '^Giac source, patched: ' "$gk/fix-stdin.txt" 2>/dev/null)"
+[[ "$line" == "Giac source, patched: $gk/.tasks/giac-src/giac-2.1.0-p0003"* && -d "$gk/.tasks/giac-src/giac-2.1.0-p0003" ]] || fail "A315: a --no-worker fix round does not name .tasks/giac-src/giac-2.1.0-p0003 (got: ${line:-none}) $(tail -n 1 "$gk/out")"
+git -C "$gk" worktree list --porcelain | awk -v r="$gk/.claude/" '/^worktree /{if (index($2, r) == 1) print $2}' | while read -r w; do git -C "$gk" worktree remove --force "$w" 2>/dev/null; done

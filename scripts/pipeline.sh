@@ -500,16 +500,6 @@ select_engine() {
   runlog "engine: key $k, GIAC_OUT=$GIAC_OUT ($((SECONDS - t0)) s)"
 }
 select_engine
-# A315: a gorge package naming engine/giac/patches: the pinned Giac source with the branch's patches applied, in .tasks/giac-src (no deny rule
-# there), made before the worker under no lock (an unpack, seconds); the bundle (the worker's stdin and every fix round's) names the path.
-if giac_src_wanted "$agent" "$spec_file"; then
-  if [[ -x "$wt/engine/giac/src-view.sh" ]]; then
-    gsv_path="$(cd "$wt" && timeout -k 30 600 engine/giac/src-view.sh "$tasks/giac-src" 2> "$run/giac-src.log")" && [[ -d "$gsv_path" ]] \
-      && { giac_src_note "$gsv_path" >> "$bundle"; runlog "giac source: $gsv_path"; } \
-      || { gsv_why="src-view.sh failed: $(tail -n 1 "$run/giac-src.log" 2>/dev/null | cut -c1-160)"; giac_src_note - "$gsv_why" >> "$bundle"; log "pipeline #$n $id: WARN $gsv_why"; }
-  else giac_src_note - "engine/giac/src-view.sh is not on this branch" >> "$bundle"; runlog "giac source: no src-view.sh in $wt"; fi
-fi
-
 # Round 0: the worker (with --no-worker, none: the queue's merge of phase-1 is its first step). The functions of the rounds are in
 # pipeline-rounds.sh (A290).
 rounds=0; resolves=0; counted=0; free_used=0  # A124: rounds numbers every fix round (file names); counted holds those that use up one of two
@@ -518,6 +508,7 @@ if [[ $nowork -eq 0 ]]; then
   worker_ran=1
   # A38: a resumed branch gets phase-1 first, so its worker starts on today's code
   [[ $resumed -eq 0 ]] || merge_phase1
+  giac_src_lines >> "$bundle"  # A315: after the merge, so a kept branch has src-view.sh and phase-1's patches
   run_agent "pl-$n-$agent" "$run/worker-0.log" "$agent" "$model" "$effort" "$bundle" "$worker_prompt" "${worker_tools[@]}"
   agent_cut worker
   log "pipeline #$n $id: worker done, $(git -C "$wt" log -1 --format=%h) — $(tail -n 1 "$run/worker-0.log" | cut -c1-120)"
@@ -572,7 +563,7 @@ while :; do
   rounds=$((rounds + 1))
   if [[ $free -eq 1 ]]; then free_used=$((free_used + 1)); rnd="fix round $rounds"; log "pipeline #$n $id: round $rounds free (docs or size only; $free_used of 2)"
   else counted=$((counted + 1)); rnd="fix round $counted of 2"; fi
-  { echo "# Fix round $rounds for pipeline run $n ($id): $reason"; echo; names_block "$run/fail-$((rounds - 1)).names"; cat "$feedback"; echo; echo "# The task bundle"; cat "$bundle"; } > "$run/fix-$rounds.in"
+  { echo "# Fix round $rounds for pipeline run $n ($id): $reason"; echo; names_block "$run/fail-$((rounds - 1)).names"; cat "$feedback"; echo; echo "# The task bundle"; cat "$bundle"; [[ $nowork -eq 0 ]] || giac_src_lines; } > "$run/fix-$rounds.in"
   fix_prompt="You are $agent on branch $branch in your own worktree, $rnd for package $id: $reason. On stdin: the failing output, then the audit findings (a round may have only one of them), then the task bundle. Fix the cause (not the test), add the regression test where one is missing, run the failing check yourself, change no shared file except the docs files your package's Docs step names. When app/ changed, run \`npm run size\` from app/ before your report; a size failure is yours to fix, or to bring the pin's cut for. Commit with git commit -s and your model's trailer, and amend nothing. $time_note $no_wait Reply in at most five lines: last commit, what you fixed, anything you could not fix."
   run_agent "fix-$n-$rounds" "$run/fix-$rounds.log" "$agent" "$model" "$effort" "$run/fix-$rounds.in" "$fix_prompt" "${worker_tools[@]}"
   agent_cut "worker of fix round $rounds"
