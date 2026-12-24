@@ -51,8 +51,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 ### The lanes on the Tab One (owner, 2026-11-07)
 `ANDROID_SERIAL=HA24BZ2Y`, from the phase-1 worktree. The Tab One stays plugged in and unlocked (`tools/stay-awake.sh HA24BZ2Y --restore`, STAY_ON=7). CORE DEVICE after each pass. A new Giac patch takes the next free number after phase-1 is merged into its branch; a clash is a fix round. In "After", "–" is merged; a step whose "After" is not merged is refused by the pipeline (`RESULT #<n> <ID>: WAITS for <ids>`, exit 2, no worker; A127): henri takes the next row and comes back once the After has merged, and a second WAITS of one command with no MERGED since is SKIPPED. Follow each Opus pass as written (rule 3).
 
-### The queue (three lanes, A286; owner, 2026-11-22, 2026-12-02 and 2026-12-24)
-**Full steam again (owner, 2026-12-24):** every open package whose other conditions hold, those marked for after the tag too (a package's "after the tag" start no longer holds, as on 12-02); a wrong answer first: a nightly or pass finding of a silent wrong number goes in as a FIX ahead of the rest. Lanes A and B run each row on the model its row names (coord starts them with `N62_MODEL_CAP=none`); lane C runs under `.coord/model-cap` (Sonnet); `--audit-model auto` as always. Held: the MPFI rows (G519, G536, G520, G537, A219), RPN (R254, R343), and the pipeline packages that need the lanes off. The tag has no date. Lane A runs ron's rows, lane B gorge's, wrong answers first, lane C the tooling rows and ron's Sonnet rows; an After may name another lane's row; henri takes each table's rows in order.
+### The queue (three lanes, A286; owner, 2026-11-22, 2026-12-02, 2026-12-24)
+**Release mode (owner, 2026-12-24, 09:20): publish v0.1.0 next.** Only the open bug fixes and a few small features (owner: "the low-hanging fruit"; no MPFI or other large work) run; each table's rows are all of it, and nothing else joins before the tag except a wrong answer a pass or nightly finds (a FIX ahead of the rest). Lanes A and B run each row on the model its row names (`N62_MODEL_CAP=none`); lane C under `.coord/model-cap` (Sonnet); `--audit-model auto` as always. When the tables are done the lanes stop and the release candidate's day follows ([release-0.1.0.md](../release-0.1.0.md) "The days"). No device for now (owner). Lane A runs ron's rows, lane B gorge's, lane C the tooling rows and ron's Sonnet rows; an After may name another lane's row; henri takes each table's rows in order.
 
 ### Lane A queue (ron's rows; owner, 2026-12-24)
 
@@ -60,12 +60,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N91 | [R1056](packages/R1056.md) ⌫ after DMS put before a power takes back the key (F585) | ron, Sonnet | `p1/ron-dmspowerback` | – |
 | N92 | [R1057](packages/R1057.md) ⌫ on an atom with both scripts drops an empty branch (F585) | ron, Sonnet | `p1/ron-twoscriptback` | R1056 |
-| N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | – |
-| N85 | [R503](packages/R503.md) the numbers of a Solve equation take units | ron, Opus | `p1/ron-solveeqslots` | R521 |
-| N86 | [R516](packages/R516.md) no number is formatted by JavaScript where a user reads it | ron, Sonnet | `p1/ron-numberrule` | – |
-| N87 | [R515](packages/R515.md) a stored value's mark is drawn by one function | ron, Sonnet | `p1/ron-onemark` | G503 |
-| N88 | [R523](packages/R523.md) the unit view's mark comes from the value's facts | ron, Sonnet | `p1/ron-unitmark` | R515 |
-| N89 | [R517](packages/R517.md) a result is spoken as maths with its mark in words | ron, Sonnet | `p1/ron-spoken` | R515 |
 | N90 | [R348](packages/R348.md) the unit view on an equation: the verdict drawn | ron, Sonnet | `p1/ron-unitequation` | G388 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
@@ -75,21 +69,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | B108 | [G910](packages/G910.md) a division by a computed zero in brackets shows 0 exact (F584) | gorge, Opus | `p1/gorge-safedivbracket` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, rerun: its file's last line) | gorge, Sonnet | `p1/gorge-sqrtquot` | A315 |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
-| B99 | [G503](packages/G503.md) facts are carried whole from a result to the chip, Solve's knowns and back | gorge, Opus | `p1/gorge-factswhole` | – |
-| B79 | [G508](packages/G508.md) `max`, `min` and `mod` in a unit formula, with ± too | gorge, Opus | `p1/gorge-unitmaxmod` | – |
-| B80 | [G528](packages/G528.md) a stored expression read in Home gives its value | gorge, Opus | `p1/gorge-storedexpr` | – |
-| B81 | [G516](packages/G516.md) a backup's definitions and chips pass the library's check | gorge, Opus | `p1/gorge-backupcheck` | – |
-| B83 | [G395](packages/G395.md) the library keeps the registry's names, and Copy as Python names them | gorge, Opus | `p1/gorge-namefiles` | – |
-| B85 | [G630](packages/G630.md) an oracle for HUNT-2's 251 decision rows | gorge, Opus | `p1/gorge-hunt2oracle` | – |
-| B86 | [G631](packages/G631.md) an oracle for the hunt's 59 CAS rows | gorge, Opus | `p1/gorge-huntcasoracle` | G630 |
-| B91 | [G515](packages/G515.md) what is drawn for a result reads back as what the engine answered | gorge, Opus | `p1/gorge-drawback` | – |
-| B101 | [G512](packages/G512.md) Home's and CAS's vetoes go through one list of caps | gorge, Opus | `p1/gorge-caps` | – |
-| B102 | [G513](packages/G513.md) one ordered rule list for Home and CAS | gorge, Opus | `p1/gorge-rulelist` | G512 |
-| B103 | [G526](packages/G526.md) CAS's `evalf` of an integral or a sum is marked as Home marks it | gorge, Opus | `p1/gorge-casevalfmark` | G512 |
-| B104 | [G525](packages/G525.md) the unit view runs the same rule list | gorge, Sonnet | `p1/gorge-unitrules` | G513, G388 |
-| B105 | [G859](packages/G859.md) split `units/build.ts` and `units/evaluate.ts` | gorge, Opus | `p1/gorge-splitunits` | G508, G388 |
-| B106 | [G860](packages/G860.md) the engine's extra requests are named on the port | gorge, Opus | `p1/gorge-porttyped` | – |
-| B107 | [G501](packages/G501.md) Polynomial roots with units: each root in the unknown's unit | gorge, Sonnet | `p1/gorge-polyunits` | R521 |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -101,12 +80,11 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C79 | [A297](packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user function | ron, Sonnet | `p1/ron-plotuserfn` | – |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and methods in plain words | ron, Sonnet | `p1/ron-solvewords` | – |
-| C50 | [A207](packages/A207.md) a layer order for `app/src`, held by a ratchet | annabell, Sonnet | `p1/annabell-layers` | – |
 | C81 | [A250](packages/A250.md) the branch weight guard | annabell, Sonnet | `p1/annabell-repoweight` | – |
 | C82 | [A251](packages/A251.md) docs-check refuses a tracked binary outside the allow-list | annabell, Sonnet | `p1/annabell-binaryrule` | A250 |
 | C83 | [A252](packages/A252.md) a pre-push hook refuses a heavy push | annabell, Sonnet | `p1/annabell-prepush` | A250 |
 
-**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
+**Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag (release mode, owner 2026-12-24): R521, R503, R516, R515, R523, R517, G503, G508, G528, G516, G395, G630, G631, G515, G512, G513, G526, G525, G859, G860, G501, A207; R521 on its kept branch `p1/ron-solvewithunits` (NOT MERGED after two rounds, 12-24). Also after the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 
 ### The commands henri replies with (one per decision; `scripts/night.sh` runs it)
 - `scripts/pipeline.sh <agent> "<ID>" --model <sonnet|opus|fable> --audit-model auto` (the row's model; a Fable row adds `--audit-model opus`): the next queue step not done (the queue's skip rule above); `--audit-model opus` where its row says "audit Opus".
