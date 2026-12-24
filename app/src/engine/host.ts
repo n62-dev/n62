@@ -61,9 +61,9 @@ export type { AfterInput } from "./hostAfter.ts";
 const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
-/** G905: patch 0106's warning (a==b of two constants answered false with nothing that proves it). */
-const UNPROVED_EQUALITY = "cannot decide an equality of two constants";
 
+/** What Giac's messages of the last eval said (G97, G806; G905: patch 0106's warning). */
+type MessageReads = { ambiguousPower(): boolean; roundedPivot(): boolean; unprovedEquality(): boolean };
 /** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts drops a stored one over the same 2000). */
 const SRC_MAX = 2000;
 
@@ -108,10 +108,10 @@ export class EngineHost implements FactsHost {
   private readonly afterInput: HostAfter;
   /** `giac.eval` that throws GiacSyntaxError instead of quietly returning `undef` (which would
    *  otherwise leave the previous answer in place and show it again). */
-  private readonly strict: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; unprovedEquality(): boolean; digits(d: number): void };
+  private readonly strict: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; digits(d: number): void } & MessageReads;
   /** G97: `giac.eval` that reads Giac's messages after each eval for ambiguousPower(), and throws nothing (Num's
    *  cells, where a syntax error is a cell's own error). Without it a power's shape walk would run on every cell. */
-  private readonly watched: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; ambiguousPower(): boolean; roundedPivot(): boolean; unprovedEquality(): boolean; digits(d: number): void };
+  private readonly watched: { eval(input: string): string; value(text: string, precisions: readonly number[], tree?: boolean): GiacValue; digits(d: number): void } & MessageReads;
 
   /** Our definitions already loaded into this Giac instance (ENGINE_DEFINITIONS, loaded on first use). */
   private readonly loaded = new Set<string>();
@@ -178,8 +178,7 @@ export class EngineHost implements FactsHost {
       const out = call();
       msg = giac.messages();
       ambiguous = AMBIGUOUS_POWER.test(msg);
-      rounded = ROUNDED_PIVOT.test(msg);
-      unproved = msg.includes(UNPROVED_EQUALITY);
+      [rounded, unproved] = [ROUNDED_PIVOT.test(msg), msg.includes("cannot decide an equality of two constants")]; // 0071's, 0106's
       return out;
     };
     const read = (input: string): string => heard(() => giac.eval(input));
@@ -537,8 +536,7 @@ export class EngineHost implements FactsHost {
     const body = held?.held ?? (guarded ? guarded.rhs : exactInput);
     const run = (e = body): string => withDigits(this.giac, valuePrecision(digitsSet), digitsSet, () => this.strict.eval(`pcasans:=(${e})`));
     let text: string;
-    let ambiguous: boolean;
-    let unproved: boolean;
+    let ambiguous: boolean, unproved: boolean;
     try {
       text = run(); if (isError(text) && body === exactInput && exactInput !== typedExact) text = once ? typedError(this.giac, text, typedExact) : run(typedExact); // G847: as typed
       [ambiguous, unproved] = [this.strict.ambiguousPower(), this.strict.unprovedEquality()];
