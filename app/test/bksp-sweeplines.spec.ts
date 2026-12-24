@@ -102,6 +102,9 @@ const LINES: [string, string, string, string][] = [
   ["the caret is back before the ²", "home textbook: sq d9 tmpl:dms bksp d5", "95^2", ""],
   ["DMS on a filled pair before a power", "home textbook: sq paren d2 right tmpl:dms bksp", "\\left(2\\right)^2", ""],
   ["DMS on an empty pair before a power", "home textbook: sq paren right tmpl:dms bksp", `\\left(${PH}\\right)^2`, PH],
+  ["DMS on a power's empty base: ⌫ selects the □ again", "home textbook: sq tmpl:dms bksp", `${PH}^2`, PH],
+  ["(a digit then fills the base)", "home textbook: sq tmpl:dms bksp d5", "5^2", ""],
+  ["DMS before a subscript with no base: ⌫ selects its empty degrees □", "home textbook: shift+space d7 left left tmpl:dms bksp", `${PH}_7`, PH],
   // (controls, as on phase-1: DMS in the pair's box, on a digit, on a filled pair, on an empty line)
   ["DMS in a pair's box", "home textbook: paren tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
   ["DMS on a digit", "home textbook: d5 tmpl:dms bksp", "5", ""],

@@ -476,7 +476,10 @@ export function emptyBase(mf: Field): number | undefined {
   return b === a + 1 && latexAt(mf, b) === PLACEHOLDER && powerAfter(mf, b)?.baseKind === "empty" ? a : undefined;
 }
 
-/** R989: the power whose base, from `s`, is a template with no value in any box (a key's own, as it left it), or undefined. */
+/**
+ * R989: the power whose base, from `s`, is a template with no value in any box (a key's own, as it left it), or undefined.
+ * R1056: or the bracket DMS put around its own empty boxes there (`(□°□′□″)²`).
+ */
 function baseTemplate(mf: Field, s: number): PowerNode | undefined {
   const d = depthAt(mf, s);
   let q = s + 1;
@@ -484,7 +487,14 @@ function baseTemplate(mf: Field, s: number): PowerNode | undefined {
   const p = q <= mf.lastOffset && depthAt(mf, q) === d ? nodeAt(mf, q) : undefined;
   if (!isPowerNode(p) || p.start !== s || p.baseKind === "empty" || p.baseKind === "mark") return undefined;
   const n = nodeAt(mf, p.base);
-  return n && n.start === s && n.boxes.every((b) => !holdsValue(mf, b)) ? p : undefined;
+  return n && n.start === s && (n.boxes.every((b) => !holdsValue(mf, b)) || bracketedDms(mf, n)) ? p : undefined;
+}
+
+/** True if pair `n` holds one DMS with no value in any box, and nothing else. */
+function bracketedDms(mf: Field, n: BoxNode): boolean {
+  const b = n.boxes[0] as Box;
+  const t = n.kind === "pair" && latexAt(mf, b.e) === "\\doubleprime" ? boxTemplate(mf, b.e) : undefined;
+  return t !== undefined && t.start === b.s && t.boxes.every((x) => !holdsValue(mf, x));
 }
 
 /**
@@ -554,7 +564,7 @@ function dmsBack(mf: Field): boolean {
   if (!n) return false;
   mf.selection = { ranges: [[p ? p.pair.end : (n.boxes[1] as Box).from - 1, n.end]] };
   mf.executeCommand("deleteBackward");
-  if (p) enterEnd(mf, p.box);
+  enterEnd(mf, p ? p.box : (n.boxes[0] as Box)); // (an empty degrees □, a power's empty base, is selected again)
   return true;
 }
 
