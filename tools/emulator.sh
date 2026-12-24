@@ -39,8 +39,11 @@ emulators() { timeout -k 5 20 adb devices 2>/dev/null | tr -d '\r' | awk '$1 ~ /
 gone() {  # <seconds>: waits for our emulator to end
   local i; for ((i = 0; i < $1 * 5; i++)); do alive "$opid" "$ostart" || return 0; sleep 0.2; done; return 1
 }
+unlisted() {  # the Windows server lists a stopped emulator as offline for a few seconds: wait, so a status or start after stop is right
+  local i; for ((i = 0; i < 30; i++)); do emulators | grep -qx "$SERIAL" || return 0; sleep 1; done
+}
 stop_ours() {  # the console's `emu kill`, then the session the start made for it
-  if bridge_ok; then timeout -k 5 20 adb -s "$SERIAL" emu kill >/dev/null 2>&1 || true; gone 30 && { rm -f "$PIDF"; return 0; }; fi
+  if bridge_ok; then timeout -k 5 20 adb -s "$SERIAL" emu kill >/dev/null 2>&1 || true; gone 30 && { rm -f "$PIDF"; unlisted; return 0; }; fi
   kill -TERM -- "-$opid" 2>/dev/null || kill -TERM "$opid" 2>/dev/null || true
   gone 10 || { kill -KILL -- "-$opid" 2>/dev/null || kill -KILL "$opid" 2>/dev/null || true; gone 5 || return 1; }
   rm -f "$PIDF"

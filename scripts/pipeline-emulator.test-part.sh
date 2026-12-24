@@ -6,7 +6,9 @@
 em="$tmp/em"; mkdir -p "$em/bin" "$em/tools" "$em/docs/shifts"; git init -q -b main "$em"
 cp "$here/../tools/devlock.sh" "$em/tools/"; : > "$em/docs/shifts/brief.md"; printf 'app/node_modules\ndist\n' > "$em/.gitignore"
 printf '#!/bin/sh\nmkdir -p dist && echo apk > dist/n62.apk\n' > "$em/tools/device-build.sh"
-printf '#!/bin/sh\necho "CORE DEVICE 1/1 (known 0, needs 0)"\n' > "$em/tools/core-device.sh"
+# the runner stub keeps the command line of its parent: the step's `timeout -k 60 <seconds> <runner>`
+printf '#!/bin/sh\ntr "\\0" " " < /proc/$PPID/cmdline > "%s/limit"\necho "CORE DEVICE 1/1 (known 0, needs 0)"\n' "$em" > "$em/tools/core-device.sh"
+limit() { awk '{print $4}' "$em/limit" 2>/dev/null || echo 0; }
 chmod +x "$em/tools/"*; git -C "$em" add -A; gc "$em" init; git -C "$em" branch phase-1
 git -C "$em" worktree add -q "$em/.claude/worktrees/phase-1" phase-1; mkdir -p "$em/.claude/worktrees/phase-1/app/node_modules/x"
 cat > "$em/bin/adb" <<'STUB'
@@ -26,6 +28,10 @@ emdev() {  # <serial> <n>: the device step in the sandbox
 out="$(FAKE_LEVEL=5 emdev emulator-5554 5)"
 grep -q '^RESULT device 5: CORE DEVICE 1/1 (known 0, needs 0' <<<"$out" || fail "A317: the device step on the emulator (AC, level 5) gave no CORE DEVICE result: $out"
 grep -q 'pipeline device 5: CORE DEVICE 1/1' "$em/.coord/log.md" 2>/dev/null || fail "A317: the emulator run logs no CORE DEVICE line"
+# the emulator is slow (software GPU: the whole list took over 30 minutes on win99), so its runner gets more than a device's 30 minutes
+(( $(limit) > 2700 )) || fail "A317: the runner on the emulator is cut off after $(limit) s"
+rm -f "$em/limit"; out="$(FAKE_LEVEL=80 emdev TESTSERIAL 8)"
+(( $(limit) > 120 && $(limit) <= 1800 )) || fail "A317: a real device's runner no longer has the 30 minute budget: $(limit) s: $out"
 # D2: the exemption is the emulator's on AC only: a real device at level 5 is skipped, and so is an emulator not on AC
 out="$(FAKE_LEVEL=5 emdev TESTSERIAL 6)"
 grep -q 'DEVICE SKIPPED (battery 5 %)' <<<"$out" || fail "A317: a real device at level 5 on AC is no longer skipped: $out"
@@ -50,9 +56,12 @@ ek="$tmp/em-sh"; mkdir -p "$ek/bin" "$ek/state"
 cat > "$ek/bin/adb" <<'STUB'
 #!/bin/sh
 case "$*" in
-  devices*) echo "List of devices attached"; [ ! -e "$FAKE_DIR/up" ] || printf 'emulator-5554\tdevice\n';;
+  devices*) echo "List of devices attached"; [ ! -e "$FAKE_DIR/up" ] || printf 'emulator-5554\tdevice\n'
+    if [ -e "$FAKE_DIR/linger" ]; then  # the server still lists a stopped emulator, offline, for a few calls
+      printf 'emulator-5554\toffline\n'; n=$(cat "$FAKE_DIR/linger"); if [ "$n" -le 1 ]; then rm -f "$FAKE_DIR/linger"; else echo $((n - 1)) > "$FAKE_DIR/linger"; fi
+    fi;;
   *"getprop sys.boot_completed"*) [ ! -e "$FAKE_DIR/up" ] || [ -n "$FAKE_NOBOOT" ] || echo 1;;
-  *"emu kill"*) echo "$*" >> "$FAKE_DIR/killed"; kill "$(cat "$FAKE_DIR/pid")" 2>/dev/null; rm -f "$FAKE_DIR/up";;
+  *"emu kill"*) echo "$*" >> "$FAKE_DIR/killed"; kill "$(cat "$FAKE_DIR/pid")" 2>/dev/null; rm -f "$FAKE_DIR/up"; [ -z "$FAKE_LINGER" ] || echo "$FAKE_LINGER" > "$FAKE_DIR/linger";;
 esac
 exit 0
 STUB
@@ -77,7 +86,8 @@ done
 epid="$(cat "$ek/state/pid" 2>/dev/null)"; [[ -e "$ek/coord/emulator.pid" ]] || fail "A317: no pid file under .coord/"
 out="$(emsh status 2>&1)"; rc=$?
 [[ $rc -eq 0 && "$out" == "running emulator-5554" ]] || fail "A317: status of a started emulator: exit $rc: $out"
-out="$(emsh stop 2>&1)"; rc=$?
+out="$(FAKE_LINGER=3 emsh stop 2>&1)"; rc=$?
+after="$(emsh status 2>&1)"; [[ "$after" == stopped ]] || fail "A317: right after stop, status is not 'stopped': $after"
 [[ $rc -eq 0 ]] && ! kill -0 "$epid" 2>/dev/null && [[ ! -e "$ek/coord/emulator.pid" ]] || fail "A317: stop did not stop the emulator it started: exit $rc: $out"
 # an emulator the script did not start is seen, never stopped, and no second one is started
 : > "$ek/state/up"; rm -f "$ek/state/killed" "$ek/state/pid" "$ek/state/args"
