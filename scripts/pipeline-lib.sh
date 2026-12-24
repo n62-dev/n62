@@ -643,7 +643,7 @@ head_is() {  # <dir> <sha>
 # runs the tool once per plan) or is a data file (.yaml, .json: GOLDEN_DATA_RE); a tool that fails plans golden for both folders.
 # A277f1: what the gate starts as a child process or reads by a path (tools/giac-regress/, run by engine.ts; spec/keyboard.yaml and
 # spec/unit-pad.yaml, read by the rpn and units stages; behaviour-diff's Worker) is listed too: golden-closure.mjs --children finds them.
-GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(appRow|decimal|function/compile)|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|find/insertSymbol|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enInfo|enNum|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
+GOLDEN_RE='^(engine/|app/src/engine/|app/src/(apps/(appRow|decimal|function/(compile|inline))|clipboard/(exact|paste|plaintext|rowSigma|strings|text|whyLine)|find/insertSymbol|entry/(ansForm|approx|macros|rpn|rpnCompose)|goldenRun|lazyOnce|i18n/(en|enEngine|enInfo|enNum|enParser|enUnc|enUnits|formulaWords|index|sumWords)|render/(home|groupText|sigmaForm|tidy|uncMute)|state/(displayMode|drawFront|fmtModes|guards|resultItem|results|sigmaDigits|sigmaLine))\.ts|tests/golden/|find/|tools/find-index/|tools/giac-regress/|spec/(keyboard|unit-pad)\.yaml|tools/probes/(giac-check\.mjs|giaccheck/|sweep/|casback/|findcensus/)|tests/engine/|app/scripts/(unit-case\.ts|pipeline-logs\.ts|golden\.ts|golden/.*\.ts|golden-[a-z-]+\.ts|invariants\.ts|calls-budget\.ts|behaviour-diff(-worker)?\.ts|sweep(-[a-z]+)?\.ts|seqsweep\.ts|casback\.ts|viewsweep(-[a-z]+)?\.ts|findcensus\.ts|unitsweep(-[a-z]+)?\.ts))'
 GOLDEN_DIRS_RE='^app/src/(input|units)/'
 GOLDEN_DATA_RE='\.(yaml|json)$'
 golden_lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -781,6 +781,13 @@ id_merged() {
   s="$(git log "$2" --format='%h %s' 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
   if s="$(grep -m1 -E "$p: $1$f \(pipeline run" <<<"$s")"; then [[ -z "$p" ]] || echo "${s%% *}"; return 0; fi
   [[ -z "$p" ]] && package_shaped "$1" && [[ "$(git cat-file -t "$2:docs/shifts/packages/$1.md" 2>/dev/null)" != blob ]]
+}
+# merge_subject_of <id> <git ref> (A297, gc.sh's list of merged package files): prints "<short hash> <subject>" of the newest merge commit on
+# the ref that matches id_merged's first clause, `: <id>(f<k>)? (pipeline run`; fails when there is none.
+merge_subject_of() {
+  local s
+  s="$(git log "$2" --merges --format='%h %s' 2>/dev/null)"  # captured first, as in id_merged
+  grep -m1 -E ": $1(f[0-9]+)? \(pipeline run" <<<"$s"
 }
 # after_waits <brief file> <package id> <git ref>: prints the After ids of the package's row that are not merged (", " apart) and succeeds
 # when there are any.

@@ -18,6 +18,7 @@
 .unitview .result .mark, .unitview .result .unit { color: var(--muted); }
 /* R62: the result (units/result.ts). Colours are theme tokens (R50): --approx, --warn, --muted, --chip-bg, --focus. */
 .unitview .result { font-size: var(--fs-input); font-variant-numeric: tabular-nums; }
+.unitview .result.verdict { display: block; } /* R348: words, which wrap */
 .unitview .result .mark { min-width: 1.2em; text-align: center; color: var(--muted); }
 .unitview .result .mark[data-mark="≈"] { color: var(--approx); }
 .unitview .result .mark[data-mark="⚠"] { color: var(--warn); }

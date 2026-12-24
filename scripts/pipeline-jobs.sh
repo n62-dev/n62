@@ -111,12 +111,12 @@ if [[ "${1:-}" == "device" ]]; then
   n="$2"; dev="${ANDROID_SERIAL:-}"; run="$tasks/device-$n"
   if [[ "${3:-}" == "--dry-run" ]]; then
     integ="$(integ_dir)"; : "${integ:=$main/.claude/worktrees/phase-1}"
-    echo "DRY RUN: device step $n on ${dev:-<ANDROID_SERIAL unset: DEVICE SKIPPED>}; output in $run; at most 30 minutes"
+    echo "DRY RUN: device step $n on ${dev:-<ANDROID_SERIAL unset: DEVICE SKIPPED>}; output in $run; at most 30 minutes (60 on an emulator)"
     echo "1. under integ, then nodemods, then host-cpu (device-$n; integ and nodemods wait up to 7200 s; host-cpu is only tried: busy, integ and nodemods are released while the step waits for it, at most 7200 s in all, then tried again, A303; the build runs npm ci in the phase-1 worktree, A54): (cd $integ && NO_LOCK=1 tools/device-build.sh --test) = the test APK of phase-1's HEAD, built in a session of its own under the host-cpu lock this step holds (build.sh's own lock is off); the APK copied to $run; host-cpu released; the runner's own tree (A56): git archive <sha> into $run/tree, cp -al $integ/app/node_modules $run/tree/app/node_modules; nodemods and integ released"
     echo "2. $run/tree/tools/devlock.sh acquire ${dev:-<serial>} device-$n-install 600; adb -s ${dev:-<serial>} install -r $run/n62.apk (our app only); release"
     echo "3. ANDROID_SERIAL=${dev:-<serial>} $run/tree/tools/core-device.sh   (A32's runner from the run's tree, no lock held: npx --no-install; holds the device lock, stay-awake and restore); the tree removed after a CORE DEVICE line, kept on a skip"
     echo "4. log: - HH:MM pipeline device $n: CORE DEVICE <p>/<a> (known <k>, new <ids or none>) on <sha>"
-    echo "skipped, never failed (exit 0): integ busy for 7200 s, host-cpu busy for 7200 s in all, a dirty phase-1 worktree, no device or unauthorized, battery under 10 %, screen locked (KEYCODE_WAKEUP and wm dismiss-keyguard, then dumpsys window isKeyguardShowing=true; checked before the build and again before the runner), a build failure -> DEVICE SKIPPED (<why>)"
+    echo "skipped, never failed (exit 0): integ busy for 7200 s, host-cpu busy for 7200 s in all, a dirty phase-1 worktree, no device or unauthorized, battery under 10 % (not an emulator on AC), screen locked (KEYCODE_WAKEUP and wm dismiss-keyguard, then dumpsys window isKeyguardShowing=true; checked before the build and again before the runner), a build failure -> DEVICE SKIPPED (<why>)"
     echo "RESULT device $n: DRY RUN"; exit 0
   fi
   ensure_integ; mkdir -p "$run"
@@ -125,8 +125,10 @@ if [[ "${1:-}" == "device" ]]; then
   [[ -n "$dev" ]] || skip "ANDROID_SERIAL not set"
   st="$(timeout -k 5 20 adb -s "$dev" get-state 2>&1 | tr -d '\r' | tail -n1 || true)"
   [[ "$st" == device ]] || skip "device $st"
-  bat="$(timeout -k 5 20 adb -s "$dev" shell dumpsys battery 2>/dev/null | tr -d '\r' | awk '/^ *level:/{print $2}')"
-  [[ -z "$bat" || "$bat" -ge 10 ]] || skip "battery $bat %"
+  batt="$(timeout -k 5 20 adb -s "$dev" shell dumpsys battery 2>/dev/null | tr -d '\r' || true)"
+  bat="$(awk '/^ *level:/{print $2}' <<<"$batt")"
+  # A317: an emulator on AC has no battery to save
+  [[ "$dev" == emulator-* ]] && grep -q 'AC powered: true' <<<"$batt" || [[ -z "$bat" || "$bat" -ge 10 ]] || skip "battery $bat %"
   locked() {  # wake, then dismiss a keyguard without a PIN (a swipe one, as stay-awake.sh does); a PIN or pattern keeps isKeyguardShowing=true
     timeout -k 5 20 adb -s "$dev" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
     timeout -k 5 20 adb -s "$dev" shell wm dismiss-keyguard >/dev/null 2>&1 || true; sleep 1
@@ -157,7 +159,8 @@ if [[ "${1:-}" == "device" ]]; then
   "$tree/tools/devlock.sh" release "$dev" "device-$n-install" >/dev/null || true
   [[ $rc -eq 0 ]] || skip "install failed, rc=$rc; see $run/install.log"
   before=0; [[ -f "$coord/device-runs.jsonl" ]] && before="$(wc -l < "$coord/device-runs.jsonl")"
-  left=$((1800 - (SECONDS - t0))); (( left > 120 )) || skip "no time left after the build"
+  budget=1800; [[ "$dev" != emulator-* ]] || budget=3600  # A317: software GPU, the core list alone takes about 30 minutes there
+  left=$((budget - (SECONDS - t0))); (( left > 120 )) || skip "no time left after the build"
   locked && skip "screen locked (after the build)"
   rc=0; own_sh 'ANDROID_SERIAL="$1" N62_COORD="$2" exec timeout -k 60 "$3" "$4"' "$dev" "$coord" "$left" "$tree/tools/core-device.sh" > "$run/core.log" 2>&1 < /dev/null || rc=$?
   line="$(grep -E '^CORE DEVICE ' "$run/core.log" | tail -n1 || true)"
@@ -241,7 +244,7 @@ if [[ "${1:-}" == "nightly" ]]; then
     echo "DRY RUN: nightly step $n: ${NIGHTLY_TOOLS[*]%%:*} (in this order) from $integ/app on GIAC_OUT=$GIAC_OUT; output in $run"
     echo "1. before each tool: tools/devlock.sh acquire host-cpu nightly-$n ${N62_NIGHTLY_WAIT:-1800} (waits logged), released after it; busy past the wait: NIGHTLY $n: SKIPPED (host-cpu)"
     for t in "${NIGHTLY_TOOLS[@]}"; do read -ra targs <<<"${t#*:}"; echo "2. (cd $integ/app && timeout -k 60 $tmax node ${targs[0]} --nightly${targs[1]:+ ${targs[*]:1}}) = ${t%%:*}, at most $tmax s"; done
-    echo "3. log: - HH:MM pipeline nightly $n: NIGHTLY $n <tool>: <runs> runs, <known> known, <new> new (seed <s>)  or  NIGHTLY $n <tool>: FAILED (<first line>); the report $out_md"
+    echo "3. log: - HH:MM pipeline nightly $n: NIGHTLY $n <tool>: <runs> runs, <known> known, <new> new (seed <s>)  or  NIGHTLY $n <tool>: FAILED (<reason: its last WORD FAILED or Error line, else its first line>); the report $out_md"
     echo "never failed (exit 0)"; echo "RESULT nightly $n: DRY RUN"; exit 0
   fi
   ensure_integ; mkdir -p "$run"; t0=$SECONDS
@@ -258,7 +261,9 @@ if [[ "${1:-}" == "nightly" ]]; then
     fi
     ts=$SECONDS
     own_sh 'cd "$1/app" && timeout -k 60 "$2" node "$3" --nightly "${@:4}"' "$integ" "${N62_NIGHTLY_TIMEOUT:-1200}" "${targs[@]}" > "$f" 2>&1 < /dev/null || rc=$?
-    first="$(grep -m1 -vE '^[[:space:]]*$' "$f" | cut -c1-160 || true)"
+    # A305: the reason is the last line "WORD FAILED..." or "Error..." (the tool's own verdict), else the first non-empty line (npm's echo comes first)
+    first="$(grep -E '^([A-Z]+ FAILED|Error)' "$f" | tail -n1 | cut -c1-160 || true)"
+    [[ -n "$first" ]] || first="$(grep -m1 -vE '^[[:space:]]*$' "$f" | cut -c1-160 || true)"
     if [[ $rc -eq 0 ]] && cnt="$(nightly_counts "$f")"; then
       read -r nruns nknown nnew nseed <<<"$cnt"; line="NIGHTLY $n $name: $nruns runs, $nknown known, $nnew new (seed $nseed)"
     else

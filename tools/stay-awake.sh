@@ -5,6 +5,7 @@
 #   tools/stay-awake.sh <serial>            # save originals (once), keep screen on, record device info
 #   tools/stay-awake.sh <serial> --restore  # put the saved settings back
 #   tools/stay-awake.sh <serial> --restore-real  # put back <serial>.orig.real (the device's own setting), .orig stays
+# An emulator (serial emulator-*, A317) is kept awake the same way, but nothing is saved for it and --restore has nothing to do.
 #
 # Only touches: global stay_on_while_plugged_in, system screen_off_timeout. What it saves goes to the main
 # checkout's .coord/devices/<serial>.orig the first time and is never overwritten by this script. On the
@@ -24,6 +25,11 @@ DIR="$COORD/devices"
 mkdir -p "$DIR"
 ORIG="$DIR/$SERIAL.orig"
 sh_() { adb -s "$SERIAL" shell "$@" | tr -d '\r'; }
+
+EMULATOR=0; [[ "$SERIAL" != emulator-* ]] || EMULATOR=1
+if (( EMULATOR )) && [[ "${2:-}" == --restore || "${2:-}" == --restore-real ]]; then
+  echo "nothing to restore on an emulator ($SERIAL)"; exit 0  # before get-state: it may be stopped already
+fi
 
 state="$(adb -s "$SERIAL" get-state 2>&1 || true)"
 if [[ "$state" != device ]]; then
@@ -46,7 +52,7 @@ if [[ "${2:-}" == --restore || "${2:-}" == --restore-real ]]; then
   exit 0
 fi
 
-if [[ ! -f "$ORIG" ]]; then
+if (( ! EMULATOR )) && [[ ! -f "$ORIG" ]]; then
   printf 'STAY_ON=%q\nSCREEN_OFF=%q\n' \
     "$(sh_ settings get global stay_on_while_plugged_in)" "$(sh_ settings get system screen_off_timeout)" > "$ORIG"
 fi
@@ -66,4 +72,5 @@ sh_ wm dismiss-keyguard >/dev/null 2>&1 || true   # only works without a secure 
   echo "battery: $(sh_ dumpsys battery | grep -E 'level|temperature|AC powered|USB powered' | tr -s ' \n' ' ')"
   echo "recorded: $(date -Iseconds)"
 } | tee "$DIR/$SERIAL.info"
-echo "stay-awake on for $SERIAL (originals in $ORIG)"
+if (( EMULATOR )); then echo "stay-awake on for $SERIAL (an emulator: nothing saved)"
+else echo "stay-awake on for $SERIAL (originals in $ORIG)"; fi

@@ -85,8 +85,9 @@ describe("G507: a function keeps the line that defined it (src)", () => {
   it("a var, an assume and an other entry drop it", () => {
     for (const kind of ["var", "assume", "other"] as const) expect(read(entry(kind === "other" ? "" : "A", kind, "A:=(5)", { src: SRC }))?.src, kind).toBeUndefined();
   });
-  it("it is cut at 2000 characters, and a non-string is dropped", () => {
-    expect(read({ ...f, src: "x".repeat(2500) })?.src).toBe("x".repeat(2000));
+  it("over 2000 characters it is dropped, not cut (R504: a cut line could parse as another function), and a non-string is dropped", () => {
+    expect(read({ ...f, src: "x".repeat(2000) })?.src).toBe("x".repeat(2000));
+    expect("src" in (read({ ...f, src: "x".repeat(2001) }) ?? {})).toBe(false);
     for (const bad of [5, null, { a: 1 }, ["x"], true]) expect("src" in (read({ ...f, src: bad as unknown as string }) ?? {}), JSON.stringify(bad)).toBe(false);
   });
   it("control: an entry without src reads as before", () => {

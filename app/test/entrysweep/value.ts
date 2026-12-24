@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R954: the values the entry sweep compares (README.md, v1 v2 p1), on a Giac of the test's own in Node (engine/nodeGiac.ts),
 // never the page's: each text at 30 digits, in RAD and in DEG.
-//   the reading (independent.ts): Giac's own angle mode (angle_radian 1 or 0), so sin(30) in DEG is ½ and arcsin gives degrees;
+//   the reading (independent.ts): Giac's own angle mode (angle_radian 1 or 0), so sin(30) in DEG is ½ and arcsin gives degrees
+//   (R1058: asin and acos take their argument evaluated first, DEG_INVERSE);
 //   the app's text (as Enter sends it): Giac in radians with `pasdeg` set as the engine host sets it (π/180 in DEG, 1 in RAD; R64),
 //   the engine's own definitions loaded (homeEval.ts) and the line's chips by name (`pasr_<k>`, Home) given their values.
 // Two values agree when both are errors (or undef), or both are numbers within 1e-12 relative (|a−b| ≤ 1e-12·max(|a|,|b|)) or
@@ -26,6 +27,11 @@ export type Names = Readonly<Record<string, string>>;
 const RELATIVE = "1e-12";
 const NUMBER = /\d+\.?\d*(?:e[-+]?\d+)?|\.\d+(?:e[-+]?\d+)?|infinity|\bi\b/g;
 
+/** R1058: in DEG, Giac takes an inner tan(1) in radians when the asin or acos of an unevaluated argument is complex (nightly 352);
+ *  with the argument evaluated first it is right. The reading calls these instead, in DEG. */
+const DEG_INVERSE = ["asin", "acos"].map((f) => `sweep_${f}(x):=${f}(evalf(x,30))`);
+const INVERSE = /\b(asin|acos)\(/g;
+
 /** What a result text is. */
 export function kindOf(text: string, messages = ""): Value["kind"] {
   if (/syntax error/i.test(messages) || /error|undef/i.test(text)) return "error";
@@ -41,7 +47,7 @@ export class Values {
   static async load(): Promise<Values> {
     const L = await loadNodeGiac();
     const g = { eval: L.giac.eval, messages: L.giac.messages, clearMessages: L.giac.clearMessages };
-    for (const def of Object.values(ENGINE_DEFINITIONS)) g.eval(def);
+    for (const def of [...Object.values(ENGINE_DEFINITIONS), ...DEG_INVERSE]) g.eval(def);
     g.eval("Digits:=30");
     return new Values(g);
   }
@@ -54,7 +60,7 @@ export class Values {
   reading(giac: string, angle: Angle): Value {
     this.g.eval(`angle_radian:=${angle === "rad" ? 1 : 0}`);
     try {
-      return this.run(giac);
+      return this.run(angle === "deg" ? giac.replace(INVERSE, "sweep_$1(") : giac);
     } finally {
       this.g.eval("angle_radian:=1");
     }

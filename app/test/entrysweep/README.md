@@ -61,7 +61,7 @@ base b, `root(n)(x)` the real root, the one-line caret is `^` (ascii-math writes
 writes without its structure, or what the reader does not take, is not read and is counted with its reason: a chip, Ans, a unit or
 constant (`\htmlStyle`), ᴇ (`undefined`), a `\char` that is no one-line caret, a decimal beside a fraction (`2.5(1)/(2)`), a power on a function's bracket
 (`sin (30)^2`), a name, a letter e or i (ascii-math writes them as ℯ and i; the line's LaTeX tells), a list, `%`, `°′″`, `±`, `=`. Values come from a Giac of the test's own in Node (`GIAC_OUT`), at 30 digits, in
-RAD and in DEG: the reading in Giac's own angle mode; the app's text in radians with `pasdeg` as the engine host sets it (R64), the
+RAD and in DEG: the reading in Giac's own angle mode (in DEG, asin and acos take their argument evaluated first: R1058, Giac takes an inner tan in radians when the result is complex); the app's text in radians with `pasdeg` as the engine host sets it (R64), the
 engine's definitions loaded and the line's chips by name given their values.
 
 | Check | What | Rule |
@@ -89,7 +89,7 @@ bounds). No Enter outside Home and CAS (it ends the line under test), so s2 runs
 | c2 | `turn`: ▶ then ◀, ◀ then ▶ come back, except at an edge; not asked while a □ is on the line (R10's jump comes back one step short by design) | owner, 2026-12-02 |
 | c3 | a digit typed at the caret: the caret's box gains exactly that digit (a □ takes it; straight before a stacked fraction, the digit and a ×: R985), no other box changes | bug list 5: `3÷4 ▶ xʸ 2 3 ◀◀ ⌫ 7` |
 | c4 | Select from a caret takes a whole term (one box, no number cut, not an operator alone; a typed `,` is a separator, no number character, only the decimal comma `{,}` is, R1052); Select again holds it; Deselect goes back (to a caret in an empty box: its □ selected, as before Select); a digit on a selection replaces exactly it (before a stacked fraction with or without the × after it, as c3, R985, R1052) | R279, R17, R26e's select step |
-| t1 | `touch`: the left half of a glyph puts the caret before it, the right half after it; an empty box's □ beside it on that side, selected, is that caret (R47: a tap selects the □ at or right after the point) (not a glyph of a name, a chip, piecewise's `if ` or ∫'s d: no caret place beside them) | R277, R42; MathLive #3123 |
+| t1 | `touch`: the left half of a glyph puts the caret before it, the right half after it; an empty box's □ beside it on that side, selected, is that caret (R47: a tap selects the □ at or right after the point); right before ∂ is no stop, so there the left half puts the caret after it too (R1058, R27b) (not a glyph of a name, a chip, piecewise's `if ` or ∫'s d: no caret place beside them) | R277, R42; MathLive #3123 |
 
 The matrix cell's grid did not open in 7 of 20 resets: a reset that fails counts `not started`. The value sequences of a night have
 the comma on every other one (`independent.ts` reads `,` as the mark then).

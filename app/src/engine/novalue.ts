@@ -33,14 +33,19 @@ import { treeOf, UNEVALUATED, type TreeNode } from "./tree.ts";
 
 export { UNEVALUATED };
 
-/** Divisions by a positive integer literal or a power of ten (a typed decimal read exactly, `(981/100)`), and by the
- *  degree factor, which is never 0. */
-const SAFE_DIVISION = /\/\s*(?:\(\s*)?(?:[1-9]\d*(?:\^\d+)?|pasdeg)(?:\s*\))?(?![\w.^(])/g;
-/** What can give an infinity from finite parts: a division left after SAFE_DIVISION, a negative power (0^-1), or one of
- *  these. */
-const NEGATIVE_POWER = /\^\s*\(?\s*-/;
+/** Divisions by a positive integer literal or a power, a product or a quotient of two (a typed decimal read exactly,
+ *  `(981/10^2)`), and by the degree factor, which is never 0. A bracket that opens must close after it: `/(5-5)` is no
+ *  division by 5 (G910, F584). */
+const SAFE_DIVISION = /\/\s*(?:\(\s*(?:[1-9]\d*(?:\^\d+)?|pasdeg|[1-9]\d*(?:\^\d+)?\s*[*/]\s*[1-9]\d*(?:\^\d+)?)\s*\)|(?:[1-9]\d*(?:\^\d+)?|pasdeg))(?![\w.^(])/g;
+/** What can give an infinity from finite parts: a division left after SAFE_DIVISION, a power whose exponent is not a
+ *  positive integer literal (0^-1, 0^(0-2); G910), or one of these. */
+const OPEN_POWER = /\^(?!\s*(?:[1-9]\d*|\(\s*[1-9]\d*\s*\))(?![\w.^(]))/;
 const SOURCE_CALLS = ["ln", "log", "log10", "logb", "tan", "cot", "sec", "csc", "atanh", "acoth", "Gamma", "gamma", "factorial", "Psi", "psi", "Beta", "beta", "inv", "lnGamma"];
-const hasSource = (t: string): boolean => t.includes("/") || NEGATIVE_POWER.test(t) || callsOf(t, SOURCE_CALLS, "typed").length > 0;
+/** Whether `input` (decimals exact) holds a part that can make an infinity: only then throughInfinity walks. */
+export function hasSource(input: string): boolean {
+  const t = input.replace(SAFE_DIVISION, "");
+  return t.includes("/") || OPEN_POWER.test(t) || callsOf(t, SOURCE_CALLS, "typed").length > 0;
+}
 /** The operators (Giac's `sommet` of a quoted part) that can make an infinity from finite operands; a power only when
  *  its exponent is not a positive integer literal. Only these parts are evaluated again. */
 const SOURCE_OPS = new Set(["/", "^", "inv", "ln", "log", "log10", "logb", "tan", "cot", "sec", "csc", "atanh", "acoth", "Gamma", "gamma", "factorial", "Psi", "psi", "Beta", "beta", "lnGamma"]);
@@ -60,7 +65,16 @@ const STATE_CALLS: ReadonlySet<string> = new Set(["sto", "purge", "assume", "add
 /** Time the walk may take. A part costs at most about what the whole input cost (Home's own exact time), and some Giac
  *  calls ignore the interrupt (GMP's factorial, decisions.md "G58"), so a part is evaluated only while the time spent
  *  plus that cost stays within this. */
-const WALK_BUDGET_MS = 500;
+export const WALK_BUDGET_MS = 500;
+/** G911: about what one part may take on the float path, where the exact run stopped at its first error and measured
+ *  nothing: Giac interrupts a part at Home's step budget, 300 ms on the desktop (homeDefaults.ts HOME_BUDGET_STEPS). */
+const STEP_BUDGET_MS = 300;
+/** G911: the calls whose exact value of a large argument Giac computes in GMP with no look at its interrupt (G58): 0.7 s
+ *  for factorial(10^6) and Gamma(10^6), 5 s for Beta(10^6,10^6), minutes for perm(10^6,5*10^5). */
+const DEAF_CALLS = ["factorial", "Gamma", "gamma", "Beta", "beta", "comb", "nCr", "binomial", "perm", "nPr"];
+const DEAF_HEADS: ReadonlySet<string> = new Set(DEAF_CALLS);
+/** G911: the largest argument of a deaf call a part is still evaluated with (factorial(10^4): 5 ms). */
+const DEAF_MAX = "10^4";
 
 /**
  * F51: a finite (or undef) `output` of `input` (decimals exact) that rests on an infinity inside: some part of the
@@ -68,10 +82,10 @@ const WALK_BUDGET_MS = 500;
  * those parts are evaluated again, one engine call each; the walk is not run (nothing found) for an input that changes
  * state when run (changesState) or calls a function `userFn` names (a stored program may change globals), and it stops
  * (nothing found) before a part that could take the walk past WALK_BUDGET_MS, at `exactMs` (Home's own exact
- * evaluation time) per part, or once `late()`.
+ * evaluation time) per part, or once `late()`. `unmeasured` (G911): `exactMs` bounds no part, so deafParts are left out.
  */
-export function throughInfinity(giac: Giac, input: string, output: string, late: () => boolean, exactMs: number, userFn: (name: string) => boolean): boolean {
-  if (infinite(output) || firstNameIn(input, TYPED_INF, "typed") !== null || !hasSource(input.replace(SAFE_DIVISION, "")) || callsIn(input).length) return false;
+export function throughInfinity(giac: Giac, input: string, output: string, late: () => boolean, exactMs: number, userFn: (name: string) => boolean, unmeasured = false): boolean {
+  if (infinite(output) || firstNameIn(input, TYPED_INF, "typed") !== null || !hasSource(input) || callsIn(input).length) return false;
   if (changesState(input, "typed") || functionsIn(input, "typed").some(userFn)) return false;
   // The sources in the tree, innermost first, so the infinity is found at the part that makes it; the whole input is
   // not evaluated again.
@@ -83,7 +97,7 @@ export function throughInfinity(giac: Giac, input: string, output: string, late:
       if (!root && t.kind === 1 && t.source && SOURCE_OPS.has(t.head)) sources.push(t.path);
     };
     visit(tree, true);
-    return firstWithin(sources, (p) => `when(has(eval(${p}),infinity),1,0)`, giac, late, exactMs);
+    return firstWithin(sources, (p) => `when(has(eval(${p}),infinity),1,0)`, giac, late, exactMs, unmeasured ? deafParts(giac, input, tree) : []);
   });
 }
 
@@ -98,14 +112,41 @@ function withTree(giac: Giac, input: string, late: () => boolean, walk: (tree: T
   }
 }
 
-/** Whether Giac answers 1 for `ask(p)` of one of `parts`, within WALK_BUDGET_MS (a part costs at most `exactMs`). */
-function firstWithin(parts: readonly string[], ask: (p: string) => string, giac: Giac, late: () => boolean, exactMs: number): boolean {
+/** Whether Giac answers 1 for `ask(p)` of one of `parts` (innermost first), within WALK_BUDGET_MS (a part costs at most
+ *  `exactMs`). A part that holds one of `skip`, or one Giac answered with an error (a power past powLimit, its interrupt),
+ *  is not asked: its value would need theirs. A part's path holds the paths of the parts around it (tree.ts). */
+function firstWithin(parts: readonly string[], ask: (p: string) => string, giac: Giac, late: () => boolean, exactMs: number, skip: readonly string[] = []): boolean {
   const t0 = performance.now();
+  const lost = [...skip];
   for (const p of parts) {
+    if (lost.some((l) => l.includes(p))) continue;
     if (late() || performance.now() - t0 + exactMs > WALK_BUDGET_MS) return false;
-    if (giac.eval(ask(p)).trim() === "1") return true;
+    const out = giac.eval(ask(p)).trim();
+    if (out === "1") return true;
+    if (isError(out)) lost.push(p);
   }
   return false;
+}
+
+/** G911: the paths of the parts of `tree` (of `input`) that may run past Giac's interrupt: a DEAF_CALLS call with an
+ *  argument that is no integer or rational up to DEAF_MAX (asked of Giac exactly, never through a float), or that holds
+ *  such a call; an unevaluated body (its parts are not listed) when the text holds a deaf call at all. */
+function deafParts(giac: Giac, input: string, tree: TreeNode): string[] {
+  const inText = input.includes("!") || callsOf(input, DEAF_CALLS, "typed").length > 0;
+  const out: string[] = [];
+  if (!inText) return out;
+  const small = (p: string): string => `((type(${p})==integer or type(${p})==rational) and abs(${p})<=${DEAF_MAX})`;
+  const visit = (t: TreeNode): boolean => {
+    const below = t.children.map(visit).some(Boolean);
+    if (t.kind !== 1) return below;
+    if (UNEVALUATED.has(t.head)) out.push(t.path);
+    else if (!DEAF_HEADS.has(t.head)) return below;
+    else if (below || giac.eval(`when(${t.children.map((c) => small(`eval(${c.path})`)).join(" and ")},1,0)`).trim() !== "1") out.push(t.path);
+    else return false;
+    return true;
+  };
+  visit(tree);
+  return out;
 }
 
 /**
@@ -114,7 +155,7 @@ function firstWithin(parts: readonly string[], ask: (p: string) => string, giac:
  * are evaluated, within the same limits as throughInfinity's walk, and none for an input that changes state when run,
  * calls a function `userFn` names, or holds a definite integral, sum or limit (callsIn: those are refused by convergence).
  */
-function dividesByZero(giac: Giac, input: string, late: () => boolean, exactMs: number, userFn: (name: string) => boolean): boolean {
+function dividesByZero(giac: Giac, input: string, late: () => boolean, exactMs: number, userFn: (name: string) => boolean, unmeasured = false): boolean {
   if (callsIn(input).length || changesState(input, "typed") || functionsIn(input, "typed").some(userFn)) return false;
   return withTree(giac, input, late, (tree) => {
     const denominators: string[] = [];
@@ -126,8 +167,23 @@ function dividesByZero(giac: Giac, input: string, late: () => boolean, exactMs: 
       else if (t.head === "inv" && t.children.length === 1) denominators.push(t.children[0]!.path);
     };
     visit(tree);
-    return firstWithin(denominators, (p) => `when(string(eval(${p}))=="0",1,0)`, giac, late, exactMs);
+    return firstWithin(denominators, (p) => `when(string(eval(${p}))=="0",1,0)`, giac, late, exactMs, unmeasured ? deafParts(giac, input, tree) : []);
   });
+}
+
+/**
+ * G911 (F588): whether a finite value that no whole exact run stands behind (Home's float path: the exact run stopped at
+ * a power past powLimit; an angle past the cap) goes through an infinity (throughInfinity) or divides by an exact 0
+ * (dividesByZero): `ln(3.7^(2e8))/(2/(0*pi))` is 0 in floats. The exact run's time measured no part when it ended at its
+ * first error, so a part is taken to cost a whole step budget, the parts that ignore the interrupt are left out
+ * (deafParts), and both walks together stay within WALK_BUDGET_MS. Home's deadline does not stop them: the float run may
+ * have used it up (factorial(10^6) at two precisions), and its number would be shown unchecked.
+ */
+export function floatNoValue(giac: Giac, input: string, output: string, userFn: (name: string) => boolean): boolean {
+  if (!hasSource(input)) return false;
+  const t0 = performance.now();
+  const stop = (): boolean => performance.now() - t0 + STEP_BUDGET_MS > WALK_BUDGET_MS;
+  return throughInfinity(giac, input, output, stop, 0, userFn, true) || dividesByZero(giac, input, stop, 0, userFn, true);
 }
 
 /** G168: why Giac's undef of `input` is no value: "divisionByZero" when it came through an infinity (F51) or a part of the

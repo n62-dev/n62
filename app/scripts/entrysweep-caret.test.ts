@@ -201,8 +201,13 @@ describe("t1: a tap puts the caret next to the glyph", () => {
   it("R974: passes the □ right after the glyph selected on its right half (∂□: the caret after ∂ is the □'s), fails it on the left half", () => {
     // \frac{∂□}{∂□}: a tap on the right half of the denominator's ∂ (offset 5) selects the □ at 6, [5, 6] (lineTouch.ts, R47)
     expect(tapProblem(5, "r", "∂", 6, true, [5, 6])).toBeUndefined();
-    expect(tapProblem(5, "l", "∂", 6, true, [5, 6])).toMatch(/put the caret at 6, not 4 \(before it\)/);
+    expect(tapProblem(5, "l", "∂", 6, true, [5, 6])).toBeUndefined(); // (R1058)
     expect(tapProblem(5, "r", "∂", 6, true)).toMatch(/put the caret at 6, not 5 \(after it\)/);
+    // R1058 (R27b: no stop right before ∂): a tap on its left half settles to the next stop, after it, in the numerator ∂7 too
+    expect(tapProblem(2, "l", "∂", 2, true)).toBeUndefined();
+    expect(tapProblem(5, "l", "∂", 4, true)).toMatch(/put the caret at 4, not 5 \(after it\)/);
+    expect(tapProblem(5, "l", "∂", 7, true)).toMatch(/put the caret at 7, not 5 \(after it\)/);
+    expect(tapProblem(6, "l", "7", 6, true)).toMatch(/put the caret at 6, not 5 \(before it\)/); // (a digit is no mark)
     // a □ before the glyph on its left half: the □ at k − 1 selected, [k − 2, k − 1]
     expect(tapProblem(4, "l", "=", 3, true, [2, 3])).toBeUndefined();
     expect(tapProblem(4, "r", "=", 3, true, [2, 3])).toMatch(/not 4 \(after it\)/);

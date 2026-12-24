@@ -38,6 +38,8 @@ export interface SlotFormula {
   names?: string[];
   /** R346: the displays of the names a registry did not hold yet (`DeltaT: "ΔT"`), for the slot's reading; absent: none. */
   displays?: Record<string, string>;
+  /** R348: the line has one top-level `=`, as the parser reads it (UnitsInfo.equation). */
+  equation?: true;
 }
 
 /** Macros whose arguments are a chip's, never numbers of the formula: \res{k}{shown}, \const{id}{symbol}, \unit and
@@ -62,12 +64,12 @@ function macroEnd(s: string, i: number): [string, number] {
  *  bound one, or one only in an exponent), each with the LaTeX index right after its first such appearance, where its slot
  *  goes. Read through the session's registry (R356), the view's chips and a stand-in for any chip the table lacks (a row read
  *  without its chips: only the names' places are wanted here). A line the parser refuses has none (its request says why). */
-function namesOf(src: string, table: ChipTable): { found: { name: string; at: number }[]; fresh?: Record<string, string> } {
+function namesOf(src: string, table: ChipTable): { found: { name: string; at: number }[]; fresh?: Record<string, string>; equation?: true } {
   const chips: ChipTable = {};
   for (const k of chipKeysIn(src)) chips[k] = { value: "1", exact: true };
   try {
     const r = parseLatexInfo(src, { units: true, chips: { ...chips, ...table }, registry: currentNames() });
-    return { found: r.units?.names ?? [], ...(r.names ? { fresh: r.names } : {}) };
+    return { found: r.units?.names ?? [], ...(r.names ? { fresh: r.names } : {}), ...(r.units?.equation ? { equation: true as const } : {}) };
   } catch {
     return { found: [] };
   }
@@ -198,7 +200,8 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
   const slots: string[] = [];
   const chips: Record<string, string> = {};
   /** R346: the names' slots, in written order; marked `\u0001<k>` until the numbers' count is known. */
-  const { found, fresh } = namesOf(src, table);
+  const { found, fresh, equation } = namesOf(src, table);
+  const eq = equation ? { equation } : {};
   /** The names that took a slot. R346f1: a prompt goes only where the scan stands exactly at the parser's index; a name the
    *  parser places inside a chunk copied whole gets none (never one moved), so the request names it free (not `slotted`). */
   const names: string[] = [];
@@ -281,13 +284,13 @@ export function slotFormula(latex: string, end = true, table: ChipTable = {}): S
     }
   }
   nameSlots(i);
-  if (names.length === 0) return { latex: `${out}${to}`, slots, ...(Object.keys(chips).length ? { chips } : {}) };
+  if (names.length === 0) return { latex: `${out}${to}`, slots, ...(Object.keys(chips).length ? { chips } : {}), ...eq };
   const n = slots.length - names.length;
   const id = (s: string): string => (s.startsWith("\u0001") ? `u${n + Number(s.slice(1))}` : s);
   const byId = Object.fromEntries(Object.entries(chips).map(([k, v]) => [id(k), v]));
   // R356: a name token the registry does not hold yet is shown as typed (ΔT), its engine name proposed (DeltaT)
   const displays = Object.fromEntries(Object.entries(fresh ?? {}).filter(([, e]) => names.includes(e)).map(([d, e]) => [e, d]));
-  return { latex: out.replace(/\u0001\d+/g, id) + to, slots: slots.map(id), ...(Object.keys(byId).length ? { chips: byId } : {}), names, ...(Object.keys(displays).length ? { displays } : {}) };
+  return { latex: out.replace(/\u0001\d+/g, id) + to, slots: slots.map(id), ...(Object.keys(byId).length ? { chips: byId } : {}), names, ...(Object.keys(displays).length ? { displays } : {}), ...eq };
 }
 
 /** R346: the reading of the view's active slot (its model `m`): a name's slot names its name as the registry shows it (ΔT, not DeltaT), "m: kilogram" or
