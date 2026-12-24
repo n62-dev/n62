@@ -74,7 +74,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C81 | [A250](packages/A250.md) the branch weight guard | annabell, Sonnet | `p1/annabell-repoweight` | – |
+| C81 | [A250](packages/A250.md) the branch weight guard (finished, not yet audited: run it with `--no-worker`, pass 354) | annabell, Sonnet | `p1/annabell-repoweight` | – |
 | C82 | [A251](packages/A251.md) docs-check refuses a tracked binary outside the allow-list | annabell, Sonnet | `p1/annabell-binaryrule` | A250 |
 | C83 | [A252](packages/A252.md) a pre-push hook refuses a heavy push | annabell, Sonnet | `p1/annabell-prepush` | A250 |
 
