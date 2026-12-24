@@ -71,6 +71,10 @@ export function validSlots(x: unknown): Record<string, UnitSlot> | undefined {
  *  a label, never as a factor. Text mode, so any symbol (µ, Ω, °, ², ·) is drawn as it is; its LaTeX specials escaped.
  *  R583: a symbol is drawn as the symbol (units/symbol.ts): `s_ton` as ton, `gal_US` as gal with US lowered. */
 export function unitLatex(text: string): string {
-  const t = unitTextLatex(text.replace(/[\\^~]/g, ""), (r) => r.replace(/[#$%&_{}]/g, (c) => `\\${c}`));
-  return `\\htmlStyle{color:var(--muted);font-size:smaller}{\\,\\text{${t}}}`;
+  return `\\htmlStyle{color:var(--muted);font-size:smaller}{\\,${textLatex(text)}}`;
+}
+
+/** unitLatex's text alone, in the line's own colour and size (R348: a verdict's words with its units). */
+export function textLatex(text: string): string {
+  return `\\text{${unitTextLatex(text.replace(/[\\^~]/g, ""), (r) => r.replace(/[#$%&_{}]/g, (c) => `\\${c}`))}}`;
 }
