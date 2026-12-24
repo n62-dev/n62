@@ -60,7 +60,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F586 (R1057's report, pass 352; no package):** ⌫ after a two-script atom with no base (Shift + Space, 7, End, x²: `_7^2`) takes both values at once. Families 7, 10.
 - **F587 (R348's report, pass 352; no package):** an equation with no number or name (`π = e`) opens Units with the end slot, which is then refused; a long verdict in a history row scrolls sideways.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
-- **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** Open: F358, R579.
 
 ### Background stream (extreme inputs; at night, by reach)
 Its lines: [research/background-stream.md](research/background-stream.md) (one place, edited there).

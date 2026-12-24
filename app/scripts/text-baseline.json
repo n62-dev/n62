@@ -1,6 +1,7 @@
 {
   "src/apps/decimal.ts": 7,
   "src/apps/function/compile.ts": 1,
+  "src/apps/grouped.ts": 1,
   "src/apps/shellOpen.ts": 1,
   "src/apps/solve/app.svelte.ts": 4,
   "src/apps/solve/SolveNum.svelte": 1,
