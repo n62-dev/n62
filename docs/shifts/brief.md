@@ -72,7 +72,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user function | ron, Sonnet | `p1/ron-plotuserfn` | – |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and methods in plain words | ron, Sonnet | `p1/ron-solvewords` | – |
 | C81 | [A250](packages/A250.md) the branch weight guard | annabell, Sonnet | `p1/annabell-repoweight` | – |
 | C82 | [A251](packages/A251.md) docs-check refuses a tracked binary outside the allow-list | annabell, Sonnet | `p1/annabell-binaryrule` | A250 |
