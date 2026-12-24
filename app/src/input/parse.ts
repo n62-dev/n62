@@ -786,5 +786,8 @@ export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
     const lone = loneOf(p, json, p.plan, p.units.slots);
     if (lone >= 0) p.units.lone = lone;
   }
+  let top = json; // R348: brackets that hold the whole line are no level of their own (equationJob.ts, G388f1)
+  while (Array.isArray(top) && top[0] === "Delimiter") top = top[1] as Json;
+  if (p.units && Array.isArray(top) && top[0] === "Equal") p.units.equation = true;
   return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };
 }

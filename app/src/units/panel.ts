@@ -244,6 +244,12 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
       out.push(m);
     } else if (s.kind === "working") out.push(el("div", "working", "unit-working", unitText("units.view.working")));
     else if (s.kind === "result") out.push(...resultRows(s, v, fitRow, store?.run, copy));
+    // R348: an equation's verdict: a result of words alone, held to copy as one
+    else if (s.kind === "verdict") {
+      const r = held(el("div", "result verdict", "unit-result", s.text), copy, () => ({ on: "result" }));
+      Object.assign(r.dataset, { text: s.text, kind: "check" });
+      out.push(r);
+    }
     // R347: a formula result (units/formulaShown.ts), with the panel's parts
     else if (s.kind === "formula") out.push(...formulaRows(s, { el, unit: unitEl, alts: () => altsRow(s.alts, v, fitRow), held: (n) => held(n, copy, () => ({ on: "result" })) }));
     below.replaceChildren(...out);
