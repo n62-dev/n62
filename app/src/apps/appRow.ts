@@ -28,9 +28,10 @@ export interface SolveRow {
   equations: string[];
   /** The unknowns the solve did not move, each with the value it went in with (as shown) and its mark there (R368f1: `=` a
    *  typed or exact value, `≈` an inexact one, `⚠` one Num showed with ⚠). */
-  knowns: { name: string; value: string; mark: RowMark }[];
-  /** What the solve answered, the selected unknown first (the one a tap inserts). */
-  answers: (RowValue & { name: string })[];
+  knowns: { name: string; value: string; mark: RowMark; unit?: string }[];
+  /** What the solve answered, the selected unknown first (the one a tap inserts). R521: `unit`, a row's unit as written
+   *  (`cm`, `m/s`), on a known and an answer whose row has one; a row written before R521 has none. */
+  answers: (RowValue & { name: string; unit?: string })[];
 }
 
 export interface ReadoutRow {
@@ -124,10 +125,14 @@ export function rowParts(r: AppRow, comma: boolean): { request: string; answers:
       answers: [answer(...readoutName(r, comma), r.answer)],
     };
   }
-  const knowns = r.knowns.map((k) => `${nameLatex(k.name)}${MARK_LATEX[k.mark]}${valueLatex(k.value, comma)}`).join(sep);
+  const unit = (u: string | undefined): string => (u ? `\\,\\text{${latexText(u)}}` : "");
+  const knowns = r.knowns.map((k) => `${nameLatex(k.name)}${MARK_LATEX[k.mark]}${valueLatex(k.value, comma)}${unit(k.unit)}`).join(sep);
   return {
     request: r.equations.join(sep) + (knowns ? `\\quad\\mid\\quad ${knowns}` : ""),
-    answers: r.answers.map((a) => answer(nameLatex(a.name), typedName(a.name), a)),
+    answers: r.answers.map((a) => {
+      const v = answer(nameLatex(a.name), typedName(a.name), a);
+      return a.unit ? { ...v, latex: v.latex + unit(a.unit), text: `${v.text} ${a.unit}` } : v;
+    }),
   };
 }
 

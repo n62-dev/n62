@@ -10,6 +10,16 @@ import { giacAvailable, nodeHost } from "../../engine/nodeGiac.ts";
 import type { Calc } from "../../calc/port.ts";
 import type { AppHost } from "../types.ts";
 import { SolveApp } from "./app.svelte.ts";
+import type { IndexItem } from "../../find/types.ts";
+
+/** R521: a hand-made slice of Find's table (the ids, factors and dimension keys of find/factors.yaml). */
+const UNIT_ITEMS: IndexItem[] = [
+  ["m", "m1"], ["s", "s1"], ["C", "A1s1"], ["V", "A-1kg1m2s-3"], ["F", "A2kg-1m-2s4"], ["kg", "kg1"], ["A", "A1"], ["K", "K1"],
+  ["oC", "K1", "1+5463/20", "°C"], ["oF", "K1", "5/9+45967/180", "°F"],
+].map(([id, dim, si = "1", sym = id]) => ({ id: `unit:${id}`, kind: "unit", names: [sym], title: id, si, dim, tier: 0, insert: "" }) as unknown as IndexItem)
+  .concat([["c", "1/100"], ["p", "1/1000000000000"], ["k", "1000"], ["m", "1/1000"]].map(([id, si]) => ({ id: `pfx:${id}`, kind: "pfx", names: [id], title: id, si, tier: 0, insert: "" }) as unknown as IndexItem));
+const UNIT_INDEX = async (): Promise<readonly IndexItem[]> => UNIT_ITEMS;
+const UNIT_SOURCE = { index: UNIT_INDEX, own: [] };
 
 describe.skipIf(!giacAvailable())("G68: Solve's knowns carry every confirmed digit", () => {
   let host: EngineHost;
@@ -248,20 +258,18 @@ describe("R502: a Num row's unit in the record", () => {
       return app;
     };
     const toHomeRow = (app: SolveApp) => app.menu("num").find((i) => i.id === "tohome")!;
-    it("To Home after a unit is set on a solved row: greyed, no chip; back once the unit goes", async () => {
+    it("R521: To Home on a solved row with a unit: the chip carries it (R61's ChipUnit); without the unit, a plain chip", async () => {
       const chips: unknown[] = [];
       const app = row([], chips);
-      expect(toHomeRow(app).disabled).toBe(false);
+      app.unitSource = UNIT_SOURCE;
       app.unitRow("num", "")!.set({ slot: m, text: "m" });
       expect(app.units["X"]?.text).toBe("m");
-      expect(toHomeRow(app).disabled).toBe(true);
-      expect(toHomeRow(app).reason).toBe("Units in Solve come with the next step");
-      await app.toHome("X");
-      expect(chips).toEqual([]);
-      app.unitRow("num", "")!.set(null);
       expect(toHomeRow(app).disabled).toBe(false);
       await app.toHome("X");
-      expect(chips).toHaveLength(1);
+      expect(chips).toEqual([{ value: "3", exact: true, unit: { text: "m", dim: "m1", slot: m } }]);
+      app.unitRow("num", "")!.set(null);
+      await app.toHome("X");
+      expect(chips[1]).toEqual({ value: "3", exact: true });
     });
     it("Copy of a known with a unit writes the unit, as shown too", async () => {
       const copied: string[] = [];
@@ -282,5 +290,151 @@ describe("R502: a Num row's unit in the record", () => {
   });
   it("there is no box outside Num", () => {
     expect(make().app.unitRow("symb", "2")).toBeUndefined();
+  });
+});
+
+// R521 (S45 rsu-2): Solve solves with the rows' units, through G500's builder on the real engine. Expected values derived:
+// d = v·t = (2 m/s)(3 s) = 6 m = 600 cm; V = Q/C = 3 pC / 1 pF = 3 V; C = Q/V = 1 pF.
+describe.skipIf(!giacAvailable())("R521: Solve with the rows' units", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+  });
+  const slot = (unit: string, prefix?: string) => ({ tokens: [{ ...(prefix ? { prefix } : {}), unit }] });
+  const MS = { tokens: [{ unit: "m" }, { unit: "s" }], per: 1 };
+  const make = () => {
+    const settings = { ...defaultHomeSettings, digits: 12 };
+    const sent: Parameters<EngineHost["solve"]>[0][] = [];
+    const copied: string[] = [];
+    const chips: unknown[] = [];
+    const rows: unknown[] = [];
+    const calc = {
+      ready: async () => undefined,
+      solve: async (req: Parameters<EngineHost["solve"]>[0]) => (sent.push(req), host.solve(req, settings)),
+      unknowns: async (eqs: string[]) => host.unknowns(eqs),
+      unitDims: async (e: string[], u: string[]) => host.unitDims(e, u),
+    } as unknown as Calc;
+    const h = {
+      calc, settings, kv: { get: async () => undefined, set: async () => undefined }, userNames: [], setEntry: () => undefined, notice: () => undefined,
+      copy: (t: string) => void copied.push(t), toHome: (_s: string, c: unknown) => void chips.push(c), appRow: (r: unknown) => void rows.push(r),
+    } as unknown as AppHost;
+    const app = new SolveApp(h);
+    app.unitSource = UNIT_SOURCE;
+    return { app, sent, copied, chips, rows };
+  };
+  /** E1 `latex`, the rows' values and units, `sel` selected. */
+  const setUp = (app: SolveApp, latex: string, unknowns: string[], values: Record<string, string>, units: Record<string, { slot: { tokens: { unit: string; prefix?: string }[]; per?: number }; text: string }>, sel: string) => {
+    app.slots.fromJSON({ latex: [latex], on: [true], selected: 0 } as never);
+    app.unknowns = unknowns;
+    app.values = values;
+    app.units = units;
+    app.selected = sel;
+  };
+
+  it("a product: d = v·t with v = 2 m/s, t = 3 s gives d = 6 m; with d's slot cm, d = 600 cm, and 500 typed on it is 500 cm", async () => {
+    const { app } = make();
+    setUp(app, "d=v\\cdot t", ["d", "v", "t"], { d: "0", v: "2", t: "3" }, { v: { slot: MS, text: "m/s" }, t: { slot: slot("s"), text: "s" } }, "d");
+    await app.solve();
+    expect(app.report?.ok).toBe(true);
+    expect(app.value("d")).toBe("6");
+    expect(app.units["d"]).toEqual({ slot: slot("m"), text: "m" });
+    app.units = { ...app.units, d: { slot: slot("m", "c"), text: "cm" } };
+    await app.solve();
+    expect(app.value("d")).toBe("600");
+    expect(app.units["d"]?.text).toBe("cm");
+    app.enter("num", "500");
+    expect(app.value("d")).toBe("500");
+    expect(app.units["d"]?.text).toBe("cm");
+  });
+
+  it("an answer in coherent SI takes the prefix that puts it from 1 to 999: d = v·t with v = 2 m/s, t = 3000 s gives 6 km", async () => {
+    const { app } = make();
+    setUp(app, "d=v\\cdot t", ["d", "v", "t"], { d: "0", v: "2", t: "3000" }, { v: { slot: MS, text: "m/s" }, t: { slot: slot("s"), text: "s" } }, "d");
+    await app.solve();
+    expect(app.value("d")).toBe("6");
+    expect(app.units["d"]).toEqual({ slot: slot("m", "k"), text: "km" });
+  });
+
+  it("Q = C·V with C = 1 pF, Q = 3 pC: V = 3 V, no ⚠; then C from V's answer as a known: C = 1 pF, V moved as G68f1 moves it", async () => {
+    const { app, sent } = make();
+    setUp(app, "Q=C\\cdot V", ["Q", "C", "V"], { Q: "3", C: "1", V: "1" }, { C: { slot: slot("F", "p"), text: "pF" }, Q: { slot: slot("C", "p"), text: "pC" } }, "V");
+    await app.solve();
+    expect(app.report?.ok).toBe(true);
+    expect(app.report?.warn).toBe(false);
+    expect(app.value("V")).toBe("3");
+    expect(app.units["V"]).toEqual({ slot: slot("V"), text: "V" });
+    expect(app.warned["V"]).toBe(false);
+    await app.fullOf("V");
+    const v = app.known("V");
+    expect(v.slot).toEqual(slot("V"));
+    app.values = { ...app.values, C: "2" };
+    app.selected = "C";
+    await app.solve();
+    expect(app.value("C")).toBe("1");
+    expect(app.units["C"]?.text).toBe("pF");
+    expect(app.warned["C"]).toBe(false);
+    // V went in as its answer, with its facts: the engine moves it by one unit in its last confirmed digit (checkByKnowns)
+    const k = sent.at(-1)!.knowns!.find((x) => x.name === "V")!;
+    expect(k.value).toBe(v.value);
+    expect(k.facts).toEqual(v.facts);
+  });
+
+  it.each([
+    ["oC", "°C", "26.85"],
+    ["oF", "°F", "80.33"],
+  ])("an absolute temperature unknown is solved in its row's unit: T = U with U = 300 K, T's slot %s: T = %s %s", async (unit, text, want) => {
+    const { app } = make();
+    setUp(app, "T=U", ["T", "U"], { T: "20", U: "300" }, { U: { slot: slot("K"), text: "K" }, T: { slot: slot(unit), text } }, "T");
+    await app.solve();
+    expect(app.report?.ok).toBe(true);
+    expect(app.value("T")).toBe(want); // 300 − 273.15; 300·9/5 − 459.67 (derived)
+    expect(app.units["T"]?.text).toBe(text);
+  });
+
+  it.each([
+    ["X+A=B", { A: "3", B: "5" }, { A: "m", B: "s" }, "Units don't match in E1: L vs T"],
+    ["X\\cdot A=X\\cdot B", { A: "2", B: "3" }, { A: "m", B: "m" }, "E1 does not fix the unit of X: give X a unit in its row"],
+    ["\\exp\\left(\\frac{X}{A}\\right)=2", { A: "2" }, { A: "m" }, "X sits inside exp(): give X a unit in its row"],
+  ])("the refusal of %s on the report line, in G500's words; X stays", async (latex, values, units, words) => {
+    const { app, sent } = make();
+    const held = Object.fromEntries(Object.entries(units).map(([n, u]) => [n, { slot: slot(u), text: u }]));
+    setUp(app, latex, ["X", ...Object.keys(values)], { X: "1", ...values }, held, "X");
+    await app.solve();
+    expect(app.report?.lead).toBe(words);
+    expect(app.report?.ok).toBe(false);
+    expect(app.value("X")).toBe("1");
+    expect(sent).toEqual([]);
+  });
+
+  it("Copy of d = 600 cm gives 600 cm; To Home sends R61's chip of 600 with its unit; the history row keeps each unit text", async () => {
+    const { app, copied, chips, rows } = make();
+    setUp(app, "d=v\\cdot t", ["d", "v", "t"], { d: "0", v: "2", t: "3" }, { v: { slot: MS, text: "m/s" }, t: { slot: slot("s"), text: "s" }, d: { slot: slot("m", "c"), text: "cm" } }, "d");
+    await app.solve();
+    await app.copyValue("d");
+    expect(copied).toEqual(["600 cm"]);
+    await app.toHome("d");
+    expect(chips).toEqual([expect.objectContaining({ value: "600", unit: { text: "cm", dim: "m1", slot: slot("m", "c") } })]);
+    await expect.poll(() => rows.length).toBe(1);
+    const r = rows[0] as { knowns: { name: string; unit?: string }[]; answers: { name: string; unit?: string; chip: { unit?: unknown } }[] };
+    expect(r.knowns.map((k) => [k.name, k.unit])).toEqual([["v", "m/s"], ["t", "s"]]);
+    expect(r.answers.map((a) => [a.name, a.unit])).toEqual([["d", "cm"]]);
+    expect(r.answers[0]!.chip.unit).toEqual({ text: "cm", dim: "m1", slot: slot("m", "c") });
+  });
+
+  it("control: a unit on a row the equations do not use leaves the request as today's", async () => {
+    const { app, sent } = make();
+    setUp(app, "x^2=2", ["x"], { x: "1", Z: "4" }, { Z: { slot: slot("m"), text: "m" } }, "x");
+    await app.solve();
+    expect(sent).toEqual([{ kind: "equations", equations: ["x^2=2"], unknowns: ["x"], guesses: ["1"], knowns: [] }]);
+    expect(app.value("x")).toBe("1.41421356237");
+    expect(app.units["x"]).toBeUndefined();
+  });
+
+  it("control: Polynomial roots with a unit on a row keeps R502's line until G501", async () => {
+    const { app, sent } = make();
+    setUp(app, "d=v\\cdot t", ["d", "v", "t"], { d: "0", v: "2", t: "3" }, { v: { slot: MS, text: "m/s" } }, "d");
+    await app.polyRoots();
+    expect(app.report?.lead).toBe("Units in Solve come with the next step");
+    expect(sent).toEqual([]);
   });
 });
