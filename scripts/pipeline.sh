@@ -92,6 +92,7 @@ source "$self_dir/pipeline-books.sh"  # A287: the books after a merge, the resol
 source "$self_dir/pipeline-lockwaits.sh"  # A301: the work budget (lock waits not counted) and the queue's lock tries
 source "$self_dir/pipeline-pwa.sh"  # A306: PWA_RE, pwa_selected, pwa_port
 source "$self_dir/pipeline-e2efirst.sh"  # A309: the specs of an e2e red run first in the next round
+source "$self_dir/pipeline-giacsrc.sh"  # A315: the patched Giac source for a patch package
 source "$self_dir/pipeline-rounds.sh"  # A290: the agents, checks, queue entry and audit of a run's rounds
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
@@ -415,6 +416,10 @@ if [[ $dry -eq 1 ]]; then
   if [[ "$(model_cap "$coord")" == sonnet ]]; then echo "model cap (A262): sonnet for the worker and its rounds${cap_note:+ ($cap_note)}; the audit opus only for a gorge package or a diff matching $maths_re, else sonnet"; else
   [[ "$audit_model" == auto || "$audit_model" == opus ]] || { [[ "$agent" == gorge ]] && echo "audit model raised to opus: gorge package (--audit-model $audit_model is a floor)"; }
   echo "audit model: $audit_model$([[ "$audit_model" == auto ]] && { [[ "$model" == opus ]] && echo " (opus: --model opus; else opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)" || echo " (opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)"; })"; fi
+  if giac_src_wanted "$agent" "$spec_file"; then  # A315: a real run makes the tree before the worker, from the worktree's patches
+    gsv="$self_dir/../engine/giac/src-view.sh"
+    if [[ -x "$gsv" ]]; then giac_src_note "$("$gsv" --path "$tasks/giac-src")" >> "$bundle"; echo "giac source (A315): $gsv $tasks/giac-src before the worker (no lock: an unpack)"; fi
+  fi
   echo "--- bundle ($bundle, $(wc -l < "$bundle") lines) ---"; cat "$bundle"
   echo "--- commands ---"
   echo "git worktree add $wt -b $branch phase-1   (or: git worktree add $wt $branch, when the branch exists)"
@@ -495,7 +500,6 @@ select_engine() {
   runlog "engine: key $k, GIAC_OUT=$GIAC_OUT ($((SECONDS - t0)) s)"
 }
 select_engine
-
 # Round 0: the worker (with --no-worker, none: the queue's merge of phase-1 is its first step). The functions of the rounds are in
 # pipeline-rounds.sh (A290).
 rounds=0; resolves=0; counted=0; free_used=0  # A124: rounds numbers every fix round (file names); counted holds those that use up one of two
@@ -504,6 +508,7 @@ if [[ $nowork -eq 0 ]]; then
   worker_ran=1
   # A38: a resumed branch gets phase-1 first, so its worker starts on today's code
   [[ $resumed -eq 0 ]] || merge_phase1
+  giac_src_lines >> "$bundle"  # A315: after the merge, so a kept branch has src-view.sh and phase-1's patches
   run_agent "pl-$n-$agent" "$run/worker-0.log" "$agent" "$model" "$effort" "$bundle" "$worker_prompt" "${worker_tools[@]}"
   agent_cut worker
   log "pipeline #$n $id: worker done, $(git -C "$wt" log -1 --format=%h) — $(tail -n 1 "$run/worker-0.log" | cut -c1-120)"
@@ -558,7 +563,7 @@ while :; do
   rounds=$((rounds + 1))
   if [[ $free -eq 1 ]]; then free_used=$((free_used + 1)); rnd="fix round $rounds"; log "pipeline #$n $id: round $rounds free (docs or size only; $free_used of 2)"
   else counted=$((counted + 1)); rnd="fix round $counted of 2"; fi
-  { echo "# Fix round $rounds for pipeline run $n ($id): $reason"; echo; names_block "$run/fail-$((rounds - 1)).names"; cat "$feedback"; echo; echo "# The task bundle"; cat "$bundle"; } > "$run/fix-$rounds.in"
+  { echo "# Fix round $rounds for pipeline run $n ($id): $reason"; echo; names_block "$run/fail-$((rounds - 1)).names"; cat "$feedback"; echo; echo "# The task bundle"; cat "$bundle"; [[ $nowork -eq 0 ]] || giac_src_lines; } > "$run/fix-$rounds.in"
   fix_prompt="You are $agent on branch $branch in your own worktree, $rnd for package $id: $reason. On stdin: the failing output, then the audit findings (a round may have only one of them), then the task bundle. Fix the cause (not the test), add the regression test where one is missing, run the failing check yourself, change no shared file except the docs files your package's Docs step names. When app/ changed, run \`npm run size\` from app/ before your report; a size failure is yours to fix, or to bring the pin's cut for. Commit with git commit -s and your model's trailer, and amend nothing. $time_note $no_wait Reply in at most five lines: last commit, what you fixed, anything you could not fix."
   run_agent "fix-$n-$rounds" "$run/fix-$rounds.log" "$agent" "$model" "$effort" "$run/fix-$rounds.in" "$fix_prompt" "${worker_tools[@]}"
   agent_cut "worker of fix round $rounds"

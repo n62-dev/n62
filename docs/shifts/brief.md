@@ -73,7 +73,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B108 | [G910](packages/G910.md) a division by a computed zero in brackets shows 0 exact (F584) | gorge, Opus | `p1/gorge-safedivbracket` | – |
-| B97 | [A315](packages/A315.md) a patch package's worker reads Giac's source, patched | annabell, Sonnet | `p1/annabell-giacsrc` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, rerun: its file's last line) | gorge, Sonnet | `p1/gorge-sqrtquot` | A315 |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
 | B99 | [G503](packages/G503.md) facts are carried whole from a result to the chip, Solve's knowns and back | gorge, Opus | `p1/gorge-factswhole` | – |
@@ -99,7 +98,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C77 | [A305](packages/A305.md) a FAILED nightly tool names its own failure line (kept branch) | annabell, Sonnet | `p1/annabell-nightlywhy` | – |
-| C80 | [A316](packages/A316.md) a stopped check leaves no dev server behind (F583) | annabell, Sonnet | `p1/annabell-devserverleak` | – |
 | C79 | [A297](packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user function | ron, Sonnet | `p1/ron-plotuserfn` | – |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and methods in plain words | ron, Sonnet | `p1/ron-solvewords` | – |
