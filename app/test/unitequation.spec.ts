@@ -34,10 +34,8 @@ test.describe("an equation in the unit view (R348)", () => {
     await flick(page, "enter", "up");
     await expect(result(page)).toHaveAttribute("data-kind", "check");
     await expect(result(page)).toHaveText("Units match: N (values not compared: letters)");
-  });
-
-  test("F = m·a with a in m/s: the mismatch", async ({ page }) => {
-    await verdict(page, "F=m\\cdot a", ["sub", "enter", "d4", "d6", "enter", "d9", "div", "d3"]);
+    await tap(page, ["bksp", "d3"]); // ⌫ takes s² out whole, then s: a in m/s, the mismatch
+    await flick(page, "enter", "up");
     await expect(page.getByTestId("unit-message")).toHaveText("Units don't match: M·L·T⁻² vs M·L·T⁻¹");
   });
 
