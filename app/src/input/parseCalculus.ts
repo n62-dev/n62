@@ -130,6 +130,8 @@ export function integral(pr: CalcParser): Json {
   const len = pr.diffLen();
   if (len === 0) pr.fail("parse.integralNeedsDx");
   pr.pos += len; // the d marker; the variable follows
+  const empty = pr.peek();
+  if (empty?.t === "cmd" && empty.v === "placeholder") throw parseError("parse.emptyBox"); // R1055: the dx box emptied
   const v = letterName((pr.peek() as Tok).v);
   pr.pos++;
   bind(pr, from, v);

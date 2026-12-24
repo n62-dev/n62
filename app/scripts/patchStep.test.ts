@@ -22,11 +22,11 @@ function tarball(): string {
   return path;
 }
 
-/** The build's patch command: the `patch ` line of stage_giac. */
+/** The build's patch command: the `patch ` line of apply_patches (stage_giac and src-view.sh, A315, share it). */
 function patchLine(): string {
-  const body = BUILD.slice(BUILD.indexOf("stage_giac() {"));
+  const body = BUILD.slice(BUILD.indexOf("apply_patches() {"));
   const line = body.split("\n").find((l) => /^\s*patch /.test(l));
-  if (!line) throw new Error("build-wasm.sh: stage_giac has no patch line");
+  if (!line) throw new Error("build-wasm.sh: apply_patches has no patch line");
   return line.trim();
 }
 

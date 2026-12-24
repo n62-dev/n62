@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Solve with units end to end (G522, S45; the gate's `solveunits` stage, app/scripts/golden/solveUnits.ts): equations with unit slots
+# through G500's builder (units/solveJob.ts) and the solver. `eqs`, `knowns` and `targets` are in unit-case.ts syntax
+# (`X*{s}*2=6*{m}`, a known `3*{p:C}`, a target's guess `2.5`, `2.5*{m}` for a row's slot; a target's guess is 1 unless named).
+# `expect` is the value at 12 digits in the unit of `unit` (the unit the plain request is solved in), a list for a system or
+# the roots of a polynomial (G501); a refusal row has `message` and no `expect`. The scale sweep over solve.yaml has no file.
+#   oracle  : tests/golden/oracle.py (mpmath, 30 digits, checked at 60)
+#   derived : exact value by hand
+cases:
+  - { id: "su-speed", eqs: ["X*{s}*2=6*{m}"], targets: { X: "1" }, expect: "3", unit: "m/s", oracle: "F(3)", source: "derived", note: "X · 2 s = 6 m: X has no slot, so it is in the SI unit of its dimension" }
+  - { id: "su-q-cv", eqs: ["Q=C*V"], knowns: { C: "1*{p:F}", Q: "3*{p:C}" }, targets: { V: "1" }, expect: "3", unit: "V", oracle: "F(3)", source: "derived", note: "Q = C·V with C = 1 pF and Q = 3 pC: the knowns' units cancel, V = 3 V; the wrong root 3.0003 has a residual of 1E-4 in pF and pC" }
+  - { id: "su-square", eqs: ["X^2=9*{m^2}"], targets: { X: "1" }, expect: "3", unit: "m", oracle: "F(3)", source: "derived" }
+  - { id: "su-system", eqs: ["X*Y=6*{m^2}", "X-Y=1*{m}"], targets: { X: "2.5", Y: "1.5" }, expect: ["3", "2"], unit: ["m", "m"], oracle: "[F(3), F(2)]", source: "derived", note: "X·Y = 6 m² and X − Y = 1 m from (2.5, 1.5): (3, 2) is nearest, (-2, -3) the other" }
+  - { id: "su-kinetic", eqs: ["1/2*{kg}*8*X^2=1000*{J}"], targets: { X: "1" }, expect: "15.8113883008", unit: "m/s", oracle: "sqrt(250)", source: "oracle", note: "½ · 8 kg · X² = 1000 J: X² = 250 m²/s²" }
+  - { id: "su-pendulum", eqs: ["T=2*pi*sqrt(L/g)"], knowns: { T: "2*{s}", g: "9.80665*{m / s^2}" }, targets: { L: "1" }, expect: "0.993621385566", unit: "m", oracle: "mpf('9.80665')/pi**2", source: "oracle", note: "T = 2 s: L = g·T²/(4π²) = g/π²" }
+  - { id: "su-refuse-dimension", eqs: ["X+3*{m}=5*{s}"], targets: { X: "1" }, message: "Units don't match in E1: L vs T", source: "derived" }
+  - { id: "su-refuse-unfixed", eqs: ["2*X=X"], knowns: { L0: "1*{m}" }, targets: { X: "1" }, message: "E1 does not fix the unit of X: give X a unit in its row", source: "derived", note: "L0 is a known with a unit that no equation reads: it makes the request a unit request" }
+  - { id: "su-refuse-temperature", eqs: ["X=20*{oC}"], targets: { X: "1" }, message: "Use K or Δ°C for a temperature difference", source: "derived", note: "oC is °C's id; an equation in Solve takes no absolute temperature" }
+  - { id: "su-refuse-temperature-sum", eqs: ["X=20*{oC}+5*{oC}"], targets: { X: "1" }, message: "°C here is a temperature, not a difference: write a difference in K or as (T1 − T2)", source: "derived", note: "the unit view's own refusal of a sum of two temperatures, before the equation is read" }
+  - { id: "su-refuse-decibel", eqs: ["X=3*{dB}"], targets: { X: "1" }, message: "dB converts only", source: "derived" }

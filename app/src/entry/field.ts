@@ -10,6 +10,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { emptyBase, keyDone, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
 import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
+import { contentBase, inBaseForm } from "./expBase.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
@@ -405,7 +406,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     mf.focus();
     return;
   }
-  if (a.kind === "insert" && a.latex === TEN_POW && afterDigit(mf)) {
+  if (a.kind === "insert" && a.latex === TEN_POW && afterDigit(mf) && contentBase(mf) === undefined) {
     // R27a (F22): after a digit its 10 would join the number (5 10ˣ 2 was 510²); the line says 5×10² instead
     apply(mf, { ...a, latex: tenPowAfterDigit(TEN_POW) });
     mf.focus();
@@ -441,6 +442,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   const base = a.kind === "insert" ? emptyBase(mf) : undefined; // R989: a key into a power's empty base, which ⌫ takes back
   const at = a.kind === "insert" && mf.selectionIsCollapsed ? mf.position : undefined; // R1020: where the key inserts
   if (a.kind === "insert" && a.latex.includes("#@")) selectENumber(mf);
+  let inBase: number | undefined; // R1054: where the base of the power after the caret starts (expBase.ts)
   if (a.kind === "insert" && (isPower(a) || isDms(a)) && !mf.selectionIsCollapsed) {
     // R17: a selection is the base of a power key, in brackets unless it is one plain term (#@^{2} alone would raise
     // only its last character: 1+2 selected, x² gave 1+2² = 5); the same for DMS's degrees (1+2° is 1 + 2°)
@@ -454,6 +456,12 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // R1051 (F577): eˣ and 10ˣ on a power's lone □ base fill it in the same bracket, (e^□)², never the double script e^□^2; a
     // selected term is not touched (they have no #@: the selection is their exponent)
     apply(mf, { ...a, latex: keyBaseForm(a.latex) });
+  } else if (a.kind === "insert" && isExpKeyInsert(a.latex) && (inBase = contentBase(mf)) !== undefined) {
+    // R1054 (F577): eˣ and 10ˣ at the end of a power's base that holds atoms: the base and the key's power are one bracketed term,
+    // (83×10^□)², never the double script 83×10^□^2 (expBase.ts)
+    const latex = inBaseForm(mf, inBase, a.latex);
+    mf.selection = { ranges: [[inBase, mf.position]] };
+    apply(mf, { ...a, latex });
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
     // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets
     apply(mf, a);

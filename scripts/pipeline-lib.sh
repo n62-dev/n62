@@ -318,11 +318,13 @@ session_kill() {
   for ((i = 0; i < 50; i++)); do session_alive "$sid" || return 0; sleep 0.2; done
   return 1
 }
+source "$(dirname "${BASH_SOURCE[0]}")/pipeline-ports.sh"  # A316: tagged sessions
 # owned_kill: ends every registered session and reaps its leader; the caller's locks are dropped after it.
 owned_kill() {
   local s
   for s in "${owned_sessions[@]}"; do
     if session_kill "$s"; then wait "$s" 2>/dev/null || true; fi
+    own_tag_end "$s"
   done
   owned_sessions=()
 }
@@ -342,14 +344,13 @@ own_traps() {
 # caller's (redirect the call). Returns its exit code. What the script left running afterwards is killed.
 own_sh() {
   local pid rc=0 s keep=()
-  setsid bash -c "$1" _ "${@:2}" <&0 &
-  pid=$!
-  owned_sessions+=("$pid")
+  own_spawn "$@" <&0; pid="$own_spawn_pid"
   if [[ "${own_tick_on:-0}" -eq 1 ]]; then  # A276: a long check: once a second own_tick may end the session (it returns 0 when it did)
     while pid_running "$pid"; do own_tick "$pid" && break; sleep 1 & wait $! || true; done
   fi
   wait "$pid" || rc=$?
   session_kill "$pid" || true
+  own_tag_end "$pid"
   for s in "${owned_sessions[@]}"; do [[ "$s" == "$pid" ]] || keep+=("$s"); done
   owned_sessions=("${keep[@]}")
   return $rc
@@ -358,14 +359,13 @@ own_sh() {
 # pid in own_bg_pid. own_wait <pid> waits for it, ends what it left running and returns its exit code. Main shell only, as own_sh.
 own_bg_pid=""
 own_bg() {
-  setsid bash -c "$1" _ "${@:2}" <&0 &
-  own_bg_pid=$!
-  owned_sessions+=("$own_bg_pid")
+  own_spawn "$@" <&0; own_bg_pid="$own_spawn_pid"
 }
 own_wait() {
   local rc=0
   wait "$1" || rc=$?
   session_kill "$1" || true
+  own_tag_end "$1"
   owned_forget "$1"
   return $rc
 }
@@ -781,6 +781,13 @@ id_merged() {
   s="$(git log "$2" --format='%h %s' 2>/dev/null)"  # captured first: grep -q would SIGPIPE git log under pipefail (a long history)
   if s="$(grep -m1 -E "$p: $1$f \(pipeline run" <<<"$s")"; then [[ -z "$p" ]] || echo "${s%% *}"; return 0; fi
   [[ -z "$p" ]] && package_shaped "$1" && [[ "$(git cat-file -t "$2:docs/shifts/packages/$1.md" 2>/dev/null)" != blob ]]
+}
+# merge_subject_of <id> <git ref> (A297, gc.sh's list of merged package files): prints "<short hash> <subject>" of the newest merge commit on
+# the ref that matches id_merged's first clause, `: <id>(f<k>)? (pipeline run`; fails when there is none.
+merge_subject_of() {
+  local s
+  s="$(git log "$2" --merges --format='%h %s' 2>/dev/null)"  # captured first, as in id_merged
+  grep -m1 -E ": $1(f[0-9]+)? \(pipeline run" <<<"$s"
 }
 # after_waits <brief file> <package id> <git ref>: prints the After ids of the package's row that are not merged (", " apart) and succeeds
 # when there are any.

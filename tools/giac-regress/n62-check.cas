@@ -895,6 +895,14 @@ Digits:=40:; pc("g872f1-keep-subst-tsimplify-ln-sin-minus-2-neg1",'(subst(tsimpl
 Digits:=40:; pc("g872f1-keep-subst-tsimplify-ln-cos-minus-2-neg1",'(subst(tsimplify(ln(cos(x)-2)),x=-1))',(378229355467/10^12)+(314159265359/10^11)*i,5/10^13+5/10^12);
 // g872f1-keep-tsimplify-ln-pythagoras (home.yaml, derived)
 Digits:=40:; pc("g872f1-keep-tsimplify-ln-pythagoras",'(tsimplify(ln(sin(x)^2+cos(x)^2)))',0,1/10^30);
+// g903-asinh-acos2-minus-2pow100-12 (home.yaml, oracle)
+Digits:=40:; pc("g903-asinh-acos2-minus-2pow100-12",'(asinh(acos(2)-2^100))',-(700078652366/10^10)+(103889659871/10^41)*i,5/10^11+5/10^42);
+// g903-asinh-acos2-minus-2pow1000-12 (home.yaml, oracle)
+Digits:=40:; pc("g903-asinh-acos2-minus-2pow1000-12",'(asinh(acos(2)-2^1000))',-(693840327741/10^9)+(12290688923/10^311)*i,5/10^10+5/10^313);
+// g903f1-pi-over-2pow3628800-12 (home.yaml, oracle)
+Digits:=40:; pc("g903f1-pi-over-2pow3628800-12",'(pi/2^3628800)',(70612960133/10^1092388),5/10^1092390);
+// g903f1-pi-times-2pow-neg-fact10-12 (home.yaml, oracle)
+Digits:=40:; pc("g903f1-pi-times-2pow-neg-fact10-12",'(pi*2^(-(10!)))',(70612960133/10^1092388),5/10^1092390);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
@@ -1571,6 +1579,10 @@ Digits:=40:; pc("hunt-4.6-c",'(sin((10^22)))',-(852200849767188801772705893753/1
 Digits:=40:; pc("hunt-4.7-c",'((1/10^1)+(2/10^1)-(3/10^1))',0,1/10^30);
 // hunt-4.10-c (precision.yaml, derived)
 Digits:=40:; pc("hunt-4.10-c",'(factorial(100)/factorial(98))',9900,5/10^27);
+// g904-int-abs-closed-form-home30 (precision.yaml, derived)
+Digits:=40:; pc("g904-int-abs-closed-form-home30",'(int(abs(x^2-2),x,0,3))',(677123616632825346347116993123/10^29),5/10^30);
+// g904-int-abs-sin-home30 (precision.yaml, derived)
+Digits:=40:; pc("g904-int-abs-sin-home30",'(int(abs(sin(x)),x,0,4))',(23463563791363880853608318169/10^28),5/10^30);
 // hunt2-floorceil-120-home30 (precision.yaml, derived)
 Digits:=40:; pc("hunt2-floorceil-120-home30",'(floor(1000000*sqrt(2)*sqrt(2)))',2000000,5/10^24);
 // hunt2-sign-148-home30 (precision.yaml, derived)

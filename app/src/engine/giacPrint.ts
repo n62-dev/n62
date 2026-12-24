@@ -385,6 +385,7 @@ function operandEnd(t: string, from: number): number {
     const close = closing(t, k, "typed");
     k = close < 0 ? t.length : close + 1;
   }
+  while (t.charAt(k) === "!" && t.charAt(k + 1) !== "=") k++; // a postfix factorial raises with its operand (2^10!)
   let j = k;
   while (j < t.length && t.charAt(j) === " ") j++;
   return t.charAt(j) === "^" ? operandEnd(t, j + 1) : k;
@@ -416,7 +417,8 @@ export type Arith =
  * G363 fix round 2: `text` as an arithmetic tree, read with this file's number reader (numbers), name reader (names) and
  * bracket walk (closing): numbers, names, calls of one argument, round brackets, a sign, + - * / and ^ (Giac's ^ is
  * right-associative and binds tighter than a sign before it: -2^2 is -(2^2), 2^-2 is 2^(-2)). Null for any other text (a
- * string, a comma, `!`, `[`, two operands side by side). literalPrec.ts reads a power's base and exponent with it.
+ * string, a comma, `[`, two operands side by side). A postfix `!` (not `!=`) is the call `factorial` of its operand (`10!` is
+ * `factorial(10)`, as Giac prints it). literalPrec.ts reads a power's base and exponent with it.
  */
 export function arithmeticOf(text: string, q: Quoting): Arith | null {
   const nums = new Map<number, number>();
@@ -471,8 +473,16 @@ export function arithmeticOf(text: string, q: Quoting): Arith | null {
     return eat("+", end) ? unary(end) : power(end);
   };
   const power = (end: number): Arith | null => {
-    const b = atom(end);
+    const b = factorials(atom(end), end);
     return b && eat("^", end) ? both("^", b, unary(end)) : b;
+  };
+  // each postfix `!` after an operand (not the `!=` of a test): the call factorial of it
+  const factorials = (a: Arith | null, end: number): Arith | null => {
+    for (skip(end); a && k < end && text.charAt(k) === "!" && text.charAt(k + 1) !== "="; skip(end)) {
+      k++;
+      a = { op: "call", name: "factorial", arg: a };
+    }
+    return a;
   };
   const atom = (end: number): Arith | null => {
     skip(end);

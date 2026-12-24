@@ -13,7 +13,7 @@
 #                           when sonnet is named (logged: "audit model raised to opus: <why>")
 #       --no-worker         review-only: the branch must exist; phase-1 is merged into it first (a conflict is a
 #                           fix round for <agent>), then the checks, the audit and the merge as usual
-#       --checks LIST       auto (default), none, or a comma list of docs,trust,typecheck,size,redfirst,vitest,golden,e2e,shell (auto
+#       --checks LIST       auto (default), none, or a comma list of docs,trust,typecheck,size,redfirst,vitest,golden,e2e,pwa,shell (auto
 #                           runs them in that order, A83, and the pre-flight before each queue entry; a list runs no pre-flight)
 #       --no-merge          stop after the audit; print the merge command instead
 #       --sync              A256: a sync or merge-back run (a clone's SYNC<k>, the merge-back of n62-next): the audit reads the merge
@@ -90,7 +90,9 @@ source "$self_dir/pipeline-lib.sh"
 source "$self_dir/pipeline-tokens.sh"; source "$self_dir/pipeline-redfirst.sh"; source "$self_dir/pipeline-auditin.sh"  # A274: red_first; A295: huge files
 source "$self_dir/pipeline-books.sh"  # A287: the books after a merge, the resolve round's brief and prompt, the pass's two rounds
 source "$self_dir/pipeline-lockwaits.sh"  # A301: the work budget (lock waits not counted) and the queue's lock tries
+source "$self_dir/pipeline-pwa.sh"  # A306: PWA_RE, pwa_selected, pwa_port
 source "$self_dir/pipeline-e2efirst.sh"  # A309: the specs of an e2e red run first in the next round
+source "$self_dir/pipeline-giacsrc.sh"  # A315: the patched Giac source for a patch package
 source "$self_dir/pipeline-rounds.sh"  # A290: the agents, checks, queue entry and audit of a run's rounds
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
@@ -365,7 +367,7 @@ changed() { git -C "$wt" diff --name-only "phase-1...HEAD"; }
 want_checks() {
   case "$checks" in
     none) echo "";;
-    auto)  # A83: the cheap checks first (medians: docs 3 s, typecheck 15 s, size 20 s, redfirst 5 s, vitest 53 s, golden 240 s, e2e 607 s)
+    auto)  # A83: the cheap checks first (medians: docs 3 s, typecheck 15 s, size 20 s, redfirst 5 s, vitest 53 s, golden 240 s, e2e 607 s, pwa 34 s: build, preview and 20 tests, A306)
       local f list="docs"; f="$(changed)"  # A279: trust after docs when a file trust reads changed (pipeline-lib.sh TRUST_RE)
       ! trust_selected <<<"$f" || list="$list,trust"
       list="$list,typecheck"  # A280: size and e2e by the paths the build and the specs read (pipeline-lib.sh BUILD_RE, E2E_RE)
@@ -374,6 +376,7 @@ want_checks() {
       list="$list,vitest"
       ! golden_selected <<<"$f" || list="$list,golden"
       ! e2e_selected <<<"$f" || list="$list,e2e"
+      ! pwa_selected <<<"$f" || list="$list,pwa"  # A306: the service worker's files
       ! shell_selected <<<"$f" || list="$list,shell"
       echo "$list";;
     *) echo "$checks";;
@@ -402,8 +405,8 @@ if [[ $dry -eq 1 ]]; then
     echo "red-first's stock engine (a package that says its tests fail on the stock build): $engine_root/stock-<key of build-wasm.sh stock-key>, built once with GIAC_PATCHES=none under host-cpu when missing"
   fi
   echo "checks: $checks; merge: $merge; audit model: $audit_model; no-worker: $nowork"
-  echo "checks: docs,typecheck,vitest always; + trust when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed (TRUST_RE, A279); + size when app/ or a file the build reads changed, e2e when app/ or a file the e2e specs read changed (E2E_RE, BUILD_RE: spec/, tests/core/, tests/tasks/, ...; A280); + redfirst when the package says its tests fail on phase-1 or the stock build; + golden and its stages when engine or parser changed; + shell when scripts/ or tools/*.sh changed"
-  echo "checks order (auto): docs, typecheck, size, redfirst, vitest, golden, stages, e2e, shell (A83: the cheap ones first); every queue round runs the whole list, and after an e2e red first the spec files that failed, before golden, ending the round while they fail (A309); trust follows docs when a file trust reads changed (A279)"
+  echo "checks: docs,typecheck,vitest always; + trust when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed (TRUST_RE, A279); + size when app/ or a file the build reads changed, e2e when app/ or a file the e2e specs read changed (E2E_RE, BUILD_RE: spec/, tests/core/, tests/tasks/, ...; A280); + pwa (npm run test:pwa) when the service worker's files changed (PWA_RE, A306); + redfirst when the package says its tests fail on phase-1 or the stock build; + golden and its stages when engine or parser changed; + shell when scripts/ or tools/*.sh changed"
+  echo "checks order (auto): docs, typecheck, size, redfirst, vitest, golden, stages, e2e, pwa, shell (A83: the cheap ones first); every queue round runs the whole list, and after an e2e red first the spec files that failed, before golden, ending the round while they fail (A309); trust follows docs when a file trust reads changed (A279)"
   books_dry "$id" "$branch" "$pkg_drop" "$integ"
   echo "dead links (A140): after every merge of phase-1 into the branch (a resumed worker start, the queue entry, review-only) every link in tracked Markdown to a missing docs/shifts/packages/*.md, any id, is unlinked in a commit of its own: chore($id): drop links to deleted package files (A140)"
   echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch, A275f1; no way out, A287), docs (--budgets warn: a full shared file warns, A287), trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
@@ -413,6 +416,10 @@ if [[ $dry -eq 1 ]]; then
   if [[ "$(model_cap "$coord")" == sonnet ]]; then echo "model cap (A262): sonnet for the worker and its rounds${cap_note:+ ($cap_note)}; the audit opus only for a gorge package or a diff matching $maths_re, else sonnet"; else
   [[ "$audit_model" == auto || "$audit_model" == opus ]] || { [[ "$agent" == gorge ]] && echo "audit model raised to opus: gorge package (--audit-model $audit_model is a floor)"; }
   echo "audit model: $audit_model$([[ "$audit_model" == auto ]] && { [[ "$model" == opus ]] && echo " (opus: --model opus; else opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)" || echo " (opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)"; })"; fi
+  if giac_src_wanted "$agent" "$spec_file"; then  # A315: a real run makes the tree before the worker, from the worktree's patches
+    gsv="$self_dir/../engine/giac/src-view.sh"
+    if [[ -x "$gsv" ]]; then giac_src_note "$("$gsv" --path "$tasks/giac-src")" >> "$bundle"; echo "giac source (A315): $gsv $tasks/giac-src before the worker (no lock: an unpack)"; fi
+  fi
   echo "--- bundle ($bundle, $(wc -l < "$bundle") lines) ---"; cat "$bundle"
   echo "--- commands ---"
   echo "git worktree add $wt -b $branch phase-1   (or: git worktree add $wt $branch, when the branch exists)"
@@ -423,7 +430,7 @@ if [[ $dry -eq 1 ]]; then
   fi
   echo "queue (after the worker and after each fix round): tools/devlock.sh acquire integ pipeline-$n 7200 (wait logged); git -C $wt merge phase-1 (a conflict is a resolve round); the engine; the cheap checks; the audit beside the long ones; on APPROVED the merge and the engine promotion, then release; a failed check or a FIX releases integ before its fix round"
   echo "audit beside the checks (A84): once docs, typecheck, size, redfirst and vitest passed, audited=HEAD, the behaviour diff (under host-cpu, before golden or e2e start), then sofia in the background while golden, its stages, e2e and shell run; the round waits for both (a failed check releases integ first); a failed cheap check starts no audit; the fix round's input is the failing output, then the audit's findings"
-  echo "checks in $wt (under host-cpu, in the order above, the first failure stops them): docs-check; typecheck; npm run index && build && size; red-first; npm run index && FIND_INDEX=required npm test; golden and the stages; e2e; the shell tests"
+  echo "checks in $wt (under host-cpu, in the order above, the first failure stops them): docs-check; typecheck; npm run index && build && size; red-first; npm run index && FIND_INDEX=required npm test; golden and the stages; e2e; pwa (npm run test:pwa, PW_PWA_PORT beside PW_PORT); the shell tests"
   if [[ "$(model_cap "$coord")" == sonnet ]]; then echo "git -C $wt diff -U5 phase-1...<audited sha> | claude -p --agent sofia --model <capped: opus for a gorge package or a diff matching $maths_re; else sonnet> ${audit_tools[*]} \"AUDIT ...\""; else
   echo "git -C $wt diff -U5 phase-1...<audited sha> | claude -p --agent sofia --model ${audit_model/auto/<auto: opus for --model opus or app/src/input/, app/src/engine/, engine/, spec/keyboard.yaml; else sonnet>} ${audit_tools[*]} \"AUDIT ...\""; fi
   echo "audit input: the criteria, the diff, then \"## Behaviour changes\": when the diff touches engine/, app/src/engine/, app/src/input/ or app/src/units/, GIAC_MJS_A=<phase-1 engine>/giac.mjs GIAC_MJS_B=<the branch's engine>/giac.mjs node app/scripts/behaviour-diff.ts <phase-1 worktree> $wt (once per audit round, timeout 20 min, never retried; timeout -> \"timed out after 20 min\"; over half of a tree's runs throwing -> \"failed to run\"), else \"none\"; a change the package does not name is a FIX"
@@ -493,7 +500,6 @@ select_engine() {
   runlog "engine: key $k, GIAC_OUT=$GIAC_OUT ($((SECONDS - t0)) s)"
 }
 select_engine
-
 # Round 0: the worker (with --no-worker, none: the queue's merge of phase-1 is its first step). The functions of the rounds are in
 # pipeline-rounds.sh (A290).
 rounds=0; resolves=0; counted=0; free_used=0  # A124: rounds numbers every fix round (file names); counted holds those that use up one of two
@@ -502,6 +508,7 @@ if [[ $nowork -eq 0 ]]; then
   worker_ran=1
   # A38: a resumed branch gets phase-1 first, so its worker starts on today's code
   [[ $resumed -eq 0 ]] || merge_phase1
+  giac_src_lines >> "$bundle"  # A315: after the merge, so a kept branch has src-view.sh and phase-1's patches
   run_agent "pl-$n-$agent" "$run/worker-0.log" "$agent" "$model" "$effort" "$bundle" "$worker_prompt" "${worker_tools[@]}"
   agent_cut worker
   log "pipeline #$n $id: worker done, $(git -C "$wt" log -1 --format=%h) — $(tail -n 1 "$run/worker-0.log" | cut -c1-120)"
@@ -556,7 +563,7 @@ while :; do
   rounds=$((rounds + 1))
   if [[ $free -eq 1 ]]; then free_used=$((free_used + 1)); rnd="fix round $rounds"; log "pipeline #$n $id: round $rounds free (docs or size only; $free_used of 2)"
   else counted=$((counted + 1)); rnd="fix round $counted of 2"; fi
-  { echo "# Fix round $rounds for pipeline run $n ($id): $reason"; echo; names_block "$run/fail-$((rounds - 1)).names"; cat "$feedback"; echo; echo "# The task bundle"; cat "$bundle"; } > "$run/fix-$rounds.in"
+  { echo "# Fix round $rounds for pipeline run $n ($id): $reason"; echo; names_block "$run/fail-$((rounds - 1)).names"; cat "$feedback"; echo; echo "# The task bundle"; cat "$bundle"; [[ $nowork -eq 0 ]] || giac_src_lines; } > "$run/fix-$rounds.in"
   fix_prompt="You are $agent on branch $branch in your own worktree, $rnd for package $id: $reason. On stdin: the failing output, then the audit findings (a round may have only one of them), then the task bundle. Fix the cause (not the test), add the regression test where one is missing, run the failing check yourself, change no shared file except the docs files your package's Docs step names. When app/ changed, run \`npm run size\` from app/ before your report; a size failure is yours to fix, or to bring the pin's cut for. Commit with git commit -s and your model's trailer, and amend nothing. $time_note $no_wait Reply in at most five lines: last commit, what you fixed, anything you could not fix."
   run_agent "fix-$n-$rounds" "$run/fix-$rounds.log" "$agent" "$model" "$effort" "$run/fix-$rounds.in" "$fix_prompt" "${worker_tools[@]}"
   agent_cut "worker of fix round $rounds"

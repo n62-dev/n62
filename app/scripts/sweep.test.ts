@@ -285,6 +285,48 @@ describe("sweep edge generator (G116)", () => {
     expect(out[6]).toMatchObject({ kind: "value", re: "0.0" });
     expect(part(6)[1]!.slice(0, 20)).toBe("0.523598775598298873"); // π/6
   }, 60_000);
+  it("G908: 0^z is 0 for Re z > 0, no value for Re z <= 0 with Im z != 0, a skip when Re z is round-off (nightly 347)", () => {
+    // derived (venv, mpmath 1.3.0): mpf(0)**mpc(1.5707…, -2.2924…) is nan+nanj; the value is 0 for Re z > 0 and a pole for Re z <= 0 (G830f1:
+    // home.yaml g830f1-zero-pow-1-plus-i 0, g830f1-keep-zero-pow-i and -minus-1-plus-i no value). ASIN(5) = π/2 − 2.29i, ACOS(6) = 2.48i.
+    // Re z = √3·√3 − 3 is 0 in exact maths (Im ≠ 0) but round-off at the rung (mpmath, 60 digits): no side to take, a skip; Re z = 1e-60 is within 10^-(dps-10) too.
+    const cases = [
+      "POW(mpf('0'),ASIN(mpf('5')))",
+      "POW(mpf('0'),(mpf('12'))+(ACOS(mpf('6'))))",
+      "POW(mpf('0'),mpc('0','2'))",
+      "POW(mpf('0'),mpc('-1','3'))",
+      "POW(mpf('0'),mpf('3'))",
+      "POW(mpf('0'),mpf('-1'))",
+      "POW(mpf('0'),mpf('0'))",
+      "((POW(mpf('0'),ASIN(mpf('5'))))*(mpf('7')))-(mpf('3'))",
+      "POW(mpf('0'),mpc('1e-60','2'))",
+      "POW(mpf('0'),((sqrt(mpf('3')))*(sqrt(mpf('3')))-(mpf('3')))+(ACOS(mpf('6'))))",
+      "POW((mpf('0'))*(ASIN(mpf('5'))),ASIN(mpf('5')))", // the base is mpc(0,0): mpf(0)*mpc(…) is complex
+    ];
+    const out = oracleFor(cases.map((mp) => ({ latex: mp, mp, angle: "rad" as const, digits: 12 as const })), pythonFor(repo, mainCheckout), resolve(repo, "tools/probes/sweep/oracle.py"));
+    expect(out[0]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
+    expect(out[1]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
+    expect(out[2]).toEqual({ kind: "novalue" });
+    expect(out[3]).toEqual({ kind: "novalue" });
+    expect(out[4]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
+    expect(out[5]).toEqual({ kind: "novalue" });
+    expect(out[6]).toMatchObject({ kind: "skip", reason: "0^0" });
+    expect(out[7]).toEqual({ kind: "value", re: "-3.0", im: "0.0" });
+    expect(out[10]).toEqual({ kind: "value", re: "0.0", im: "0.0" });
+    for (const i of [8, 9]) {
+      expect(out[i], cases[i]).toMatchObject({ kind: "skip" });
+      expect(out[i]!.kind === "skip" ? out[i]!.reason : "").toMatch(/within the noise/);
+    }
+  }, 60_000);
+  it("G908: a value past Python's 4300-digit string limit is a value, not no value (sinh(2.5^12/tanh 7!), nightly 347)", () => {
+    // derived: mpmath at 60 digits, x = mpf('2.5')**12/tanh(5040), sinh(x) = 4.64827442436114168126102928481e+25885; tanh(7!) raises the rungs to about 4600 digits
+    const mp = "sinh(DIV(POW(mpf('2.5'),mpf('12')),tanh(FACT(7))))";
+    const out = oracleFor([{ latex: mp, mp, angle: "rad" as const, digits: 12 as const }], pythonFor(repo, mainCheckout), resolve(repo, "tools/probes/sweep/oracle.py"));
+    expect(out[0]!.kind).toBe("value");
+    const o = out[0]!;
+    const re = o.kind === "value" ? o.re : "";
+    expect(re.startsWith("4.64827442436114168126102928481")).toBe(true);
+    expect(re.endsWith("e+25885")).toBe(true);
+  }, 60_000);
   it("G162: skips a case past the oracle's digit cap with its reason, never judges it at fewer digits", () => {
     const out = oracleFor([{ latex: "x", mp: "((mpf('1'))-(COS(mpf('1e-2000'))))*(mpf('1e4000'))", angle: "rad", digits: 12 }], pythonFor(repo, mainCheckout), resolve(repo, "tools/probes/sweep/oracle.py"));
     expect(out[0]).toMatchObject({ kind: "skip" });

@@ -2,7 +2,7 @@
 // G141: the precision a long exact literal needs (literalPrec.ts). Engine-free; the values are counted by hand.
 import { cpus, loadavg } from "node:os";
 import { describe, expect, it } from "vitest";
-import { literalDigits, literalPastCap, literalStart, uncheckedPastCap } from "./literalPrec.ts";
+import { canCancel, literalDigits, literalPastCap, literalStart, partsLost, uncheckedPastCap } from "./literalPrec.ts";
 
 const ONE_E100 = "1" + "0".repeat(100);
 
@@ -139,6 +139,51 @@ describe("literalStart", () => {
   it("is the digit count plus P up to the cap", () => {
     expect(literalStart("10^919", 40, 1000, "typed")).toEqual({ at: 960, unchecked: false });
     expect(literalStart("10^920", 40, 1000, "typed")).toEqual({ at: 40, unchecked: true });
+  });
+});
+
+// G903 (nightly 339, F573 (1)): a power of an integer literal whose exponent is an integer expression of literals is an exact
+// integer of that many digits, as 2^3628800 typed is. Digits by hand: 3628800*log10(2) = 1092377.65 → 1092378; 2^(10^7) 3010300;
+// 2^(2*60) 2^120 = 1.3E36 → 37; 10^(2*20) 41
+describe("a power of an integer literal with an expression exponent (G903)", () => {
+  it.each(["2^(10!)", "2^(factorial(10))", "2^factorial(10)", "asinh(acos(2)-2^(10!))", "asinh(acos(2)-2^(factorial(10)))", "2^10!", "2^ factorial( 10 )", "2^((10)!)"])("counts %s as the integer's digits", (text) => {
+    expect(literalDigits(text, "typed")).toBe(1092378);
+    expect(literalStart(text, 40, 1000, "typed")).toEqual({ at: 40, unchecked: true });
+  });
+  it("is as 2^3628800 typed, which the literal rule counts", () => {
+    expect(literalDigits("asinh(acos(2)-2^3628800)", "typed")).toBe(1092378);
+    expect(literalStart("asinh(acos(2)-2^3628800)", 40, 1000, "typed")).toEqual({ at: 40, unchecked: true });
+  });
+  it("counts a sum, a product and a power of literals in the exponent, and a factorial past the double as past every cap", () => {
+    expect(literalDigits("2^(10^7)", "typed")).toBe(3010300);
+    expect(literalDigits("2^(5*10^6+3)", "typed")).toBe(1505151);
+    expect(literalDigits("3^(-(10!))", "typed")).toBe(Math.floor(3628800 * Math.log10(3)) + 1);
+    expect(literalDigits("2^(200!)", "typed")).toBe(Infinity);
+    expect(literalStart("1+2^(200!)", 40, 1000, "typed")).toEqual({ at: 40, unchecked: true });
+  });
+  it("starts the check past the digits below the cap, as a literal exponent does", () => {
+    expect(literalDigits("2^(2*60)", "typed")).toBe(37);
+    expect(literalStart("2^(2*60)+1", 40, 1000, "typed")).toEqual({ at: 77, unchecked: false });
+    expect(literalStart("10^(2*20)+1", 40, 1000, "typed")).toEqual({ at: 81, unchecked: false });
+    expect(literalStart("2^(5!)+1", 40, 1000, "typed")).toEqual({ at: 77, unchecked: false }); // 5! = 120
+  });
+  it("reads no name, call, decimal or non-integer base in the exponent or base", () => {
+    expect(literalDigits("2^(10!+x)", "typed")).toBe(2);
+    expect(literalDigits("2^(sqrt(10!))", "typed")).toBe(2);
+    expect(literalDigits("2^(10.5*10^6)", "typed")).toBe(7);
+    expect(literalDigits("x^(10!)", "typed")).toBe(2);
+    expect(literalDigits("1^(10!)", "typed")).toBe(2);
+    expect(literalDigits("1.5^(10!)", "typed")).toBe(2);
+    expect(literalDigits("2^(3!=6)", "typed")).toBe(1);
+  });
+});
+
+describe("canCancel (G903)", () => {
+  it.each(["asinh(acos(2)-2^3628800)", "2^(10!)-1", "1+2^1000000", "sin(2^1000000)", "x*2^1000000", "2^1000000-2^999999", "(1+1/10^5)^(10^5)", "[2^1000000,1]", "2^(x!)"])("%s can cancel", (text) => {
+    expect(canCancel(text, "typed")).toBe(true);
+  });
+  it.each(["2^1000000", "(1/2)^(10^6)", "2^(-1073741000)", "7^(10^6)", "3*2^1000000/5", "-2^1000000", '"a-b"', "1.5*10^100000", "2^(10!)", "2^10!*3!"])("%s can cancel nothing", (text) => {
+    expect(canCancel(text, "typed")).toBe(false);
   });
 });
 
@@ -338,5 +383,41 @@ describe("a long chain of terms (G403f1)", () => {
   it("gives ⚠ where arithmeticOf itself overflows (10000 signs in a row), no throw", () => {
     expect(literalStart(`${"-".repeat(10000)}sin(1)`, 12, 4000, "typed")).toEqual({ at: 12, unchecked: true });
     expect(literalStart(`1${"+-".repeat(10000)}1`, 12, 4000, "typed")).toEqual({ at: 12, unchecked: true });
+  });
+});
+
+// G903 fix round 2 and G903f1: a part the exact integers cancelled is one smaller than the largest part of its element by more
+// than the working digits S (the read's digits end there). 2^200000 has 60206 digits (200000*log10(2) = 60205.99 → 60206); 2^(10!) 1092378
+describe("partsLost (G903)", () => {
+  const dec = (digits: string, exp: number, neg = false): { neg: boolean; digits: string; exp: number; sticky: boolean } => ({ neg, digits, exp, sticky: false });
+  const zero = dec("", 0);
+  const never = (): boolean => false;
+  it("a part more than S digits below the largest of its element is lost; one within S, and a zero part, are not", () => {
+    expect(partsLost([{ re: dec("25152931", 6, true), im: dec("148005018038", -1092378) }], never, 40)).toBe(true);
+    expect(partsLost([{ re: dec("1386301", 5, true), im: dec("6", -61) }], never, 70)).toBe(false);
+    expect(partsLost([{ re: dec("1386301", 5, true), im: dec("13", -60206) }], never, 70)).toBe(true);
+    expect(partsLost([{ re: dec("99006562293", 301029), im: zero }], never, 40)).toBe(false);
+  });
+  it("is exact at S: a difference of S digits is kept, S + 1 is lost", () => {
+    expect(partsLost([{ re: dec("1", 5), im: dec("1", -35) }], never, 40)).toBe(false);
+    expect(partsLost([{ re: dec("1", 5), im: dec("1", -36) }], never, 40)).toBe(true);
+    expect(partsLost([{ re: dec("1", -36), im: dec("1", 5) }], never, 40)).toBe(true);
+  });
+  it("a lone tiny part is not lost, whatever its size (pi/2^3628800 = 7.06E-1092378; was true: below 10^-(the digits))", () => {
+    expect(partsLost([{ re: dec("70612960132989", -1092378), im: zero }], never, 40)).toBe(false);
+    expect(partsLost([{ re: dec("22476803303032", -1092378), im: zero }], never, 40)).toBe(false);
+    expect(partsLost([{ re: zero, im: dec("7", -1092378) }], never, 40)).toBe(false);
+    // two tiny parts of one size beside each other
+    expect(partsLost([{ re: dec("7", -1092378), im: dec("3", -1092379) }], never, 40)).toBe(false);
+  });
+  it("reads each element on its own: a tiny element beside a large one is not lost", () => {
+    expect(partsLost([{ re: dec("1", 0), im: dec("1", 0) }, { re: dec("1", -70000), im: zero }], never, 40)).toBe(false);
+    expect(partsLost([{ re: dec("1", 0), im: dec("1", -70000) }, { re: dec("1", 0), im: zero }], never, 40)).toBe(true);
+  });
+  it("a zero im where Giac's value has a noise im is lost; a zero im that Giac holds as 0 is not; a shown im is no case for it", () => {
+    expect(partsLost([{ re: dec("1386301", 5, true), im: zero }], () => true, 40)).toBe(true);
+    expect(partsLost([{ re: dec("70612960132989", -1092378), im: zero }], () => true, 40)).toBe(true);
+    expect(partsLost([{ re: dec("99006562293", 301029), im: zero }], () => false, 40)).toBe(false);
+    expect(partsLost([{ re: dec("1", 0), im: dec("1", 0) }], () => true, 40)).toBe(false);
   });
 });

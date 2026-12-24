@@ -454,7 +454,9 @@ export function homeEval(
 
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
     // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count
-    const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits));
+    const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits), body);
+    // G903: a part lost to the cancellation of an integer past the cap is refused in our words
+    if ("error" in f && f.refused) return refuse(f.refused, path);
     // G78 (F50): undef or an infinity where a number was asked for (no free name) is refused with its reason.
     const lost = "error" in f && !once ? lostFloat(giac, exactBody, f.error) : null;
     if ("error" in f && lost) return refuse(lost, path);
@@ -667,7 +669,8 @@ export function homeEval(
   // G90 (F65, F67): Giac found no closed form and its exact answer keeps an unevaluated integral (evalf of one too), so
   // the value is Giac's numeric code (rule 3): read from the typed input with float bounds (its integrand, not Giac's
   // rewrite), evalf then split (an imaginary part stays), ⚠ without a count.
-  if (!once && integratedNumerically(giac, exactBody, exactOut)) {
+  const integrated = !once && integratedNumerically(giac, exactBody, exactOut);
+  if (integrated) {
     const facts = floatFacts(giac, ans, floatBounds(exactBody), shape, s.digits, s.digits, exactBody);
     if (facts) {
       const f = integratedFacts(facts);
@@ -681,7 +684,8 @@ export function homeEval(
     // asks for, checked at that precision, as in CAS (decisions M4-6; owner, 2026-10-13).
     const asked = askedDigits(input);
     const digits = asked ?? s.digits;
-    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody, icdfHidden); // G847: a hidden polished call, ⚠ with no count
+    // G904: Giac's float answer of an integral whose float-bounds run was stopped (its step budget) is still numeric integration: ⚠ with no count
+    const facts = floatFacts(giac, ans, once ? null : exactBody, shape, digits, s.digits, exactBody, icdfHidden || integrated); // G847: a hidden polished call, ⚠ with no count
     if (!facts) return symbolic();
     store();
     const b = build(facts, shape, digits, "exact", true);

@@ -628,13 +628,20 @@ export function floatBounds(input: string): string {
 
 /**
  * G90: the value of `input` is Giac's numeric integration (docs/04 2.4 rule 3): it holds a definite integral and Giac's
- * exact answer of one keeps an unevaluated integral (no closed form). `output` is Giac's answer of the whole input: one
- * without a float is that exact answer (no Giac call); a float (`evalf(int(…))`) costs one exact run of each integral.
+ * exact answer of one keeps an unevaluated integral (no closed form). G904 (F567): or is a float although the integral
+ * computes exactly (exactRun: no float in its text, nor in a name it reads): for a root it cannot write
+ * (`int(abs(x^3-2*x-5),x,0,3)`) Giac integrates in a double at once, with an error of 1e-11. `output` is Giac's answer
+ * of the whole input: one without a float is that exact answer (no Giac call); a float (`evalf(int(…))`, or that float
+ * answer) costs one exact run of each integral.
  */
 export function integratedNumerically(giac: Giac, input: string, output: string): boolean {
   if (!hasDefiniteIntegral(input)) return false;
   if (!hasFloat(output)) return hasIntegral(output);
-  return callsIn(input).some((c) => c.kind === "int" && c.args.length === 4 && hasIntegral(giac.eval(c.text)));
+  return callsIn(input).some((c) => {
+    if (c.kind !== "int" || c.args.length !== 4) return false;
+    const exact = giac.eval(c.text);
+    return hasIntegral(exact) || (!isError(exact) && hasFloat(exact) && exactRun(giac, c.text, []));
+  });
 }
 
 /** G621 (F435): Giac's error for a definite integral whose antiderivative's singular points it cannot place in [a, b]: it

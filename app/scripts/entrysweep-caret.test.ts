@@ -5,7 +5,7 @@
 // (2026-11-28): `3÷4 ▶ xʸ 2 3 ◀◀ ⌫ 7` put the exponent on the 7. (Beside entrysweep-checks.test.ts, R953's.)
 import { describe, expect, it } from "vitest";
 import {
-  growProblem, landProblem, replaceProblem, shrinkProblem, tapProblem, termProblem, turnProblem, walkProblem, type Box, type Step, type Tree,
+  growProblem, landProblem, replaceProblem, shrinkProblem, tapProblem, termProblem, treeIn, turnProblem, walkProblem, type Box, type Step, type Tree,
 } from "../test/entrysweep/caret.ts";
 
 /** `(3/4)^{23}` as treeIn reads it: the bracket and the power's atom in the line, the fraction in the bracket, its two boxes, the exponent. */
@@ -113,6 +113,24 @@ describe("c4: Select takes a term, grows, shrinks back; a digit replaces the sel
     expect(termProblem(tree(SUM, 0, 4, { box: 0, from: 2, to: 3 }))).toMatch(/only the operator \+/);
     expect(termProblem(tree(SUM, 0, 4))).toMatch(/selected nothing/);
   });
+  it("R1052: a typed comma is a separator, no part of a number (point mode `,0.25` Select takes 0.25; `6 , 6` takes a 6); the decimal comma {,} is", () => {
+    expect(termProblem(tree([{ path: "", toks: [",", "0", ".", "2", "5"] }], 0, 5, { box: 0, from: 1, to: 5 }))).toBeUndefined();
+    expect(termProblem(tree([{ path: "", toks: ["6", ",", "6"] }], 0, 1, { box: 0, from: 0, to: 1 }))).toBeUndefined();
+    expect(termProblem(tree([{ path: "", toks: ["1", "{,}", "5"] }], 0, 3, { box: 0, from: 0, to: 1 }))).toMatch(/cut a number/);
+    expect(termProblem(tree(SUM, 0, 4, { box: 0, from: 1, to: 2 }))).toMatch(/cut a number/);
+  });
+  it("R1052: treeIn names the decimal comma's group atom {,} (the dev server's `1{,}5`: a group whose body is the typed `,`)", () => {
+    type At = { type: string; value?: string; command?: string; captureSelection?: boolean; parent?: At; parentBranch?: string; branches: string[]; branch: (b: string) => At[] | undefined };
+    const mk = (type: string, value: string, extra: Partial<At> = {}): At => ({ type, value, command: value, branches: [], branch: () => undefined, ...extra });
+    const first = mk("first", ""), one = mk("mord", "1"), five = mk("mord", "5");
+    const comma = mk("mpunct", ",");
+    const group = mk("group", "", { command: "", captureSelection: true, branches: ["body"], branch: (b) => (b === "body" ? [mk("first", ""), comma] : undefined) });
+    const body = [first, one, group, five];
+    const root = mk("root", "", { branches: ["body"], branch: (b) => (b === "body" ? body : undefined) });
+    for (const a of body) { a.parent = root; a.parentBranch = "body"; }
+    const field = { _mathfield: { model: { root, at: () => five, position: 4, lastOffset: 5, selection: { ranges: [[4, 4]] } } } };
+    expect(treeIn(field).boxes).toEqual([{ path: "", toks: ["1", "{,}", "5"] }]);
+  });
   it("passes the dev server's Select from 12+3's end: the 3", () => expect(termProblem(tree(SUM, 0, 4, { box: 0, from: 3, to: 4 }))).toBeUndefined());
   it("fails a grow that does not hold the old selection, or drops it; passes 3 → 12+3, the numerator → the fraction, the whole line", () => {
     expect(growProblem(tree(SUM, 0, 4, { box: 0, from: 3, to: 4 }), tree(SUM, 0, 4, { box: 0, from: 0, to: 2 }))).toMatch(/does not hold it/);
@@ -132,6 +150,30 @@ describe("c4: Select takes a term, grows, shrinks back; a digit replaces the sel
     expect(shrinkProblem({ pos: 3 }, tree(TAN, 1, 1, { box: 1, from: 0, to: 1 }), 3)).toBeUndefined();
     expect(shrinkProblem({ pos: 3 }, tree(TAN, 1, 1, { box: 1, from: 0, to: 1 }), 4)).toMatch(/not the caret at 3/);
     expect(shrinkProblem({ pos: 3 }, tree(TAN, 0, 2, { box: 0, from: 0, to: 2 }), 3)).toMatch(/Deselect left \[0, 2\) selected, not the caret at 3/);
+  });
+  it("R1052: a digit on a selection before a stacked fraction may gain the × R985 puts there; no other change passes", () => {
+    const F = "\\frac[above,below]";
+    const [M, FR] = [(toks: string[]): Box[] => [{ path: "", toks }, { path: "/1.above", toks: ["1"] }, { path: "/1.below", toks: ["2"] }], F];
+    const sel = tree(M(["M", FR]), 0, 1, { box: 0, from: 0, to: 1 });
+    expect(replaceProblem(sel, tree(M(["2", "\\times", FR]), 0, 2), "2")).toBeUndefined();
+    expect(replaceProblem(sel, tree(M(["2", FR]), 0, 1), "2")).toBeUndefined();
+    expect(replaceProblem(sel, tree(M(["2", "7", FR]), 0, 2), "2")).toMatch(/left box 0/);
+    const plus = tree(M(["M", "+", FR]), 0, 1, { box: 0, from: 0, to: 1 });
+    expect(replaceProblem(plus, tree(M(["2", "+", FR]), 0, 1), "2")).toBeUndefined();
+    expect(replaceProblem(plus, tree(M(["2", "\\times", "+", FR]), 0, 2), "2")).toMatch(/left box 0/);
+    // the mixed number's \tfrac gets no ×, as in landProblem
+    const T = "\\tfrac[above,below]";
+    const s2 = tree(M(["M", T]), 0, 1, { box: 0, from: 0, to: 1 });
+    expect(replaceProblem(s2, tree(M(["2", "\\times", T]), 0, 2), "2")).toMatch(/left box 0/);
+    expect(replaceProblem(s2, tree(M(["2", T]), 0, 1), "2")).toBeUndefined();
+    // a derivative (the fraction's numerator box starts with \partial) gets no × either: treeIn's token is the same `\frac[above,below]`, the box tells
+    const D = (toks: string[]): Box[] => { const k = toks.indexOf(F); return [{ path: "", toks }, { path: `/${k}.above`, toks: ["\\partial", "f"] }, { path: `/${k}.below`, toks: ["\\partial", "x"] }]; };
+    const s3 = tree(D(["M", F]), 0, 1, { box: 0, from: 0, to: 1 });
+    expect(replaceProblem(s3, tree(D(["2", "\\times", F]), 0, 2), "2")).toMatch(/left box 0/);
+    expect(replaceProblem(s3, tree(D(["2", F]), 0, 1), "2")).toBeUndefined();
+    // landProblem likewise: before a plain fraction a × may follow the digit, before the derivative none
+    expect(landProblem(tree(D([F]), 0, 0), tree(D(["2", "\\times", F]), 0, 1), "2")).toMatch(/not the box with 2 added/);
+    expect(landProblem(tree(D([F]), 0, 0), tree(D(["2", F]), 0, 1), "2")).toBeUndefined();
   });
   it("fails a digit on a selection that lands beside it or takes a neighbour too; passes one that replaces exactly it", () => {
     const sel = tree(SUM, 0, 4, { box: 0, from: 3, to: 4 });

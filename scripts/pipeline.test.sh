@@ -98,7 +98,7 @@ git -C "$r" add note.md
 
 # A17 point 1: only the audited commit is merged; a branch left behind a detached HEAD stops the merge
 # shellcheck source=scripts/pipeline-lib.sh
-source "$here/pipeline-lib.sh"; source "$here/pipeline-redfirst.sh"  # A274: red_first moved to its own file
+source "$here/pipeline-lib.sh"; source "$here/pipeline-redfirst.sh"; source "$here/pipeline-pwa.sh"  # A274: red_first moved to its own file
 g="$tmp/heads"; mkdir -p "$g"; git -C "$g" init -q -b main
 gc() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "$2"; }
 gc "$g" base; git -C "$g" branch p1/x; git -C "$g" worktree add -q "$tmp/heads-wt" p1/x
@@ -430,7 +430,7 @@ done
 # a GOLDEN_CLOSURE_LIST given is the closure (the pipeline's one walk per plan)
 GOLDEN_CLOSURE_LIST=$'app/src/units/open.ts' bash -c 'source "$1"; printf "%s\n" app/src/units/open.ts | golden_selected' _ "$here/pipeline-lib.sh" || fail "A277: GOLDEN_CLOSURE_LIST is not read"
 # the tool failing plans golden for the folders (never a silent skip), and says so
-ft="$tmp/fakelib"; mkdir -p "$ft/scripts" "$ft/tools"; cp "$here/pipeline-lib.sh" "$ft/scripts/"; echo 'process.exit(3);' > "$ft/tools/golden-closure.mjs"
+ft="$tmp/fakelib"; mkdir -p "$ft/scripts" "$ft/tools"; cp "$here/pipeline-lib.sh" "$here/pipeline-ports.sh" "$ft/scripts/"; echo 'process.exit(3);' > "$ft/tools/golden-closure.mjs"
 out="$(bash -c 'source "$1"; printf "%s\n" app/src/units/open.ts | golden_selected' _ "$ft/scripts/pipeline-lib.sh" 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] && grep -q 'golden-closure.mjs failed' <<<"$out" || fail "A277: a failing closure tool does not plan golden loudly (rc $rc): $out"
 # an alias or a bare path into app/src makes the walk fail loudly; a relative path and a package do not
@@ -623,14 +623,35 @@ seq="$(grep -E '^[0-9:]+ run: ' <<<"$out" | sed -E 's/^[0-9:]+ run: //')"
 want=$'scripts/pipeline.sh pass 7 "A1" "none"\nscripts/pipeline.sh device 7\nscripts/pipeline.sh nightly 7\nscripts/pipeline.sh pass 8 "A2" "none"\nscripts/pipeline.sh pass 8 "A2" "none"\nscripts/pipeline.sh device 8\nscripts/pipeline.sh nightly 8\nscripts/pipeline.sh ron "R1" --model sonnet --audit-model auto'
 [[ "$seq" == "$want" ]] || fail "A273: the run sequence is not pass, device, nightly per pass: $seq"
 
+# A306: a change to the service worker's files plans the pwa check (npm run test:pwa), a change elsewhere does not; its port is the job's own
+for f in app/src/pwa.ts app/vite-plugin-pwa-lite.ts app/vite.config.ts app/test-pwa/harden.spec.ts app/test-pwa/offline.spec.ts app/playwright.pwa.config.ts app/pwa/sw.js app/pwa/kill/sw.js app/vite-plugin-csp.ts; do
+  printf '%s\n' "$f" | pwa_selected || fail "A306: a diff touching only $f does not plan the pwa check"
+done
+for f in app/src/ui/Key.svelte app/src/state/updateOffer.svelte.ts app/playwright.config.ts app/test/core.spec.ts docs/backlog.md scripts/pipeline.sh; do
+  printf '%s\n' "$f" | pwa_selected && fail "A306: a diff touching only $f plans the pwa check"
+done
+printf '%s\n' docs/backlog.md app/src/pwa.ts | pwa_selected || fail "A306: a mixed diff with app/src/pwa.ts does not plan the pwa check"
+[[ "$(pwa_port 5234)" == 5334 && "$(pwa_port 5200)" == 5300 ]] || fail "A306: pwa_port is not the job's PW_PORT + 100: $(pwa_port 5234)"
+grep -q 'pwa_selected <<<"$f"' "$pipeline_src" && grep -q '^      pwa)  ' "$pipeline_src" && grep -qE 'long_check\(\) \{ case "\$1" in golden\|stages\|e2e\|pwa' "$pipeline_src" || fail "A306: pipeline.sh does not plan pwa (pwa_selected), run it (a pwa) case) or count it a long check"
+grep -q 'PW_PWA_PORT="$2" timeout 1800 npm run -s test:pwa' "$pipeline_src" || fail "A306: the pwa check does not take PW_PWA_PORT from the run's PW_PORT"
+grep '^checks: ' <<<"$("$script" ron "$ron_pkg" --dry-run 2>&1)" | grep -q 'pwa' || fail "A306: the dry run's checks line does not say when pwa runs"
+
+# A297: id_merged answers as before (merge_subject_of beside it is gc's): a FIX id, a plain id, a package id with no file
+im="$tmp/im"; mkdir -p "$im/docs/shifts/packages"; git init -q -b main "$im"; for p in R1 R2 R4; do echo x > "$im/docs/shifts/packages/$p.md"; done
+git -C "$im" add -A; gc "$im" init; gc "$im" 'Merge p1/a: R1f1 (pipeline run 1)'; gc "$im" 'Merge p1/b: R2 (pipeline run 2)'; gc "$im" 'Merge p1/c: R4 research (R4 and more)'
+( builtin cd "$im" || exit 1
+  id_merged R1f1 main && id_merged R1 main && id_merged R2 main && id_merged R3 main && ! id_merged R4 main && ! id_merged R3f1 main && ! id_merged -x R1 main ) \
+  || fail "A297: id_merged does not answer as before for a FIX id, a plain id and a no-file id"
 source "$here/pipeline-queue.test.sh"  # A290
 source "$here/pipeline-children.test.sh"  # A290
 source "$here/pipeline-rounds.test.sh"  # A290
+source "$here/pipeline-ports.test-part.sh"  # A316: a stopped check leaves no dev server behind
 source "$here/pipeline-auditin.test-part.sh"  # A295: a huge file is a stat line in the audit input and the bundle
 source "$here/pipeline-lockwaits.test-part.sh"  # A301: lock waits do not count against the work cap; no hold and wait in the queue
 source "$here/pipeline-devicewaits.test-part.sh"  # A303: no hold and wait on host-cpu in the device step, a start or the promotion
 source "$here/pipeline-lockheal.test-part.sh"  # A311: a worker's host-cpu dies with the worker; no trading integ and host-cpu in a loop
 source "$here/pipeline-idonce.test-part.sh"  # A288: a run refuses an id that a merge on phase-1 already carries
 source "$here/pipeline-e2efirst.test-part.sh"  # A309: a fix round after an e2e red runs the failed specs first
+source "$here/pipeline-giacsrc.test-part.sh"  # A315: a patch package reads the patched Giac source in .tasks/giac-src
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"

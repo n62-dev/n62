@@ -280,7 +280,9 @@ class Parser implements CalcParser, ValueParser, NameParser {
   diffLen(): number {
     if (this.isCh("d") && this.peek(1)?.t === "ch" && /[A-Za-z]/.test((this.peek(1) as Tok).v)) return 1;
     if (this.isCmd("mathrm") && this.isCh("{", 1) && this.isCh("d", 2) && this.isCh("}", 3)) {
-      return this.peek(4)?.t === "ch" ? 4 : 0;
+      // R1055: an emptied dx box (`\mathrm{d}□`) is still the differential: the integral says the box is empty (parseCalculus.ts)
+      const v = this.peek(4);
+      return v?.t === "ch" || (v?.t === "cmd" && v.v === "placeholder" && v.id === undefined) ? 4 : 0;
     }
     return 0;
   }

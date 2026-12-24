@@ -706,6 +706,7 @@ export const CANCELS_IDS = new Set([
   ...["ASIN-sqrt-neg2-1e-330-minus-2", "ACOS-sqrt-neg2-1e-330-minus-2", "evalf-ACOSH-sqrt-neg2-1e-330-minus-2", "evalf-arccosh-sqrt-neg2-1e-330-minus-2"].map((k) => `g360-${k}`), // G360: as G325f1's, spelt ASIN, ACOS, ACOSH, arccosh
   "g821-w0-1e-40-30", "g821-wm1-1e-40-30", // G821: the 10^-40 beside -1/e is rounded away at Digits 40 (pc() gives -0.99999999999999999997971, Home climbs to 60)
   ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
+  "g903f1-inv-2pow-fact10-plus1-12", // G903f2: Giac's exact 1/(2^(10!)+1) is a 1.09M-digit rational, and pc()'s exact g-e of it takes over 300 s (past the 120 s clock: User interrupt); the golden gate runs the row, the evalf of it passes in 0.1 s
   "g868-home-sin-exp-1e31-12", "g868-home-sin-exp-1e31-30", // G868: exp(M) up to 2.1E31, so sin of it at Digits 40 keeps 9 digits (Home climbs)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);
