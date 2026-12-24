@@ -56,6 +56,11 @@ describe("compileDefinition with user functions (R504)", () => {
     expect(draw("x^{\\frac{1}{3}}").fn?.(-8)).toBeCloseTo(-2, 12);
     expect(draw("r\\left(x\\right)", { r: fn("r\\left(x\\right):=\\sqrt[3]{x}") }).fn?.(-8)).toBeCloseTo(-2, 12); // ∛ is real in Home too
   });
+  it("a body's root with a parameter as index stays principal when the call gives an odd number", () => {
+    const r = draw("r\\left(3,x\\right)", { r: fn("r\\left(n,x\\right):=\\sqrt[n]{x}") });
+    expect(r.fn?.(-8)).toBeNaN();
+    expect(r.fn?.(8)).toBeCloseTo(2, 12);
+  });
   it("a huge literal that absorbs x inside the body: no fn", () => {
     const c = draw("t\\left(x\\right)", { t: fn("t\\left(x\\right):=\\cos\\left(x+2ᴇ22\\right)") });
     expect(c.huge).toBe(true);

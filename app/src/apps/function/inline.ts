@@ -2,7 +2,7 @@
 // R504: the Plot draws a call to a user function as its body with the parameters replaced by the call's arguments, in the
 // tree our parser reads from the line that defined it (G507's `src`), before emit-js.ts. A drawing only (D7): Num, trace
 // and the readouts are the engine's. What cannot be inlined is refused with words (enNum.ts plot.fn*).
-import type { Json } from "../../input/emit.ts";
+import { oddIndex, type Json } from "../../input/emit.ts";
 import { parseLatex } from "../../input/parse.ts";
 import type { NumKey } from "../../i18n/enNum.ts";
 
@@ -58,7 +58,8 @@ function definition(name: string, src: string | undefined, userFunctions: Readon
 /**
  * `e` with every call to a function of `names` replaced by its body, the parameters bound to the call's arguments. A
  * body's `^` is Home's principal root (R66), not the slot's real one (R39): it becomes "PrincipalPower" (emit-js.ts),
- * and the drawing shows what the engine evaluates for f(x). A body's `X` is Home's name `X`, not the plot variable: only
+ * and the drawing shows what the engine evaluates for f(x). So does a body's root unless its index is written as an odd
+ * number: an index that is a parameter is x^(1/n) in Home, whatever the call puts in. A body's `X` is Home's name `X`, not the plot variable: only
  * the slot's own tree has X for x (compile.ts). Refused: a function without `src`, one that calls itself, more than
  * MAX_DEPTH deep, a program, another number of arguments.
  */
@@ -83,6 +84,9 @@ export function inlineCalls(
       if (args.has(rest[0] as string)) refuse("plot.fnUnread", name); // a parameter called as a function is not the function of that name
       return [head, rest[0] as Json, ...rest.slice(1).map((a) => bind(a, args, name))];
     }
+    // decided on the body's own index, before a parameter in it is bound to a literal
+    if (head === "Root" && !oddIndex(rest[1]))
+      return ["PrincipalPower", bind(rest[0] as Json, args, name), ["Divide", { num: "1" }, bind(rest[1] as Json, args, name)]];
     return [head === "Power" ? "PrincipalPower" : head, ...rest.map((a) => bind(a, args, name))];
   };
   const walk = (t: Json, stack: readonly string[]): Json => {
