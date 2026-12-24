@@ -430,7 +430,7 @@ done
 # a GOLDEN_CLOSURE_LIST given is the closure (the pipeline's one walk per plan)
 GOLDEN_CLOSURE_LIST=$'app/src/units/open.ts' bash -c 'source "$1"; printf "%s\n" app/src/units/open.ts | golden_selected' _ "$here/pipeline-lib.sh" || fail "A277: GOLDEN_CLOSURE_LIST is not read"
 # the tool failing plans golden for the folders (never a silent skip), and says so
-ft="$tmp/fakelib"; mkdir -p "$ft/scripts" "$ft/tools"; cp "$here/pipeline-lib.sh" "$ft/scripts/"; echo 'process.exit(3);' > "$ft/tools/golden-closure.mjs"
+ft="$tmp/fakelib"; mkdir -p "$ft/scripts" "$ft/tools"; cp "$here/pipeline-lib.sh" "$here/pipeline-ports.sh" "$ft/scripts/"; echo 'process.exit(3);' > "$ft/tools/golden-closure.mjs"
 out="$(bash -c 'source "$1"; printf "%s\n" app/src/units/open.ts | golden_selected' _ "$ft/scripts/pipeline-lib.sh" 2>&1)"; rc=$?
 [[ $rc -eq 0 ]] && grep -q 'golden-closure.mjs failed' <<<"$out" || fail "A277: a failing closure tool does not plan golden loudly (rc $rc): $out"
 # an alias or a bare path into app/src makes the walk fail loudly; a relative path and a package do not
@@ -632,6 +632,7 @@ grep '^checks: ' <<<"$("$script" ron "$ron_pkg" --dry-run 2>&1)" | grep -q 'pwa'
 source "$here/pipeline-queue.test.sh"  # A290
 source "$here/pipeline-children.test.sh"  # A290
 source "$here/pipeline-rounds.test.sh"  # A290
+source "$here/pipeline-ports.test-part.sh"  # A316: a stopped check leaves no dev server behind
 source "$here/pipeline-auditin.test-part.sh"  # A295: a huge file is a stat line in the audit input and the bundle
 source "$here/pipeline-lockwaits.test-part.sh"  # A301: lock waits do not count against the work cap; no hold and wait in the queue
 source "$here/pipeline-devicewaits.test-part.sh"  # A303: no hold and wait on host-cpu in the device step, a start or the promotion

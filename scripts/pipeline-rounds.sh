@@ -82,7 +82,8 @@ rerun_timing() {  # <check> <log>: only the failing files, output appended to th
   local files; mapfile -t files < <(node "$wt/app/scripts/pipeline-logs.ts" files "$1" "$2")
   case "$1" in
     vitest) own_sh 'cd "$1" && shift && FORCE_COLOR=0 NO_COLOR=1 FIND_INDEX=required timeout 900 npx vitest run "$@"' "$wt/app" "${files[@]}" >> "$2" 2>&1 < /dev/null;;
-    e2e)    own_sh 'cd "$1" && shift && FORCE_COLOR=0 timeout 1800 npx playwright test "$@"' "$wt/app" "${files[@]}" >> "$2" 2>&1 < /dev/null;;
+    e2e)    stage_ports_clear "$2.port" "$PW_PORT" && cat "$2.port" >> "$2" || { cat "$2.port" >> "$2"; rm -f "$2.port"; return 1; }; rm -f "$2.port"  # A316
+            own_sh 'cd "$1" && shift && FORCE_COLOR=0 timeout 1800 npx playwright test "$@"' "$wt/app" "${files[@]}" >> "$2" 2>&1 < /dev/null;;
     golden) own_sh 'cd "$1" && timeout 2700 npm run -s golden' "$wt/app" >> "$2" 2>&1 < /dev/null;;
   esac
 }
@@ -170,7 +171,7 @@ run_checks() {  # <round>; returns 1 and writes fail-<round>.txt on failure; onc
       vitest)    own_sh 'cd "$1" && timeout 1800 npm run -s index && FORCE_COLOR=0 NO_COLOR=1 FIND_INDEX=required timeout 1800 npm run -s test' "$wt/app" > "$out" 2>&1 < /dev/null || rc=1;;
       e2e)       e2e_run "$out" "$pre" || rc=1;;
       pwa)       # A306: the service worker's tests, the production build under vite preview; a port of the job's own (PW_PORT + 100)
-                 own_sh 'cd "$1" && FORCE_COLOR=0 PW_PWA_PORT="$2" timeout 1800 npm run -s test:pwa' "$wt/app" "$(pwa_port "$PW_PORT")" > "$out" 2>&1 < /dev/null || rc=1;;
+                 stage_ports_clear "$out" "$(pwa_port "$PW_PORT")" && own_sh 'cd "$1" && FORCE_COLOR=0 PW_PWA_PORT="$2" timeout 1800 npm run -s test:pwa' "$wt/app" "$(pwa_port "$PW_PORT")" >> "$out" 2>&1 < /dev/null || rc=1;;  # A316: stale server on its port stopped or refused
       golden)    # A285 (A136): a module the golden gate runs that GOLDEN_RE misses fails the round before the gate runs
                  local gm="" gerr="$out.gm"  # a failing tool (golden_selected's own fallback) is logged and the gate runs
                  gm="$(golden_missing_in "$wt" 2> "$gerr")" || { runlog "A136: the closure check failed, GOLDEN_RE is unchecked: $(head -n 2 "$gerr" | tr '\n' ' ')"; gm=""; }
