@@ -49,7 +49,6 @@
 - **G223f1's find (pass 146):** a stored catch(e) prints as catch(exp(1)).
 - **Load in the gates (pass 231; G782f1, G783, G577):** the golden steps' ×8 clock rows `g331-simplify-f214-12`, `g325f1-acos-…`, `g618-sum-…` sit in golden-speed.ts `SPEED_KNOWN` (host load): a real slowdown there goes unseen; numeric.ts's other lone fallbacks (agreed's `once`, doubleFallback) still show a clock-stopped read's partner alone (G783 retried floatFactsOf's only). Family 4.
 - **Showcase s8 (pass 242, SHOWCASE=1 only):** "5 kg in lb" times out before its unit result (ec6ab5b1, before R927); E and U pass.
-- **A stored unit row's false note (R902's report, pass 243):** `\res{1}{72 km/s}▶ X` gets R63's "unit dropped" though G371 keeps km/s in X (session.svelte.ts:551 reads the parser's unitDropped). Family 1.
 - **groupDigits is quadratic (R904, pass 243):** render/home.ts's integer pattern took seconds on 10⁵ digits; R904 bounds the notice only. Can a row reach that length? Family 6.
 - **Flaky persist.spec.ts kills with no key pressed (R302):** at 16 workers the kept line's read outlasts `EntryController.load`'s 1 s cap (R339 waits longer only while a key waits); in the quiet project: R302's (R840f2), R255's (A281f1). No package unless a device shows it.
 - **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).

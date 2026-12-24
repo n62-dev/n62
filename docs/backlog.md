@@ -57,6 +57,14 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F567 (G533's `pending` row, pass 335; no package):** `floor(asin(1)*2/pi)` is refused as undecided (the value is 1; raw Giac says 0).
 - **F581 (G905's report, pass 349; [G906](shifts/packages/G906.md)):** `sqrt(pi-4)/sqrt(4-pi)` shows `-i` (right `i`), exact and unmarked; `sqrt(e-3)/sqrt(3-e)` too; phase-1 `9b4ef2647`, `FACTS=1 node tools/probes/engine.ts '<input>'`; the same quotient with the roots swapped shows `i` (right `-i`).
 - **F590 (pass 353; [G912](shifts/packages/G912.md)):** `f(x):=a*x`, `h(a):=f(1)+a` with `a:=7` gives `h(3)` = 6, unmarked (Giac binds a caller's parameter in its callees); R504's Plot can then draw another curve (F589).
+- **F591 ([R1059](shifts/packages/R1059.md); UI test 12-24):** a key typed between `)` and its power becomes the power's base: x², −3, ▶, +1 gives (−3)+1² = −2, unmarked (Home, CAS).
+- **F592 ([R1060](shifts/packages/R1060.md); UI test 12-24):** a Units Ans chip computes with its box's unit only (box emptied: `= 3`), draws its unit twice, and Store ▶ says "unit dropped" though the name keeps it.
+- **F593 ([G913](shifts/packages/G913.md); UI test 12-24):** det of a non-square matrix shows a number (`det([[1,2,3],[4,5,6]])` = −3, exact); a row × a row says "The calculation failed".
+- **F594 ([R1061](shifts/packages/R1061.md); UI test 12-24):** an empty variable box in lim, Σ or ∂ shows 'placeholder' in its error.
+- **F595 ([R1062](shifts/packages/R1062.md); UI test 12-24):** Solve's Polynomial roots leaves the old guess on the line; Enter brings it back.
+- **F596 ([R1063](shifts/packages/R1063.md); UI test 12-24):** line entry: ⌫ that empties a power's base leaves `^2` with no base.
+- **F597 ([R1064](shifts/packages/R1064.md); UI test 12-24):** Plot's Window rows refuse π, 1/2, √2 ("Not a number").
+- **F598 ([R1065](shifts/packages/R1065.md); UI test 12-24):** a Plot readout's To Home row draws F·1(x).
 - **F586 (R1057's report, pass 352; no package):** ⌫ after a two-script atom with no base (Shift + Space, 7, End, x²: `_7^2`) takes both values at once. Families 7, 10.
 - **F587 (R348's report, pass 352; no package):** an equation with no number or name (`π = e`) opens Units with the end slot, which is then refused; a long verdict in a history row scrolls sideways.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
