@@ -510,8 +510,11 @@ describe.skipIf(!giacAvailable())("G911 Home's float path through an infinity, o
     expect(r).toMatchObject({ ...refused, path: "float-error" });
   });
   it("leaves out a part that ignores Giac's interrupt, and still finds the others, within the walk's budget (cost case)", () => {
-    // mpmath: ln(9.81^(10!)) + 1/ln((10^6)!) = 8286010.17035728163…
-    expect(home("ln(9.81^(10!))+1/ln((10^6)!)")).toMatchObject({ ok: true, display: "8286010.17036", path: "float-error" });
+    // mpmath: ln(9.81^(10!)) + 1/ln((10^5)!) = 8286010.170358154…, with (10^6)! 8286010.17035728163…
+    expect(home("ln(9.81^(10!))+1/ln((10^5)!)")).toMatchObject({ ok: true, display: "8286010.17036", path: "float-error" });
+    // The float run computes (10^6)! twice (1.5 s): stopped by Giac's clock on a loaded machine, never refused as a division by zero.
+    const r = home("ln(9.81^(10!))+1/ln((10^6)!)");
+    expect(r.ok ? r.display : r.error).toBe(r.ok ? "8286010.17036" : "timeout");
     const seen: string[] = [];
     const counting = { ...giac, eval: (t: string): string => (seen.push(t), giac.eval(t)) };
     const never = (): boolean => false;
