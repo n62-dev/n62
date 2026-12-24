@@ -563,7 +563,8 @@ export function boxMark(mf: Field, o: number): boolean {
 // A pair (`( )`, `| |`, `{ }`) is one box, the main one; a named pair (`\sin(…)`, `\operatorname{…}(…)`) has its name as a
 // mark; a power or a typed subscript has its base (main, one atom, no left edge) and its script box. MathLive keeps an
 // exponent as an atom of its own (latex `^…`) right after its base, its box one level deeper: `5^{23}` is 1 `5`, 2 (the
-// exponent's sentinel), 3 `2`, 4 `3`, 5 `^{23}`. A node that stands before a power knows it (`scriptOf`).
+// exponent's sentinel), 3 `2`, 4 `3`, 5 `^{23}`. A subscript and an exponent on one base are one atom (latex `_{…}^{…}`)
+// with two boxes, the subscript first (R1057). A node that stands before a power knows it (`scriptOf`).
 
 /** An atom range (positions) that belongs to a node without being a box: a function's name, eˣ's e, 10ˣ's 10. */
 export interface NodeMark {
@@ -591,7 +592,7 @@ export type PowerNode = BoxNode & {
   base: number;
   /** "empty": □; "mark": eˣ's e or 10ˣ's 10; "pair": a bracket pair (its own rules apply); "typed": anything else. */
   baseKind: "empty" | "mark" | "pair" | "typed";
-  /** The index of the script's box in `boxes`. */
+  /** The index of the script's box in `boxes`: of `_{…}^{…}`, the exponent's (`boxes` are then base, subscript, exponent). */
   script: number;
 };
 
@@ -698,7 +699,11 @@ function powerNode(mf: NodeField, q: number): PowerNode | undefined {
   if (bl === "" || bl.startsWith("^") || bl.startsWith("_")) return undefined; // a box's start, or a script on a script
   // a subscript on a pair is evaluate-at's bounds (boxTemplate); only an exponent has a key's own base or exponent
   const sup = latexAt(mf, q).startsWith("^");
-  if (!sup && isPair(mf, b)) return undefined;
+  // R1057: the second branch of `_{…}^{…}`, its exponent (MathLive keeps the subscript first)
+  const branches: number[] = [];
+  for (let o = b + 1; o < q; o++) if (depthAt(mf, o) === d + 1 && latexAt(mf, o) === "") branches.push(o);
+  const second = sup ? undefined : branches[1];
+  if (!sup && isPair(mf, b) && (second === undefined || isEvalPair(mf, b))) return undefined;
   let start = atomStart(mf, b);
   let baseKind: PowerNode["baseKind"] = "typed";
   if (bl === PLACEHOLDER) baseKind = "empty";
@@ -716,19 +721,20 @@ function powerNode(mf: NodeField, q: number): PowerNode | undefined {
       start = n;
     }
   }
-  const script = { from: b + 1, s: b + 1, e: q - 1 };
+  const box = (from: number, e: number): Box => ({ from, s: from, e });
+  const scripts = second === undefined ? [box(b + 1, q - 1)] : [box(b + 1, second - 1), box(second, q - 1)];
   const mark = baseKind === "mark";
   return {
     start,
     end: q,
-    boxes: mark ? [script] : [{ from: start, s: start, e: b, edge: false }, script],
+    boxes: mark ? scripts : [{ from: start, s: start, e: b, edge: false }, ...scripts],
     ...(mark ? { marks: [{ from: start, to: b }] } : { main: 0 }),
     kind: "power",
     reach: q,
     scripts: [],
     base: b,
     baseKind,
-    script: mark ? 0 : 1,
+    script: mark ? 0 : scripts.length,
   };
 }
 
