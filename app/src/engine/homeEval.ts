@@ -454,7 +454,7 @@ export function homeEval(
   if (badIndex) return { ...failed(badIndex.text, "exact"), error: badIndex.code, approximate: false };
 
   // G911 (F588): a finite value the exact path did not check goes through an infinity, asked at the float path's own digits
-  const viaInfinity = (output: string): boolean => !once && withDigits(giac, W + 20, s.digits, () => floatNoValue(giac, ranBody, output, late, exactMs, userFn));
+  const viaInfinity = (output: string): boolean => !once && withDigits(giac, W + 20, s.digits, () => floatNoValue(giac, ranBody, output, userFn));
 
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
     // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count

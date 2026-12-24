@@ -5,7 +5,7 @@ import { engineGiac, type EngineGiac } from "./nodeGiac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost, type GiacApi } from "./host.ts";
 import type { GiacBridge } from "./bridge.ts";
-import { defaultHomeSettings } from "./homeEval.ts";
+import { defaultHomeSettings, homeEval } from "./homeEval.ts";
 import { defaultCasSettings } from "./types.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 import { rewriteAngles } from "./angles.ts";
@@ -499,6 +499,16 @@ describe.skipIf(!giacAvailable())("G911 Home's float path through an infinity, o
     ] as const)
       expect(home(input), input).toMatchObject({ ok: true, display, path: "float-error" });
   });
+  it("asks even when the float run used up Home's deadline (a slow part, a slow device)", () => {
+    let floated = false;
+    const slow = {
+      ...giac,
+      value: (...a: Parameters<EngineGiac["value"]>) => ((floated ||= a[0].startsWith("pasf:=")), giac.value(...a)),
+    };
+    const r = homeEval(slow, "ln(9.81^(10!))/(2/(3!-6))", defaultHomeSettings, () => (floated ? 5000 : 0));
+    expect(floated).toBe(true);
+    expect(r).toMatchObject({ ...refused, path: "float-error" });
+  });
   it("leaves out a part that ignores Giac's interrupt, and still finds the others, within the walk's budget (cost case)", () => {
     // mpmath: ln(9.81^(10!)) + 1/ln((10^6)!) = 8286010.17035728163…
     expect(home("ln(9.81^(10!))+1/ln((10^6)!)")).toMatchObject({ ok: true, display: "8286010.17036", path: "float-error" });
@@ -508,7 +518,7 @@ describe.skipIf(!giacAvailable())("G911 Home's float path through an infinity, o
     const walk = (input: string): boolean => {
       seen.length = 0;
       const t0 = performance.now();
-      const found = floatNoValue(counting, toExactLiterals(input), "1", never, 1, never);
+      const found = floatNoValue(counting, toExactLiterals(input), "1", never);
       expect(performance.now() - t0, input).toBeLessThan(WALK_BUDGET_MS);
       return found;
     };

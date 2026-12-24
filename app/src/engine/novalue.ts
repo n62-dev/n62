@@ -174,14 +174,15 @@ function dividesByZero(giac: Giac, input: string, late: () => boolean, exactMs: 
 /**
  * G911 (F588): whether a finite value that no whole exact run stands behind (Home's float path: the exact run stopped at
  * a power past powLimit; an angle past the cap) goes through an infinity (throughInfinity) or divides by an exact 0
- * (dividesByZero): `ln(3.7^(2e8))/(2/(0*pi))` is 0 in floats. The exact run's time `exactMs` measured no part when it
- * ended at its first error, so a part is taken to cost a whole step budget at least, the parts that ignore the interrupt
- * are left out (deafParts), and both walks together stay within WALK_BUDGET_MS.
+ * (dividesByZero): `ln(3.7^(2e8))/(2/(0*pi))` is 0 in floats. The exact run's time measured no part when it ended at its
+ * first error, so a part is taken to cost a whole step budget, the parts that ignore the interrupt are left out
+ * (deafParts), and both walks together stay within WALK_BUDGET_MS. Home's deadline does not stop them: the float run may
+ * have used it up (factorial(10^6) at two precisions), and its number would be shown unchecked.
  */
-export function floatNoValue(giac: Giac, input: string, output: string, late: () => boolean, exactMs: number, userFn: (name: string) => boolean): boolean {
+export function floatNoValue(giac: Giac, input: string, output: string, userFn: (name: string) => boolean): boolean {
   if (!hasSource(input)) return false;
   const t0 = performance.now();
-  const stop = (): boolean => late() || performance.now() - t0 + Math.max(exactMs, STEP_BUDGET_MS) > WALK_BUDGET_MS;
+  const stop = (): boolean => performance.now() - t0 + STEP_BUDGET_MS > WALK_BUDGET_MS;
   return throughInfinity(giac, input, output, stop, 0, userFn, true) || dividesByZero(giac, input, stop, 0, userFn, true);
 }
 
