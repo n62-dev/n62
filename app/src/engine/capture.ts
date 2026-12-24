@@ -36,17 +36,19 @@ const NO_PARAMS = (): readonly string[] => [];
 export class Captures {
   private readonly s: CaptureState;
   private readonly paramsByText = new Map<string, readonly string[]>();
+  /** The names a library file defines again after the definition being run (host.ts cas() sets them for its run): their
+   *  stored definition is on its way out, and each is checked at its own turn. */
+  later: ReadonlySet<string> | undefined;
 
   constructor(state: CaptureState) {
     this.s = state;
   }
 
-  /** The words that refuse `input` (its tree `tree`), or null. `later`: names a library file defines again further on,
-   *  whose stored definition is on its way out (each is checked at its own turn). */
-  refusal(input: string, tree: GiacParse, later: ReadonlySet<string>): string | null {
-    const fresh = this.defined(input, tree, later);
+  /** The words that refuse `input` (its tree `tree`), or null. */
+  refusal(input: string, tree: GiacParse): string | null {
+    const fresh = this.defined(input, tree);
     if (!fresh.size) return null;
-    const node = (n: string): FnNode | null => fresh.get(n) ?? (fresh.has(n) || later.has(n) ? null : this.stored(n));
+    const node = (n: string): FnNode | null => fresh.get(n) ?? this.stored(n);
     const all = [...new Set([...fresh.keys(), ...this.s.host.byName.keys(), ...this.s.host.stored.keys()])];
     for (const name of fresh.keys()) {
       const down = reach(name, (n) => [...(node(n)?.free ?? [])].filter((m) => node(m)));
@@ -65,20 +67,21 @@ export class Captures {
 
   /** What `input` stores under a name, when it is a function: `f(x):=…`, an arrow, or a name (or list of names) that holds
    *  one (`j:=f`). Any other line gives none, with no engine call. */
-  private defined(input: string, tree: GiacParse, later: ReadonlySet<string>): Map<string, FnNode> {
+  private defined(input: string, tree: GiacParse): Map<string, FnNode> {
     const out = new Map<string, FnNode>();
     if (!tree.ok || !tree.top.length) return out;
     if (tree.program && tree.form === "name") return out.set(tree.top[0]!, this.nodeOf(input, tree, true));
     if (tree.heads.some((h) => h !== "sto") || (tree.form !== "name" && tree.form !== "list")) return out;
     for (const name of tree.top) {
       const free = new Set(tree.sides?.[name]?.reads ?? tree.reads);
-      if ([...free].some((n) => !later.has(n) && this.stored(n))) out.set(name, { free, params: NO_PARAMS });
+      if ([...free].some((n) => this.stored(n))) out.set(name, { free, params: NO_PARAMS });
     }
     return out;
   }
 
   /** The function (or a list holding one) `name` holds: from its command in the log as typed, else from Giac's print. */
   private stored(name: string): FnNode | null {
+    if (this.later?.has(name)) return null;
     const e = this.s.host.byName.get(name);
     const typed = e?.kind === "fn" && e.cmds.length === 1 ? e.cmds[0]! : undefined;
     const held = this.s.host.stored.get(name);

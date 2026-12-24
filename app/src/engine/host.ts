@@ -43,7 +43,7 @@ import { plotNames, readPlotValues, type PlotValue } from "./plotValues.ts";
 import { exportText, importText } from "./library.ts";
 import { Captures } from "./capture.ts";
 import { DefsReplay } from "./defsReplay.ts";
-import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
+import { CONSTANT_NAMES, DefsLog, srcOf } from "./defsLog.ts";
 import { icdfForms, typedError } from "./icdfForms.ts";
 import { casAnswer, casDecide, casErrorAnswer, casRefusals, type CasError, type CasRun } from "./casSteps.ts";
 import { deadEngine, startDead } from "./dead.ts";
@@ -62,11 +62,6 @@ export type { AfterInput } from "./hostAfter.ts";
 const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
-
-/** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts drops a stored one over the same 2000). */
-const SRC_MAX = 2000;
-
-
 
 /** Commands that put Giac into CAS mode (D3). Home's are homeSetupCommands() in homeEval.ts. */
 export function casSetupCommands(s: CasSettings): string[] {
@@ -140,8 +135,6 @@ export class EngineHost implements FactsHost {
   private skipped = new Set<string>();
   /** G507: the LaTeX of the line being entered (home() and cas() set it for their run), which a function it defines keeps. */
   private lineSrc: string | undefined;
-  /** G912: the names a library import defines again after this definition (cas() sets it for its run). */
-  private later: ReadonlySet<string> = new Set();
 
   /** G83: the user's functions restore() has not given to Giac yet, by name; loaded on first use (need). */
   private pending = new Map<string, DefEntry>();
@@ -230,10 +223,13 @@ export class EngineHost implements FactsHost {
     return this.defsLog.takeMigrated();
   }
 
-  /** G174: refused before Giac runs it: a command N62 cannot serve (NOT_HERE_HEADS, from the tree), or G168's empty call. */
-  private refusedFirst(input: string): "notHere" | "unknownFunction" | null {
-    if (wordsOf(input).some((w) => NOT_HERE_HEADS.has(w)) && this.tree.treeOf(input).heads.some((h) => NOT_HERE_HEADS.has(h))) return "notHere";
-    return this.unknownEmptyCall(input) ? "unknownFunction" : null;
+  /** Refused before Giac runs it, with the words: a command N62 cannot serve (G174: NOT_HERE_HEADS, from the tree), G168's
+   *  empty call, or a definition by which one function would read another's parameter (G912: capture.ts). */
+  private refusedFirst(input: string): { code: "notHere" | "unknownFunction" | "captured"; text: string } | null {
+    if (wordsOf(input).some((w) => NOT_HERE_HEADS.has(w)) && this.tree.treeOf(input).heads.some((h) => NOT_HERE_HEADS.has(h))) return { code: "notHere", text: enEngine["error.notHere"] };
+    if (this.unknownEmptyCall(input)) return { code: "unknownFunction", text: enEngine["error.unknownFunction"] };
+    const text = mayStore(input) ? this.captures.refusal(input, this.tree.treeOf(input)) : null;
+    return text === null ? null : { code: "captured", text };
   }
 
   /** G354: a store into one of Giac's functions (`mean:=5`) that Giac answered with a value, not an error: the target's
@@ -241,11 +237,6 @@ export class EngineHost implements FactsHost {
   private unstored(input: string): string | null {
     const name = mayStore(input) ? functionTarget(input, this.tree.treeOf(input)) : null;
     return name !== null && this.giac.value(name, []).kind === "function" ? parseText("parse.builtInName", { name }) : null;
-  }
-
-  /** G912: the words that refuse a definition by which one function would read another's parameter, before it runs. */
-  private captured(input: string): string | null {
-    return mayStore(input) ? this.captures.refusal(input, this.tree.treeOf(input), this.later) : null;
   }
 
   /** G174 (F87): restart, restart_vars or rm_all_vars alone (stores.ts clearingCall). Giac's answer lists every name it
@@ -326,17 +317,12 @@ export class EngineHost implements FactsHost {
    */
   home(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): { result: HomeResult; defs: DefChange[] } {
     // G507: a line with a chip or a constant by name is not the text its definition stored (the value went in): no src
-    this.lineSrc = this.srcOf(src, !consts && !(chips && Object.keys(chips).length));
+    this.lineSrc = srcOf(src, !consts && !(chips && Object.keys(chips).length));
     try {
       return this.homeEnter(typed, s, consts, chips, valueOnly);
     } finally {
       this.lineSrc = undefined;
     }
-  }
-
-  /** G507: the defining line as a function entry keeps it: whole and no longer than SRC_MAX (a cut line would parse as another function). */
-  private srcOf(src: string | undefined, whole: boolean): string | undefined {
-    return whole && src !== undefined && src !== "" && src.length <= SRC_MAX ? src : undefined;
   }
 
   private homeEnter(typed: string, s: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean): { result: HomeResult; defs: DefChange[] } {
@@ -422,11 +408,9 @@ export class EngineHost implements FactsHost {
     this.useHomeMode(s);
     const t0 = performance.now();
     const first = this.refusedFirst(input);
-    const captured = first ? null : this.captured(input);
-    if (first || captured) {
-      const display = captured ?? enEngine[`error.${first!}`];
+    if (first) {
       const ms = performance.now() - t0;
-      return { result: { ok: false, display, path: "float-error", approximate: false, exactMs: ms, totalMs: ms, error: first ?? "captured", ...safePrecision(display) }, defs: [] };
+      return { result: { ok: false, display: first.text, path: "float-error", approximate: false, exactMs: ms, totalMs: ms, error: first.code, ...safePrecision(first.text) }, defs: [] };
     }
     let result: HomeResult;
     // G100: a chip's or constant's input brings the form of its typed text (homeTabled), the value cut from this one
@@ -476,14 +460,14 @@ export class EngineHost implements FactsHost {
     return { result, defs };
   }
 
-  cas(typed: string, s: CasSettings, src?: string, later: ReadonlySet<string> = new Set()): { result: CasResult; defs: DefChange[] } {
-    this.lineSrc = this.srcOf(src, true);
-    this.later = later;
+  cas(typed: string, s: CasSettings, src?: string, later?: ReadonlySet<string>): { result: CasResult; defs: DefChange[] } {
+    this.lineSrc = srcOf(src, true);
+    this.captures.later = later;
     try {
       return this.casEnter(typed, s);
     } finally {
       this.lineSrc = undefined;
-      this.later = new Set();
+      this.captures.later = undefined;
     }
   }
 
@@ -520,9 +504,7 @@ export class EngineHost implements FactsHost {
       defs: [],
     });
     const first = this.refusedFirst(input);
-    if (first) return fail(enEngine[`error.${first}`], first);
-    const captured = this.captured(input);
-    if (captured) return fail(captured, "captured");
+    if (first) return fail(first.text, first.code);
     // P9 (docs/04 section 2.9): typed decimals are exact rationals, as in Home; approx() gives decimals.
     const test = input.includes(EQ_INEXACT_FLAG);
     if (test) this.giac.eval(`purge(${EQ_INEXACT_FLAG},${EQ_DIFF})`);
