@@ -11,7 +11,7 @@ import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 import { rewriteAngles } from "./angles.ts";
 import { toExactLiterals } from "./exactLiterals.ts";
 import type { Giac } from "./numeric.ts";
-import { approxRange, climbLevels, CLIMB_TOP, finiteLevel, hasSource, lostNumber, overflowAt, powerAtTop, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
+import { approxRange, climbLevels, CLIMB_TOP, finiteLevel, floatNoValue, hasSource, lostNumber, overflowAt, powerAtTop, powerPastRange, throughInfinity, underflow, WALK_BUDGET_MS, zeroElements } from "./novalue.ts";
 
 describe.skipIf(!giacAvailable())("G78 on the real engine", () => {
   let host: EngineHost;
@@ -446,4 +446,78 @@ describe.skipIf(!giacAvailable())("G148f2 approxRange on the real engine", () =>
     const kept: [string, string][] = [["1/approx(0)", "infinity"], ["approx(1/0)", "infinity"], ["approx(0)/0", "undef"], ["ln(approx(0))", "-infinity"], ["2*approx(0)", "0.0"], ["approx(sin(pi))", "0.0"], ["approx(limit(1/x^2,x,0))", "+infinity"]];
     for (const [input, output] of kept) expect(range(input, output), input).toBeNull();
   });
+});
+
+// G911 (F588): the float path (the exact run failed on a part past powLimit) and the answer with no digit of an angle
+// past the cap refuse a value through an infinity as the exact path does. The refusals are derived: each input divides by
+// an exact 0 (0*pi, 3-3, ln(1), 3!-6) or takes ln(0). The kept values are the oracle's (mpmath 1.3.0, 40 digits).
+describe.skipIf(!giacAvailable())("G911 Home's float path through an infinity, on the real engine", () => {
+  let host: EngineHost;
+  let giac: EngineGiac;
+  beforeAll(async () => {
+    const L = await loadNodeGiac();
+    giac = engineGiac(L);
+    host = new EngineHost(giac, L.bridge);
+  });
+  const home = (input: string) => host.home(input, defaultHomeSettings).result;
+  const refused = { ok: false, error: "divisionByZero", display: "Division by zero" };
+
+  it("refuses a number through an infinity, in a list, under approx and beside a factorial too", () => {
+    for (const input of [
+      "ln(3.7^(2e8))/(2/(0*pi))", "ln(9.81^(10!))*(1/(1/(3-3)))", "approx(ln(3.7^(2e8))/(2/(0*pi)))", "[ln(3.7^(2e8)),1/(1/(3-3))]",
+      "exp(ln(0))+9.81^(10!)", "9.81^(10!)/(2/(0*pi))", "ln(9.81^(10!))/(2/(3!-6))",
+    ])
+      expect(home(input), input).toMatchObject({ ...refused, path: "float-error" });
+  });
+  it("refuses it for an angle past the cap, where no digit was shown", () => {
+    for (const input of ["sin(9.81^(10!)/ln(1))", "[sin(9.81^(10!)/ln(1)),2]", "cos(e^(10!))+exp(ln(0))"]) expect(home(input), input).toMatchObject(refused);
+    expect(home("cos(e^(10!))"), "no division").toMatchObject({ ok: true, facts: { reliableDigits: 0 } });
+  });
+  it("refuses it where only a double had a value (atDouble)", () => {
+    expect(home("floor(BesselJ(1,2)*10)/(2/(0*pi))")).toMatchObject(refused);
+    // BesselJ(1,2) = 0.576724807756873… (mpmath)
+    expect(home("floor(BesselJ(1,2)*10)/(1/2)")).toMatchObject({ ok: true, display: "10" });
+  });
+  it("stores nothing refused: the name and Ans keep their values", () => {
+    expect(home("a:=5")).toMatchObject({ ok: true, display: "5" });
+    const { result, defs } = host.home("a:=ln(3.7^(2e8))/(2/(0*pi))", defaultHomeSettings);
+    expect(result).toMatchObject(refused);
+    expect(defs).toEqual([]);
+    expect(home("a")).toMatchObject({ ok: true, display: "5" });
+    giac.eval("purge(a)");
+  });
+  it("keeps the values with no infinity inside", () => {
+    for (const [input, display] of [
+      ["ln(9.81^(10!))", "8286010.17036"],
+      ["1/(1/2)*ln(3.7^(2e8))", "523333127.86"],
+      ["ln(9.81^(10!))/9.81", "844649.354776"],
+      ["9.81^(10!)/9.81^(10!-1)", "9.81"],
+      ["ln(9.81^(10!))*tan(pi/4)", "8286010.17036"],
+      ["atan(1/(1/ln(9.81^(10!))))", "1.57079620611"],
+      // approx(1+10^-20)-1 is 0 at the display digits, 1E-20 at the float path's own: ln(9.81^(10!))*1E-20
+      ["ln(9.81^(10!))/(1/(approx(1+10^-20)-1))", "8.28601017036E-14"],
+    ] as const)
+      expect(home(input), input).toMatchObject({ ok: true, display, path: "float-error" });
+  });
+  it("leaves out a part that ignores Giac's interrupt, and still finds the others, within the walk's budget (cost case)", () => {
+    // mpmath: ln(9.81^(10!)) + 1/ln((10^6)!) = 8286010.17035728163…
+    expect(home("ln(9.81^(10!))+1/ln((10^6)!)")).toMatchObject({ ok: true, display: "8286010.17036", path: "float-error" });
+    const seen: string[] = [];
+    const counting = { ...giac, eval: (t: string): string => (seen.push(t), giac.eval(t)) };
+    const never = (): boolean => false;
+    const walk = (input: string): boolean => {
+      seen.length = 0;
+      const t0 = performance.now();
+      const found = floatNoValue(counting, toExactLiterals(input), "1", never, 1, never);
+      expect(performance.now() - t0, input).toBeLessThan(WALK_BUDGET_MS);
+      return found;
+    };
+    for (const deaf of ["(10^6)!", "Gamma(1.5*10^6)", "perm(10^6,5*10^5)", "(10!)!", "((10^6)!/(10^6-1)!)!"]) {
+      expect(walk(`ln(9.81^(10!))+1/ln(${deaf})`), deaf).toBe(false);
+      expect(walk(`ln(9.81^(10!))/(2/(3!-6))+1/ln(${deaf})`), deaf).toBe(true);
+    }
+    // A part whose power is past powLimit fails at once, and nothing that holds it (ln, 1/ln) is asked: 37/10 and the power are.
+    expect(walk("1/(1/ln(3.7^(2*10^8)))")).toBe(false);
+    expect(seen.filter((t) => t.includes("has(eval(")).length).toBe(2);
+  }, 30_000);
 });
