@@ -10,7 +10,7 @@ fail() { echo "FAIL: $*" >&2; fails=$((fails + 1)); }
 ok() { [[ "$2" == "$3" ]] || fail "$1: got '$2', wanted '$3'"; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 r="$tmp/repo"; mkdir -p "$r/scripts" "$r/engine/giac/patches" "$r/docs/research"; cd "$r"
-cp "$gc" scripts/gc.sh; cp "$lib" scripts/pipeline-lib.sh
+cp "$gc" scripts/gc.sh; cp "$lib" scripts/pipeline-lib.sh; cp "$(dirname "$lib")/pipeline-ports.sh" scripts/  # A316: the lib sources it
 git init -q -b phase-1 . ; git config user.email t@t; git config user.name t
 echo b > engine/giac/build-wasm.sh; echo "# c" > CLAUDE.md; echo "# d" > docs/README.md
 printf '# n\n**Status (2026-10-20): decided.** x\n' > docs/research/done.md

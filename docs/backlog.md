@@ -58,7 +58,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F582 (G844f1's report, pass 349; no package):** Extremum answers the opposite kind at a root of f′ where f″ is 0 and f turns again within 10^-6 of it: `x^6-10^(-14)*x^4` from 10^(-9) on -3*10^(-8)..3*10^(-8) answers min at (0, 0), where 0 is a local maximum (the side test G601 in `analysis.ts` keeps its fixed distance max(|x|,1)*10^-6). Silent, no mark; reach: a contrived function. Known limit.
 - **F584 (nightly 351; [G910](shifts/packages/G910.md)):** `1/(1/(3-3))`, `(tanh(12)/(5-5))^(0-(pi*0.1))` show 0 exact, Home and CAS (no value: a division by an exact 0).
 - **F585 (nightly 351; [R1056](shifts/packages/R1056.md), [R1057](shifts/packages/R1057.md)):** ⌫ after DMS put before a power empties the line (b6g); ⌫ on `x_{…}^{…}` leaves an empty group or a dead key (b7, b1).
-- **F583 (pass 349; no package):** a stopped check leaves its dev server: `vite --port 5207` of run 2407 (G861, pid 1993940) still listened five hours later (`ss -ltnp | grep :5207`) and failed G522's shell stage (`pipeline-rounds.test.sh` A276, whose stand-in run takes port 5207). Kill it by hand; then A276's own check shows whether a stopped round still leaks one.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
 - **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** Open: F358, R579.
 
