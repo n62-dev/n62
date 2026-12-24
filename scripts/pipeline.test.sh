@@ -632,6 +632,7 @@ grep '^checks: ' <<<"$("$script" ron "$ron_pkg" --dry-run 2>&1)" | grep -q 'pwa'
 source "$here/pipeline-queue.test.sh"  # A290
 source "$here/pipeline-children.test.sh"  # A290
 source "$here/pipeline-rounds.test.sh"  # A290
+source "$here/pipeline-ports.test-part.sh"  # A316: a stopped check leaves no dev server behind
 source "$here/pipeline-auditin.test-part.sh"  # A295: a huge file is a stat line in the audit input and the bundle
 source "$here/pipeline-lockwaits.test-part.sh"  # A301: lock waits do not count against the work cap; no hold and wait in the queue
 source "$here/pipeline-devicewaits.test-part.sh"  # A303: no hold and wait on host-cpu in the device step, a start or the promotion
