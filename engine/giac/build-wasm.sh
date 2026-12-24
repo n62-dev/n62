@@ -248,21 +248,33 @@ variant() {
   else echo "stock-$v-$(stock_key)"; fi
 }
 
-stage_giac() {
-  log "giac $GIAC_VERSION ($(variant))"
-  local src="$BUILD/giac-$GIAC_VERSION"
-  unpack "$DL/$GIAC_TARBALL" "$src"
-  # The tarball bundles prebuilt web binaries; never use or ship them.
-  rm -f "$src"/doc/giacwasm.js "$src"/doc/giacwasm.wasm
-  # The numbered archive is a configured tree (G77: config.h, src/config.h, Makefiles of the Debian host); our configure
-  # below rewrites them (configure.ac:688 copies its config.h to src/).
+# apply_patches <source root>: every patch of patches/ in name order (none with GIAC_PATCHES=none); a patch that does not apply is named
+# and fails. Also src-view.sh's (A315): one patch loop.
+apply_patches() {
   local p
   for p in "$HERE"/patches/*.patch; do
     [[ -e "$p" ]] || continue
     [[ "$GIAC_PATCHES" != none ]] || { echo "GIAC_PATCHES=none: ${p##*/} not applied"; continue; }
     echo "patch: ${p##*/}"
-    patch -d "$src" -p1 --forward -F0 < "$p"  # G787: no fuzz: a moved context or a patch upstream already has stops the build
+    # G787: no fuzz: a moved context or a patch upstream already has stops the build
+    patch -d "$1" -p1 --forward -F0 < "$p" || { echo "patch ${p##*/} does not apply" >&2; return 1; }
   done
+}
+
+# giac_tree <dir>: the pinned tarball unpacked into <dir> and patched (the giac stage; src-view.sh, A315).
+giac_tree() {
+  unpack "$DL/$GIAC_TARBALL" "$1"
+  # The tarball bundles prebuilt web binaries; never use or ship them.
+  rm -f "$1"/doc/giacwasm.js "$1"/doc/giacwasm.wasm
+  # The numbered archive is a configured tree (G77: config.h, src/config.h, Makefiles of the Debian host); our configure
+  # in stage_giac rewrites them (configure.ac:688 copies its config.h to src/).
+  apply_patches "$1"
+}
+
+stage_giac() {
+  log "giac $GIAC_VERSION ($(variant))"
+  local src="$BUILD/giac-$GIAC_VERSION"
+  giac_tree "$src"
   local gsl_flag=--disable-gsl
   [[ "$WITH_GSL" == 1 ]] && gsl_flag=--enable-gsl
   (cd "$src" && emconfigure ./configure "${GIAC_CONFIGURE_FLAGS[@]}" "$gsl_flag" \
