@@ -302,7 +302,8 @@ dpr="$tmp/dp-root"; dpw="$dpr/.claude/worktrees/pl-001-x/app"; mkdir -p "$dpw" "
 for d in "$dpw" "$tmp/dp-else"; do echo 'require("net").createServer().listen(+process.argv[3]); setInterval(() => {}, 1e6);' > "$d/vite.js"; done
 echo 'require("net").createServer().listen(+process.argv[3]); setInterval(() => {}, 1e6);' > "$dpw/other.js"
 dp_start() {  # <dir> <script> <port> [env assignments]: a detached listener, its pid in $dp_pid
-  (cd "$1" && env A=1 "${@:4}" setsid node "$2" --port "$3" > /dev/null 2>&1 &); dp_wait_listen "$3" || fail "A316: the stand-in listener on $3 did not start"
+  # -u: under a pipeline's shell stage or a worker's session this shell has a live run's N62_OWN_TAG, which the listener must not inherit
+  (cd "$1" && env -u N62_OWN_TAG A=1 "${@:4}" setsid node "$2" --port "$3" &) > /dev/null 2>&1; dp_wait_listen "$3" || fail "A316: the stand-in listener on $3 did not start"
   dp_pid="$(ss -ltnpH "sport = :$3" | grep -o 'pid=[0-9]*' | head -n 1 | cut -d= -f2)"  # setsid may fork: the listener's own pid
 }
 export N62_WT_ROOT="$dpr/.claude/worktrees"
@@ -328,6 +329,7 @@ kill -9 "$dp_pid" "$dplive" 2>/dev/null
 # stage_ports_clear <log> <ports...> puts the line into the stage's log; a refusal fails it
 dpp="$(dp_free_port)"; dp_start "$dpw" vite.js "$dpp"; : > "$tmp/dp.log"
 stage_ports_clear "$tmp/dp.log" "$dpp" && grep -qxF "stale dev server on $dpp (pid $dp_pid, not ours): stopped" "$tmp/dp.log" || fail "A316: stage_ports_clear does not log the stop in the stage's log: $(cat "$tmp/dp.log")"
+kill -9 "$dp_pid" 2>/dev/null  # a failed case leaves it listening
 dpp="$(dp_free_port)"; dp_start "$dpw" other.js "$dpp"; : > "$tmp/dp.log"
 ! stage_ports_clear "$tmp/dp.log" "$dpp" && grep -q 'refusing to stop it' "$tmp/dp.log" || fail "A316: stage_ports_clear passes a refused port: $(cat "$tmp/dp.log")"
 kill -9 "$dp_pid" 2>/dev/null; unset N62_WT_ROOT
