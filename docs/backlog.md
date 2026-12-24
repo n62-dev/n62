@@ -55,7 +55,8 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F560 (G871).** Raw Giac at Digits 12: the rootof of `normal((i*sqrt(2))^(1/3))` evaluates to 0.972080648623+0.56123102416·i (right 0.972080648620+0.561231024155·i), digits lost in doubles; the app confirms 10 of 12 digits. `tools/giac-regress` `g871-evalf-normal-cbrt-i-sqrt2-double`, golden `g871-normal-cbrt-i-sqrt2-12` (pending). Family 5.
 - **F567 (G533's `pending` row, pass 335; no package):** `floor(asin(1)*2/pi)` is refused as undecided (the value is 1; raw Giac says 0).
 - **F581 (G905's report, pass 349; [G906](shifts/packages/G906.md)):** `sqrt(pi-4)/sqrt(4-pi)` shows `-i` (right `i`), exact and unmarked; `sqrt(e-3)/sqrt(3-e)` too; phase-1 `9b4ef2647`, `FACTS=1 node tools/probes/engine.ts '<input>'`; the same quotient with the roots swapped shows `i` (right `-i`).
-- **F582 (G844f1's report, pass 349; no package):** Extremum answers the opposite kind at a root of f′ where f″ is 0 and f turns again within 10^-6 of it: `x^6-10^(-14)*x^4` from 10^(-9) on -3*10^(-8)..3*10^(-8) answers min at (0, 0), where 0 is a local maximum (the side test G601 in `analysis.ts` keeps its fixed distance max(|x|,1)*10^-6). Silent, no mark; reach: a contrived function. Known limit.
+- **F586 (R1057's report, pass 352; no package):** ⌫ after a two-script atom with no base (Shift + Space, 7, End, x²: `_7^2`) takes both values at once. Families 7, 10.
+- **F587 (R348's report, pass 352; no package):** an equation with no number or name (`π = e`) opens Units with the end slot, which is then refused; a long verdict in a history row scrolls sideways.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
 - **F350–F365 (T4's sessions, 2026-11-16; evidence in each package).** Open: F358, R579.
 
