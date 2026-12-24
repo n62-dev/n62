@@ -38,6 +38,14 @@ describe("compileDefinition with user functions (R504)", () => {
     expect(draw("p\\left(x+1\\right)", { p: fn("p\\left(a\\right):=a^{2}") }).fn?.(2)).toBe(9);
     expect(draw("p\\left(2,x\\right)", { p: fn("p\\left(y,x\\right):=y-x") }).fn?.(5)).toBe(-3);
   });
+  it("a body's X is Home's stored name, not the plot variable; a parameter X binds", () => {
+    const f = fn("f\\left(x\\right):=X\\cdot x");
+    const X: DrawName = { kind: "var", value: 3 };
+    expect(draw("f\\left(x\\right)", { f, X }).fn?.(2)).toBe(6);
+    expect(draw("f\\left(X\\right)", { f, X }).fn?.(2)).toBe(6); // the slot's own X is x
+    expect(draw("f\\left(x\\right)", { f }).fn).toBeUndefined();
+    expect(draw("f\\left(x\\right)", { f: fn("f\\left(X\\right):=X^{2}") }).fn?.(3)).toBe(9);
+  });
   it("in DEG a body's sin is drawn in degrees", () => {
     expect(draw("s\\left(x\\right)", { s: fn("s\\left(x\\right):=\\sin\\left(x\\right)") }, "deg").fn?.(90)).toBeCloseTo(1, 12);
   });

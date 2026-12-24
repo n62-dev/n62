@@ -86,7 +86,7 @@ export function compileDefinition(
     return { giac: "", error: "not a function of x", angle };
   const read = { ...(uses?.length ? { uses } : {}), ...(opaqueCall(json) ? { calls: true as const } : {}) };
   if (names) {
-    const inlined = inlineCalls(json, names, renameX, userFunctions);
+    const inlined = inlineCalls(json, names, userFunctions);
     if ("refused" in inlined) return { giac, error: "", angle, refused: inlined.refused, ...read };
     json = inlined.json;
   }

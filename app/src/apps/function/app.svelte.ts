@@ -40,6 +40,8 @@ export class FunctionApp implements AppInstance {
   reads = $state.raw<ReadonlyMap<string, NameRead>>(new Map());
   /** R504: the user functions of that read, each with its defining line (inline.ts); only the compile reads them. */
   private fns: ReadonlyMap<string, string | undefined> = new Map();
+  /** R504: the engine's answer for each name as last read (readStored). */
+  private readonly seen = new Map<string, string>();
 
   /** null until Plot has been drawn once (then y follows the board's aspect). */
   win = $state<PlotWindow | null>(null);
@@ -339,6 +341,10 @@ export class FunctionApp implements AppInstance {
     const next = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]));
     if (next.every((c, i) => c.giac === this.compiled[i]?.giac)) return;
     this.compiled = next;
+    this.dropAnswers();
+  }
+  /** What was drawn, answered or started on a curve that has changed. */
+  private dropAnswers(): void {
     this.marks = [];
     this.readout = undefined;
     this.areaStart = undefined;
@@ -361,9 +367,7 @@ export class FunctionApp implements AppInstance {
     this.compiled = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]));
     // R257: the last analysis and the trace y belong to the old unit. The trace is asked in a microtask, outside
     // FunctionPlot.svelte's angle effect that calls this (its reads are not that effect's dependencies).
-    this.marks = [];
-    this.readout = undefined;
-    this.areaStart = undefined;
+    this.dropAnswers();
     queueMicrotask(() => void this.refreshTrace());
     return true;
   }
@@ -372,7 +376,8 @@ export class FunctionApp implements AppInstance {
    *  asked of the engine once: the names its tree reads (R361f1: a bound name, the sum's k, is none), with their kind
    *  and value (never Giac's print, P20); each is compiled again with them, so a name stored again since is drawn
    *  anew. Counts the open (`event:plot-open`, a slot on), a drawing of a stored value (`event:plot-stored`) and one of
-   *  a user function (`event:plot-userfn`). */
+   *  a user function (`event:plot-userfn`). A name read before that now has another value or defining line: the last
+   *  analysis goes, as with a new definition. */
   async readStored(): Promise<void> {
     const on = this.active;
     const ask = on.filter((i) => (!this.compiled[i]?.fn && !this.compiled[i]?.huge) || this.compiled[i]?.uses || this.compiled[i]?.calls);
@@ -387,6 +392,13 @@ export class FunctionApp implements AppInstance {
         const next = [...this.compiled];
         ask.forEach((i, k) => (next[i] = this.compile(this.slots.latex[i] ?? "", angle, { uses: usesOf(got[k] ?? []), calls: true })));
         this.compiled = next;
+        const moved = got.flat().filter((v) => {
+          const now = JSON.stringify(v);
+          const was = this.seen.get(v.name);
+          this.seen.set(v.name, now);
+          return was !== undefined && was !== now;
+        });
+        if (moved.length) this.dropAnswers();
       } catch {
         // a Cancel or a crash: the curves stay as they were
       }

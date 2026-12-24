@@ -69,6 +69,9 @@ describe.skipIf(!giacAvailable())("the Plot's read of stored names (R361)", () =
     def("zf(x):=wf(x)", "z");
     expect(read("vf(x)").map((v) => v.name)).toEqual(["vf", "uf", "cc"]);
     expect(read("wf(x)").map((v) => v.name)).toEqual(["wf", "zf"]);
+    // a body's capital X is a name of its own, apart from the plot variable x
+    def("yf(x):=X*x", "y");
+    expect(read("yf(x)").map((v) => v.name)).toEqual(["yf", "X"]);
   });
 });
 

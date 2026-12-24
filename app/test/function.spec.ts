@@ -592,6 +592,9 @@ test.describe("Plot of a user function (R504)", () => {
     await tap(page, ["@plot"]);
     await page.waitForFunction(() => window.n62.plot.board !== undefined);
     await expect.poll(() => curveAt(page, 2)).toBe(1);
+    // the Root of x²−2 and its × are gone with the curve they were on
+    await expect(page.getByTestId("readout-x")).toHaveCount(0);
+    expect(await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { marks: unknown[] }).marks.length)).toBe(0);
     await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { traceTo(x: number): void }).traceTo(1.4));
     await tap(page, ["@menu", "d1"]);
     await expect(page.getByTestId("readout-x")).toHaveText("1.73205080757"); // oracle sqrt(3)

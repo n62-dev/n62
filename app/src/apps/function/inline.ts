@@ -58,13 +58,13 @@ function definition(name: string, src: string | undefined, userFunctions: Readon
 /**
  * `e` with every call to a function of `names` replaced by its body, the parameters bound to the call's arguments. A
  * body's `^` is Home's principal root (R66), not the slot's real one (R39): it becomes "PrincipalPower" (emit-js.ts),
- * and the drawing shows what the engine evaluates for f(x). `X` is x (compile.ts `rename`). Refused: a function without
- * `src`, one that calls itself, more than MAX_DEPTH deep, a program, another number of arguments.
+ * and the drawing shows what the engine evaluates for f(x). A body's `X` is Home's name `X`, not the plot variable: only
+ * the slot's own tree has X for x (compile.ts). Refused: a function without `src`, one that calls itself, more than
+ * MAX_DEPTH deep, a program, another number of arguments.
  */
 export function inlineCalls(
   e: Json,
   names: DrawNames,
-  rename: (tree: Json) => Json,
   userFunctions: ReadonlySet<string>,
 ): { json: Json } | { refused: Refusal } {
   const userValues = new Set([...names].filter(([, n]) => n.kind === "var").map(([n]) => n));
@@ -98,12 +98,12 @@ export function inlineCalls(
     let def = read.get(name);
     if (!def) {
       def = definition(name, known.src, userFunctions, userValues);
-      read.set(name, (def = { params: def.params, body: rename(def.body) }));
+      read.set(name, def);
     }
     const want = def.params.length;
     if (args.length !== want)
       return refuse(want === 1 ? "plot.fnOneArg" : "plot.fnArgs", name, { want: String(want), got: String(args.length) });
-    const bound = new Map(def.params.map((p, i) => [p === "X" ? "x" : p, args[i] as Json]));
+    const bound = new Map(def.params.map((p, i) => [p, args[i] as Json]));
     return walk(bind(def.body, bound, name), [...stack, name]);
   };
   try {
