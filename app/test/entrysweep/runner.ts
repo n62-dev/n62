@@ -41,12 +41,14 @@ export function watchErrors(page: Page): string[] {
 export const FIELD_SRC = "(window.n62.unitView?.field ?? window.n62.entry.field)";
 
 /** R957: the caret, or a selected lone □, stands at the end of an exponent (A1's place: the next atom is the exponent's own `^`,
- *  one level up). Plain JS for the page (Snap.expEnd); the grid (bksp-grid.spec.ts) has its own copy. */
+ *  or a `_{…}^{…}`'s (R1057), one level up). Plain JS for the page (Snap.expEnd); the grid (bksp-grid.spec.ts) has its own copy. */
 const EXP_END_SRC = `(mf) => {
   const r = mf.selection.ranges[0] ?? [mf.position, mf.position];
   const p = mf.selectionIsCollapsed ? mf.position : Math.max(r[0], r[1]);
   const at = (o) => mf.getElementInfo(o);
-  return p < mf.lastOffset && /^\\^/.test(at(p + 1)?.latex ?? "") && (at(p + 1)?.depth ?? 0) < (at(p)?.depth ?? 0);
+  let next = at(p + 1)?.latex ?? "";
+  while (/\\{[^{}]*\\}/.test(next)) next = next.replace(/\\{[^{}]*\\}/g, "");
+  return p < mf.lastOffset && /^(?:_[^^]*)?\\^/.test(next) && (at(p + 1)?.depth ?? 0) < (at(p)?.depth ?? 0);
 }`;
 
 const snap = (page: Page): Promise<Seen> =>
