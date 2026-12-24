@@ -65,6 +65,28 @@ describe("R368: the check of an app's row", () => {
     r.knowns[0]!.name = n;
     expect(validAppRow(r)).toEqual(r);
   });
+  // R521: a row's unit as written, on a known and an answer; the fixture's row (written before R521) has none and reads
+  it("R521: takes a known's and an answer's unit text and an answer chip's unit, draws and writes the text; refuses one that is no text", () => {
+    const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
+    r.knowns[0]!.unit = "m/s";
+    r.answers[0]!.unit = "cm";
+    // the answer's chip with its unit, as Solve writes it (R61's ChipUnit): kept whole
+    r.answers[0]!.chip = { ...r.answers[0]!.chip, unit: { text: "cm", dim: "m1", slot: { tokens: [{ prefix: "c", unit: "m" }] } } };
+    expect(validAppRow(r)).toEqual(r);
+    const p = rowParts(r, false);
+    expect(p.request).toContain("\\,\\text{m/s}");
+    expect(p.answers[0]!.text).toBe(`${r.answers[0]!.value} cm`);
+    expect(p.answers[0]!.latex.endsWith("\\,\\text{cm}")).toBe(true);
+    expect(p.answers[0]!.value).toBe(r.answers[0]!.value);
+    for (const bad of ["", 3, "x".repeat(41)]) {
+      const k = clone(r);
+      (k.knowns[0] as Record<string, unknown>)["unit"] = bad;
+      expect(validAppRow(k), String(bad)).toBeUndefined();
+      const a = clone(r);
+      (a.answers[0] as Record<string, unknown>)["unit"] = bad;
+      expect(validAppRow(a), String(bad)).toBeUndefined();
+    }
+  });
   it.each(BAD)("refuses %s", (_, item) => {
     expect(validAppRow(item.app)).toBeUndefined();
   });

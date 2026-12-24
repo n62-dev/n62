@@ -382,7 +382,7 @@ describe.skipIf(!giacAvailable())("R521: Solve with the rows' units", () => {
   it.each([
     ["oC", "°C", "26.85"],
     ["oF", "°F", "80.33"],
-  ])("an absolute temperature unknown is solved in its row's unit: T = U with U = 300 K, T's slot %s: T = %s %s", async (unit, text, want) => {
+  ])("an absolute temperature unknown is solved in its row's unit: T = U with U = 300 K, T's slot %s (%s): T = %s", async (unit, text, want) => {
     const { app } = make();
     setUp(app, "T=U", ["T", "U"], { T: "20", U: "300" }, { U: { slot: slot("K"), text: "K" }, T: { slot: slot(unit), text } }, "T");
     await app.solve();
