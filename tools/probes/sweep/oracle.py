@@ -19,6 +19,8 @@
 #     calls such a matrix singular at both rungs (sin(10^15·M), condition number 10^(1E18)) is a skip
 #   {"kind": "skip", "reason": "..."}   unstable, an infinite intermediate under a finite value (G345), a convention (negative base to a non-integer power, 0^0), complex in DEG, too slow
 #     G116, G813: an argument on a branch cut whose off-cut part is round-off noise (real-axis cuts; asinh's and atan's on the imaginary axis)
+#     G908: 0^z for a complex z with Re z > 0 is 0 (no value for Re z <= 0; a skip when Re z is round-off, ASIN(12) - π/2)
+#     G908: main lifts Python's 4300-digit limit for str() (sys.set_int_max_str_digits(0)): a rung of 4600 digits (tanh(7!)) is a value, not "no value"
 # Run: tests/golden/.venv/bin/python -I tools/probes/sweep/oracle.py < requests.json   (mpmath 1.3.0)
 import json, math, os, re as _re, resource, signal, sys
 from decimal import Decimal, InvalidOperation
@@ -121,6 +123,16 @@ def POW(a, b):
             raise Skip("0^0")
         if a == 0 and b < 0:
             raise ZeroDivisionError
+    elif a == 0 and isinstance(b, mpc) and b.imag != 0:  # a may be mpc(0,0), mpf(0)*mpc(…) is one (the _cut wrapper of POW turns it to a real first)
+        # G908 (G830f1): 0^z is 0 for Re z > 0 and a pole for Re z <= 0 (mpmath gives nan). The sign of Re z must not rest on round-off:
+        # a Re z within 10^-(dps-10) of |z| (ASIN(12) - π/2: 0 in exact maths) has no decidable side, a skip.
+        if b.real == 0:
+            raise ZeroDivisionError
+        if abs(b.real) <= abs(b) * mpf(10) ** (10 - mp.dps):
+            raise Skip("0^z with Re z within the noise of 0")
+        if b.real < 0:
+            raise ZeroDivisionError
+        return mpf(0)
     return a ** b
 
 
@@ -593,6 +605,7 @@ def cap_memory():
 def main():
     global DEG
     cap = cap_memory()
+    sys.set_int_max_str_digits(0)  # G908: a rung past 4300 digits (tanh(7!)) must not fail in str(); the memory cap and the 3 s alarm bound a runaway
     out = []
     signal.signal(signal.SIGALRM, _alarm)
     for q in json.load(sys.stdin):

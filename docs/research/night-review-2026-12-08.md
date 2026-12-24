@@ -27,15 +27,15 @@ In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's 
 | N50 | R995 the numpad's decimal key types the decimal mark | ron, Opus | `p1/ron-numpaddecimal` | – |
 | N51 | R996 log with three values is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
 | N52 | R997 names outside Home's Enter join the registry | ron, Opus | `p1/ron-namesdrawn` | R1003 |
-| B96 | [G854](../shifts/packages/G854.md) a later pole of a singular family refuses the integral | gorge, Opus | `p1/gorge-trigfamily` | – |
+| B96 | G854 a later pole of a singular family refuses the integral | gorge, Opus | `p1/gorge-trigfamily` | – |
 | B97 | [G855](../shifts/packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Opus | `p1/gorge-doublemark` | – |
 | B98 | G856 Γ next to a pole gets its value at the digits asked | gorge, Opus | `p1/gorge-gammapole` | – |
 | B99 | G857 Ci, Ei and ψ near their singular points | gorge, Opus | `p1/gorge-cieinear0` | – |
-| B100 | [G858](../shifts/packages/G858.md) gcd, pow10 and scaled written once | gorge, Opus | `p1/gorge-numhelpers` | – |
+| B100 | G858 gcd, pow10 and scaled written once | gorge, Opus | `p1/gorge-numhelpers` | – |
 | B101 | [G859](../shifts/packages/G859.md) split units/build.ts and units/evaluate.ts | gorge, Opus | `p1/gorge-splitunits` | G508, G500, G388, R502 |
 | B102 | [G860](../shifts/packages/G860.md) the engine's extra requests named on the port | gorge, Opus | `p1/gorge-porttyped` | G829, R993 |
 | B103 | [G862](../shifts/packages/G862.md) the exact discrete icdfs start their walk at the mode | gorge, Opus | `p1/gorge-icdfmode` | – |
-| C57 | [A297](../shifts/packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
+| C57 | A297 gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
 | C58 | R998 a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
 | C59 | R999 PFX draws σ past 12 digits in its own prefix | ron, Sonnet | `p1/ron-pfxsigma` | – |
 | C60 | R1000 one plain-object guard, one group-end scanner | ron, Opus | `p1/ron-dupguards` | – |

@@ -32,7 +32,9 @@ import type { RowMark, SolveRow } from "../appRow.ts";
 import { validChips } from "../../input/chips.ts";
 import type { Info } from "../../engine/infoCodes.ts";
 import type { InfoLine } from "../infoLine.ts";
-import type { AppHost, AppInstance, MenuItem, NavDir, ViewId } from "../types.ts";
+import type { AppHost, AppInstance, MenuItem, NavDir, UnitRowBox, ViewId } from "../types.ts";
+import { restoredUnits, type RowUnit } from "./units.ts";
+import type { UnitSlot } from "../../units/types.ts";
 
 export interface SolveReport {
   /** What was solved for, e.g. ["X", "Y"]. */
@@ -64,6 +66,9 @@ interface Stored {
    *  takes (`2*pi*50`, `1/3`, `4700`), its facts and every digit (Copy); dropped by an edit or an answer. A record saved
    *  before R367 has none: each value is then a plain number, as it was. */
   entered?: Record<string, Entered>;
+  /** R502: the unit of a row, and it as written (`m/s`). A record saved before R502 has neither: no row has a unit. */
+  units?: Record<string, UnitSlot>;
+  unitTexts?: Record<string, string>;
 }
 
 /** R367: what a known entered through Home's path keeps (Stored.entered). */
@@ -140,6 +145,8 @@ export class SolveApp implements AppInstance {
   confirmed = $state<Record<string, Confirmed>>({});
   /** R367: the knowns entered as an expression, Ans or a name, or started from Home: their exact text and facts. */
   entered = $state<Record<string, Entered>>({});
+  /** R502: the rows that hold a unit (units.ts). */
+  units = $state.raw<Record<string, RowUnit>>({});
 
   private jobs = $state(0);
   private readonly host: AppHost;
@@ -209,29 +216,63 @@ export class SolveApp implements AppInstance {
       if (latex.trim() !== "") this.define(this.slots.selected, latex);
       this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     } else if (view === "num" && this.selected) {
-      // R76f1: Enter empties the line. A line left as the app loaded it (a root's 12-digit display) changes nothing.
-      const sel = this.selected;
-      if (latex === "" || latex === this.lineOf(sel)) {
-        this.host.setEntry("");
-        return;
-      }
-      const v = plainNumber(latex);
-      // R367f2: each line on a known gets a number; a Home call that returns after a later line on it is dropped
-      const n = (this.lines[sel] = (this.lines[sel] ?? 0) + 1);
-      // R367: a plain number is kept as typed at once; anything else goes through Home's path (an expression, Ans, a name)
-      if (v !== undefined) this.setKnown(sel, { shown: v, decimal: v, text: v, facts: exactFacts(), expr: false, warned: false });
-      else this.entering = Promise.all([this.entering, this.enterValue(sel, latex, n)]).then(() => undefined);
+      this.enterLine(this.selected, latex);
     }
+  }
+  /** A line on a known's value. `taken` runs once the value is in (R502: the row's unit goes in with it), never for a line refused or replaced. */
+  private enterLine(sel: string, latex: string, taken?: () => void): void {
+    // R76f1: Enter empties the line. A line left as the app loaded it (a root's 12-digit display) changes nothing.
+    if (latex === "" || latex === this.lineOf(sel)) {
+      this.host.setEntry("");
+      return taken?.();
+    }
+    const v = plainNumber(latex);
+    // R367f2: each line on a known gets a number; a Home call that returns after a later line on it is dropped
+    const n = (this.lines[sel] = (this.lines[sel] ?? 0) + 1);
+    // R367: a plain number is kept as typed at once; anything else goes through Home's path (an expression, Ans, a name)
+    if (v !== undefined) {
+      this.setKnown(sel, { shown: v, decimal: v, text: v, facts: exactFacts(), expr: false, warned: false });
+      taken?.();
+    } else this.entering = Promise.all([this.entering, this.enterValue(sel, latex, n, taken)]).then(() => undefined);
+  }
+  /** R502: the units key in Num: the selected row's box, after the line or (an empty line) the row's value. */
+  unitRow(view: ViewId, line: string): UnitRowBox | undefined {
+    const name = this.selected;
+    if (view !== "num" || !name || this.busy) return undefined;
+    const held = this.units[name];
+    return {
+      latex: line || this.lineOf(name),
+      ...(held ? { slot: held.slot } : {}),
+      set: (unit) => this.enterLine(name, line, () => this.setUnit(name, unit)),
+      refuse: (message) => {
+        this.report = { names: [name], info: [], lead: message, warn: true, ok: false };
+      },
+    };
+  }
+  private setUnit(name: string, unit: RowUnit | null): void {
+    const { [name]: _gone, ...rest } = this.units;
+    this.units = unit ? { ...rest, [name]: unit } : rest;
+    // the row's value is held with its unit, so Home's stored value never takes its place (startFromHome)
+    if (unit && !(name in this.values)) this.values = { ...this.values, [name]: this.value(name) };
+    this.report = undefined;
+    this.save();
+  }
+  /** R502: until R521 no row is solved unit-blind: a unit on an unknown of the equations says so instead. */
+  private unitsWait(names: string[]): boolean {
+    if (!this.unknowns.some((u) => u in this.units)) return false;
+    this.report = { names, info: [], lead: numText("solve.unitsNext"), warn: true, ok: false };
+    return true;
   }
   /** R367: settles when every value line sent through Home's path is in (the solves wait for it, R367f2; tests, the e2e). */
   entering: Promise<void> = Promise.resolve();
   /** R367f2: the number of the last line entered on each known. */
   private readonly lines: Record<string, number> = {};
-  private async enterValue(name: string, latex: string, n: number): Promise<void> {
+  private async enterValue(name: string, latex: string, n: number, taken?: () => void): Promise<void> {
     const v = await this.job(() => lineValue(this.host, latex));
     if (this.lines[name] !== n) return; // a later line replaced it (a plain number at once, or a Home call that came first)
     if (!v) return this.host.notice(numText("num.notNumber")); // R99: never a silent refusal
     this.setKnown(name, v);
+    taken?.();
   }
   /** A known's new value: a typed number, or an entered one with its exact text and facts (R367). */
   private setKnown(name: string, v: LineValue): void {
@@ -277,7 +318,9 @@ export class SolveApp implements AppInstance {
     return copyFull(numberSource(this.value(name), { value: { re, im: ZERO_VALUE }, facts: e.facts }), o);
   }
   async copyValue(name: string, shown = false): Promise<void> {
-    this.host.copy(shown ? this.fmtValue(name) : this.mark(await this.copyText(name)));
+    const unit = this.units[name]; // R502: a row's value never leaves it without its unit
+    const text = shown ? this.fmtValue(name) : this.mark(await this.copyText(name));
+    this.host.copy(unit ? `${text} ${unit.text}` : text);
   }
   /** G796: a ⚠ answer keeps every confirmed digit (known, toHome) but Copy writes no more than the settings' digits show. */
   private async copyText(name: string): Promise<string> {
@@ -344,8 +387,8 @@ export class SolveApp implements AppInstance {
       },
       { id: "copy", label: tc("clip.copy"), disabled: noValue, reason: numText("why.noEquation"), run: () => void this.copyValue(this.selected) },
       { id: "shown", label: tc("clip.asShown"), disabled: noValue, reason: numText("why.noEquation"), run: () => void this.copyValue(this.selected, true) },
-      // R262: only an answer (its full value kept): a typed value does not go (R76, c56)
-      { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !(this.selected in this.copies), reason: numText("why.noAnswerSolve"), run: () => void this.toHome(this.selected) },
+      // R262: only an answer (its full value kept): a typed value does not go (R76, c56), nor, until R521, one with a unit (R502)
+      { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !(this.selected in this.copies) || this.selected in this.units, reason: numText(this.selected in this.units ? "solve.unitsNext" : "why.noAnswerSolve"), run: () => void this.toHome(this.selected) },
       ...this.pasteRow(view),
       modeRow(this.host),
     ];
@@ -357,7 +400,7 @@ export class SolveApp implements AppInstance {
   /** R262: the answer to Home's line as a chip: the value and facts the next solve would carry (known(), the ⚠ kept). */
   async toHome(name: string): Promise<void> {
     await this.settled();
-    if (!(name in this.copies)) return;
+    if (!(name in this.copies) || name in this.units) return; // R502: a chip would leave the unit behind
     const k = this.known(name);
     const s = this.host.settings;
     const plain = showDecimal(this.value(name), s.digits, engineFormat(s.format));
@@ -489,6 +532,7 @@ export class SolveApp implements AppInstance {
       return;
     }
     await Promise.all([this.settled(), this.entering]); // the full values of the last answers (F53: never the 12-digit display), the lines entered (R367f2)
+    if (this.unitsWait(names)) return;
     const knowns: KnownValue[] = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names, info: [], lead: t("history.working"), warn: false, ok: true };
@@ -540,6 +584,7 @@ export class SolveApp implements AppInstance {
     const name = this.selected;
     if (!equation || !name) return;
     await Promise.all([this.settled(), this.entering]); // R367f2: a line still in Home's path is a known of this solve
+    if (this.unitsWait([name])) return;
     const knowns: KnownValue[] = this.unknowns.filter((u) => u !== name).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names: [name], info: [], lead: t("history.working"), warn: false, ok: true };
@@ -631,6 +676,7 @@ export class SolveApp implements AppInstance {
         if (k in this.values && !(k in copies) && typeof text === "string" && valueText(text) && facts) entered[k] = { text, facts, ...decimal };
       }
     this.entered = entered;
+    this.units = restoredUnits(s.units, s.unitTexts, this.values);
   }
   save(): void {
     this.saveTimer ??= setTimeout(() => this.flush(), 300);
@@ -640,7 +686,9 @@ export class SolveApp implements AppInstance {
     this.saveTimer = undefined;
     // R367f2: each Entered and its facts copied (plainCopy): in the app they are state proxies, which IndexedDB's put cannot clone
     // (DataCloneError), and then the whole record was not written
-    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed }, entered: plainCopy(this.entered) };
+    const rows = Object.entries(this.units);
+    const units = rows.length ? { units: Object.fromEntries(rows.map(([k, u]) => [k, plainCopy(u.slot)])), unitTexts: Object.fromEntries(rows.map(([k, u]) => [k, u.text])) } : {};
+    const s: Stored = { slots: this.slots.toJSON(), values: { ...this.values }, selected: this.selected, warned: { ...this.warned }, copies: { ...this.copies }, confirmed: { ...this.confirmed }, entered: plainCopy(this.entered), ...units };
     void this.host.kv.set("app.solve", s);
   }
 }

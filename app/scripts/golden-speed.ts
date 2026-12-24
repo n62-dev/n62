@@ -104,6 +104,10 @@ export const SPEED_KNOWN: Record<string, string> = {
   // its answer at a clock ×8 (3 of 3), stops at ×9 and ×10 once in 3 and at ×11 3 of 3, so ×8 differs under the load of other
   // runs' checks (run 1683, G807, a units package)
   "precision/g405-keep-solve-x3-3x+2-1e-22": "HOME_DEADLINE_MS",
+  // G903's control asinh(acos(2)-2^10000): Home's whole Enter, the literal 3011 digits past the cap, is 921-930 ms on a quiet host
+  // (3 fresh engines, 2026-12-19, host load 1); 8× slower it passes HOME_CLOCK_S (1.5 s), so the Tab One shows the time-out
+  // where the desktop shows ⚠ -6932.16495278+6.6010838744E-3011*i
+  "home/g903-asinh-acos2-minus-2pow10000-12": "HOME_CLOCK_S",
 };
 
 const root = fileURLToPath(new URL("../../", import.meta.url));

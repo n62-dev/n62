@@ -29,7 +29,7 @@ import { ICDF_DIGITS, ICDF_FAILED, erfValueText, giacCutsOurs, icdfCalls, icdfPo
 import type { GiacValue } from "./bridge.ts";
 import { callsOf, functionsIn, isTimeout, splitList } from "./giacPrint.ts";
 import { complexReads, complexReplacedIn, complexSafe, forValue, nonReal, purgeReads } from "./complex.ts";
-import { LEVELS_ABOVE, literalStart, uncheckedPastCap } from "./literalPrec.ts";
+import { canCancel, LEVELS_ABOVE, literalStart, partsLost, uncheckedPastCap } from "./literalPrec.ts";
 import { noiseFreeStores, withoutDoubleNoise, zeroInDouble } from "./rootofNoise.ts";
 import { nextToPole } from "./gammaPole.ts";
 import {
@@ -630,6 +630,8 @@ export function doubleFallback(giac: Giac, name: string, input: string, digits: 
  * The W+20 value becomes Ans. With `expr` null (a stateful input that cannot run twice) only W is used, unchecked.
  * G833 (F522): `holds` gets the text the two runs evaluated (the copies of complexReads still stored) and says whether its
  * decisions hold between W and W + 20 (homeEval passes G845's floatPivotsHold); `undecided` when they do not.
+ * G903: the two reads start where the exact path's check does for the exact integers of `sized` (the typed input, `expr` may be
+ * rewritten, G576): at W + their digits, ⚠ past MAX_EVAL_DIGITS when canCancel (asinh(acos(2)-2^3628800) lost half its im at W), refused when partsLost.
  */
 export function floatPathFacts(
   giac: Giac,
@@ -639,7 +641,11 @@ export function floatPathFacts(
   W: number,
   digits: number,
   holds: (ran: string) => boolean = () => true,
-): { facts: ElementFacts[]; shape: Shape; undecided?: true } | { error: string } {
+  sized: string = expr,
+): { facts: ElementFacts[]; shape: Shape; undecided?: true } | { error: string; refused?: "noValue" } {
+  const start = once ? { at: W, unchecked: false } : literalStart(sized, W, MAX_EVAL_DIGITS, "typed");
+  const lit = start.unchecked && !canCancel(sized, "typed") ? { at: W, unchecked: false } : start;
+  const S = lit.at;
   // G50f1: the names the input reads that hold a call Giac gets wrong on complex arguments are read through copies.
   const reads = complexReads(giac, expr, !once);
   try {
@@ -651,8 +657,10 @@ export function floatPathFacts(
     // (Giac's arithmetic on a vector of floats and exact entries). G832f1: so both reads take each literal as Giac's floats at their Digits
     // (literalsAtDigits); when that read fails, or the input runs once, the input as it is, and nothing is confirmed.
     const mixed = floatBesideVector(safe);
-    const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, W, digits) : null;
-    let out: ReturnType<typeof floatPathFacts> = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, W, digits);
+    const atDigits = mixed && !once ? floatPathFactsOf(giac, name, literalsAtDigits(value), once, S, digits) : null;
+    let out: ReturnType<typeof floatPathFacts> = atDigits && !("error" in atDigits) ? atDigits : floatPathFactsOf(giac, name, value, once, S, digits);
+    if (!("error" in out) && lit.unchecked && partsLost(out.facts.map((f) => f.value), () => nonReal(giac, name), S)) return { error: "noValue", refused: "noValue" };
+    if (!("error" in out) && lit.unchecked) out = { ...out, facts: out.facts.map(uncheckedPastCap) };
     if (!("error" in out) && (unreadPrecision(safe) || (mixed && out !== atDigits))) out = { ...out, facts: unreadFacts(out.facts) };
     if (!("error" in out) && !once && !holds(out === atDigits ? literalsAtDigits(value) : value)) out = { ...out, undecided: true };
     if (value !== safe) {

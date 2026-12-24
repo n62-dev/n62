@@ -33,14 +33,19 @@ import { treeOf, UNEVALUATED, type TreeNode } from "./tree.ts";
 
 export { UNEVALUATED };
 
-/** Divisions by a positive integer literal or a power of ten (a typed decimal read exactly, `(981/100)`), and by the
- *  degree factor, which is never 0. */
-const SAFE_DIVISION = /\/\s*(?:\(\s*)?(?:[1-9]\d*(?:\^\d+)?|pasdeg)(?:\s*\))?(?![\w.^(])/g;
-/** What can give an infinity from finite parts: a division left after SAFE_DIVISION, a negative power (0^-1), or one of
- *  these. */
-const NEGATIVE_POWER = /\^\s*\(?\s*-/;
+/** Divisions by a positive integer literal or a power, a product or a quotient of two (a typed decimal read exactly,
+ *  `(981/10^2)`), and by the degree factor, which is never 0. A bracket that opens must close after it: `/(5-5)` is no
+ *  division by 5 (G910, F584). */
+const SAFE_DIVISION = /\/\s*(?:\(\s*(?:[1-9]\d*(?:\^\d+)?|pasdeg|[1-9]\d*(?:\^\d+)?\s*[*/]\s*[1-9]\d*(?:\^\d+)?)\s*\)|(?:[1-9]\d*(?:\^\d+)?|pasdeg))(?![\w.^(])/g;
+/** What can give an infinity from finite parts: a division left after SAFE_DIVISION, a power whose exponent is not a
+ *  positive integer literal (0^-1, 0^(0-2); G910), or one of these. */
+const OPEN_POWER = /\^(?!\s*(?:[1-9]\d*|\(\s*[1-9]\d*\s*\))(?![\w.^(]))/;
 const SOURCE_CALLS = ["ln", "log", "log10", "logb", "tan", "cot", "sec", "csc", "atanh", "acoth", "Gamma", "gamma", "factorial", "Psi", "psi", "Beta", "beta", "inv", "lnGamma"];
-const hasSource = (t: string): boolean => t.includes("/") || NEGATIVE_POWER.test(t) || callsOf(t, SOURCE_CALLS, "typed").length > 0;
+/** Whether `input` (decimals exact) holds a part that can make an infinity: only then throughInfinity walks. */
+export function hasSource(input: string): boolean {
+  const t = input.replace(SAFE_DIVISION, "");
+  return t.includes("/") || OPEN_POWER.test(t) || callsOf(t, SOURCE_CALLS, "typed").length > 0;
+}
 /** The operators (Giac's `sommet` of a quoted part) that can make an infinity from finite operands; a power only when
  *  its exponent is not a positive integer literal. Only these parts are evaluated again. */
 const SOURCE_OPS = new Set(["/", "^", "inv", "ln", "log", "log10", "logb", "tan", "cot", "sec", "csc", "atanh", "acoth", "Gamma", "gamma", "factorial", "Psi", "psi", "Beta", "beta", "lnGamma"]);
@@ -71,7 +76,7 @@ const WALK_BUDGET_MS = 500;
  * evaluation time) per part, or once `late()`.
  */
 export function throughInfinity(giac: Giac, input: string, output: string, late: () => boolean, exactMs: number, userFn: (name: string) => boolean): boolean {
-  if (infinite(output) || firstNameIn(input, TYPED_INF, "typed") !== null || !hasSource(input.replace(SAFE_DIVISION, "")) || callsIn(input).length) return false;
+  if (infinite(output) || firstNameIn(input, TYPED_INF, "typed") !== null || !hasSource(input) || callsIn(input).length) return false;
   if (changesState(input, "typed") || functionsIn(input, "typed").some(userFn)) return false;
   // The sources in the tree, innermost first, so the infinity is found at the part that makes it; the whole input is
   // not evaluated again.

@@ -19,6 +19,7 @@
 // formatConfirmed() below decide, for the format on screen, which digits may be shown and which mark goes first.
 // Rounding is half away from zero.
 import type { ValueFacts } from "./types.ts";
+import { pow10 } from "./intMath.ts";
 
 /** Significant digits a DecimalValue keeps (evalf strings from the engine carry 40). */
 export const DECIMAL_KEEP = 40;
@@ -66,10 +67,6 @@ export interface FormattedNumber {
 export interface ComplexValue {
   re: DecimalValue;
   im: DecimalValue;
-}
-
-export function pow10(k: number): bigint {
-  return 10n ** BigInt(k);
 }
 
 export function trimZeros(digits: string): string {
@@ -479,7 +476,7 @@ export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [n
 // --- The agreement check (docs/04 section 2.4 rule 2) ---------------------------------------------------------------
 
 /** v as m·10^e (m a signed BigInt). */
-function scaled(v: DecimalValue): { m: bigint; e: number } {
+export function scaled(v: DecimalValue): { m: bigint; e: number } {
   if (isZero(v)) return { m: 0n, e: 0 };
   const m = BigInt(v.digits);
   return { m: v.neg ? -m : m, e: v.exp + 1 - v.digits.length };

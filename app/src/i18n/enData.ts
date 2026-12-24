@@ -73,7 +73,7 @@ export const enData = {
   "names.giacOwn": "⚠ {name} is now Giac's own name", // G394: the start's re-check (state/nameStore.ts), in Vars and on read
   // R128: Settings › Data › Sync folder, its notices and the start's offer (sync/backupSync.ts)
   "sync": "Sync folder",
-  "sync.web": "Android only",
+  "sync.web": "Android, Chrome and Edge only",
   "sync.choose": "Choose folder",
   "sync.choose.hint": "a sub-folder of Download works",
   "sync.noFolder": "None",

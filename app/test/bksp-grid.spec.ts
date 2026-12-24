@@ -189,7 +189,9 @@ async function runScenario(page: Page, tmpl: Tmpl, ops: Op[], del: string): Prom
         const r = mf.selection.ranges[0] ?? [mf.position, mf.position];
         const at = mf.selectionIsCollapsed ? mf.position : Math.max(r[0], r[1]);
         const info = (o: number): { latex?: string; depth?: number } | undefined => mf.getElementInfo(o);
-        const expEnd = at < mf.lastOffset && /^\^/.test(info(at + 1)?.latex ?? "") && (info(at + 1)?.depth ?? 0) < (info(at)?.depth ?? 0);
+        let next = info(at + 1)?.latex ?? "";
+        while (/\{[^{}]*\}/.test(next)) next = next.replace(/\{[^{}]*\}/g, "");
+        const expEnd = at < mf.lastOffset && /^(?:_[^^]*)?\^/.test(next) && (info(at + 1)?.depth ?? 0) < (info(at)?.depth ?? 0);
         return { value: mf.value, pos: mf.position, last: mf.lastOffset, sel: JSON.stringify(mf.selection.ranges), selTex, parsed, expEnd };
       };
       for (const o of opsIn as { kind: string }[]) {

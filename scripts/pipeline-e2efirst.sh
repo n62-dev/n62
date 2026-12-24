@@ -32,8 +32,9 @@ e2e_first_plan() {
 }
 # e2e_run <log> <pre: 0|1>: the full suite, or the files of e2e_first.
 e2e_run() {
-  if [[ $2 -eq 1 ]]; then own_sh 'cd "$1" && shift && FORCE_COLOR=0 timeout 1800 npx playwright test "$@"' "$wt/app" "${e2e_first[@]}" > "$1" 2>&1 < /dev/null
-  else own_sh 'cd "$1" && FORCE_COLOR=0 timeout 2700 npm run -s test:e2e' "$wt/app" > "$1" 2>&1 < /dev/null; fi
+  stage_ports_clear "$1" "$PW_PORT" || return 1  # A316: a stale dev server on the job's port is stopped (a vite of a worktree) or refused
+  if [[ $2 -eq 1 ]]; then own_sh 'cd "$1" && shift && FORCE_COLOR=0 timeout 1800 npx playwright test "$@"' "$wt/app" "${e2e_first[@]}" >> "$1" 2>&1 < /dev/null
+  else own_sh 'cd "$1" && FORCE_COLOR=0 timeout 2700 npm run -s test:e2e' "$wt/app" >> "$1" 2>&1 < /dev/null; fi
 }
 # e2e_passed <round> <log> <pre: 0|1>: a passed pre-step leaves its log beside the full run's, which takes its name; a passed full run
 # ends the pre-steps.

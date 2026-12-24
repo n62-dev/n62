@@ -679,9 +679,11 @@ export const WHOLE_TEXT_LEFT_OUT = new Set([
   // G857: the file is full (920 pc lines), so none of patch 0103's rows is a line of it
   ...["ci-1e-20", "ei-1e-20", "ei-neg-1e-20", "ci-1e-40", "psi-1p1e-20-gamma", "psi-1p1e-20"].flatMap((k) => [`g857-${k}-12`, `g857-${k}-30`]),
   ...["psi-1m1e-20-gamma-12", "psi-101-100-gamma-30", "ci-neg-1e-20-12", "ci-i-1e-20-12", "ei-neg-1e-20-i-1e-20-12", "ei-1e-20-minus-ln-12"].map((k) => `g857-${k}`),
+  // G902: as G857's, none of patch 0105's rows is a line of it
+  ...["1e-13", "5e-13", "neg-1e-13", "i-1e-13", "1e-13-1i-13"].map((k) => `g902-si-${k}-30`),
   // G856f1: as G857's, none of patch 0104's rows is a line of it
   "g856-gamma-2-1e-10-12", "g856-home-evalf-gamma-2-1e-10-12", "g856-gamma-2-1e-20-12", "g856-home-evalf-gamma-2-1e-20-12", "g856-gamma-3-1e-9-12", "g856-home-evalf-gamma-3-1e-9-12", "g856-gamma-2.0000000001-12", "g856-home-evalf-gamma-2.0000000001-12", "g856-beta-2-1e-10-12", "g856-gamma-2-1e-10-30", "g856-home-evalf-gamma-2-1e-10-30", "g856-gamma-2-1e-20-30", "g856-home-evalf-gamma-2-1e-20-30", "g856-gamma-3-1e-9-30", "g856-home-evalf-gamma-3-1e-9-30", "g856-gamma-2.0000000001-30", "g856-home-evalf-gamma-2.0000000001-30", "g856-beta-2-1e-10-30", "g856-gamma-2-pi-1e-35-12",
-  // G905: as G857's, neither of patch 0105's simplify rows is a line of it
+  // G905: as G857's, neither of patch 0106's simplify rows is a line of it
   "g905-simplify-sqrt-e-minus-3-diff", "g905-simplify-sqrt-pi-minus-4-over-sqrt",
 ]);
 export const CANCELS_IDS = new Set([
@@ -706,6 +708,7 @@ export const CANCELS_IDS = new Set([
   ...["ASIN-sqrt-neg2-1e-330-minus-2", "ACOS-sqrt-neg2-1e-330-minus-2", "evalf-ACOSH-sqrt-neg2-1e-330-minus-2", "evalf-arccosh-sqrt-neg2-1e-330-minus-2"].map((k) => `g360-${k}`), // G360: as G325f1's, spelt ASIN, ACOS, ACOSH, arccosh
   "g821-w0-1e-40-30", "g821-wm1-1e-40-30", // G821: the 10^-40 beside -1/e is rounded away at Digits 40 (pc() gives -0.99999999999999999997971, Home climbs to 60)
   ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
+  "g903f1-inv-2pow-fact10-plus1-12", // G903f2: Giac's exact 1/(2^(10!)+1) is a 1.09M-digit rational, and pc()'s exact g-e of it takes over 300 s (past the 120 s clock: User interrupt); the golden gate runs the row, the evalf of it passes in 0.1 s
   "g868-home-sin-exp-1e31-12", "g868-home-sin-exp-1e31-30", // G868: exp(M) up to 2.1E31, so sin of it at Digits 40 keeps 9 digits (Home climbs)
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);

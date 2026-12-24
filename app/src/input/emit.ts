@@ -5,6 +5,7 @@ import { SerializeError } from "./errors.ts";
 import { assertLogArity } from "./logArity.ts";
 import { CALL_NAME, equalityBlock, TEST_REL } from "../engine/ourNames.ts";
 import { DEGREE, PASDEG, POLAR, POLAR_OUT, RECT, angleInSpec, angleName, numericLiteral, rectArg, returnsAngle, withFactor } from "../engine/angles.ts";
+import { gcd } from "../engine/intMath.ts";
 
 export { SerializeError };
 
@@ -30,11 +31,6 @@ export interface SerializeOptions {
 function wholeText(e: Json | undefined): string | undefined {
   const v = typeof e === "object" && e !== null && !Array.isArray(e) && "num" in e ? e.num : undefined;
   return v !== undefined && /^\d+$/.test(v) ? v : undefined;
-}
-
-function gcd(a: bigint, b: bigint): bigint {
-  while (b !== 0n) [a, b] = [b, a % b];
-  return a;
 }
 
 /**
@@ -89,7 +85,6 @@ const CONST: Record<string, string> = {
 const REL: Record<string, string> = {
   Equal: "=", Less: "<", LessEqual: "<=", Greater: ">", GreaterEqual: ">=",
 };
-
 
 /**
  * R18f1: `a == b` and `a ≠ b` as value tests (decisions "2026-10-14 R18 defaults" point 6). Giac's own `==` compares

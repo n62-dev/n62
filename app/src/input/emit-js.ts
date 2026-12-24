@@ -58,6 +58,7 @@ function js(e: Json, vars: ReadonlySet<string>, deg = false, values: NameValues 
       const root = odd.q === "3" ? `Math.cbrt(${b})` : `(Math.sign(${b})*Math.pow(Math.abs(${b}),1/${odd.q}))`;
       return odd.p === "1" ? root : `Math.pow(${root},${odd.p})`;
     }
+    case "PrincipalPower": return `Math.pow(${r(0)},${r(1)})`; // R504: a function body's ^, Home's principal root
     case "Delimiter": return r(0);
     case "Degrees": return deg ? r(0) : `(${r(0)}*Math.PI/180)`; // the factor follows the mode, as emit.ts does
     case "Root":

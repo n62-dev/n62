@@ -13,8 +13,8 @@ import { sigmaAlone, sigmaDrawn } from "../render/sigmaForm.ts";
 import { powerOf, sigmaCut, tailAt } from "../render/uncMute.ts";
 import { commaResult, markText, withSigmaText } from "../state/displayMode.ts";
 import type { Alternative } from "./alternatives.ts";
-import { unitErrorMessage, unitNamesText, unitNoteText, unitWhyText } from "./messages.ts";
-import { isUnitError, type Quantity, type UnitError } from "./types.ts";
+import { unitCheckText, unitErrorMessage, unitNamesText, unitNoteText, unitWhyText } from "./messages.ts";
+import { isUnitError, type Quantity, type UnitCheck, type UnitError } from "./types.ts";
 import { shownDigits } from "../state/sigmaDigits.ts";
 import type { FormulaShown } from "./formulaShown.ts";
 
@@ -25,7 +25,19 @@ export type Shown =
   | { kind: "message"; text: string }
   | { kind: "working" }
   | UnitShown
-  | FormulaShown;
+  | FormulaShown
+  | VerdictShown;
+
+/** R348: an equation's verdict as drawn (G388's words, in the decimal mark now). */
+export interface VerdictShown {
+  kind: "verdict";
+  text: string;
+}
+
+export function verdictShown(c: UnitCheck, { decimalComma, ...o }: UnitFormat): VerdictShown {
+  const words = unitCheckText(c, o);
+  return { kind: "verdict", text: decimalComma ? commaResult(words, false) : words };
+}
 
 export interface UnitShown {
   kind: "result";

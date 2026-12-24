@@ -15,11 +15,12 @@
 #    folders older than 14 days are deleted (never gsl, gsl.prev, base, release). The report gives the space freed.
 # 4. Audit: every repo path named in CLAUDE.md and docs/README.md must exist; decided research notes, reports in docs/shifts/
 #    (*-report.md, *-report-N.md) whose last commit is more than 7 days old (git log, not the mtime: a fresh worktree's mtime is
-#    its checkout time) and package files whose id has a merge commit on phase-1 (`Merge p1/…: <ID> `) are listed to delete (rules
-#    section 10, A75). Tracked files are never moved or deleted here: the
+#    its checkout time) and package files whose id has a run's merge commit on phase-1 (`: <ID>(f<k>)? (pipeline run`, id_merged's
+#    merge rule, A297) are listed to delete (rules section 10, A75). Tracked files are never moved or deleted here: the
 #    audit's findings go to .tasks/gc-<date>.md (a dry run: gc-<date>-dry.md) for the owner (or the next Opus pass).
 set -euo pipefail
 apply=0; [[ "${1:-}" == "--apply" ]] && apply=1
+self_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"  # before the cd below: a relative call resolves here, not in the main checkout
 main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"; cd "$main"
 coord="${N62_COORD:-$main/.coord}"; tasks="$main/.tasks"
 today="$(date +%F)"; arch="$tasks/archive/$today"; report="$tasks/gc-$today.md"
@@ -29,7 +30,7 @@ mkdir -p "$tasks"
 integ="$(git worktree list --porcelain | awk '/^worktree /{w=$2} /^branch refs\/heads\/phase-1$/{print w}')"
 [[ -n "$integ" ]] || integ="$main"
 # shellcheck source=scripts/pipeline-lib.sh
-source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/pipeline-lib.sh"
+source "$self_dir/pipeline-lib.sh"
 kb() { du -sk "$@" 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 freed=0
 act() { if [[ $apply -eq 1 ]]; then "$@"; else echo "would: $*"; fi; }
@@ -123,12 +124,12 @@ act() { if [[ $apply -eq 1 ]]; then "$@"; else echo "would: $*"; fi; }
     [[ "$ct" =~ ^[0-9]+$ && $ct -lt $cut_s ]] && echo "- $f (last commit $(git log -1 --format='%h %cs' -- "$f"))"
   done < <(git ls-files -- 'docs/shifts/*-report.md' 'docs/shifts/*-report-[0-9].md' | sort)
   echo; echo "## Package files whose package is merged (delete with its row, A75; tracked, not touched here)"
-  merges="$(git log phase-1 --merges --format='%h %s' 2>/dev/null | grep -E '^[0-9a-f]+ Merge p1/[^:]*: ' || true)"
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     pid="$(basename "$f" .md)"
-    m="$(awk -v id="$pid" 'index($0, ": " id " ") { print $1; exit }' <<<"$merges")"
-    [[ -z "$m" ]] || echo "- $f (merged in $m)"
+    m="$(merge_subject_of "$pid" phase-1)" || continue  # A297: the pipeline's merge rule, not every subject that names the id
+    fix=""; [[ ! "$m" =~ :\ (${pid}f[0-9]+)\ \(pipeline\ run ]] || fix=" (${BASH_REMATCH[1]})"
+    echo "- $f (merged in ${m%% *}$fix)"
   done < <(git ls-files -- 'docs/shifts/packages/*.md' | sort)
   cd "$main"
   echo; echo "## Worktrees and branches"; git worktree list | sed 's/^/- /'

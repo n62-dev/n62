@@ -48,6 +48,7 @@ stock_engine_ensure() {
 red_first_stage() {
   case "$(basename "$1" .yaml)" in
     home|precision|solve|function|bench|units|parser) basename "$1" .yaml;;
+    solve-units) echo solveunits;;  # G522: the file's stage has no hyphen
   esac
 }
 # reads_engine <file text> (A71f2): succeeds when a vitest file can see which engine build it runs on: it names GIAC_OUT, or it imports

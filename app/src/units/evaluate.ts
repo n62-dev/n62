@@ -13,6 +13,7 @@ import { isChipName } from "../engine/ourNames.ts";
 import { callsOf, isError, isNameChar, mapNames, names, splitList, topLevelArgs } from "../engine/giacPrint.ts";
 import { PASDEG } from "../engine/angles.ts";
 import { decimalToString, roundSignificant } from "../engine/format.ts";
+import { gcd } from "../engine/intMath.ts";
 import { BASES, dimKeyOf, dimensionText, isExponent, parseDimKey, siSlot, siUnit } from "./dims.ts";
 import { isUnitError, type FormulaResult, type Quantity, type UnitCheck, type Uncertainty, type UncVar, type UnitError, type UnitJob, type UnitNote, type UnitSlot } from "./types.ts";
 import { FULL_LIMIT } from "../state/results.ts";
@@ -362,13 +363,6 @@ function byDimension(a: string, b: string): number {
   };
   return first(a) - first(b) || a.localeCompare(b);
 }
-
-const gcd = (a: bigint, b: bigint): bigint => {
-  a = a < 0n ? -a : a;
-  b = b < 0n ? -b : b;
-  while (b) [a, b] = [b, a % b];
-  return a;
-};
 
 /** num/den as exact rational text when both are printed rationals ("25/18"), else null: no Giac call needed. */
 function rationalQuotient(num: string, den: string): string | null {

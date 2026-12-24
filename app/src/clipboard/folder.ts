@@ -3,6 +3,8 @@
 // our local plugin N62Files keeps the grant across restarts, so the app writes and reads files there with no dialog (a
 // folder Syncthing syncs, say). No storage permission. On the web, with no folder picked, or after the user revoked the
 // grant or removed the folder, every call answers "unavailable". Never throws. Load lazily (never in the start chunk).
+// A231: in a desktop browser with `showDirectoryPicker` the same calls go to clipboard/webFolder.ts (lazy); a browser
+// without it (Safari, Firefox) answers "unavailable".
 // A100: folderAppend adds text to the end of a file ("wa"), never rewriting it, so a crash can't lose its earlier lines.
 // A137: folderWrite replaces a file whole: the new text goes under a staged name, is checked, then takes the name, so a
 // kill or an I/O error leaves the old file or the new one, never a cut file (N62FilesPlugin.write has the order).
@@ -20,7 +22,8 @@ export interface FolderFile {
   /** ms since the epoch; 0 when the provider does not say */
   modified: number;
 }
-export type PickResult = { name: string } | "cancelled" | Unavailable;
+/** `kept` (the web port's alone): the folder is the one that was kept, so the lines queued for it are still its own. */
+export type PickResult = { name: string; kept?: true } | "cancelled" | Unavailable;
 export type WriteResult = "written" | "failed" | Unavailable;
 export type ReadResult = { text: string } | "missing" | "failed" | Unavailable;
 /** The file's size in bytes before and after the append, as the provider reports it; -1 when it does not say. */
@@ -29,7 +32,7 @@ export type AppendResult = { result: "appended"; before: number; after: number }
 export type CheckedAppend = "appended" | "cantAppend" | Unavailable;
 
 type Answer<T extends string, X = object> = Promise<({ result: T } & X) | { result: "unavailable" }>;
-interface N62FolderPlugin {
+export interface N62FolderPlugin {
   pickFolder(): Answer<"picked" | "cancelled", { name?: string }>;
   folder(): Answer<"ok", { name: string }>;
   forget(): Promise<{ result: "ok" }>;
@@ -57,27 +60,72 @@ function failure(e: unknown): "failed" | Unavailable {
  *  settles (R701, F380). It is registered once and kept here; callers read `.plugin` off the wrapper. */
 interface Held {
   readonly plugin: N62FolderPlugin;
+  /** The web port's alone: a handle is kept, whatever its permission. */
+  kept?(): Promise<boolean>;
+  /** The web port's alone: its pick, told what to run around keeping another folder. */
+  pick?(change: (keep: () => Promise<void>) => Promise<void>): Promise<{ result: string; name?: string; kept?: boolean }>;
 }
 let held: Held | undefined;
 
+let web: Held | undefined;
+
+/** The native plugin, else the web port where the browser can pick a folder, else nothing. */
 async function plugin(): Promise<Held | undefined> {
   try {
     const { Capacitor, registerPlugin } = await import("@capacitor/core");
-    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable("N62Files")) return undefined;
-    return (held ??= { plugin: registerPlugin<N62FolderPlugin>("N62Files") });
+    if (Capacitor.isNativePlatform()) return Capacitor.isPluginAvailable("N62Files") ? (held ??= { plugin: registerPlugin<N62FolderPlugin>("N62Files") }) : undefined;
+  } catch {
+    // no Capacitor: the web
+  }
+  if (typeof (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker !== "function") return undefined;
+  try {
+    const { webFolder } = await import("./webFolder.ts");
+    if (!web) {
+      const port = webFolder();
+      web = { plugin: port, kept: () => port.kept(), pick: (change) => port.pickFolder(change) };
+    }
+    return web;
   } catch {
     return undefined;
   }
 }
 
-/** Opens the system folder picker; on a pick the folder is kept (replacing an earlier one) and its name returned. */
-export async function pickFolder(): Promise<PickResult> {
+/** What leaving the kept folder takes, before another one or none is kept: the sync queue is emptied (sync/live.ts). */
+type Leaving = () => Promise<void>;
+const nothing: Leaving = () => Promise.resolve();
+/** The changes of the kept folder to another or to none, counted at their start and at their end; how many run now. */
+let changes = 0;
+let changing = 0;
+async function change(leaving: Leaving, keep: () => Promise<void>): Promise<void> {
+  changes++;
+  changing++;
+  try {
+    await leaving();
+    await keep();
+  } finally {
+    changes++;
+    changing--;
+  }
+}
+
+/** A231f1: a check, for a row finished now, that the kept folder has not become another or none since. False for good
+ *  for a row finished during a change. */
+export function folderStamp(): () => boolean {
+  const [at, settled] = [changes, changing === 0];
+  return () => settled && changes === at;
+}
+/** As folderStamp, for a row finished before this module was loaded. */
+export const folderUnchanged = (): boolean => changes === 0;
+
+/** Opens the system folder picker; on a pick the folder is kept (replacing an earlier one) and its name returned. In a
+ *  browser, `leaving` runs before a folder other than the kept one is kept (A231f1); Android never calls it. */
+export async function pickFolder(leaving: Leaving = nothing): Promise<PickResult> {
   const h = await plugin();
   if (!h) return "unavailable";
   const p = h.plugin;
   try {
-    const r = await p.pickFolder();
-    if (r.result === "picked") return { name: typeof r.name === "string" ? r.name : "" };
+    const r = h.pick ? await h.pick((keep) => change(leaving, keep)) : await p.pickFolder();
+    if (r.result === "picked") return { name: typeof r.name === "string" ? r.name : "", ...("kept" in r && r.kept === true ? { kept: true as const } : {}) };
     return r.result === "cancelled" ? "cancelled" : "unavailable";
   } catch {
     return "unavailable";
@@ -97,13 +145,27 @@ export async function folderName(): Promise<{ name: string } | Unavailable> {
   }
 }
 
-/** Drops the kept folder and gives its grant back. */
-export async function forgetFolder(): Promise<void> {
-  try {
-    await (await plugin())?.plugin.forget();
-  } catch {
-    // nothing kept
-  }
+/** Whether finished rows are queued for the folder. On Android: a folder that answers. In a browser: a kept handle, also
+ *  before its permission is given again after a restart (the queue keeps the lines until then). */
+export async function folderKept(): Promise<boolean> {
+  const h = await plugin();
+  if (h?.kept) return h.kept();
+  return (await folderName()) !== "unavailable";
+}
+
+/** Drops the kept folder and gives its grant back, after `leaving` (A231f1). A `leaving` that fails still drops it: the
+ *  next pick is of another folder and runs its own. */
+export async function forgetFolder(leaving: Leaving = nothing): Promise<void> {
+  await change(
+    () => leaving().catch(() => {}),
+    async () => {
+      try {
+        await (await plugin())?.plugin.forget();
+      } catch {
+        // nothing kept
+      }
+    },
+  );
 }
 
 /** Creates `name` in the folder or replaces it whole with `text` (UTF-8); "failed" leaves the old file as it was. A name
@@ -182,7 +244,7 @@ export async function appendChecked(name: string, text: string, port?: AppendPor
   return typeof end === "object" && end.text === sent ? "appended" : "cantAppend";
 }
 
-/** The device's model name (Android's Build.MODEL), or "unavailable" on the web or with an older APK. */
+/** The device's model name (Android's Build.MODEL; a desktop browser's platform), or "unavailable" with no folder port or an older APK. */
 export async function folderModel(): Promise<string | Unavailable> {
   const h = await plugin();
   if (!h) return "unavailable";

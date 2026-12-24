@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A rational as a DecimalValue (format.ts holds the type and the rest of the number formatting). Its own module, out of the start
 // chunk: only the lazy code (the clipboard, the stored rows, the unit view, the engine's Worker) reads exact ratios (R832).
-import { DECIMAL_KEEP, pow10, trimZeros, ZERO_VALUE, type DecimalValue } from "./format.ts";
+import { pow10 } from "./intMath.ts";
+import { DECIMAL_KEEP, trimZeros, ZERO_VALUE, type DecimalValue } from "./format.ts";
 
 /** p/q (q > 0) as a DecimalValue, exactly (BigInt long division). */
 export function decimalFromRational(p: bigint, q: bigint, keep: number = DECIMAL_KEEP): DecimalValue {

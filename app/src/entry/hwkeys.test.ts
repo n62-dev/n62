@@ -11,6 +11,7 @@ import type { IndexItem } from "../find/types.ts";
 import { FUNCS } from "../input/parseTables.ts";
 import { keyboard, type ActionBody } from "../keyboard/keyboard.ts";
 import { desk } from "../input/deskMode.svelte.ts";
+import { emptyPairBefore } from "./closeEmpty.ts";
 import { controlKey, hardwareKey, keypadKeyOf, unitViewKey, type HwTarget } from "./hwkeys.ts";
 
 // R198: the Find index arrives when the test says so (the app fetches it, finder.ts loadIndex)
@@ -489,5 +490,57 @@ describe("R198: a typed function name and ( give the function", () => {
     // R312: a Find function after a number's ᴇ (3erf( typed: 3, ᴇ, r, f)
     expect(insertOf("fn:erf")).not.toBe("none");
     expect(paren(["3", E, "r", "f"]).got).toBe(`paren:primary ${insertOf("fn:erf")} (erf) [${E} r f]`);
+  });
+});
+
+// R1049: the pair a typed ) with no open pair closes. A line of [latex, depth] as MathLive lists it: a pair's body (its sentinel, its
+// atoms) comes before the pair, one level deeper.
+describe("R1049: emptyPairBefore, the nearest empty pair before the caret on its level", () => {
+  const PH = "\\placeholder{}";
+  const E: [string, number] = ["\\left(", 0]; // (the pair atom itself)
+  const empty: [string, number][] = [["", 1], [PH, 1], E];
+  const full = (...inside: string[]): [string, number][] => [["", 1], ...inside.map((a): [string, number] => [a, 1]), E];
+  /** The scan with the caret at the line's end (or at `at`): [x, q] of the pair found. */
+  const scan = (atoms: [string, number][], at = atoms.length, collapsed = true): [number, number] | undefined => {
+    const mf = {
+      position: at,
+      lastOffset: atoms.length,
+      selectionIsCollapsed: collapsed,
+      getElementInfo: (o: number) => (o > 0 && o <= atoms.length ? { depth: atoms[o - 1]?.[1], latex: atoms[o - 1]?.[0] } : undefined),
+    } as unknown as Parameters<typeof emptyPairBefore>[0];
+    const r = emptyPairBefore(mf);
+    return r && [r.x, r.q];
+  };
+  const body: [string, number][] = [["3", 0], ["+", 0], ["4", 0]];
+  it("(□)3+4: the pair, the line's three atoms between", () => {
+    expect(scan([...empty, ...body])).toEqual([0, 3]);
+  });
+  it("a function's pair: the name stays before it (sin(□)5)", () => {
+    expect(scan([["\\sin", 0], ["", 1], [PH, 1], E, ["5", 0]])).toEqual([1, 4]);
+  });
+  it("the nearest empty pair: (□)(□)7 takes the second, (□)(1)3 skips the one with a body", () => {
+    expect(scan([...empty, ...empty, ["7", 0]])).toEqual([3, 6]);
+    expect(scan([...empty, ...full("1"), ["3", 0]])).toEqual([0, 3]);
+  });
+  it("nothing between, a pair with a body, no pair, a selection: none", () => {
+    expect(scan([...empty])).toBeUndefined();
+    expect(scan([...empty, ...empty])).toBeUndefined();
+    expect(scan([...full("1"), ["3", 0]])).toBeUndefined();
+    expect(scan([...body])).toBeUndefined();
+    expect(scan([...empty, ...body], undefined, false)).toBeUndefined();
+  });
+  it("what lies between may hold atoms of deeper levels (a fraction's parts) and they are skipped", () => {
+    const frac: [string, number][] = [["", 1], ["1", 1], ["", 1], ["2", 1], ["\\frac", 0]];
+    expect(scan([...empty, ...frac])).toEqual([0, 3]);
+  });
+  it("another level: a caret inside a box does not reach a pair of the line", () => {
+    // (□) 1/2 with the caret after the 2 in the denominator (offset 7 is the 2, depth 1): the scan meets the box's own start
+    const line: [string, number][] = [...empty, ["", 1], ["1", 1], ["", 1], ["2", 1], ["\\frac", 0]];
+    expect(scan(line, 7)).toBeUndefined();
+  });
+  it("the box's own start ends the scan: a pair before the caret's box is not reached", () => {
+    // (□) then a power's exponent box: the caret in the exponent, at depth 1
+    const line: [string, number][] = [...empty, ["2", 0], ["", 1], ["3", 1], ["^", 0]];
+    expect(scan(line, 6)).toBeUndefined();
   });
 });

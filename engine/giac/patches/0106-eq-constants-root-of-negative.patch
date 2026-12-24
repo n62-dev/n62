@@ -6,7 +6,7 @@
      return res;
    }
  
-+  // N62 patch 0105 (G905): v is a finite number, real or complex
++  // N62 patch 0106 (G905): v is a finite number, real or complex
 +  static bool n62_finite(const gen & v){
 +    if (v.type==_CPLX)
 +      return n62_finite(*v._CPLXptr) && n62_finite(*(v._CPLXptr+1));
@@ -122,7 +122,7 @@
        return e_orig;
      if (e_orig.type==_SYMB && maybe_set(e_orig))
        return set_simplify(e_orig,contextptr);
-+    // N62 patch 0105 (G905): two square roots that differ by a sign of the radicand, sqrt(e-3) and sqrt(3-e), were
++    // N62 patch 0106 (G905): two square roots that differ by a sign of the radicand, sqrt(e-3) and sqrt(3-e), were
 +    // related as for a positive e-3 (and, with an exp or a ln, by a logarithm whose branch depended on Digits):
 +    // simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1))) was (-1-i)*sqrt(3-exp(1)) at 40 digits, right 0. Where there is more
 +    // than one radicand, a negative constant one is written i*sqrt(-a) first
@@ -159,7 +159,7 @@
    extern const unary_function_ptr * const  at_tsimplify;
  
    gen simplify(const gen & e,GIAC_CONTEXT);
-+  gen n62_value_at(const gen & g,int nd,GIAC_CONTEXT); // N62 patch 0105
++  gen n62_value_at(const gen & g,int nd,GIAC_CONTEXT); // N62 patch 0106
    gen _simplify(const gen & args,GIAC_CONTEXT);
    extern const unary_function_ptr * const  at_simplify;
  
@@ -169,7 +169,7 @@
      res=_same(args,contextptr);
      if (res.type==_INT_)
        return !res;
-+    if (res.is_symb_of_sommet(at_same)) // N62 patch 0105 (G905): an undecided a==b leaves a!=b undecided
++    if (res.is_symb_of_sommet(at_same)) // N62 patch 0106 (G905): an undecided a==b leaves a!=b undecided
 +      return symb_different(args);
  #endif
      res=args._VECTptr->front() != args._VECTptr->back();
@@ -178,7 +178,7 @@
      return symbolic(at_same,a);
    }
    bool same_warning=true;
-+  // N62 patch 0105 (G905): two exact constants whose difference is not 0 as Giac wrote it. 0: they differ (the
++  // N62 patch 0106 (G905): two exact constants whose difference is not 0 as Giac wrote it. 0: they differ (the
 +  // difference is more than 10^-20 of them at 30 digits and two precisions agree on it, or they are no constants);
 +  // 1: simplify proves them equal; 2: neither, so the test stays as it is. a==b was false for every such pair:
 +  // sqrt(pi-4)==sqrt(4-pi)*i, and cos(pi/7)-cos(2*pi/7)+cos(3*pi/7)==1/2.
@@ -214,7 +214,7 @@
  	if (res.type==_SYMB)
  	  res=res._SYMBptr->sommet(res._SYMBptr->feuille,contextptr);
  	res=is_zero(res,contextptr);
-+        if (is_zero(res,contextptr)){ // N62 patch 0105 (G905)
++        if (is_zero(res,contextptr)){ // N62 patch 0106 (G905)
 +          int decided=n62_same_constants(af,ab,contextptr);
 +          if (decided==2)
 +            return symb_same(af,ab);

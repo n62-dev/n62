@@ -5,7 +5,7 @@
 // the x it stores (`x:=…`), so a test sees what a fresh engine was given.
 // G812: `answers` gives some calls a value (viewsweep.test.ts): Home of `typed` with x stored at `x=<x> <typed>`, else at `<typed>` (a
 // number: a real value, "complex": a value with an imaginary part, "refused"), a raw call at `eval <input>` (its output text) and Solve
-// of one equation at `solve <equation>` (its root).
+// of one equation at `solve <equation>` (its root); G907: Root's answer for f is `root <f>` (a number).
 import { decimalFromString } from "../src/engine/format.ts";
 import type { HomeResult } from "../src/engine/homeEval.ts";
 import type { ViewHost } from "../../tools/probes/sweep/viewworker.ts";
@@ -51,7 +51,12 @@ export function createHost(arg: StandInArg | null): ViewHost & { calls: () => nu
     },
     cas: (typed: string) => (step([typed]), { result: { ok: false, display: "" }, defs: [] }),
     table: (req: { fns: string[]; xs: string[] }) => (step([req]), req.xs.map(() => req.fns.map(() => refusal))),
-    analyze: (req: unknown) => (step([req]), { ok: false, warn: false, info: "", method: "none", error: "engine", ms: 0 }),
+    analyze: (req: { kind?: string; f?: string }) => {
+      step([req]);
+      const root = req.kind === "root" ? answers[`root ${req.f ?? ""}`] : undefined;
+      if (typeof root !== "number") return { ok: false, warn: false, info: "", method: "none", error: "engine", ms: 0 };
+      return { ok: true, warn: false, info: "", method: "exact", ms: 0, x: { value: valueOf(root).value, display: String(root) } };
+    },
     solve: (req: { equations?: string[] }) => {
       step([req]);
       const root = answers[`solve ${req.equations?.[0] ?? ""}`];

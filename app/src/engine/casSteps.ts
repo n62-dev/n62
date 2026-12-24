@@ -306,7 +306,9 @@ export function casAnswer<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: Cas
     // G90: evalf of an integral whose exact answer keeps Giac's integrate(…) is its numeric integration of the typed
     // integrand (float bounds), ⚠ without a count, as in Home.
     const integrated = !polished && !single && integratedNumerically(giac, exactInput, r.text);
-    const read = polished ?? floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput, r.icdfHidden);
+    let read = polished ?? floatFacts(giac, "pcasans", single ? null : integrated ? floatBounds(exactInput) : (d.floatInput ?? exactInput), shape, digits, Math.trunc(s.digits), exactInput, r.icdfHidden);
+    // G904: Giac's float answer of an integral whose float-bounds run was stopped (its step budget) is still numeric integration: the typed input's read, hidden (⚠ without a count), as in Home
+    if (!read && integrated) read = floatFacts(giac, "pcasans", exactInput, shape, digits, Math.trunc(s.digits), exactInput, true);
     const facts = read && integrated ? integratedFacts(read) : read;
     if (facts) {
       let numeric = resultFromFacts(facts, shape, digits, "numeric", true, performance.now() - t0);

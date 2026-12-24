@@ -2,8 +2,8 @@
 // Settings › Data › Sync folder (R128; the owner's "own Settings page", brief 2026-11-02 section 2.6): one row in Data
 // (which keeps at most seven) whose level holds Choose folder (its name as the value), Status (the queue's last answer,
 // R183), Device name (the name every file starts with; a tap edits it on the entry line, R183), On start (Offer, the
-// default, or Restore silently: two buttons), Write now and Stop syncing, and under them the help lines. On the
-// web it says "Android only" and holds nothing else. The folder's work (sync/live.ts) loads on a press, through the
+// default, or Restore silently: two buttons), Write now and Stop syncing, and under them the help lines. In a
+// browser that cannot pick a folder (Safari, Firefox; A231) it says so and holds nothing else. The folder's work (sync/live.ts) loads on a press, through the
 // clipboard code (ClipActions.syncJob), whose notice says what happened; the writes on leave and the start's offer are
 // main.ts's. Comes with the Mode sheet's chunk; the folder code and the page's record (sync/record.ts, shared with the
 // sync chunk, so a chunk of its own the start would name) stay out of it, read on the level's first draw.
@@ -20,7 +20,8 @@ const MODE_TEXT = { offer: "sync.mode.offer", silent: "sync.mode.silent" } as co
 
 /** What the level reads: the platform, the store, and the kept folder's name (null: none). Tests give their own. */
 export interface SyncDeps {
-  readonly native: boolean;
+  /** Android, or a browser with a folder picker (A231). */
+  readonly supported: boolean;
   readonly kv: Kv;
   folderName(): Promise<string | null>;
   /** The file names in the kept folder, listed as the sync code lists them (none when no folder is chosen). */
@@ -29,7 +30,7 @@ export interface SyncDeps {
 
 const isNative = (): boolean => (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() === true;
 const live = (): SyncDeps => ({
-  native: isNative(),
+  supported: isNative() || typeof (globalThis as { showDirectoryPicker?: unknown }).showDirectoryPicker === "function",
   kv: idbKv,
   folderName: async () => {
     const r = await (await import("../clipboard/folder.ts")).folderName();
@@ -47,7 +48,7 @@ function statusText(s: SyncStatus | undefined): string {
   return s.state === "queued" ? dataText("sync.status.queued", { n: s.queued }) : dataText(s.state === "cantAppend" ? "sync.status.cantAppend" : "sync.status.unavailable");
 }
 
-/** The level's rows on Android: the folder's name and the mode are read on its first draw (undefined until then). */
+/** The level's rows where a folder can be chosen: the folder's name and the mode are read on its first draw (undefined until then). */
 function rows(env: SettingsEnv, deps: SyncDeps): { items: () => MenuItem[] } {
   let folder = $state<string | null | undefined>(undefined);
   let mode = $state<SyncMode>("offer");
@@ -156,7 +157,7 @@ export function syncSection(env: SettingsEnv, deps: () => SyncDeps = live): Menu
     label: title,
     get submenu() {
       const d = deps();
-      if (!d.native) return { title, remember: false, items: [{ id: "web", label: dataText("sync.web"), keep: true }] };
+      if (!d.supported) return { title, remember: false, items: [{ id: "web", label: dataText("sync.web"), keep: true }] };
       const r = rows(env, d);
       return {
         title,

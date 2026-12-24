@@ -6,6 +6,7 @@ import { appendChecked, folderList, folderModel, folderTail } from "../clipboard
 import { lazyOnce } from "../lazyOnce.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 import { idbKv } from "../state/storage.ts";
+import { guardWrite } from "../state/writer.ts";
 import { deviceName } from "./device.ts";
 import { filesFor, syncFilesState, type SyncFilesState } from "./files.ts";
 import { SyncQueue, type SyncQueuePort, type SyncStatus } from "./queue.ts";
@@ -35,16 +36,27 @@ export class SyncFeed {
     void this.queue.start(); // what a hide or a kill left in the stored queue
   }
 
-  /** Queues the row's texts, handed over `now` (the line's `t`, the files' date); rows go in in the order given. */
-  add(row: HistoryItem, now: Date): Promise<void> {
+  /** Queues the row's texts, handed over `now` (the line's `t`, the files' date); rows go in in the order given. A row
+   *  whose folder is not `still` the kept one when its turn comes is not queued (A231f1). */
+  add(row: HistoryItem, now: Date, still: () => boolean = () => true): Promise<void> {
     this.chain = this.chain
       .then(async () => {
-        const r = filesFor(row, this.state, await this.name(), now);
+        if (!still()) return;
+        const name = await this.name();
+        if (!still()) return;
+        const r = filesFor(row, this.state, name, now);
         this.state = r.state;
         if (r.files.length) await this.queue.add(r.files);
       })
       .catch(() => {});
     return this.chain;
+  }
+
+  /** A231f1: the folder is being left: the queue is emptied, and the next folder's files start as a new process's do. */
+  clear(): Promise<void> {
+    this.state = syncFilesState(this.port.app, this.port.start);
+    this.taken = undefined;
+    return this.queue.clear();
   }
 
   /** A hide: the rows handed so far are written at once. */
@@ -64,7 +76,8 @@ export const pageFeed: () => Promise<SyncFeed> = lazyOnce(() =>
   import("virtual:about").then(
     (about) =>
       new SyncFeed({
-        appendChecked: (file, text) => appendChecked(file, text),
+        // a tab that handed the store over appends nothing more, and a hand-over waits for the append in flight (R95)
+        appendChecked: (file, text) => guardWrite(() => appendChecked(file, text), () => "unavailable" as const),
         tail: (file, n) => folderTail(file, n),
         kv: idbKv,
         names: async () => {

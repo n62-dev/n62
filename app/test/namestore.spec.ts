@@ -114,6 +114,44 @@ test("ΔT stored by key text: Vars shows ΔT = 5, after a relaunch, and after a 
   await ctx.close();
 });
 
+// R1046 (F572): Shift + 9's palette is a lazy chunk; here its load is held by a route until the test ends it.
+for (const end of ["slow", "fails", "esc"] as const) {
+  const title = {
+    slow: "R1046: keys after Shift + 9 in a name field wait for a palette that takes over 2 s to load",
+    fails: "R1046: a palette that does not load releases the keys held for it",
+    esc: "R1046: Esc while Shift + 9's palette loads closes the store sheet",
+  }[end];
+  test(title, async ({ page }) => {
+    let finish = (): void => {};
+    const held = new Promise<void>((done) => (finish = done));
+    await page.route(/\/keyboard\/shiftPalettes\.ts/, async (route) => (await held, end === "fails" ? route.abort() : route.continue()));
+    await page.setViewportSize({ width: 412, height: 915 });
+    await open(page, "");
+    await ready(page);
+    await tap(page, ["d5", "shift", "emark"]);
+    const store = page.getByTestId("store");
+    await expect(store).toBeVisible();
+    if (end === "esc") {
+      await tap(page, ["shift", "d9", "esc"]);
+      await expect(store).toBeHidden();
+    } else if (end === "fails") {
+      await tap(page, ["shift", "d9", "div"]);
+      await page.waitForTimeout(2500); // longer than holdKeys' 2 s cap (route.ts): T must still be waiting
+      expect(await page.evaluate(() => window.n62.shell.sheet?.level.filter)).toBe("");
+      finish();
+      await expect.poll(() => page.evaluate(() => window.n62.shell.sheet?.level.filter)).toBe("T");
+    } else {
+      await tap(page, ["shift", "d9", "down"]);
+      await page.waitForTimeout(2500); // longer than holdKeys' 2 s cap (route.ts): ▼ must still be waiting
+      finish();
+      await expect(page.getByTestId("sheet-title")).toContainText("Symbols and Greek");
+      await tap(page, ["d4", "div", "enter"]);
+      await expect.poll(() => storedNames(page)).toEqual([{ display: "ΔT", engine: "DeltaT" }]);
+    }
+    finish();
+  });
+}
+
 // G395 (not merged when R357 was built): Copy as Python names ΔT (`DeltaT = 5  # ΔT`), and the library's export, Memory's Clear all
 // and its import bring ΔT = 5 back. R357's round trip ends here once G395 is in.
 test.fixme("G395: ΔT by keys, Copy as Python gives DeltaT = 5  # ΔT; the library export, Clear all and import: Vars shows ΔT = 5", async ({ page }) => {

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The gate's summary lines must say FAIL when a report says so, and name what failed. Fake reports in the shape of
 // Vitest's and Playwright's JSON reporters.
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
-  formatLine, retryable, coreCount, regeneratesIndex, selectsGolden, playwrightFailedSpecs, playwrightFailures, summarizeDocs, summarizeGolden, summarizePlaywright, summarizeCasBack, summarizePyDiff, summarizeSeqSweep, summarizeSize, summarizeSweep, summarizeViewSweep, summarizeUnitSweep, summarizeFindCensus, summarizeTypecheck, summarizeVitest, vitestFailures,
+  formatLine, retryable, coreCount, regeneratesIndex, selectsGolden, pwaPort, playwrightFailedSpecs, playwrightFailures, summarizeDocs, summarizeGolden, summarizePlaywright, summarizeCasBack, summarizePyDiff, summarizeSeqSweep, summarizeSize, summarizeSweep, summarizeViewSweep, summarizeUnitSweep, summarizeFindCensus, summarizeTypecheck, summarizeVitest, vitestFailures,
 } from "./gate-summary.ts";
 
 const vitestOk = {
@@ -223,5 +224,27 @@ describe("summarizePyDiff (G215)", () => {
     const s = summarizePyDiff("PYDIFF FAILED: sympy, pint and uncertainties are not all in x; install them: pip install sympy==1.14.0", 1);
     expect(s.ok).toBe(false);
     expect(s.detail).toContain("sympy, pint and uncertainties are not all in x");
+  });
+});
+
+// A306: npm run test:pwa (the production build under vite preview) is a stage of the gate: its line is printed, and --quick skips it
+describe("the pwa stage (A306)", () => {
+  const plan = (...args: string[]): string[] => {
+    const r = spawnSync("node", ["scripts/gate.ts", "--list", ...args], { cwd: process.cwd(), encoding: "utf8", timeout: 60_000 });
+    expect(r.status, r.stderr).toBe(0);
+    return r.stdout.split("\n").filter(Boolean);
+  };
+  it("the full gate lists a pwa line (after e2e) and --quick skips it", () => {
+    const full = plan();
+    const names = full.map((l) => l.split(" ")[1]);
+    expect(names).toContain("pwa");
+    expect(names.indexOf("pwa")).toBeGreaterThan(names.indexOf("e2e"));
+    expect(full.find((l) => l.split(" ")[1] === "pwa")).toMatch(/^RUN pwa/);
+    expect(plan("--quick").find((l) => l.split(" ")[1] === "pwa")).toBe("SKIP pwa --quick");
+  });
+  it("its preview server gets a port of its own: PW_PWA_PORT, else the e2e port + 100, else the config's default", () => {
+    expect(pwaPort({ PW_PWA_PORT: "4999", PW_PORT: "5234" })).toBe("4999");
+    expect(pwaPort({ PW_PORT: "5234" })).toBe("5334");
+    expect(pwaPort({})).toBeNull();
   });
 });

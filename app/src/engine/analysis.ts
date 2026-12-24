@@ -366,6 +366,10 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
         // exact integral first: a kink on one of Romberg's nodes (abs(x-0.5) on 0..1) takes the split Romberg to its cap
         // (0.9 s), the closed form 30 ms. It stands only where it matches gaussquad as Romberg did (a wrong closed form).
         const exact = exactInt();
+        // G909: no number from Giac's exact integral (a pole, 10^-12/x on 0..1): Romberg and gaussquad may both miss it
+        // (their nodes never meet the pole and agree), so Home's refusal decides, as in the branch above.
+        const refusal = exact.isNumber ? null : refusedBy(exact.text);
+        if (refusal === "integralDiverges") return failed("no-root", only("integralDiverges"), "int", t0);
         if (exact.isNumber && agrees(`evalf(pasex,${W})`) && refusedBy(exact.text) === null) {
           check = useExact();
           method = "int";
@@ -383,6 +387,10 @@ function run(giac: Giac, req: AnalysisRequest, v: string, h: HomeSettings, t0: n
             check = second;
           }
           info = [part(split ? "rombergParts" : "rombergAgainstGauss")];
+        }
+        if (refusal === "unchecked") {
+          warn = true;
+          info.push(part("divergenceUnfinished"));
         }
         if (!check) {
           warn = true;

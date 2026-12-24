@@ -2,10 +2,10 @@
 // What a key does while a sheet is open (docs/05 3.1 with section 7). Shift and Alpha are ignored for picking: a key
 // is read by what it is, never by the layer, so no key goes through the sheet into the entry line (rule 4).
 import { actionFor, type Key, type Layer } from "../keyboard/keyboard.ts";
-import { deadPress, holdKeys, isSelect, layerOf, modsFor, special, type Mods, type RouteCtx } from "../keyboard/route.ts";
+import { deadPress, holdKeys, isSelect, layerOf, lazy, modsFor, special, type Mods, type RouteCtx } from "../keyboard/route.ts";
 import type { MenuItem } from "../apps/types.ts";
 import { sheetChunk } from "./sheetView.svelte.ts";
-import type { Level, Sheet } from "./sheet.svelte.ts";
+import type { Level, Picked, Sheet } from "./sheet.svelte.ts";
 
 export type SheetKey =
   | { kind: "move"; by: 1 | -1 }
@@ -316,6 +316,14 @@ export function sheetLetter(c: RouteCtx, ch: string): boolean {
   return true;
 }
 
+/** R1047: a digit or Enter's pick; a disabled row is the dead press (docs/05 3.7), its reason the sheet's line, as a refused letter's. */
+function pressed(c: RouteCtx, level: Level, p: Picked): void {
+  c.shell.picked(p);
+  if (p.kind !== "stay" || !p.dead) return;
+  if (p.why !== undefined) level.said = p.why;
+  c.dead();
+}
+
 /** What a key does in the open sheet (route.ts sheetPress, once the grid, a free key's slot and a cell's place have not taken it; here, in
  *  the sheet's own code, so the start chunk does not carry it). `layer`: the one a gesture chose; `mods`: the modifiers a queued key was
  *  pressed with (R8). `armed`: the row the sheet had armed before this press disarmed it (R816). True: the key was used up. */
@@ -341,10 +349,10 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
       level.move(k.by);
       return true;
     case "pick":
-      shell.picked(sheet.pickNumber(k.n));
+      pressed(c, level, sheet.pickNumber(k.n));
       return true;
     case "enter":
-      shell.picked(sheet.enter());
+      pressed(c, level, sheet.enter());
       return true;
     case "right":
       shell.picked(sheet.right());
@@ -365,8 +373,12 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
       return true;
     }
     case "palette":
-      // R357: Shift + 9's palette over the name field (its code and the palettes load first; the keys pressed meanwhile wait for them)
-      void holdKeys(c, sheetChunk.palette ? sheetChunk.palette.openNamePalette(c, sheet, level) : Promise.resolve(c.dead()));
+      // R357: Shift + 9's palette over the name field (its code and the palettes load first; the keys pressed meanwhile wait for them,
+      // on the sheet too and however long the load takes, R1046: holdKeys' cap is the clipboard's)
+      if (sheetChunk.palette) {
+        lazy(c, sheetChunk.palette.openNamePalette(c, sheet, level).finally(() => (level.held = null)));
+        level.held = c.sheetLoad;
+      } else c.dead();
       return true;
     case "backspace":
       // in Find ⌫ on an empty query goes back from a category to the list of categories; elsewhere nothing to delete is a dead

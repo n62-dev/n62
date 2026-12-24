@@ -80,7 +80,7 @@ export function openPalette(h: PaletteHost, id: PaletteId, m: typeof Palettes): 
 /** R357: Shift + 9 in a name field (the store sheet, Vars): the symbols palette as a level over the sheet (sheetKeys.ts, once the palettes
  *  are in). A Greek letter's pick types the letter into the name, in any place the grammar allows, and the sheet goes back to the name;
  *  any other pick types nothing and the palette's line names the grammar (the field's own `pick`, views/nameField.ts). A sheet that moved
- *  on meanwhile is a dead press. The palettes' chunk loads first (the keys pressed meanwhile wait for it, holdKeys). */
+ *  on meanwhile is a dead press. The palettes' chunk loads first (the keys pressed meanwhile wait for it, sheetKeys.ts). */
 export const openNamePalette = (c: RouteCtx, sheet: Sheet, field: Level): Promise<void> =>
   import("../keyboard/shiftPalettes.ts").then((m) => namePalette(c, sheet, field, m), () => c.dead());
 

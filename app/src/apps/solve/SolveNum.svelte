@@ -8,6 +8,7 @@
   import { longpress } from "../longpress.ts";
   import Grouped from "../Grouped.svelte";
   import { solveLineText } from "../infoLine.ts";
+  import { unitRuns } from "../../units/symbol.ts";
   import type { SolveApp } from "./app.svelte.ts";
 
   let { app }: { app: SolveApp } = $props();
@@ -33,7 +34,7 @@
               <button type="button" onpointerdown={(e) => e.preventDefault()} onclick={() => app.selectUnknown(name)}>{@render label(name)}</button>
             </th>
             <td use:longpress={() => void app.copyValue(name)} data-value={app.value(name)} data-solved={app.report?.ok && app.report.names.includes(name) && !app.report.roots}>
-              <Grouped text={app.drawn(app.fmtValue(name))} />{#if app.warned[name]}<span class="warn" data-testid="mark" title={t("mark.warn")}> ⚠</span>{/if}
+              <Grouped text={app.drawn(app.fmtValue(name))} />{#if app.units[name]}{" "}<span class="unit" data-testid="solve-unit">{#each unitRuns(app.units[name].text) as r, i (i)}{#if r.sub}<sub>{r.t}</sub>{:else}{r.t}{/if}{/each}</span>{/if}{#if app.warned[name]}<span class="warn" data-testid="mark" title={t("mark.warn")}> ⚠</span>{/if}
             </td>
           </tr>
         {/each}
@@ -96,6 +97,10 @@
     padding: var(--sp-2);
     text-align: right;
     font-size: var(--fs-key);
+  }
+  .unit {
+    color: var(--muted);
+    font-size: smaller;
   }
   .report {
     padding: var(--sp-2);

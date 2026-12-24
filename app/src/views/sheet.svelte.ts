@@ -99,8 +99,11 @@ export class Level {
   readonly unc: UncHead | undefined;
   /** The preview under the list may take several lines. */
   readonly longPreview: boolean;
-  /** The load of rows that are not in yet (a lazy submenu, R87), else null: keys wait for it (route.ts, R8). */
+  /** The load of rows that are not in yet (a lazy submenu, R87) or of the palette over them (`held`), else null: keys wait
+   *  for it (route.ts, R8). */
   readonly loading: () => Promise<void> | null;
+  /** R1046: the load of Shift + 9's palette over this name field (sheetKeys.ts). */
+  held: Promise<void> | null = null;
   /** A text level: ▲ ▼ asked for this many pages (signed, cleared by Sheet.svelte, which owns the scroll position). */
   nudge = $state(0);
 
@@ -158,7 +161,8 @@ export class Level {
     this.credits = opts?.credits;
     this.unc = opts?.unc;
     this.longPreview = opts?.longPreview ?? false;
-    this.loading = opts?.loading ?? (this.grid ? () => this.grid?.loading() ?? null : () => null);
+    const rows = opts?.loading ?? (this.grid ? () => this.grid?.loading() ?? null : () => null);
+    this.loading = () => this.held ?? rows();
     this.filterable = this.columns === undefined && (this.search !== undefined || (opts?.filterable ?? source().length > FILTER_ABOVE));
     this.highlight = this.start(opts?.at);
   }
@@ -381,8 +385,10 @@ export interface SheetOptions {
   helpCloses?: boolean;
 }
 
-/** What a pick did: opened a submenu or did nothing (the sheet stays), or chose an item to run (the sheet closes). */
-export type Picked = { kind: "stay" } | { kind: "run"; item: MenuItem };
+/** What a pick did: opened a submenu or did nothing (the sheet stays), or chose an item to run (the sheet closes). R1047: `dead` marks
+ *  the press of a disabled row (a digit, Enter; docs/05 3.7), with the row's reason in `why` when it has one: the keys make the dead
+ *  press of it, a tap ignores it. */
+export type Picked = { kind: "stay"; dead?: true; why?: string } | { kind: "run"; item: MenuItem };
 const STAY: Picked = { kind: "stay" };
 
 /** R725: the Chars sheet (Shift + Vars): a grid drawn over the view like a list that takes letters, so the keypad's digit keys
@@ -684,7 +690,8 @@ export class Sheet {
     const level = this.level;
     level.said = undefined; // R998: a tap and Enter come here without disarm
     const item = level.items[index];
-    if (!item || item.disabled) return STAY;
+    if (!item) return STAY;
+    if (item.disabled) return item.reason === undefined ? { kind: "stay", dead: true } : { kind: "stay", dead: true, why: item.reason };
     level.highlight = index;
     lastPicks.set(level.memo, item.id);
     // R281: an item that asks first arms on its first pick; the second pick of it runs it

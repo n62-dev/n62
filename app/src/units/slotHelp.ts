@@ -10,6 +10,7 @@ import type { AppShell } from "../apps/shell.svelte.ts";
 import type { MenuItem } from "../apps/types.ts";
 import type { FindItem } from "../find/types.ts";
 import { helpText as t } from "../i18n/enHelp.ts";
+import { gcd } from "../engine/intMath.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { approx, exactDecimal, exactText, itemSymbol, one, prefixValue, unitValue, withPi } from "../views/helpCard.ts";
 import { slotDim, slotText } from "./build.ts";
@@ -47,13 +48,6 @@ export interface SlotHelp {
 
 const ONE: Exact = { n: 1n, d: 1n, pi: 0 };
 const mul = (a: Exact, b: Exact): Exact => ({ n: a.n * b.n, d: a.d * b.d, pi: a.pi + b.pi });
-const gcd = (a: bigint, b: bigint): bigint => {
-  a = a < 0n ? -a : a;
-  b = b < 0n ? -b : b;
-  while (b) [a, b] = [b, a % b];
-  return a;
-};
-
 /** The integer q-th root of v ≥ 0 when it is exact, else undefined. */
 function root(v: bigint, q: number): bigint | undefined {
   if (q === 1 || v < 2n) return v;

@@ -5,7 +5,7 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
+  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, walkBack, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
@@ -157,6 +157,24 @@ describe("b7: no stray left by a ⌫ (R958)", () => {
   });
 });
 
+// R1050 (F577): Home `tan 3 EQ ⌫ ( ) ⌫ , 6 ◀ ⌫` leaves `tan(3,)`: the typed comma is no box mark (R973), only EQ's and ∥'s own is
+describe("b7: a typed comma next to a bracket is no lost box (R1050)", () => {
+  const EQ = (x: string): string => `\\operatorname{EQ}\\left(${x}\\right)`;
+  it("passes the typed comma Del or ⌫ leaves in a bracket or a list", () => {
+    expect(strayLeft(at("\\tan\\left(3,6\\right)", 4), at("\\tan\\left(3,\\right)", 4))).toBeUndefined();
+    expect(strayLeft(at("\\left(1,2\\right)", 4), at("\\left(1,\\right)", 4))).toBeUndefined();
+    expect(strayLeft(at("\\left\\{1,2\\right\\}", 4), at("\\left\\{1,\\right\\}", 4))).toBeUndefined();
+    expect(strayLeft(at("\\left(1,2\\right)", 2), at("\\left(,2\\right)", 2))).toBeUndefined();
+  });
+  it("still fails EQ's and ∥'s comma without its box, a lost box included", () => {
+    expect(strayLeft(at(EQ("3,4"), 8), at(EQ("3,"), 8))).toMatch(/EQ without a box/);
+    expect(strayLeft(at(PAR("1,2"), 8), at(PAR(",2"), 8))).toMatch(/EQ without a box/);
+    expect(strayLeft(at(EQ("1,2"), 8), at(EQ(","), 8))).toMatch(/EQ without a box/);
+    expect(strayLeft(at(EQ("1,2"), 8), at(`${EQ(",")}+\\left(1,\\right)`, 8))).toMatch(/EQ without a box/);
+    expect(straysOf(EQ(`${PH},${PH}`))).toEqual([]);
+  });
+});
+
 describe("b6g: ⌫ after a key, the G2 way (R957)", () => {
   /** A walk: the lines after each ⌫, all checked in turn; the first failure. */
   const walk = (before: Snap, key: Snap, ...steps: Snap[]): string | undefined => {
@@ -186,6 +204,14 @@ describe("b6g: ⌫ after a key, the G2 way (R957)", () => {
     expect(walk(at("4", 1), at("4", 1), at("", 0))).toBeUndefined();
     const M = (c: string): string => `\\begin{pmatrix}1 & ${c}\\end{pmatrix}`;
     expect(walk(at(M(""), 3), at(M("-"), 4), at(M(PH), 4))).toBeUndefined();
+  });
+  // R1053: Shift + Space at a box's start types `_{}` (a script with no base); ⌫ shows an emptied script as `_{□}`: one line
+  it("walkBack: a baseless script's empty box is `_{}` and `_{□}` alike, a filled one is not back", () => {
+    expect(walkBack(at("_{}", 1), at("_{}", 1))).toBe(true);
+    expect(walkBack(at("_{}", 1), at(`_{${PH}}`, 1, 2, PH, "[[1,2]]"))).toBe(true);
+    expect(walkBack(at(`_{${PH}}`, 1), at("_{}", 1))).toBe(true);
+    expect(walkBack(at("_{}", 1), at("_{7}", 2))).toBe(false);
+    expect(walkBack(at("_{}", 1), at("_7", 2))).toBe(false);
   });
   it("bracketKept: the key's bracket round a part of the line, never a bracket that changes what stood there", () => {
     expect(bracketKept("3\\times1+2", "3\\times\\left(1+2\\right)")).toBe(true);

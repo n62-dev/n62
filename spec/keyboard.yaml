@@ -28,7 +28,8 @@
 #                                  must mean. The round-trip test runs all samples through our parser and Giac,
 #                                  with Ans = 7 (SAMPLE_CHIPS in app/src/input/testChips.ts).
 #                                  An insert may carry `units: true` (R71, ±): only the unit view's formula reads it; its
-#                                  sample is read in units mode, and an app dims the key.
+#                                  sample is read in units mode, and an app dims the key. (The units key itself: an app
+#                                  dims the key, except on Solve's Num rows, R502.)
 #                                  An insert with one #0 may carry `infix: true` (R585, ∥): with nothing selected and a
 #                                  term right before the cursor (entry/term.ts) the term becomes the first argument and
 #                                  the cursor goes to a second box (entry/field.ts selectOperand).

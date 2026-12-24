@@ -39,7 +39,7 @@ import { unitAnswer } from "../units/equation.ts";
 import { gated, type GatedGiac } from "./ctxGate.ts";
 import { namesAssuming } from "./assumed.ts";
 import { readMatrices, type MatrixRead } from "./matrixRead.ts";
-import { readPlotValues, type PlotValue } from "./plotValues.ts";
+import { plotNames, readPlotValues, type PlotValue } from "./plotValues.ts";
 import { exportText, importText } from "./library.ts";
 import { DefsReplay } from "./defsReplay.ts";
 import { CONSTANT_NAMES, DefsLog } from "./defsLog.ts";
@@ -62,7 +62,7 @@ const AMBIGUOUS_POWER = /\^ is ambiguous on non square matrices/;
 /** G806: patch 0071's warning (rank or det decided a pivot of a float matrix within the rounding of its entries). */
 const ROUNDED_PIVOT = /pivot of this float matrix was decided within the rounding/;
 
-/** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts cuts a stored one at the same 2000). */
+/** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts drops a stored one over the same 2000). */
 const SRC_MAX = 2000;
 
 
@@ -645,7 +645,8 @@ export class EngineHost implements FactsHost {
   /** R361: by Function definition's Giac text, the names its tree reads (R361f1, G99: not a bound k), less x, constants
    *  and ours, each with kind and a variable's value, σ and unit (plotValues.ts); in Home's mode, the value at P digits. */
   plotValues(texts: readonly string[], s: HomeSettings): PlotValue[][] {
-    const names = texts.map((t) => this.tree.treeFrom(t).reads.filter((n) => n !== "x" && !CONSTANT_NAMES.has(n) && !isOurs(n)));
+    const readsOf = (t: string): string[] => this.tree.treeFrom(t).reads.filter((n) => n !== "x" && !CONSTANT_NAMES.has(n) && !isOurs(n));
+    const names = texts.map((t) => plotNames(t, readsOf, this.byName));
     this.need(names.flat().join("\n"));
     this.useHomeMode(s);
     const read = new Map(readPlotValues(this.giac, names.flat(), this.byName, valuePrecision(s.digits)).map((v) => [v.name, v]));

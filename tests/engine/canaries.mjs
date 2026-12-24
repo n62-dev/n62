@@ -116,10 +116,12 @@ const PATCHED = [
     [[12, "tsimplify(sqrt(sin(x)-2))", "sqrt(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(sqrt(sin(x)-2)),x=1)))*10^6)", "1076350"], [12, "round(im(evalf(subst(tsimplify(sqrt(cos(x)-2)),x=1)))*10^6)", "1208179"]]],
   ["0098-tsimplify-root-branch.patch", "tsimplify keeps a ln of such an argument (a build without G872f1 takes exp(i*x) out of it: ln(sin(x)-2) at x = 1 was 0.147151-3.141593*i; mpmath ln(sin(1)-2) = 0.147151110060+3.141592653590*i)",
     [[12, "tsimplify(ln(sin(x)-2))", "ln(sin(x)-2)"], [12, "round(im(evalf(subst(tsimplify(ln(sin(x)-2)),x=1)))*10^6)", "3141593"], [12, "round(im(evalf(subst(tsimplify(log10(sin(x)-2)),x=1)))*10^6)", "1364376"]]],
-  ["0105-eq-constants-root-of-negative.patch", "a==b of two equal constants is not false, and simplify relates sqrt(a) and sqrt(-a) by the sign of a (a build without the patch: sqrt(pi-4)==sqrt(4-pi)*i is false, simplify(sqrt(pi-4)/sqrt(4-pi)) = -i; mpmath i)",
-    [[12, "sqrt(pi-4)==sqrt(4-pi)*i", "true"], [12, "simplify(sqrt(pi-4)/sqrt(4-pi))", "i"], [40, "simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1)))", "0"]]],
   ["0104-gamma-near-pole-mpfr.patch", "Gamma of a negative float that is no integer is MPFR's at the precision asked (a build without the patch leaves evalf(Gamma(-2+10^-10),30) unevaluated; mpmath 5000000000.46139216764, Gamma(-5/2+10^-10) rounds with -945309)",
     [[30, "round(evalf(Gamma(-2+10^-10),30))", "5000000000"], [30, "round(evalf(Gamma(-5/2+10^-10),30)*10^6)", "-945309"]]],
+  ["0105-si-tiny.patch", "Si of a float within 1e-12 of 0 is not the argument (a build without the patch returns Si(10^-13) = 10^-13 at any Digits; mpmath si(10^-13) = 10^-13 - 5.5556E-41)",
+    [[40, "round((evalf(Si(10^-13),40)-10^-13)*10^42)", "-56"]]],
+  ["0106-eq-constants-root-of-negative.patch", "a==b of two equal constants is not false, and simplify relates sqrt(a) and sqrt(-a) by the sign of a (a build without the patch: sqrt(pi-4)==sqrt(4-pi)*i is false, simplify(sqrt(pi-4)/sqrt(4-pi)) = -i; mpmath i)",
+    [[12, "sqrt(pi-4)==sqrt(4-pi)*i", "true"], [12, "simplify(sqrt(pi-4)/sqrt(4-pi))", "i"], [40, "simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1)))", "0"]]],
 ];
 
 const { giac } = await loadNodeGiac();

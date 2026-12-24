@@ -10,6 +10,7 @@
 import raw from "../../../spec/units-menu.yaml";
 import type { MenuItem } from "../apps/types.ts";
 import { entryText } from "../clipboard/plaintext.ts";
+import { gcd } from "../engine/intMath.ts";
 import { unitNote } from "../find/finder.ts";
 import type { FindItem } from "../find/types.ts";
 import { helpText as t } from "../i18n/enHelp.ts";
@@ -29,13 +30,6 @@ const PI_SCALE = 10n ** 60n;
 
 const SUPER: Readonly<Record<string, string>> = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
 const sup = (n: number | string): string => [...String(n)].map((c) => SUPER[c] ?? c).join("");
-
-const gcd = (a: bigint, b: bigint): bigint => {
-  a = a < 0n ? -a : a;
-  b = b < 0n ? -b : b;
-  while (b) [a, b] = [b, a % b];
-  return a;
-};
 
 /** n/d as an exact decimal when it ends within `max` digits after the point, else undefined. */
 export function exactDecimal(n: bigint, d: bigint, max = EXACT_MAX): string | undefined {

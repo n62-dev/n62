@@ -583,6 +583,19 @@ grep -m1 '^worker_prompt=' "$pipeline_src" | grep -qF 'change no other shared fi
 out="$("$script" ron "$ron_pkg" --dry-run 2>&1)"
 grep -qF 'at its budget' <<<"$(grep '^pre-flight' <<<"$out")" && fail "A287: the dry run's pre-flight line still offers the 'at its budget' way out"
 grep -qF 'docs (--budgets warn' <<<"$(grep '^pre-flight' <<<"$out")" && grep -qF 'node tools/docs-check.mjs --budgets warn &&' "$pipeline_src" || fail "A287: the run's docs check (pre-flight and queue) does not pass --budgets warn"
+# A314: a path in a clause with "only if" or "unless" is optional; a plain "if", a clause without those words, and another clause's path stay required
+git -C "$dsd" checkout -q -b p1/opt phase-1; dwork src.txt; dreport ""
+d4='lint: the Docs step names docs/04-architecture.md and the branch does not change it'
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** the patches README row; docs/04 2.4'"'"'s refusal list only if the second road is taken.')")" || fail "A314 (a): 'only if' clause still requires docs/04: $out"
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** unless the patch road is taken, docs/04 2.4 gets the row.')")" || fail "A314 (b): 'unless' clause still requires docs/04: $out"
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/04 2.4 gets the refusal list.')")"; rc=$?
+[[ $rc -ne 0 && "$out" == "$d4" ]] || fail "A314 (c): the same step without 'only if' is not one lint line (rc $rc): $out"
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1 gets the row; docs/04 2.4 only if X.')")"; rc=$?
+[[ $rc -ne 0 && "$out" == 'lint: the Docs step names docs/05-ui-plan.md and the branch does not change it' ]] || fail "A314 (d): a conditional clause excuses docs/05 or hides it (rc $rc): $out"
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/05 3.1 gets the row. docs/04 2.4 if X.')")"
+[[ "$(wc -l <<<"$out")" -eq 2 ]] || fail "A314: a plain 'if' makes a path optional: $out"
+out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** decisions.md only if X; docs/README.md when the index changes.')")"
+[[ "$out" == 'lint: the Docs step names docs/README.md and the branch does not change it' ]] || fail "A314: 'when' makes a path optional, or decisions.md only if X is required: $out"
 # backlog.md is never required; a name that is no file is ignored; a file named with a :line or 's
 git -C "$dsd" checkout -q -b p1/h phase-1; dwork src.txt; dreport ""
 out="$(docs_step_lint "$dsd" "$(dspec '3. **Docs:** docs/backlog.md: tick the line; backlog.md again; docs/99 and docs/nothing.md do not exist.')")" || fail "A275: backlog.md or a name that is no file is required: $out"
