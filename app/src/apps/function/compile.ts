@@ -4,12 +4,14 @@
 // The variable is x, the key on the keyboard; X (shift + alpha) means the same. R361: a stored name it reads (`A·x²`)
 // is drawn at the value the engine gave for it (`values`, apps/function/stored.ts); without one there is no evaluator.
 // R361f1: which names it reads is the engine's answer (`uses`, from Giac's tree of `giac`: a bound name is none).
+// R504: a call to a user function is drawn from its defining line (inline.ts).
 import { FN, mathJsonToGiac, type Json } from "../../input/emit.ts";
 import { NAMED_FUNCS } from "../../input/parseTables.ts";
 import { angleName } from "../../engine/angles.ts";
 import { parseFailText } from "../../input/errors.ts";
 import { jsonToJs, type NameValues } from "../../input/emit-js.ts";
 import { jsonToJsComplex, withComplexRetry } from "../../input/emit-js-complex.ts";
+import { inlineCalls, type DrawNames, type Refusal } from "./inline.ts";
 import { DEFAULT_USER_FUNCTIONS } from "../../input/latex-to-giac.ts";
 import { parseLatex } from "../../input/parse.ts";
 import { decText, parseDec } from "../decimal.ts";
@@ -17,7 +19,8 @@ import { decText, parseDec } from "../decimal.ts";
 export interface Compiled {
   /** Giac text in x, or "" when the definition does not parse. */
   giac: string;
-  /** Drawing evaluator; undefined when the expression cannot be drawn (a stored name with no value given, a user function). */
+  /** Drawing evaluator; undefined when the expression cannot be drawn (a stored name with no value given, a user function
+   *  without its names or refused). */
   fn?: (x: number) => number;
   /** Why it does not parse (empty when it does). Plot problems are not errors: the engine can still tabulate. */
   error: string;
@@ -27,6 +30,10 @@ export interface Compiled {
   uses?: readonly string[];
   /** R948: set when a literal ≥ 2^53 would swallow x in the drawing doubles (cos(x+2ᴇ22)): no `fn`, the slot gets a ⚠ note. */
   huge?: true;
+  /** R504: it calls a function by name, so what that function is now is asked of the engine on Plot open. */
+  calls?: true;
+  /** R504: why its call to a user function is not drawn. */
+  refused?: Refusal;
 }
 
 const TRIG: ReadonlySet<string> = new Set(["Sin", "Cos", "Tan", "Sec", "Csc", "Cot"]);
@@ -53,17 +60,20 @@ function renameX(e: Json): Json {
   return e;
 }
 
-/** `values` (R361): each stored name's value to draw with, a finite real, keyed as emit.ts writes the name; a name it
- *  reads without one: no `fn`. `uses`: the names the engine read in its Giac text (R361f1). `userFunctions` (R600): the
- *  single letters that are calls before "(", as Solve reads them (userFunctionsOf); f, g and h by default. */
+/** `names` (R361, R504): each stored name's value to draw with, a finite real, and each user function's defining line,
+ *  keyed as emit.ts writes the name; a name it reads without one: no `fn`. `uses`: the names the engine read in its Giac
+ *  text (R361f1). `userFunctions` (R600): the single letters that are calls before "(", as Solve reads them
+ *  (userFunctionsOf); f, g and h by default, and the functions of `names`. */
 export function compileDefinition(
   latex: string,
   angle: "rad" | "deg" = "rad",
-  values?: NameValues,
+  names?: DrawNames,
   uses?: readonly string[],
   userFunctions: ReadonlySet<string> = DEFAULT_USER_FUNCTIONS,
 ): Compiled {
   if (latex.trim() === "") return { giac: "", error: "", angle };
+  const fns = [...(names ?? [])].filter(([, n]) => n.kind === "fn").map(([n]) => n);
+  if (fns.length) userFunctions = new Set([...userFunctions, ...fns]);
   let json: Json;
   let giac: string;
   try {
@@ -74,8 +84,14 @@ export function compileDefinition(
   }
   if (Array.isArray(json) && typeof json[0] === "string" && /^(Equal|Less|Greater|LessEqual|GreaterEqual|NotEqual)$/.test(json[0]))
     return { giac: "", error: "not a function of x", angle };
-  const read = uses?.length ? { uses } : {};
+  const read = { ...(uses?.length ? { uses } : {}), ...(opaqueCall(json) ? { calls: true as const } : {}) };
+  if (names) {
+    const inlined = inlineCalls(json, names, renameX, userFunctions);
+    if ("refused" in inlined) return { giac, error: "", angle, refused: inlined.refused, ...read };
+    json = inlined.json;
+  }
   if (hugeAbsorbsX(json)) return { giac, error: "", angle, huge: true, ...read };
+  const values: NameValues = new Map([...(names ?? [])].flatMap(([n, d]) => (d.kind === "var" ? [[n, d.value] as const] : [])));
   try {
     const real = jsonToJs(json, ["x"], angle === "deg", values);
     let cx: string | undefined;

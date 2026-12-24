@@ -562,6 +562,47 @@ test.describe("the Plot draws a stored value (R361)", () => {
   });
 });
 
+// R504: the Plot draws a slot that calls a user function defined on a line (its stored LaTeX inlined); the Root is the engine's.
+test.describe("Plot of a user function (R504)", () => {
+  const curveAt = (page: Page, x: number): Promise<number> =>
+    page.evaluate((xv) => {
+      const b = window.n62.plot.board as unknown as { objectsList: { elType: string; Y(x: number): number }[] };
+      return b.objectsList.find((o) => o.elType === "curve")?.Y(xv) ?? NaN;
+    }, x);
+  /** Home `f(x):=x²−n`, Enter, by keys (Shift + alpha types a small letter). */
+  const home = async (page: Page, n: "d2" | "d3", rows: number): Promise<void> => {
+    await tap(page, ["@home", "alpha", "shift", "pow", "paren", "x", "right", "alpha", "sub", "shift", "dot", "x", "sq", "sub", n, "enter"]);
+    await expect(page.locator('[data-status="done"]:not([data-count])')).toHaveCount(rows);
+    await page.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "f" && u.kind === "fn"));
+  };
+
+  test("f(x):=x²−2, F1 = f(x): drawn, Root √2; f redefined x²−3: Root √3; counted", async ({ page }) => {
+    await home(page, "d2", 1);
+    await tap(page, ["@symb"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+    await tap(page, ["alpha", "shift", "pow", "paren", "x", "enter", "@plot"]);
+    await page.waitForFunction(() => window.n62.plot.board !== undefined);
+    await expect.poll(() => curveAt(page, 2)).toBe(2);
+    await expect.poll(async () => (await tapCounts(page)).keys["event:plot-userfn"]).toBe(1);
+    await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { traceTo(x: number): void }).traceTo(1.4));
+    await tap(page, ["@menu", "d1"]);
+    await expect(page.getByTestId("readout-x")).toHaveText("1.41421356237"); // oracle sqrt(2)
+    await tap(page, ["esc"]);
+    await home(page, "d3", 2);
+    await tap(page, ["@plot"]);
+    await page.waitForFunction(() => window.n62.plot.board !== undefined);
+    await expect.poll(() => curveAt(page, 2)).toBe(1);
+    await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { traceTo(x: number): void }).traceTo(1.4));
+    await tap(page, ["@menu", "d1"]);
+    await expect(page.getByTestId("readout-x")).toHaveText("1.73205080757"); // oracle sqrt(3)
+    const exported = await page.evaluate(async () => {
+      const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
+      return JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> };
+    });
+    expect(exported.keys["event:plot-userfn"]).toBeGreaterThanOrEqual(1);
+  });
+});
+
 // R371: Plot ☰ › Window: x range, y range, Fit y, Go to x, Default, each typed on the labelled entry line (as Num's Start and Step)
 const boxOf = (page: Page): Promise<number[]> => page.evaluate(() => (window.n62.plot.board?.getBoundingBox() ?? []) as number[]);
 async function plotOf(page: Page, keys: string[]): Promise<void> {

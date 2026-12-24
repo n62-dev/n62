@@ -33,6 +33,17 @@ const NUMBER_KINDS: ReadonlySet<string> = new Set(["integer", "rational", "float
 
 const toNumber = (v: DecimalValue): number => (v.digits === "" ? 0 : Number(`${v.neg ? "-" : ""}0.${v.digits}e${v.exp + 1}`));
 
+/** R504: the names `text` reads (`readsOf`, from Giac's tree), and those read by the body of each function among them
+ *  that the Plot can draw (one with a `src`), from the tree of its defining command, however deep, each once. */
+export function plotNames(text: string, readsOf: (t: string) => readonly string[], byName: ReadonlyMap<string, DefEntry>): string[] {
+  const all = new Set(readsOf(text));
+  for (const n of all) {
+    const e = byName.get(n); // (a Set's loop visits what is added in it)
+    if (e?.kind === "fn" && e.src) for (const m of readsOf(e.cmds[0]!)) all.add(m);
+  }
+  return [...all];
+}
+
 /** The names of `names` as the log holds them, each read once, in that order; a variable's value read at `prec` digits. */
 export function readPlotValues(giac: Giac, names: readonly string[], byName: ReadonlyMap<string, DefEntry>, prec: number): PlotValue[] {
   const out: PlotValue[] = [];

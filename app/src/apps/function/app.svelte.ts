@@ -24,7 +24,7 @@ import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
 import { EngineJobs } from "./jobs.svelte.ts";
 import { plotHook } from "./plotHook.ts";
 import { editLabelKey, fitRange, holding, sampleXs, typedProblem, boxWindow, type PlotEdit } from "./plotWindow.ts";
-import { drawValues, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
+import { drawNames, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
 import { cellNumber, DEFAULT_X, type Mark, type PlotWindow, type Readout, type Stored } from "./plotModel.ts";
 export { CURVE_COLORS_DARK, CURVE_COLORS_LIGHT, CURVE_COLORS_N62_LIGHT, cellNumber, curveColors, DEFAULT_X } from "./plotModel.ts";
@@ -38,6 +38,8 @@ export class FunctionApp implements AppInstance {
   compiled = $state.raw<Compiled[]>([]);
   /** R361: the stored names the slots on read, as the engine gave them when Plot last opened (stored.ts). */
   reads = $state.raw<ReadonlyMap<string, NameRead>>(new Map());
+  /** R504: the user functions of that read, each with its defining line (inline.ts); only the compile reads them. */
+  private fns: ReadonlyMap<string, string | undefined> = new Map();
 
   /** null until Plot has been drawn once (then y follows the board's aspect). */
   win = $state<PlotWindow | null>(null);
@@ -320,10 +322,11 @@ export class FunctionApp implements AppInstance {
   }
 
   // ---- Symb
-  /** A definition compiled with the stored values last read (R361) for `uses`, the names the engine read in it
-   *  (R361f1); without them (a new definition) none, so Plot open asks the engine for it. */
-  private compile(latex: string, angle: "rad" | "deg", uses?: readonly string[]): Compiled {
-    return compileDefinition(latex, angle, uses ? drawValues(this.reads) : undefined, uses, this.userSet());
+  /** A definition compiled with the stored values and functions last read (R361, R504) when `last`, its compile so far,
+   *  read names (R361f1) or calls a function; else (a new definition) none, so Plot open asks the engine for it. */
+  private compile(latex: string, angle: "rad" | "deg", last?: Pick<Compiled, "uses" | "calls">): Compiled {
+    const names = last?.uses || last?.calls ? drawNames(this.reads, this.fns) : undefined;
+    return compileDefinition(latex, angle, names, last?.uses, this.userSet());
   }
   /** R600: the single letters that are calls now: f, g, h and the user's functions, as Solve reads them (R56b). */
   private userSet(): ReadonlySet<string> {
@@ -333,7 +336,7 @@ export class FunctionApp implements AppInstance {
    *  when they open. What was drawn or answered from the old text goes when a slot's Giac text changed. */
   recompile(): void {
     const angle = this.host.settings.angle;
-    const next = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]?.uses));
+    const next = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]));
     if (next.every((c, i) => c.giac === this.compiled[i]?.giac)) return;
     this.compiled = next;
     this.marks = [];
@@ -355,7 +358,7 @@ export class FunctionApp implements AppInstance {
   syncAngle(): boolean {
     const angle = this.host.settings.angle;
     if (this.compiled.every((c) => c.angle === angle)) return false;
-    this.compiled = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]?.uses));
+    this.compiled = this.slots.latex.map((l, i) => this.compile(l, angle, this.compiled[i]));
     // R257: the last analysis and the trace y belong to the old unit. The trace is asked in a microtask, outside
     // FunctionPlot.svelte's angle effect that calls this (its reads are not that effect's dependencies).
     this.marks = [];
@@ -364,21 +367,25 @@ export class FunctionApp implements AppInstance {
     queueMicrotask(() => void this.refreshTrace());
     return true;
   }
-  /** R361: on Plot open, the Giac text of each slot on that has no drawing evaluator, or was drawn with stored values,
+  /** R361: on Plot open, the Giac text of each slot on that has no drawing evaluator, or was drawn with stored values or
+   *  a user function (R504: its defining line comes back with the names its body reads),
    *  asked of the engine once: the names its tree reads (R361f1: a bound name, the sum's k, is none), with their kind
    *  and value (never Giac's print, P20); each is compiled again with them, so a name stored again since is drawn
-   *  anew. Counts the open (`event:plot-open`, a slot on) and a drawing of a stored value (`event:plot-stored`). */
+   *  anew. Counts the open (`event:plot-open`, a slot on), a drawing of a stored value (`event:plot-stored`) and one of
+   *  a user function (`event:plot-userfn`). */
   async readStored(): Promise<void> {
     const on = this.active;
-    const ask = on.filter((i) => (!this.compiled[i]?.fn && !this.compiled[i]?.huge) || this.compiled[i]?.uses);
+    const ask = on.filter((i) => (!this.compiled[i]?.fn && !this.compiled[i]?.huge) || this.compiled[i]?.uses || this.compiled[i]?.calls);
     if (ask.length) {
       try {
         const { readPlotValues } = await import("../../calc/plotValues.ts");
         const got = await readPlotValues(this.host.calc.engine, ask.map((i) => this.compiled[i]?.giac ?? ""), this.host.settings);
         this.reads = new Map(got.flat().map((v) => [v.name, nameRead(v)]));
+        // a slot's own name (F2 = F1(x)) is no function of a line: it stays undrawn, with no note
+        this.fns = new Map(got.flat().flatMap((v) => (v.kind === "fn" && !this.slots.names.includes(v.name) ? [[v.name, v.src] as const] : [])));
         const angle = this.angle;
         const next = [...this.compiled];
-        ask.forEach((i, k) => (next[i] = this.compile(this.slots.latex[i] ?? "", angle, usesOf(got[k] ?? []))));
+        ask.forEach((i, k) => (next[i] = this.compile(this.slots.latex[i] ?? "", angle, { uses: usesOf(got[k] ?? []), calls: true })));
         this.compiled = next;
       } catch {
         // a Cancel or a crash: the curves stay as they were
@@ -386,8 +393,10 @@ export class FunctionApp implements AppInstance {
     }
     if (on.length) this.host.count?.("plot-open");
     if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.uses)) this.host.count?.("plot-stored");
+    if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.calls)) this.host.count?.("plot-userfn");
   }
-  /** R361: the note lines under the board, one per stored name a slot on reads that is not drawn or is drawn with its σ or unit dropped. */
+  /** R361: the note lines under the board, one per stored name a slot on reads that is not drawn or is drawn with its σ or
+   *  unit dropped, and one for a call to a user function that is not drawn (R504). */
   get notes(): string[] {
     return this.active.flatMap((i) => {
       const c = this.compiled[i];
@@ -397,7 +406,8 @@ export class FunctionApp implements AppInstance {
         const t = r && noteOf(this.slots.names[i] ?? "", n, r, c?.fn !== undefined, (s) => this.mark(s), (s) => this.fmtX(s));
         return t ? [t] : [];
       });
-      return [...huge, ...stored];
+      const call = c?.refused ? [numText(c.refused.key, { slot: this.slots.names[i] ?? "", ...c.refused.vars })] : [];
+      return [...huge, ...call, ...stored];
     });
   }
   select(i: number): void {
