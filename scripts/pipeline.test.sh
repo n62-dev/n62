@@ -569,6 +569,8 @@ cat > "$nt/app/scripts/entrysweep.ts" <<'STUB'
 import { appendFileSync } from "node:fs";
 appendFileSync(process.env["NT_CALLS"] ?? "/dev/null", `entrysweep ${process.argv.slice(2).join(" ")} in ${process.cwd()} giac ${process.env["GIAC_OUT"]}\n`);
 if (process.env["NT_ENTRY"] === "crash") { console.log("Error: no dev server"); process.exit(1); }
+if (process.env["NT_ENTRY"] === "failed") { console.log("> n62-app@0.1.0 engine:copy"); console.log("some npm noise"); console.log("ENTRYSWEEP FAILED: no dev server"); process.exit(1); }
+if (process.env["NT_ENTRY"] === "failed-timeout") { console.log("> n62-app@0.1.0 engine:copy"); await new Promise((r) => setTimeout(r, 60_000)); }
 console.log("FINDING home textbook: d5 sq bksp [b6]: u");
 console.log("  entrysweep NEW home textbook: d5 sq bksp [b6]: u");
 console.log("entrysweep: 480 runs, 3 known, 1 new (seed 77)");
@@ -600,6 +602,11 @@ rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_SWEEP=hang N62_NIGHTLY_TIMEOUT=2)
 grep -qE 'NIGHTLY 7 sweep: FAILED \(.*timed out' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 casback: 1100 runs' "$nt/.coord/log.md" || fail "A273: a hanging tool is not FAILED (timed out): $(cat "$nt/.coord/log.md")"
 rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_ENTRY=crash)"
 grep -qF 'NIGHTLY 7 entrysweep: FAILED (Error: no dev server)' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 sweep: 25000 runs' "$nt/.coord/log.md" && grep -q 'NIGHTLY 7 unitsweep: 11000 runs' "$nt/.coord/log.md" || fail "A291: a FAILED entrysweep does not let the step go on: $(cat "$nt/.coord/log.md")"
+# A305: the reason is the last line that starts with WORD FAILED or Error, not the first line (npm's echo); a tool with no such line keeps its first line; a timeout keeps "timed out after"
+rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_ENTRY=failed)"
+grep -qF 'NIGHTLY 7 entrysweep: FAILED (ENTRYSWEEP FAILED: no dev server)' "$nt/.coord/log.md" || fail "A305: a FAILED entrysweep does not name its own FAILED line: $(cat "$nt/.coord/log.md")"
+rm -f "$nt/.coord/log.md"; out="$(ntrun env NT_ENTRY=failed-timeout N62_NIGHTLY_TIMEOUT=2)"
+grep -qE 'NIGHTLY 7 entrysweep: FAILED \(> n62-app@0.1.0 engine:copy; timed out after 2 s\)' "$nt/.coord/log.md" || fail "A305: a timed-out tool without a FAILED line loses its first line or 'timed out after': $(cat "$nt/.coord/log.md")"
 # A291: host-cpu is got once, then busy past the wait: the entry sweep has run and logged before the SKIPPED line
 printf '#!/bin/sh\n[ "$1" = acquire ] || exit 0\n[ ! -e "%s/taken" ] || exit 1\n: > "%s/taken"\n' "$nt" "$nt" > "$nt/tools/devlock.sh"
 rm -f "$nt/.coord/log.md" "$nt/calls"; out="$(ntrun env)"; rc=$?
