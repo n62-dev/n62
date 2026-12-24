@@ -10,14 +10,14 @@
 +  // (e-3, pi-4) as i*sqrt(-a) only when the expression converted holds another square root in the same constant: the
 +  // joins of two roots (alg_ext.cc common_EXT) take both radicands as positive, so sqrt(e-3)/sqrt(3-e) was -i (right i).
 +  // A lone root stays as typed (normal(sqrt(pi-4))), and so does a free name (right only for x > 3 in sqrt(x-3)/sqrt(3-x)).
-+  static const gen * n62_converted=0; // the expression sym2r(e,l) or e2r converts, for the whole of its conversion
-+  struct n62_converting {
++  static const gen * radicand_converted=0; // the expression sym2r(e,l) or e2r converts, for the whole of its conversion
++  struct radicand_converting {
 +    const gen * saved;
-+    n62_converting(const gen & e):saved(n62_converted){ n62_converted=&e; }
-+    ~n62_converting(){ n62_converted=saved; }
++    radicand_converting(const gen & e):saved(radicand_converted){ radicand_converted=&e; }
++    ~radicand_converting(){ radicand_converted=saved; }
 +  };
 +
-+  static bool n62_sqrt_power(const gen & e){
++  static bool is_sqrt_term(const gen & e){
 +    if (e.type!=_SYMB)
 +      return false;
 +    if (e._SYMBptr->sommet==at_sqrt)
@@ -29,55 +29,55 @@
 +  }
 +
 +  // the radicands of the square roots in e, each once
-+  static void n62_sqrt_radicands(const gen & e,vecteur & res){
++  static void collect_sqrt_radicands(const gen & e,vecteur & res){
 +    if (e.type==_VECT){
 +      for (const_iterateur it=e._VECTptr->begin();it!=e._VECTptr->end();++it)
-+        n62_sqrt_radicands(*it,res);
++        collect_sqrt_radicands(*it,res);
 +      return;
 +    }
 +    if (e.type!=_SYMB)
 +      return;
 +    const gen & f=e._SYMBptr->feuille;
-+    if (n62_sqrt_power(e)){
++    if (is_sqrt_term(e)){
 +      const gen & a=e._SYMBptr->sommet==at_sqrt?f:f._VECTptr->front();
 +      if (!equalposcomp(res,a))
 +        res.push_back(a);
 +    }
-+    n62_sqrt_radicands(f,res);
++    collect_sqrt_radicands(f,res);
 +  }
 +
 +  // a negative real constant, its sign read at 100 digits so that no rounding of a near-zero one flips it; a free name
 +  // has no real value
-+  static bool n62_negative_constant(const gen & a,GIAC_CONTEXT){
++  static bool is_negative_constant(const gen & a,GIAC_CONTEXT){
 +    gen av=_evalf(makesequence(a,100),contextptr);
 +    return (av.type==_REAL || av.type==_DOUBLE_) && is_strictly_positive(-av,contextptr);
 +  }
 +
-+  static bool n62_rational(const gen & q){
++  static bool is_rational_constant(const gen & q){
 +    return q.type==_INT_ || q.type==_ZINT || q.type==_FRAC;
 +  }
 +
 +  // Are the square roots of e, numbers aside, of exactly two radicands, one a rational multiple of the other (e-3 with
 +  // 3-e or 6-2*e)? Both rules of patch 0106 act on such an expression only: with more radicands, or unrelated ones,
 +  // common_EXT picks joint roots without a value, and a sign put right for one pair can turn another wrong. a gets one.
-+  static bool n62_radicand_pair(const gen & e,gen & a,GIAC_CONTEXT){
++  static bool sqrt_radicand_pair(const gen & e,gen & a,GIAC_CONTEXT){
 +    vecteur radicands,pair;
-+    n62_sqrt_radicands(e,radicands);
++    collect_sqrt_radicands(e,radicands);
 +    for (const_iterateur it=radicands.begin();it!=radicands.end();++it){
-+      if (!n62_rational(*it))
++      if (!is_rational_constant(*it))
 +        pair.push_back(*it);
 +    }
-+    if (pair.size()!=2 || !n62_rational(ratnormal(rdiv(pair[1],pair[0],contextptr),contextptr)))
++    if (pair.size()!=2 || !is_rational_constant(ratnormal(rdiv(pair[1],pair[0],contextptr),contextptr)))
 +      return false;
 +    a=pair[0];
 +    return true;
 +  }
 +
 +  // Is a, the value of the radicand, a negative real constant in such a pair?
-+  static bool n62_negative_joined_radicand(const gen & a,GIAC_CONTEXT){
++  static bool negative_joined_radicand(const gen & a,GIAC_CONTEXT){
 +    gen other;
-+    return n62_converted && n62_radicand_pair(*n62_converted,other,contextptr) && n62_negative_constant(a,contextptr)
-+      && n62_rational(ratnormal(rdiv(other,a,contextptr),contextptr));
++    return radicand_converted && sqrt_radicand_pair(*radicand_converted,other,contextptr) && is_negative_constant(a,contextptr)
++      && is_rational_constant(ratnormal(rdiv(other,a,contextptr),contextptr));
 +  }
 +
    static bool sym2rxroot(gen & num,gen & den,int n,int d,const vecteur & l,GIAC_CONTEXT){
@@ -88,7 +88,7 @@
        num=simpl*S;
        D=doubl*D;
 +      // N62 patch 0106 (G906): the sign step of the branch below, for a polynomial in constants
-+      bool neg=d==2 && n62_negative_joined_radicand(r2e(num,Dl,contextptr),contextptr);
++      bool neg=d==2 && negative_joined_radicand(r2e(num,Dl,contextptr),contextptr);
 +      if (neg)
 +        num=-num;
        v.front()=plus_one;
@@ -107,7 +107,7 @@
    }
  
    fraction sym2r(const gen & e, const vecteur & l,GIAC_CONTEXT){
-+    n62_converting converting(e); // N62 patch 0106 (G906)
++    radicand_converting converting(e); // N62 patch 0106 (G906)
      int l_size;
      if (!l.empty() && l.front().type==_VECT)
        l_size=int(l.front()._VECTptr->size());
@@ -115,7 +115,7 @@
      if (e.type!=_VECT){
        return sym2r(e,l,contextptr);
      }
-+    n62_converting converting(e); // N62 patch 0106 (G906)
++    radicand_converting converting(e); // N62 patch 0106 (G906)
      bool totally_converted=true;
      int l_size;
      if (!l.empty() && l.front().type==_VECT)
@@ -123,8 +123,8 @@
      // vecteur l0=lop(e,at_pow),lin,lout;
      vecteur l0=lop_pow(e),lin,lout,lspow,larg;
      const_iterateur it=l0.begin(),itend=l0.end();
-+    gen n62_a;
-+    const bool n62_pair=n62_radicand_pair(e,n62_a,contextptr); // N62 patch 0106 (G906)
++    gen radicand_a;
++    const bool two_radicands=sqrt_radicand_pair(e,radicand_a,contextptr); // N62 patch 0106 (G906)
      for (;it!=itend;++it){
        vecteur & arg=*it->_SYMBptr->feuille._VECTptr;
        gen g=arg[1],expnum,expden;
@@ -133,7 +133,7 @@
                // replace lspow by pow(s,nover2)*pow(quo,nover2)
                gen in=lspow[i],expo=in._SYMBptr->feuille[1],quo=g[0];
 +              // N62 patch 0106 (G906): sqrt(q*S) is sqrt(q)*sqrt(S) unless both are negative
-+              if (n62_pair && n62_negative_constant(S,contextptr) && n62_negative_constant(quo,contextptr))
++              if (two_radicands && is_negative_constant(S,contextptr) && is_negative_constant(quo,contextptr))
 +                continue;
                larg[i]=quo;
                lspow[i]=pow(quo,expo,contextptr);
@@ -143,7 +143,7 @@
            if (larg[i]==1) continue;
            gen g=_fxnd(S/larg[i],contextptr);
 -          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1){
-+          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1 && !(n62_pair && n62_negative_constant(larg[i],contextptr) && n62_negative_constant(g[0],contextptr))){ // N62 patch 0106 (G906)
++          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1 && !(two_radicands && is_negative_constant(larg[i],contextptr) && is_negative_constant(g[0],contextptr))){ // N62 patch 0106 (G906)
              prev=prev*pow(larg[i],nover2,contextptr);
              S=g[0];
            }
