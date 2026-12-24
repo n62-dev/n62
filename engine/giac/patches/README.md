@@ -5,6 +5,7 @@
 Keep this list short; each patch should also be reported upstream (Giac forum / B. Parisse).
 Each patch header carries `# Changed by Pascaline contributors, <date>` (GPL-3.0 section 5a); a new patch gets the line with the date of its first commit (tests: `app/scripts/legal.test.ts`).
 **Status** is one of `author says integrated`, `applied, with differences` (in his source, differences being resolved), `sent <YYYY-MM-DD>` (his answer awaited) and `not sent`; `npm run trust:check` reads it for the counts in tests/golden/README.md (A93), so a new patch's row needs one of these.
+**Writing a patch** (A315): read the patched source, not `engine/giac/_build` (a worker may not read it, nor `_downloads`): `engine/giac/src-view.sh <out>` unpacks the pinned tarball from the download cache (`N62_DL_DIR`) and applies every patch here into `<out>/giac-<version>-p<last patch number>/` (stamped: a second call with the same patches does nothing; a new patch gives a fresh directory and drops the old one; a patch that does not apply fails naming it). `scripts/pipeline.sh` makes `.tasks/giac-src` that way before a gorge worker whose package names `engine/giac/patches` and puts the path in the bundle (`Giac source, patched: <path>`). Copy the directory (`cp -a`), edit the copy, and write the patch with `diff -u a/<file> b/<file>` from the two roots (`-p1`, no fuzz: the context must match the patched source).
 
 | Patch | Why | Status | Package and upstream |
 |---|---|---|---|

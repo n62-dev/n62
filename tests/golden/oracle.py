@@ -57,7 +57,7 @@ MARKS = {"=", "≈", "⚠"}
 WARN_COUNT = re.compile(r"⚠\d+")  # "⚠ n": a result shown with n confirmed digits; a mark like "⚠" for this file (written by hand, needs a note)
 NOT_CASES = {"g2.yaml", "corpus.yaml"}  # corpus.yaml (G55) is inputs with no ids and no expected values: nothing to check
 SOURCES = {"oracle", "derived", "device", "virtual-calc", "reference", "assumed"}
-KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "letters", "slotted", "lone", "latex", "eq", "var", "guess", "knowns", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "bare", "oracle",
+KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "letters", "slotted", "lone", "latex", "eq", "var", "guess", "knowns", "eqs", "targets", "poly", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "bare", "oracle",
         "options", "formula", "slots", "before", "beforeCas", "beforeHome", "relaunch", "own", "uses", "latexHas", "latexNo", "steps", "rpn", "consts", "code", "file", "home", "expect", "error", "chips",
         "deg", "mark", "exact", "expression", "expression_oracle", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "verdict", "source", "g2",
         "status", "patch", "group", "cat", "note"]
@@ -567,6 +567,8 @@ def check_file(path: Path, write: bool, g2_items: set, counts=None):
             pass  # a run-only case (benchmark timing set)
         elif src not in SOURCES:
             problems.append(f"source {src!r} not one of {sorted(SOURCES)}")
+        if path.name == "solve-units.yaml" and "message" in case and ("expect" in case or "oracle" in case):  # G522: a refusal row has no value
+            problems.append("a refusal (message) has no expect or oracle")
         if src == "oracle" and "oracle" not in case:
             problems.append("source oracle without an oracle expression")
         if src == "assumed" and "g2" not in case:
