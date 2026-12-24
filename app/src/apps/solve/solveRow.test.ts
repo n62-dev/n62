@@ -17,6 +17,7 @@ import { Session, type HistoryItem } from "../../state/session.svelte.ts";
 import { appRowItem, type AppRow } from "../appRow.ts";
 import type { AppShell } from "../shell.svelte.ts";
 import { host, showView } from "../shellOpen.ts";
+import { unitProduct } from "../../units/dims.ts";
 import type { AppHost, AppInstance } from "../types.ts";
 import { SolveApp } from "./app.svelte.ts";
 
@@ -107,6 +108,27 @@ describe("R368: the host puts one row per visit and counts it", () => {
     const taps = await session.taps.load();
     await vi.waitFor(() => expect(taps?.counts.keys["event:solve-row"]).toBe(3));
     expect(taps?.counts.presses).toBe(0); // an event, no press
+  });
+  // R521f1: a known's or an answer's unit text over 40 characters made the check refuse the whole row
+  it("a row with a unit of 16 tokens is put, saved and restored whole", async () => {
+    const tokens = Array.from({ length: 16 }, (_, i) => ({ prefix: "da", unit: "gal_US", power: `-${i + 1}/7` }));
+    const unit = unitProduct(tokens.map((t) => [`da${t.unit}`, t.power]));
+    expect(unit.length).toBeGreaterThan(200);
+    const long = row("9400") as Extract<AppRow, { kind: "solve" }>;
+    long.knowns[0]!.unit = unit;
+    long.answers[0]!.unit = unit;
+    const kv = fakeKv([], { cloneReads: true });
+    const session = new Session(new FakeCalc(), kv);
+    await session.restoreHistory();
+    const s = shellOf(session);
+    showView(s, app, "num");
+    host(s).appRow?.(long);
+    await vi.waitFor(() => expect(session.home).toHaveLength(1));
+    session.flushHistory();
+    await vi.waitFor(() => expect(kv.writes).toContain("history"));
+    const next = new Session(new FakeCalc(), kv);
+    await next.restoreHistory();
+    expect(next.home.map((i) => i.app)).toEqual([long]);
   });
   it("the row is never Ans, never picked: Home's last result stays Ans", async () => {
     const session = new Session(new FakeCalc(), fakeKv());

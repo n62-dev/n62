@@ -2,6 +2,7 @@
 // R368: an app's row in Home's history (apps/appRow.ts): its two cases, the check the start's reader and the backup share
 // (state/appRowCheck.ts, through state/storedItem.ts), its drawing and its export text from one place. The fixture holds a
 // well-formed row of each case (state/fixtures/app-rows-r368.json); the readout case is written by R369.
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import fixture from "../state/fixtures/app-rows-r368.json";
 import { checkBackup, VALIDATORS } from "../state/backup.ts";
@@ -15,6 +16,14 @@ import { sessionCsv } from "../clipboard/text.ts";
 import { pythonText } from "../clipboard/pyExport.ts";
 import { NameTable, setNames } from "../engine/nameRegistry.ts";
 import { homeResultToLatex } from "../render/home.ts";
+import { validSlot } from "../input/chipUnit.ts";
+import { unitProduct } from "../units/dims.ts";
+import { factorTable } from "../units/factors.ts";
+import type { IndexItem } from "../find/types.ts";
+
+const indexFile = new URL("../find/_gen/find-index.json", import.meta.url);
+const items: IndexItem[] = existsSync(indexFile) ? (JSON.parse(readFileSync(indexFile, "utf8")) as IndexItem[]) : [];
+const withIndex = items.some((i) => i.kind === "unit") || process.env["FIND_INDEX"] === "required" ? it : it.skip;
 
 const solveItem = fixture.solve as unknown as HistoryItem;
 const readoutItem = fixture.readout as unknown as HistoryItem;
@@ -84,7 +93,7 @@ describe("R368: the check of an app's row", () => {
     const t = rowText(r, false, (l) => l);
     expect(t.input).toBe("V=I\\cdot R | I = 2 m/s, R = 4700");
     expect(t.result).toBe("V = 9400 cm");
-    for (const bad of ["", 3, "x".repeat(41)]) {
+    for (const bad of ["", 3, "x".repeat(1001)]) {
       const k = clone(r);
       (k.knowns[0] as unknown as Record<string, unknown>)["unit"] = bad;
       expect(validAppRow(k), String(bad)).toBeUndefined();
@@ -92,6 +101,20 @@ describe("R368: the check of an app's row", () => {
       (a.answers[0] as unknown as Record<string, unknown>)["unit"] = bad;
       expect(validAppRow(a), String(bad)).toBeUndefined();
     }
+  });
+  it("R521f1: takes the longest text a slot of 16 tokens gives: a prefix of 8, a unit of 32 (chipUnit.ts validSlot), a power of 8 over 8 digits, all below the ÷", () => {
+    const token = { prefix: "p".repeat(8), unit: "u".repeat(32), power: "-12345678/12345677" };
+    expect(validSlot({ tokens: Array(16).fill(token) })).toBeDefined();
+    const unit = unitProduct(Array.from({ length: 16 }, () => [token.prefix + token.unit, token.power] as const));
+    const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
+    r.knowns[0]!.unit = unit;
+    r.answers[0]!.unit = unit;
+    expect(validAppRow(r)).toEqual(r);
+  });
+  withIndex("R521f1: every symbol of Find's fits that bound, as drawn in a unit's text: a prefix's 8, a unit's 32", () => {
+    const t = factorTable(items);
+    expect([...t.units.values()].map((u) => u.symbol).filter((x) => x.length > 32)).toEqual([]);
+    expect([...t.prefixes.values()].map((p) => p.symbol).filter((x) => x.length > 8)).toEqual([]);
   });
   it.each(BAD)("refuses %s", (_, item) => {
     expect(validAppRow(item.app)).toBeUndefined();
