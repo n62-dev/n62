@@ -146,9 +146,23 @@ const FIND_ID: Readonly<Record<string, string>> = { "Ω": "ohm" };
 /** The SI prefixes the evaluator chooses (evaluate.ts PREFIXES), by their text: the Find prefix id. */
 const PREFIX_ID: Readonly<Record<string, string>> = { f: "f", p: "p", n: "n", "µ": "u", m: "m", k: "k", M: "M", G: "G", T: "T", P: "P" };
 
+/** Units with their signed powers as a slot: the positive ones, then the negative ones below the ÷ (m/s, kg/(m·s²)); with no
+ *  positive one they stay negative and there is no ÷ (1/s, 1/m), as the slot model writes them (slot.ts): the builder
+ *  refuses a ÷ with nothing above it. */
+export function powerSlot(factors: readonly (readonly [UnitToken, string])[]): UnitSlot {
+  const neg = ([, e]: readonly [UnitToken, string]): boolean => e.startsWith("-");
+  const up = factors.filter((f) => !neg(f));
+  const down = factors.filter(neg);
+  const per = down.length && up.length;
+  const tokens = [...up, ...down].map((f): UnitToken => {
+    const power = per && neg(f) ? f[1].slice(1) : f[1];
+    return { ...f[0], ...(power === "1" ? {} : { power }) };
+  });
+  return per ? { tokens, per } : { tokens };
+}
+
 /** R60: the coherent SI unit of a dimension (siUnit) as slot tokens: a named unit (N, Ω as `ohm`), a base unit (kg), else
- *  the bases with their powers, the negative ones below the ÷ (m/s, m²/s²); with no positive power (1/m, 1/s²) they stay
- *  negative and there is no ÷, as the slot model writes 1/s (slot.ts; the builder refuses a ÷ with nothing above it). With `text`, siUnit's symbol with an SI
+ *  the bases with their powers (powerSlot: m/s, m²/s², 1/m). With `text`, siUnit's symbol with an SI
  *  prefix before it as the evaluator chose it ("mm", "kJ", "µs", "mg"), that prefixed unit; a text that is not one is
  *  read as no prefix. Empty tokens for a pure number. */
 export function siSlot(key: string, text?: string): UnitSlot {
@@ -162,14 +176,5 @@ export function siSlot(key: string, text?: string): UnitSlot {
   }
   if (p) return { tokens: [{ unit: FIND_ID[si.text] ?? si.text }] };
   const exps = parseDimKey(key);
-  const neg = (b: { key: string }): boolean => !!exps.get(b.key)?.startsWith("-");
-  const up = BASES.filter((b) => exps.has(b.key) && !neg(b));
-  const down = BASES.filter(neg);
-  const per = down.length && up.length;
-  const tokens = [...up, ...down].map((b): UnitToken => {
-    const e = exps.get(b.key)!;
-    const power = per && neg(b) ? e.slice(1) : e;
-    return { unit: b.key, ...(power === "1" ? {} : { power }) };
-  });
-  return per ? { tokens, per } : { tokens };
+  return powerSlot(BASES.filter((b) => exps.has(b.key)).map((b) => [{ unit: b.key }, exps.get(b.key)!] as const));
 }

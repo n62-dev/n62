@@ -14,7 +14,7 @@ import type { IndexItem } from "../../find/types.ts";
 
 /** R521: a hand-made slice of Find's table (the ids, factors and dimension keys of find/factors.yaml). */
 const UNIT_ITEMS: IndexItem[] = [
-  ["m", "m1"], ["s", "s1"], ["C", "A1s1"], ["V", "A-1kg1m2s-3"], ["F", "A2kg-1m-2s4"], ["kg", "kg1"], ["A", "A1"], ["K", "K1"], ["rad", "rad1"],
+  ["m", "m1"], ["s", "s1"], ["C", "A1s1"], ["V", "A-1kg1m2s-3"], ["F", "A2kg-1m-2s4"], ["kg", "kg1"], ["A", "A1"], ["K", "K1"], ["rad", "rad1"], ["mol", "mol1"],
   ["oC", "K1", "1+5463/20", "°C"], ["oF", "K1", "5/9+45967/180", "°F"],
 ].map(([id, dim, si = "1", sym = id]) => ({ id: `unit:${id}`, kind: "unit", names: [sym], title: id, si, dim, tier: 0, insert: "" }) as unknown as IndexItem)
   .concat([["c", "1/100"], ["p", "1/1000000000000"], ["k", "1000"], ["m", "1/1000"]].map(([id, si]) => ({ id: `pfx:${id}`, kind: "pfx", names: [id], title: id, si, tier: 0, insert: "" }) as unknown as IndexItem));
@@ -392,6 +392,28 @@ describe.skipIf(!giacAvailable())("R521: Solve with the rows' units", () => {
     expect(app.report?.ok).toBe(true);
     expect(app.value("A")).toBe("4");
     expect(app.units["A"]?.text).toBe("m");
+  });
+
+  // R521f1: the unit view's rule gives K the typed 1/s (units/build.ts shownOf), whose slot had a ÷ with nothing above it
+  it.each([
+    ["s", "1/s"],
+    ["mol", "1/mol"],
+  ])("an answer that takes a typed unit with only negative powers is typed and solved again: K = A+B with 2 and 3 in 1/%s gives 5, twice; then A from K: 2", async (id, text) => {
+    const { app } = make();
+    const PER = { tokens: [{ unit: id, power: "-1" }] };
+    setUp(app, "K=A+B", ["K", "A", "B"], { K: "1", A: "2", B: "3" }, { A: { slot: PER, text }, B: { slot: PER, text } }, "K");
+    for (const _ of [1, 2]) {
+      await app.solve();
+      expect(app.report?.ok, app.report?.lead).toBe(true);
+      expect(app.value("K")).toBe("5");
+      expect(app.units["K"]).toEqual({ slot: PER, text });
+    }
+    app.values = { ...app.values, A: "1" };
+    app.selected = "A";
+    await app.solve();
+    expect(app.report?.ok, app.report?.lead).toBe(true);
+    expect(app.value("A")).toBe("2");
+    expect(app.units["A"]).toEqual({ slot: PER, text });
   });
 
   it("an answer in 1/s² keeps the power below the ÷: X = B/(T·T) with B = 8, T = 2 s gives 2 1/s², twice", async () => {
