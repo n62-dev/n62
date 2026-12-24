@@ -75,8 +75,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C77 | [A305](packages/A305.md) a FAILED nightly tool names its own failure line (kept branch) | annabell, Sonnet | `p1/annabell-nightlywhy` | – |
-| C79 | [A297](packages/A297.md) gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
 | C48 | [R504](packages/R504.md) the Plot draws a slot that calls a user function | ron, Sonnet | `p1/ron-plotuserfn` | – |
 | C49 | [R579](packages/R579.md) Solve and Plot read out their numbers and methods in plain words | ron, Sonnet | `p1/ron-solvewords` | – |
 | C81 | [A250](packages/A250.md) the branch weight guard | annabell, Sonnet | `p1/annabell-repoweight` | – |

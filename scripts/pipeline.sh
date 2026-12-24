@@ -35,7 +35,7 @@
 #                           (at most 7200 s in all, then DEVICE SKIPPED), taken again with host-cpu; the APK is of the HEAD it then holds
 #   scripts/pipeline.sh nightly <n> [--dry-run]
 #                           A273: the family tests' nightly runs (NIGHTLY_TOOLS in order: entrysweep, sweep, casback, viewsweep, unitsweep) on phase-1's engine under host-cpu, each at most 20 min;
-#                           logs `NIGHTLY <n> <tool>: <runs> runs, <known> known, <new> new (seed <s>)` or `NIGHTLY <n> <tool>: FAILED (<first line>)`,
+#                           logs `NIGHTLY <n> <tool>: <runs> runs, <known> known, <new> new (seed <s>)` or `NIGHTLY <n> <tool>: FAILED (<reason>)` (A305: the last line `WORD FAILED…` or `Error…` of its output, else its first line),
 #                           `NIGHTLY <n>: SKIPPED (host-cpu)`; report .tasks/nightly-<date>-<n>.md; never fails
 #   scripts/pipeline.sh flakes <n> [--dry-run]
 #                           A37: the flake census: vitest and e2e five times on phase-1's HEAD (host-cpu lock); .tasks/flakes-<date>.md and
