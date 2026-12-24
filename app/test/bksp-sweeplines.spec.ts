@@ -47,6 +47,8 @@ const ROWS: [string, string][] = [
   ["b6g, DMS on a pair", "home textbook: paren right tmpl:dms bksp"],
   ["b6g, DMS on a pair", "home line: paren right tmpl:dms bksp"],
   ["b6g, ( ) on DMS's degrees", "home textbook: tmpl:dms paren bksp"],
+  // R1056: night 351's
+  ["b6g, DMS put before a power", "home textbook: sq d9 tmpl:dms bksp bksp"],
   // R989: night 303's
   ["b7, ∂ keeps its box", "home line: tmpl:deriv shift+d3 bksp select shift+ln"],
   ["b3, an emptied vector between digits", "home line comma: tmpl:cases bksp bksp d5 bksp d3 d6 bksp left d3 tmpl:colvec bksp"],
@@ -91,6 +93,15 @@ const LINES: [string, string, string, string][] = [
   ["DMS on a pair takes it as its degrees: ⌫ right after takes the key back to the empty pair, the caret inside", "home textbook: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
   ["(line entry)", "home line: paren right tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
   ["the next ⌫ takes the pair", "home textbook: paren right tmpl:dms bksp bksp", "", ""],
+  // R1056 (nightly 351, b6g): the ² typed before the key is the DMS's script afterwards; ⌫ takes back the key only
+  ["DMS put before a power: ⌫ right after takes back the key, not the line", "home textbook: sq d9 tmpl:dms bksp", "9^2", ""],
+  ["(CAS)", "cas textbook: sq d9 tmpl:dms bksp", "9^2", ""],
+  ["the next ⌫ takes the 9 only", "home textbook: sq d9 tmpl:dms bksp bksp", `${PH}^2`, PH],
+  ["(CAS)", "cas textbook: sq d9 tmpl:dms bksp bksp", `${PH}^2`, PH],
+  ["(control: DMS after ∠ and a digit)", "home textbook: shift+mul d9 tmpl:dms bksp", "\\mathbin{\\measuredangle}9", ""],
+  ["the caret is back before the ²", "home textbook: sq d9 tmpl:dms bksp d5", "95^2", ""],
+  ["DMS on a filled pair before a power", "home textbook: sq paren d2 right tmpl:dms bksp", "\\left(2\\right)^2", ""],
+  ["DMS on an empty pair before a power", "home textbook: sq paren right tmpl:dms bksp", `\\left(${PH}\\right)^2`, PH],
   // (controls, as on phase-1: DMS in the pair's box, on a digit, on a filled pair, on an empty line)
   ["DMS in a pair's box", "home textbook: paren tmpl:dms bksp", `\\left(${PH}\\right)`, PH],
   ["DMS on a digit", "home textbook: d5 tmpl:dms bksp", "5", ""],

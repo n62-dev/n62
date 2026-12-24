@@ -405,7 +405,7 @@ function soleOfScript(mf: Field, r0: number, r1: number): boolean {
 
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
-/** What ⌫ takes back right after a key (keyDone): DMS on a pair, a template in a power's □ base from `base`, a sign typed before it
+/** What ⌫ takes back right after a key (keyDone): DMS on a pair or before a script, a template in a power's □ base from `base`, a sign typed before it
  *  at `sign`, an empty template from `before` put before a one-line caret. */
 export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number };
 /** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
@@ -418,6 +418,8 @@ const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.se
  * there selected the whole power, the ² typed before the key), or a sign typed before that base (signBeforeBase). Every other key
  * forgets the mark. Tied to the key: `tmpl:dms paren` makes the same line as `paren right tmpl:dms`, and there ⌫ takes back the
  * ( ), the key typed last (b6g).
+ * R1056 (b6g): and DMS put before a power or a subscript: the script, typed before the key, is the DMS's from then on, so rule 3
+ * selected the base and the power with it; ⌫ right after takes °□′□″ only.
  * R1020 (F542): and an empty template the key put right before a one-line caret that stood there (xʸ, ◀, then asin): rule 3 took
  * that `^` as the template's own (F502: the line `(□)^` that xʸ makes of an empty box), so ⌫ right after takes the key only.
  */
@@ -425,7 +427,7 @@ export function keyDone(mf: Field, key?: KeyBack): void {
   const ok =
     key !== undefined &&
     ("dms" in key
-      ? dmsPair(mf) !== undefined
+      ? dmsPair(mf) !== undefined || dmsBeforeScript(mf) !== undefined
       : "base" in key
         ? baseTemplate(mf, key.base) !== undefined
         : "sign" in key
@@ -542,15 +544,22 @@ function beforeCaret(mf: Field, s: number): BoxNode | undefined {
   return n && n.start === s && n.reach === q - 1 && n.boxes.every((b) => !holdsValue(mf, b)) ? n : undefined;
 }
 
-/** R973f1: ⌫ right after DMS on a pair, the line as the key left it: the DMS goes, the pair stays, its □ selected. True: handled. */
+/**
+ * ⌫ right after DMS, the key's ° ′ ″ and their boxes go and no script after them: R973f1, on a pair, which stays, its □ selected;
+ * R1056, before a power or a subscript, the caret back before it. True: handled.
+ */
 function dmsBack(mf: Field): boolean {
   const p = dmsPair(mf);
-  if (!p) return false;
-  mf.selection = { ranges: [[p.pair.end, p.dms.reach]] };
+  const n = p?.dms ?? dmsBeforeScript(mf);
+  if (!n) return false;
+  mf.selection = { ranges: [[p ? p.pair.end : (n.boxes[1] as Box).from - 1, n.end]] };
   mf.executeCommand("deleteBackward");
-  enterEnd(mf, p.box);
+  if (p) enterEnd(mf, p.box);
   return true;
 }
+
+/** True if DMS `n` holds no value in its minutes and seconds (its scripts, there before the key, do not count: boxes.ts `bare` does). */
+const bareMarks = (mf: Field, n: BoxNode): boolean => n.boxes.every((b, i) => i === n.main || !holdsValue(mf, b));
 
 /** The empty pair at the cursor that is the degrees of a DMS with no value in its other boxes, with that DMS, or undefined. */
 function dmsPair(mf: Field): { pair: BoxNode; box: Box; dms: BoxNode } | undefined {
@@ -561,7 +570,14 @@ function dmsPair(mf: Field): { pair: BoxNode; box: Box; dms: BoxNode } | undefin
   if (!n || !b || n.kind !== "pair" || at?.k !== n.main || n.reach !== n.end || holdsValue(mf, b) || n.end >= mf.lastOffset) return undefined;
   const t = dmsMark(mf, n.end + 1);
   const dms = t?.start === n.start && depthAt(mf, n.end + 1) === depthAt(mf, n.end) ? templateNode(mf, t) : undefined;
-  return dms && bare(mf, dms) ? { pair: n, box: b, dms } : undefined;
+  return dms && bareMarks(mf, dms) ? { pair: n, box: b, dms } : undefined;
+}
+
+/** R1056: the DMS the cursor is in, no value in its minutes and seconds, with a script after it, or undefined. */
+function dmsBeforeScript(mf: Field): BoxNode | undefined {
+  const c = cursor(mf, -1);
+  const n = c === undefined ? undefined : where(mf, c, false)?.n;
+  return n && n.scripts.length > 0 && latexAt(mf, n.end) === "\\doubleprime" && bareMarks(mf, n) ? n : undefined;
 }
 
 // ---- where the cursor is -------------------------------------------------------------------------------------------------
