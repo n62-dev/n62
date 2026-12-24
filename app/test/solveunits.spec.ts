@@ -77,6 +77,27 @@ test.describe("Solve solves with the rows' units (R521)", () => {
     await expect(value(page, "d")).toHaveAttribute("data-value", "500");
   });
 
+  test("an answer in an SI product keeps its unit: d = 600 cm, t = 3 s give v = 2 m/s, Copy 2 m/s; d from v as a known is 600 cm", async ({ page }) => {
+    await openSolve(page);
+    await define(page, "d=v\\cdot t");
+    await tap(page, ["@num"]);
+    await expect(value(page, "t")).toBeVisible();
+    await row(page, "d", ["d6", "d0", "d0"], one("m", "c"), "cm");
+    await row(page, "t", ["d3"], one("s"), "s");
+    await setValue(page, "v", ["d1"]);
+    await solveFor(page, "v");
+    await expect(value(page, "v")).toHaveText("2 m/s");
+    await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
+    expect(await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { units: Record<string, { slot: unknown }> }).units["v"]?.slot)).toEqual({ tokens: [{ unit: "m" }, { unit: "s" }], per: 1 });
+    await tap(page, ["@menu"]);
+    await page.getByTestId("menu").locator('[role^="menuitem"][data-id="copy"]').click();
+    await expect.poll(() => clipboard(page)).toBe("2 m/s");
+    await setValue(page, "d", ["d1"]);
+    await expect(value(page, "d")).toHaveText("1 cm");
+    await solveFor(page, "d");
+    await expect(value(page, "d")).toHaveText("600 cm");
+  });
+
   test("Q = C·V with C = 1 pF, Q = 3 pC: V = 3 V, no ⚠; C from V's answer as a known: C = 1 pF", async ({ page }) => {
     await openSolve(page);
     await define(page, "Q=C\\cdot V");

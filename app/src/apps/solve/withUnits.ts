@@ -74,9 +74,13 @@ function timesTen(r: HomeResult, k: number, digits: number): HomeResult {
 const exp10 = (factor: string): number => (factor.startsWith("1/") ? -(factor.length - 3) : factor.length - 1);
 
 /** One answer in its shown unit (G500's SolveUnit.shown; coherent SI with the prefix that puts it from 1 to 999), and the
- *  unit its row keeps then (null: a pure number with no unit). */
+ *  unit its row keeps then (null: a pure number with no unit). Coherent SI that takes no prefix (m/s, m², rad) has no slot
+ *  of its own in `shown`: its row keeps the one of its dimension. */
 export function answerIn(u: SolveUnit, r: HomeResult, digits: number): { result: HomeResult; unit: RowUnit | null } {
-  if (!u.shown.prefix) return { result: r, unit: u.shown.slot ? { slot: u.shown.slot, text: u.shown.text } : null };
+  if (!u.shown.prefix) {
+    const slot = u.shown.slot ?? (u.dimension === "" ? undefined : siSlot(u.dimension));
+    return { result: r, unit: slot ? { slot, text: u.shown.text } : null };
+  }
   const a = answerUnit(u, r.value ? Number(decimalToString(r.value.re)) : Number.NaN);
   return { result: timesTen(r, -exp10(a.factor), digits), unit: { slot: siSlot(u.dimension, a.text), text: a.text } };
 }

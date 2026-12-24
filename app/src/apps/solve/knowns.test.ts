@@ -14,7 +14,7 @@ import type { IndexItem } from "../../find/types.ts";
 
 /** R521: a hand-made slice of Find's table (the ids, factors and dimension keys of find/factors.yaml). */
 const UNIT_ITEMS: IndexItem[] = [
-  ["m", "m1"], ["s", "s1"], ["C", "A1s1"], ["V", "A-1kg1m2s-3"], ["F", "A2kg-1m-2s4"], ["kg", "kg1"], ["A", "A1"], ["K", "K1"],
+  ["m", "m1"], ["s", "s1"], ["C", "A1s1"], ["V", "A-1kg1m2s-3"], ["F", "A2kg-1m-2s4"], ["kg", "kg1"], ["A", "A1"], ["K", "K1"], ["rad", "rad1"],
   ["oC", "K1", "1+5463/20", "°C"], ["oF", "K1", "5/9+45967/180", "°F"],
 ].map(([id, dim, si = "1", sym = id]) => ({ id: `unit:${id}`, kind: "unit", names: [sym], title: id, si, dim, tier: 0, insert: "" }) as unknown as IndexItem)
   .concat([["c", "1/100"], ["p", "1/1000000000000"], ["k", "1000"], ["m", "1/1000"]].map(([id, si]) => ({ id: `pfx:${id}`, kind: "pfx", names: [id], title: id, si, tier: 0, insert: "" }) as unknown as IndexItem));
@@ -302,8 +302,8 @@ describe.skipIf(!giacAvailable())("R521: Solve with the rows' units", () => {
   });
   const slot = (unit: string, prefix?: string) => ({ tokens: [{ ...(prefix ? { prefix } : {}), unit }] });
   const MS = { tokens: [{ unit: "m" }, { unit: "s" }], per: 1 };
-  const make = () => {
-    const settings = { ...defaultHomeSettings, digits: 12 };
+  const make = (over: Partial<typeof defaultHomeSettings> = {}) => {
+    const settings = { ...defaultHomeSettings, digits: 12, ...over };
     const sent: Parameters<EngineHost["solve"]>[0][] = [];
     const copied: string[] = [];
     const chips: unknown[] = [];
@@ -353,6 +353,37 @@ describe.skipIf(!giacAvailable())("R521: Solve with the rows' units", () => {
     await app.solve();
     expect(app.value("d")).toBe("6");
     expect(app.units["d"]).toEqual({ slot: slot("m", "k"), text: "km" });
+  });
+
+  it("an answer in an SI product, which takes no prefix, keeps its unit: v = d/t with d = 600 cm, t = 3 s gives 2 m/s; d from it as a known: 600 cm", async () => {
+    const { app, sent, copied, chips, rows } = make();
+    setUp(app, "d=v\\cdot t", ["d", "v", "t"], { d: "600", v: "1", t: "3" }, { d: { slot: slot("m", "c"), text: "cm" }, t: { slot: slot("s"), text: "s" } }, "v");
+    await app.solve();
+    expect(app.report?.ok).toBe(true);
+    expect(app.value("v")).toBe("2");
+    expect(app.units["v"]).toEqual({ slot: MS, text: "m/s" });
+    await app.copyValue("v");
+    expect(copied).toEqual(["2 m/s"]);
+    await app.toHome("v");
+    expect(chips).toEqual([expect.objectContaining({ value: "2", unit: { text: "m/s", dim: "m1s-1", slot: MS } })]);
+    await expect.poll(() => rows.length).toBe(1);
+    expect((rows[0] as { answers: { name: string; unit?: string }[] }).answers.map((a) => [a.name, a.unit])).toEqual([["v", "m/s"]]);
+    app.values = { ...app.values, d: "1" };
+    app.selected = "d";
+    await app.solve();
+    expect(sent).toHaveLength(2);
+    expect(app.value("d")).toBe("600");
+    expect(app.units["d"]?.text).toBe("cm");
+  });
+
+  it.each(["rad", "deg"] as const)("an answer in rad keeps it: X = W·T with W = 2 rad/s, T = 3 s gives 6 rad (%s mode)", async (angle) => {
+    const { app } = make({ angle });
+    const RADS = { tokens: [{ unit: "rad" }, { unit: "s" }], per: 1 };
+    setUp(app, "X=W\\cdot T", ["X", "W", "T"], { X: "1", W: "2", T: "3" }, { W: { slot: RADS, text: "rad/s" }, T: { slot: slot("s"), text: "s" } }, "X");
+    await app.solve();
+    expect(app.report?.ok).toBe(true);
+    expect(app.value("X")).toBe("6");
+    expect(app.units["X"]).toEqual({ slot: slot("rad"), text: "rad" });
   });
 
   it("Q = C·V with C = 1 pF, Q = 3 pC: V = 3 V, no ⚠; then C from V's answer as a known: C = 1 pF, V moved as G68f1 moves it", async () => {
