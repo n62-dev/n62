@@ -58,6 +58,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N91 | [R1056](packages/R1056.md) ⌫ after DMS put before a power takes back the key (F585) | ron, Sonnet | `p1/ron-dmspowerback` | – |
+| N92 | [R1057](packages/R1057.md) ⌫ on an atom with both scripts drops an empty branch (F585) | ron, Sonnet | `p1/ron-twoscriptback` | R1056 |
 | N83 | [R521](packages/R521.md) Solve solves with the rows' units | ron, Opus | `p1/ron-solvewithunits` | – |
 | N85 | [R503](packages/R503.md) the numbers of a Solve equation take units | ron, Opus | `p1/ron-solveeqslots` | R521 |
 | N86 | [R516](packages/R516.md) no number is formatted by JavaScript where a user reads it | ron, Sonnet | `p1/ron-numberrule` | – |
@@ -70,6 +72,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| B108 | [G910](packages/G910.md) a division by a computed zero in brackets shows 0 exact (F584) | gorge, Opus | `p1/gorge-safedivbracket` | – |
 | B97 | [A315](packages/A315.md) a patch package's worker reads Giac's source, patched | annabell, Sonnet | `p1/annabell-giacsrc` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, rerun: its file's last line) | gorge, Sonnet | `p1/gorge-sqrtquot` | A315 |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
