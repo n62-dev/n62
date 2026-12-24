@@ -4,7 +4,7 @@
 // solve.spec.ts (its line), with its helpers. Expected values derived: d = v·t = (2 m/s)(3 s) = 6 m = 600 cm;
 // V = Q/C = 3 pC / 1 pF = 3 V; C = Q/V = 1 pF; 600 × 2 = 1200.
 import { expect, test, type Page } from "@playwright/test";
-import { flick, inUnits, open, tap } from "./helpers.ts";
+import { flick, inUnits, open, tap, unitsKey } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -28,7 +28,7 @@ async function setValue(page: Page, name: string, keys: string[]): Promise<void>
 
 test.describe("Solve solves with the rows' units (R521)", () => {
   test.use({ permissions: ["clipboard-read", "clipboard-write"] });
-  type Slot = { tokens: { unit: string; prefix?: string }[]; per?: number };
+  type Slot = { tokens: { unit: string; prefix?: string; power?: string }[]; per?: number };
   const one = (unit: string, prefix?: string): Slot => ({ tokens: [{ ...(prefix ? { prefix } : {}), unit }] });
   const define = (page: Page, latex: string): Promise<void> =>
     page.evaluate((l) => (window.n62.shell.loaded.solve!.instance as unknown as { define(i: number, l: string): void }).define(0, l), latex);
@@ -151,6 +151,63 @@ test.describe("Solve solves with the rows' units (R521)", () => {
     const last = page.locator("article.item").last();
     await expect(last.locator(".result")).toHaveAttribute("data-text", "1200");
     await expect(last.getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
+  });
+
+  // R521f1: the units key takes the line the tap wrote, so the chip goes on Units' line drawn the same; Home takes a ratio
+  // as its pure number (G782). The label of a unit drops a ^ (input/chipUnit.ts textLatex), here as on every row. Derived: 50 % = 0.5, 50 ppm = 0.00005; m^(1/2) and cm: Home has no units, 50
+  for (const [text, dim, slot, home] of [
+    ["%", "", one("percent"), "0.5"],
+    ["ppm", "", one("ppm"), "5E-5"],
+    ["m^(1/2)", "m1/2", { tokens: [{ unit: "m", power: "1/2" }] }, "50"],
+    ["cm", "m1", one("m", "c"), "50"],
+  ] as const)
+    test(`a tap on the history row of K = 50 ${text} puts 50 ${text} on Home's line, and the units key takes it to Units as drawn (R521f1)`, async ({ page }) => {
+      await openSolve(page);
+      await define(page, "K=A");
+      await tap(page, ["@num"]);
+      await expect(value(page, "A")).toBeVisible();
+      await row(page, "A", ["d5", "d0"], slot as Slot, text);
+      await row(page, "K", ["d1"], slot as Slot, text);
+      await solveFor(page, "K");
+      await expect(value(page, "K")).toHaveText(`50 ${text}`);
+      await tap(page, ["@home"]);
+      const answer = page.locator('[data-count="solve-row"] .result');
+      await expect(answer).toHaveAttribute("data-text", `K ≈ 50 ${text}`);
+      const drawn = new RegExp(`^\\\\res\\{\\d+\\}\\{50\\\\htmlStyle\\{[^}]*\\}\\{\\\\,\\\\text\\{${(text === "%" ? "\\%" : text.replace("^", "")).replace(/[\\()%]/g, "\\$&")}\\}\\}\\}$`);
+      await answer.tap();
+      await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toMatch(drawn);
+      expect(await page.evaluate(() => Object.values(window.n62.entry.chips).map((c) => [c.value, c.unit?.text, c.unit?.dim]))).toEqual([["50", text, dim]]);
+      await unitsKey(page);
+      expect(await page.evaluate(() => window.n62.unitView?.view.line)).toMatch(drawn);
+      // its box holds the unit drawn, so Enter gives it back
+      await tap(page, ["enter"]);
+      await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", "50");
+      await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", text);
+      await tap(page, ["esc"]);
+      await page.waitForFunction(() => window.n62.unitView === undefined);
+      await tap(page, ["@home", "enter"]);
+      await expect(page.locator("article.item").last().locator(".result")).toHaveAttribute("data-text", home);
+    });
+
+  test("K = A + B with 2 1/s and 3 1/s gives 5 1/s, solved twice; then A from K is 2 1/s (R521f1)", async ({ page }) => {
+    const PER_S: Slot = { tokens: [{ unit: "s", power: "-1" }] };
+    await openSolve(page);
+    await define(page, "K=A+B");
+    await tap(page, ["@num"]);
+    await expect(value(page, "B")).toBeVisible();
+    await row(page, "A", ["d2"], PER_S, "1/s");
+    await row(page, "B", ["d3"], PER_S, "1/s");
+    for (const typed of ["d1", "d4"]) {
+      await setValue(page, "K", [typed]); // (the second time K has the unit of its answer)
+      await solveFor(page, "K");
+      await expect(value(page, "K")).toHaveText("5 1/s");
+      await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
+    }
+    await setValue(page, "A", ["d1"]);
+    await expect(value(page, "A")).toHaveText("1 1/s");
+    await solveFor(page, "A");
+    await expect(value(page, "A")).toHaveText("2 1/s");
+    await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
   });
 
   test("control: a unit on a row the equations do not use leaves the solve as today's (x² = 2 from 1)", async ({ page }) => {
