@@ -98,7 +98,7 @@ test("Plot ☰ Slope and Signed area, To Home: the row names the readout, its x 
   await tap(page, ["@menu", "d5"]); // Signed area
   await tap(page, Array<string>(10).fill("right"));
   await tap(page, ["enter"]);
-  await expect(page.getByTestId("readout-Signed area")).toHaveText("-1.66666666667");
+  await expect(page.getByTestId("readout-Signed area")).toHaveText("\u22121.66666666667");
   await toHome(page);
   await expect(rows(page)).toHaveCount(1); // the same Plot visit
   await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "F1(x)=x^2-2\\quad\\text{Signed area 0 … 1}");
@@ -132,7 +132,7 @@ test("a readout row is replaced only while it is Home's last row; after Home row
   await tap(page, ["@menu", "d5"]); // Signed area 0 … 1 = −5/3
   await tap(page, Array<string>(10).fill("right"));
   await tap(page, ["enter"]);
-  await expect(page.getByTestId("readout-Signed area")).toHaveText("-1.66666666667");
+  await expect(page.getByTestId("readout-Signed area")).toHaveText("\u22121.66666666667");
   await toHome(page);
   await expect(rows(page)).toHaveCount(2); // the Slope row stays, the area has its own
   await expect(rows(page).first().locator(".result")).toHaveAttribute("data-text", "F1′(1) = 2");
@@ -148,7 +148,7 @@ test("Signed area between two irrational roots at 30 digits still leaves its row
   await tap(page, ["@menu", "d5"]); // Signed area from √2
   await tap(page, Array<string>(25).fill("left"));
   await tap(page, ["@menu", "d1"]); // Root: −√2
-  await expect(page.getByTestId("readout-x")).toContainText("-1.414213562373095");
+  await expect(page.getByTestId("readout-x")).toContainText("\u22121.414213562373095");
   await tap(page, ["enter"]);
   await expect(page.getByTestId("readout-Signed area")).toBeVisible();
   await toHome(page);

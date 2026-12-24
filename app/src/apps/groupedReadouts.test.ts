@@ -34,7 +34,8 @@ describe("R125: Solve's Num view", () => {
     expect(value("comma", "1234567.89")).toEqual(["1,234,567.89", "1234567.89"]);
     expect(value("apos", "1234")).toEqual(["1234", "1234"]);
     const app = new SolveApp(host("apos"));
-    expect(app.drawn(app.mark("-1.41421356237"))).toBe("-1.41421356237");
+    expect(app.drawn(app.mark("-1.41421356237"))).toBe("\u22121.41421356237"); // R579: drawn with a true minus
+    expect(app.mark("-1.41421356237")).toBe("-1.41421356237");
   });
   it("under the decimal comma a stored comma draws as the thin space, and the digits after the mark group only with the thin space (R125f1)", () => {
     expect(value("comma", "1234567.5", true)).toEqual(["1\u2009234\u2009567,5", "1234567,5"]);

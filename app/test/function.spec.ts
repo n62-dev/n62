@@ -77,7 +77,7 @@ test("Function: root, extremum and intersection from the Plot menu (oracle)", as
   await expect(page.getByTestId("readout-info")).not.toHaveText(/⚠/);
   await tap(page, ["@menu", "d2"]); // Extremum near 1.414
   await expect(page.getByTestId("readout-x")).toHaveText("0.816496580928"); // oracle sqrt(2/3)
-  await expect(page.getByTestId("readout-y")).toHaveText("-1.0886621079"); // oracle
+  await expect(page.getByTestId("readout-y")).toHaveText("\u22121.0886621079"); // oracle
   await tap(page, Array<string>(8).fill("right")); // 0.8 → 1.6
   await expect(page.getByTestId("trace-x")).toHaveText("1.6");
   // Intersection asks for the second function: the other functions that are on, then the x-axis (virtual-calc, G2 item 25)
@@ -707,4 +707,16 @@ test.describe("Plot ☰ › Window (R371)", () => {
     await expect(page.getByTestId("entry-label")).toHaveCount(0);
     await expect(page.getByTestId("trace-x")).toHaveText("0.1");
   });
+});
+
+// R579 (F358): a traced or found negative number is drawn with a true minus, as Home draws it.
+test("Function: Root of x²−2 from x = −1: the trace's and the readout's x have a true minus (R579)", async ({ page }) => {
+  await tap(page, ["@symb"]);
+  await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+  await tap(page, ["x", "pow", "d2", "right", "sub", "d2", "enter", "@plot"]);
+  await page.waitForFunction(() => window.n62.plot.board !== undefined);
+  await tap(page, Array<string>(10).fill("left"));
+  await expect(page.getByTestId("trace-x")).toHaveText("−1");
+  await tap(page, ["@menu", "d1"]); // Root
+  await expect(page.getByTestId("readout-x")).toHaveText("−1.41421356237"); // oracle -sqrt(2)
 });
