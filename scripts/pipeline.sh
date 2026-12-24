@@ -415,6 +415,10 @@ if [[ $dry -eq 1 ]]; then
   if [[ "$(model_cap "$coord")" == sonnet ]]; then echo "model cap (A262): sonnet for the worker and its rounds${cap_note:+ ($cap_note)}; the audit opus only for a gorge package or a diff matching $maths_re, else sonnet"; else
   [[ "$audit_model" == auto || "$audit_model" == opus ]] || { [[ "$agent" == gorge ]] && echo "audit model raised to opus: gorge package (--audit-model $audit_model is a floor)"; }
   echo "audit model: $audit_model$([[ "$audit_model" == auto ]] && { [[ "$model" == opus ]] && echo " (opus: --model opus; else opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)" || echo " (opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)"; })"; fi
+  if giac_src_wanted "$agent" "$spec_file"; then  # A315: a real run makes the tree before the worker, from the worktree's patches
+    gsv="$self_dir/../engine/giac/src-view.sh"
+    if [[ -x "$gsv" ]]; then giac_src_note "$("$gsv" --path "$tasks/giac-src")" >> "$bundle"; echo "giac source (A315): $gsv $tasks/giac-src before the worker (no lock: an unpack)"; fi
+  fi
   echo "--- bundle ($bundle, $(wc -l < "$bundle") lines) ---"; cat "$bundle"
   echo "--- commands ---"
   echo "git worktree add $wt -b $branch phase-1   (or: git worktree add $wt $branch, when the branch exists)"
@@ -495,6 +499,15 @@ select_engine() {
   runlog "engine: key $k, GIAC_OUT=$GIAC_OUT ($((SECONDS - t0)) s)"
 }
 select_engine
+# A315: a gorge package naming engine/giac/patches: the pinned Giac source with the branch's patches applied, in .tasks/giac-src (no deny rule
+# there), made before the worker under no lock (an unpack, seconds); the bundle (the worker's stdin and every fix round's) names the path.
+if giac_src_wanted "$agent" "$spec_file"; then
+  if [[ -x "$wt/engine/giac/src-view.sh" ]]; then
+    gsv_path="$(cd "$wt" && timeout -k 30 600 engine/giac/src-view.sh "$tasks/giac-src" 2> "$run/giac-src.log")" && [[ -d "$gsv_path" ]] \
+      && { giac_src_note "$gsv_path" >> "$bundle"; runlog "giac source: $gsv_path"; } \
+      || { gsv_why="src-view.sh failed: $(tail -n 1 "$run/giac-src.log" 2>/dev/null | cut -c1-160)"; giac_src_note - "$gsv_why" >> "$bundle"; log "pipeline #$n $id: WARN $gsv_why"; }
+  else giac_src_note - "engine/giac/src-view.sh is not on this branch" >> "$bundle"; runlog "giac source: no src-view.sh in $wt"; fi
+fi
 
 # Round 0: the worker (with --no-worker, none: the queue's merge of phase-1 is its first step). The functions of the rounds are in
 # pipeline-rounds.sh (A290).

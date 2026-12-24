@@ -55,7 +55,7 @@ cp "$gs/engine/giac/build-wasm.sh" "$gs/engine/giac/src-view.sh" "$gr/engine/gia
 cat > "$gr/bin/claude" <<'STUB'
 #!/bin/sh
 . "$JOUT"
-cat > "$GR_STDIN"; echo w >> w.txt; git add w.txt; git -c user.name=t -c user.email=t@t commit -qm work; jout "$*" done
+if [ -e "$GR_STDIN" ]; then cat > /dev/null; else cat > "$GR_STDIN"; fi; echo w >> w.txt; git add w.txt; git -c user.name=t -c user.email=t@t commit -qm work; jout "$*" done
 STUB
 cp "$sb/bin/npm" "$gr/bin/"; chmod +x "$gr/bin/"*; git -C "$gr" add -A; gc "$gr" init; git -C "$gr" branch phase-1
 (cd "$gr" && GR_STDIN="$gr/stdin.txt" N62_DL_DIR="$gs/dl" PATH="$gr/bin:$PATH" GIAC_OUT="$gr/engine-out" "$script" gorge "Write a patch, see engine/giac/patches" --id T9 --branch p1/t9 --checks none --no-merge >/dev/null 2>&1) || true
