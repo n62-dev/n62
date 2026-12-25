@@ -19,6 +19,7 @@ export type { Allocation, NamePair } from "../engine/nameRegistry.ts";
 export type { LibraryReply } from "../engine/library.ts";
 import type { Refusal } from "../engine/converge.ts";
 import type { StoreRefusal } from "../engine/stores.ts";
+import type { CaptureRefusal } from "../engine/capture.ts";
 import type { WordSetting } from "../state/wordSetting.ts";
 import type { FormulaResult, NumberRequest, Quantity, UnitCheck, UnitDims, UnitError, UnitRequest } from "../units/types.ts";
 export type { FormulaResult, NumberRequest, Quantity, UnitCheck, UnitDims, UnitError, UnitRequest, UnitSlot, UnitToken } from "../units/types.ts";
@@ -41,7 +42,7 @@ export interface CalcSettings {
   format: NumberFormat;
 }
 
-export type CalcError = "syntax" | "timeout" | "engine" | Refusal | StoreRefusal;
+export type CalcError = "syntax" | "timeout" | "engine" | Refusal | StoreRefusal | CaptureRefusal;
 
 export interface HomeOutcome {
   ok: boolean;
