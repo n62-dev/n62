@@ -28,7 +28,7 @@ export class EntryController {
   private chain: import("./grow.ts").SelectChain | undefined;
   /** R185: the matrices Shift + 5 made on the line, which ▶ and ▼ grow (entry/matgrow.ts; runOnField keeps it up to
    *  date): loaded with MathLive. */
-  private grown: import("./matgrow.ts").Grown | undefined;
+  grown: import("./matgrow.ts").Grown | undefined; // (read by field.ts putText, R1068)
   /** An insert on the field: R746, a history result as maths or chip, one term (entry/oneTerm.ts); R747, on an app's line a
    *  constant as its value and no chip at all (entry/appValue.ts). Loaded with MathLive. */
   private onLine: typeof import("./field.ts").putText | undefined;

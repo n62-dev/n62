@@ -44,6 +44,7 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
   const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
   if (at === undefined) return void c.onDead(false);
+  c.grown?.fixed.refresh(mf); // R1068: a line cleared since the last key holds no key's exponent
   mf.insert(at, { format: "latex", selectionMode: "after" });
   mf.focus();
 }

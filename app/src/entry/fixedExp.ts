@@ -43,7 +43,7 @@ export class FixedExps {
   }
 
   /**
-   * Find the flags again, before and after every action. As many atoms as before: the same ones. More or fewer: the edit
+   * Find the flags again, before and after every action and before an insert. As many atoms as before: the same ones. More or fewer: the edit
    * was at the cursor, so those before it keep their place from the start, those after it from the end. `undoing`: Undo
    * or Redo brought a line back, with the flags it had.
    */
@@ -56,9 +56,12 @@ export class FixedExps {
     const kept = undoing ? this.seen.get(line) : undefined;
     if (kept?.length === n) this.flags = [...kept];
     else if (n !== old.length) {
-      const head = Math.min(this.at.qs.filter((q) => q < this.at.lo).length, qs.filter((q) => q < lo).length);
-      const tail = Math.min(this.at.qs.filter((q) => q > this.at.hi).length, qs.filter((q) => q > hi).length, n - head);
-      this.flags = qs.map((_, i) => (i < head ? old[i] === true : i >= n - tail && old[old.length - n + i] === true));
+      const head = Math.min(this.at.qs.filter((q) => q <= this.at.lo).length, qs.filter((q) => q <= lo).length);
+      const tail = Math.min(this.at.qs.filter((q) => q > this.at.hi).length, qs.filter((q) => q > hi).length, old.length - head, n - head);
+      const between = old.length - head - tail;
+      // (more between them than before: a key wrapped what was selected, its own exponent coming after the old ones)
+      const kept = between <= n - head - tail ? head + between : head;
+      this.flags = qs.map((_, i) => (i >= n - tail ? old[old.length - n + i] === true : i < kept && old[i] === true));
     }
     this.at = { qs, lo, hi };
     this.remember(line);

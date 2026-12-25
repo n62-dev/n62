@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1068 (F602): ▶ and ◀ step over the exponent a key wrote (x², x⁻¹); an exponent typed after xʸ keeps its stops.
 // Textbook entry, on the real engine. Values derived by hand: 3²·4 = 36; 3²+1 = 10; 4/3 = 1.33333333333 (3⁻¹·4);
-// 3⁻¹+1 = 4/3; 3^(2+1) = 27; 34² + 1 = 1157; 34²/2 = 578; 35² = 1225; 35²·4 = 4900.
+// 3⁻¹+1 = 4/3; 3^(2+1) = 27; 34² + 1 = 1157; 34²/2 = 578; 35² = 1225; 35²·4 = 4900;
+// (34²)² = 1156² = 1336336.
 import { expect, test, type Page } from "@playwright/test";
 import { entryValue, lastResult, open, tap } from "./helpers.ts";
 
@@ -26,6 +27,7 @@ const ROWS: [string, string, string | RegExp][] = [
   // a key's exponent stays one step after a ÷ takes the power into its numerator
   ["d3 sq div d2 left left left d4", "\\frac{34^2}{2}", "578"],
   // Undo and Redo keep it
+  ["d3 sq sq left left d4", "\\left(34^2\\right)^2", "1336336"], // the inner 2 is still the key's after a second x²
   ["d3 sq undo redo left d5", "35^2", "1225"], // the power taken back and brought back is still the key's
   ["sq d3 right d4 left left d5", "35^24", "4900"],
   // control: xʸ's typed exponent keeps its stops
@@ -57,4 +59,13 @@ test("a tap inside the fixed 2 still edits it", async ({ page }) => {
   await tap(page, ["add", "d1"]);
   expect(await entryValue(page)).toBe("3^{2+1}");
   await enterGives(page, "27");
+});
+
+test("a recalled row's typed exponent keeps its stops after a key's was entered and cleared", async ({ page }) => {
+  await tap(page, ["d3", "pow", "d2", "enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await tap(page, ["d5", "sq", "esc", "up", "left"]);
+  expect(await entryValue(page)).toBe("3^2");
+  await tap(page, ["left", "add", "d1"]);
+  expect(await entryValue(page)).toBe("3^{2+1}");
 });
