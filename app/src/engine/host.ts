@@ -159,7 +159,7 @@ export class EngineHost implements FactsHost {
     this.giac = giac;
     this.bridge = bridge;
     this.tree = new HostTree({ bridge, host: this, listChips: this.listChips });
-    this.captures = new Captures({ bridge, eval: giac.eval, storesIn: (text) => this.tree.storesIn(text), host: this, words: enEngine["error.captured"], treeFrom: (text) => this.tree.treeFrom(text) });
+    this.captures = new Captures({ bridge, eval: giac.eval, storesIn: (text) => this.tree.storesIn(text), host: this, words: { own: enEngine["error.captured"], bound: enEngine["error.capturedBound"], line: enEngine["error.capturedLine"] }, treeFrom: (text) => this.tree.treeFrom(text) });
     this.inputReads = new HostReads({ bridge, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input) });
     this.afterInput = new HostAfter({ giac, bridge, host: this, tree: this.tree, pending: this.pending, skipped: () => this.skipped, modeDigits: () => this.modeDigits, modeAgain: () => { this.modeKey = ""; }, oursGone: () => this.oursGone() });
     this.defsLog = new DefsLog({ giac, host: this, pending: this.pending, treeOf: (input) => this.tree.treeOf(input), formFor: (input) => this.tree.formFor(input), src: () => this.lineSrc, side: (name, view, home, digits, angle) => this.side(name, view, home, digits, angle) });
@@ -224,11 +224,11 @@ export class EngineHost implements FactsHost {
   }
 
   /** Refused before Giac runs it, with the words: a command N62 cannot serve (G174: NOT_HERE_HEADS, from the tree), G168's
-   *  empty call, or a definition by which one function would read another's parameter (G912: capture.ts). */
+   *  empty call, or a line by which one function would read a name another one binds (G912, G922: capture.ts). */
   private refusedFirst(input: string): { code: "notHere" | "unknownFunction" | "captured"; text: string } | null {
     if (wordsOf(input).some((w) => NOT_HERE_HEADS.has(w)) && this.tree.treeOf(input).heads.some((h) => NOT_HERE_HEADS.has(h))) return { code: "notHere", text: enEngine["error.notHere"] };
     if (this.unknownEmptyCall(input)) return { code: "unknownFunction", text: enEngine["error.unknownFunction"] };
-    const text = mayStore(input) ? this.captures.refusal(input, this.tree.treeOf(input)) : null;
+    const text = this.captures.refusal(input, this.tree.treeOf(input));
     return text === null ? null : { code: "captured", text };
   }
 

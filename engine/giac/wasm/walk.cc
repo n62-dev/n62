@@ -49,7 +49,7 @@ void walkTarget(const gen &t, Walk &w) {
 }
 
 // Pushes the names of a parameter list, a local list or a variable argument onto the scope; returns how many.
-size_t bind(const gen &p, Walk &w) {
+size_t names(const gen &p, Walk &w) {
   if (p.type == giac::_IDNT) {
     w.add(w.bound, w.seenB, p._IDNTptr->id_name);
     w.scope.push_back(p._IDNTptr->id_name);
@@ -57,12 +57,140 @@ size_t bind(const gen &p, Walk &w) {
   }
   size_t n = 0;
   if (p.type == giac::_VECT)
-    for (const gen &x : *p._VECTptr) n += bind(x, w);
+    for (const gen &x : *p._VECTptr) n += names(x, w);
+  else if (p.is_symb_of_sommet(giac::at_sto) && p._SYMBptr->feuille.type == giac::_VECT && p._SYMBptr->feuille._VECTptr->size() == 2)
+    n += names(p._SYMBptr->feuille._VECTptr->back(), w);  // local x:=value (sto(value,x)): the name (G922)
   else if (p.type == giac::_SYMB && p._SYMBptr->feuille.type == giac::_VECT && !p._SYMBptr->feuille._VECTptr->empty())
-    n += bind(p._SYMBptr->feuille._VECTptr->front(), w);  // x=default, a typed parameter: the name
+    n += names(p._SYMBptr->feuille._VECTptr->front(), w);  // x=default, a typed parameter: the name
   return n;
 }
-void unbind(size_t n, Walk &w) { w.scope.resize(w.scope.size() - n); }
+// Opens a binding of the names of p; `binder`: its index in w.binders (G922), -1 for a quoting command's variable.
+size_t bind(const gen &p, Walk &w, int binder = -1) {
+  w.frames.push_back({w.scope.size(), binder});
+  const size_t n = names(p, w);
+  if (binder >= 0) w.binders[binder].names.assign(w.scope.end() - n, w.scope.end());
+  return n;
+}
+void unbind(size_t n, Walk &w) {
+  w.scope.resize(w.scope.size() - n);
+  w.frames.pop_back();
+}
+
+// G922: the binder the walk stands in, or -1.
+int binderHere(const Walk &w) {
+  for (size_t k = w.frames.size(); k-- > 0;)
+    if (w.frames[k].second >= 0) return w.frames[k].second;
+  return -1;
+}
+int newBinder(bool local, Walk &w) {
+  Binder b;
+  b.local = local;
+  b.in = binderHere(w);
+  w.binders.push_back(b);
+  return (int)w.binders.size() - 1;
+}
+// G922: x is read here: a use of every binder between here and the one that binds it (that one too), of all when none
+// does; of none when a quoting command binds it (its value is put in, nothing called sees the name).
+void use(const std::string &x, Walk &w) {
+  size_t from = 0, end = w.scope.size();
+  for (size_t k = w.frames.size(); k-- > 0;) {
+    bool here = false;
+    for (size_t j = w.frames[k].first; j < end; ++j) here = here || w.scope[j] == x;
+    end = w.frames[k].first;
+    if (!here) continue;
+    if (w.frames[k].second < 0) return;
+    from = k;
+    break;
+  }
+  for (size_t k = from; k < w.frames.size(); ++k)
+    if (w.frames[k].second >= 0) {
+      Binder &b = w.binders[w.frames[k].second];
+      w.add(b.uses, b.seen, x);
+    }
+}
+
+// G922: the functions g may give as a value: a name as it stands, a program, an element of a list, what a choice or a
+// composition holds. An inner call gives its result, no name in it. Read after g was walked (w.programs).
+const char *const GIVING[] = {"copy", "quote", "when", "ifte", "piecewise", "@", "@@"};
+void given(const gen &g, const Walk &w, Given &o) {
+  if (g.type == giac::_IDNT) {
+    if (!(g == giac::cst_pi || g == giac::cst_euler_gamma)) o.names.push_back(g._IDNTptr->id_name);
+    return;
+  }
+  if (g.type == giac::_VECT) {
+    for (const gen &x : *g._VECTptr) given(x, w, o);
+    return;
+  }
+  if (g.type != giac::_SYMB) return;
+  const auto p = w.programs.find(g._SYMBptr);
+  if (p != w.programs.end()) {
+    o.fns.push_back(p->second);
+    return;
+  }
+  const std::string h = headOf(g);
+  const gen &f = g._SYMBptr->feuille;
+  if (h == "at" && f.type == giac::_VECT && !f._VECTptr->empty()) given(f._VECTptr->front(), w, o);
+  if (among(h, GIVING, sizeof GIVING / sizeof *GIVING)) given(f, w, o);
+}
+
+std::string jsonNames(const std::vector<std::string> &v) {
+  std::string o = "[";
+  for (const std::string &x : v) {
+    if (o.size() > 1) o += ',';
+    o += '"';
+    for (unsigned char c : x) {
+      char b[8];
+      if (c < 0x20) snprintf(b, sizeof b, "\\u%04x", c), o += b;
+      else {
+        if (c == '"' || c == '\\') o += '\\';
+        o += (char)c;
+      }
+    }
+    o += '"';
+  }
+  return o + ']';
+}
+std::string jsonGiven(const Given &g) {
+  std::string o = "{\"names\":" + jsonNames(g.names) + ",\"fns\":[";
+  for (size_t k = 0; k < g.fns.size(); ++k) o += (k ? "," : "") + std::to_string(g.fns[k]);
+  return o + "]}";
+}
+std::string jsonCall(const Call &c) {
+  std::string o = "{\"in\":" + std::to_string(c.in) + ",\"fn\":" + jsonGiven(c.fn) + ",\"args\":[";
+  for (size_t k = 0; k < c.args.size(); ++k) o += (k ? "," : "") + jsonGiven(c.args[k]);
+  return o + "]}";
+}
+std::string scopesJson(const Walk &w) {
+  std::string o = "\"binders\":[";
+  for (size_t k = 0; k < w.binders.size(); ++k) {
+    const Binder &b = w.binders[k];
+    o += std::string(k ? "," : "") + "{\"local\":" + (b.local ? "true" : "false") + ",\"in\":" + std::to_string(b.in) +
+         ",\"names\":" + jsonNames(b.names) + ",\"uses\":" + jsonNames(b.uses) + "}";
+  }
+  o += "],\"calls\":[";
+  for (size_t k = 0; k < w.calls.size(); ++k) o += (k ? "," : "") + jsonCall(w.calls[k]);
+  return o + "]";
+}
+
+// G922: records the call `fn(args)` when an argument may be a function; one the same is listed once.
+void addCall(const gen &fn, const gen &args, Walk &w) {
+  Call c;
+  c.in = binderHere(w);
+  given(fn, w, c.fn);
+  if (c.fn.names.empty() && c.fn.fns.empty()) return;
+  bool any = false;
+  auto arg = [&](const gen &a) {
+    Given o;
+    given(a, w, o);
+    any = any || !o.names.empty() || !o.fns.empty();
+    c.args.push_back(o);
+  };
+  if (args.type == giac::_VECT && args.subtype == giac::_SEQ__VECT)
+    for (const gen &a : *args._VECTptr) arg(a);
+  else
+    arg(args);
+  if (any && w.seenC.insert(jsonCall(c)).second) w.calls.push_back(c);
+}
 
 void walk(const gen &g, Walk &w) {
   ++w.nodes;
@@ -82,6 +210,7 @@ void walk(const gen &g, Walk &w) {
     case giac::_IDNT: {
       if (g == giac::cst_pi || g == giac::cst_euler_gamma) return;  // as lname
       if (!w.inScope(g._IDNTptr->id_name)) w.add(w.reads, w.seenR, g._IDNTptr->id_name);
+      use(g._IDNTptr->id_name, w);
       return;
     }
     case giac::_FUNC:
@@ -130,16 +259,29 @@ void walk(const gen &g, Walk &w) {
     }
   }
   if (h == "program" && v && v->size() == 3) {  // (parameters, defaults, body): the parameters are bound in the body
+    const int b = newBinder(false, w);
+    w.programs[g._SYMBptr] = b;
     walk((*v)[1], w);
-    size_t n = bind((*v)[0], w);
+    size_t n = bind((*v)[0], w, b);
     walk((*v)[2], w);
     unbind(n, w);
     return;
   }
-  if (h == "local" && v && v->size() == 2) {  // local [names, initial values] body
+  if (h == "of" && v && v->size() == 2) {
+    walk(f, w);
+    addCall((*v)[0], (*v)[1], w);
+    return;
+  }
+  if (h == "local" && v && v->size() == 2) {  // local [names, initial values] body, or names that are sto(value, name)
     const gen &names = (*v)[0];
-    size_t n = bind(names.type == giac::_VECT && !names._VECTptr->empty() && names._VECTptr->front().type == giac::_VECT ? names._VECTptr->front() : names, w);
-    if (names.type == giac::_VECT && names._VECTptr->size() == 2 && names._VECTptr->front().type == giac::_VECT) walk(names._VECTptr->back(), w);
+    const bool split = names.type == giac::_VECT && !names._VECTptr->empty() && names._VECTptr->front().type == giac::_VECT;
+    const gen &list = split ? names._VECTptr->front() : names;
+    if (split && names._VECTptr->size() == 2) walk(names._VECTptr->back(), w);
+    if (list.type == giac::_VECT)
+      for (const gen &x : *list._VECTptr)
+        if (x.is_symb_of_sommet(giac::at_sto) && x._SYMBptr->feuille.type == giac::_VECT && x._SYMBptr->feuille._VECTptr->size() == 2)
+          walk(x._SYMBptr->feuille._VECTptr->front(), w);  // G922: evaluated before the names are bound
+    size_t n = bind(list, w, newBinder(true, w));
     walk((*v)[1], w);
     unbind(n, w);
     return;
