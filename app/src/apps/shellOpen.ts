@@ -42,7 +42,7 @@ export function host(s: AppShell): AppHost {
     ans: () => s.session?.lastChip("home"),
     slot: async (name: string, giac: string) => {
       const home = s.session;
-      if (home) await import("./slotDefs.ts").then((m) => m.setSlot(home, name, giac), () => undefined); // (offline after an update: the next edit tries again)
+      return home && (await import("./slotDefs.ts").then((m) => m.setSlot(home, name, giac), () => undefined)); // (offline after an update: the next edit tries again)
     },
     rowPlace: () => s.session?.newId(),
     appRow: (r: AppRow, place = s.session?.newId()) => {
