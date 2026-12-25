@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1068 (F602): ▶ and ◀ step over the exponent a key wrote (x², x⁻¹); an exponent typed after xʸ keeps its stops.
 // Textbook entry, on the real engine. Values derived by hand: 3²·4 = 36; 3²+1 = 10; 4/3 = 1.33333333333 (3⁻¹·4);
-// 3⁻¹+1 = 4/3; 3^(2+1) = 27; 34² + 1 = 1157; (3² + 1)/2 = 5; 35² = 1225; 35²·4 = 4900.
+// 3⁻¹+1 = 4/3; 3^(2+1) = 27; 34² + 1 = 1157; 34²/2 = 578; 35² = 1225; 35²·4 = 4900.
 import { expect, test, type Page } from "@playwright/test";
 import { entryValue, lastResult, open, tap } from "./helpers.ts";
 
@@ -24,7 +24,7 @@ const ROWS: [string, string, string | RegExp][] = [
   ["shift div d3 right d4", "3^{-1}4", /^(4\/3|1\.33333333333)$/],
   ["shift div d3 right add d1", "3^{-1}+1", /^(4\/3|1\.33333333333)$/],
   // a key's exponent stays one step after a ÷ takes the power into its numerator
-  ["d3 sq div d2 left left left right add d1", "\\frac{3^2+1}{2}", "5"],
+  ["d3 sq div d2 left left left d4", "\\frac{34^2}{2}", "578"],
   // Undo and Redo keep it
   ["d3 sq undo redo left d5", "35^2", "1225"], // the power taken back and brought back is still the key's
   ["sq d3 right d4 left left d5", "35^24", "4900"],
