@@ -87,10 +87,10 @@ function byKind(names: ChipTable): { named?: ChipTable; consts?: ChipTable } {
 export function latexToGiacInfo(
   latex: string,
   o: LatexToGiacOptions = {},
-): { giac: string; inexact: boolean; unitDropped?: true; named?: ChipTable; consts?: ChipTable; defines?: string; units?: UnitsInfo; names?: Record<string, string> } {
+): { giac: string; inexact: boolean; unitDropped?: true; unitStored?: true; named?: ChipTable; consts?: ChipTable; defines?: string; units?: UnitsInfo; names?: Record<string, string> } {
   if (latex.trim() === "") throw parseError("parse.emptyInput");
   const user = o.userFunctions ?? DEFAULT_USER_FUNCTIONS;
-  const { json, inexact, unitDropped, named, units, names } = parseLatexInfo(latex, {
+  const { json, inexact, unitDropped, unitStored, named, units, names } = parseLatexInfo(latex, {
     userFunctions: user,
     ...(o.userValues ? { userValues: o.userValues } : {}),
     ...(o.userArrays ? { userArrays: o.userArrays } : {}),
@@ -101,5 +101,5 @@ export function latexToGiacInfo(
   });
   const giac = mathJsonToGiac(json, { ...o, userFunctions: user });
   const defines = definedFunction(json);
-  return { giac, inexact, ...(unitDropped ? { unitDropped } : {}), ...(named ? byKind(named) : {}), ...(defines ? { defines } : {}), ...(units ? { units } : {}), ...(names ? { names } : {}) };
+  return { giac, inexact, ...(unitDropped ? { unitDropped } : {}), ...(unitStored ? { unitStored } : {}), ...(named ? byKind(named) : {}), ...(defines ? { defines } : {}), ...(units ? { units } : {}), ...(names ? { names } : {}) };
 }

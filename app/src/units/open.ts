@@ -30,7 +30,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import { noDigit } from "../state/displayMode.ts";
 import { dropLeft, putBoxes, takeBoxes } from "./kept.ts";
 import { END, nameChips, rowIds } from "../input/unitFormula.ts";
-import { appShown, chipForAns, hasAns } from "../input/unitCarry.ts";
+import { appShown, bareChips, chipForAns, hasAns } from "../input/unitCarry.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -159,14 +159,16 @@ function takeLine(c: RouteCtx, row?: HistoryItem, unit?: FindItem): { before: st
   }
   // Each Ans on the line as the chip of its last result: a copied line's is Home's or CAS's, never Units'; Units' own line's is
   // Units'. No result there: the word stays, and the parse says so
-  const before = typed ?? c.entry.value;
+  // R1060: every chip on Units' line, wherever it came from, is drawn without its unit: the box holds it
+  const raw = typed ?? c.entry.value;
+  const before = bareChips(raw);
   const last = typed === undefined ? targetRow(session.units) : src;
-  const next = chipForAns(before, () => last && resultOn(c, last));
+  const next = bareChips(chipForAns(before, () => last && resultOn(c, last)));
   // (Units' own line with its Ans read keeps its boxes; a whole other line has none)
   if (typed !== undefined) {
     if (next !== c.entry.value) replaceLine(c.entry, next, taken ?? c.entry.chips);
     else dropLeft();
-  } else if (next !== before) {
+  } else if (next !== raw) {
     const boxes = takeBoxes();
     replaceLine(c.entry, next, c.entry.chips);
     putBoxes(boxes);

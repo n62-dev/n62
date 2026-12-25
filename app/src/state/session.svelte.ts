@@ -472,7 +472,7 @@ export class Session {
         giac = p.giac;
         defines = p.defines;
         if (p.inexact) live.inexactInput = true;
-        if (p.unitDropped) live.unitDropped = true; // R63: a chip's unit (Ans's too) dropped; G782: a ratio's never is, its chip is its pure number
+        if (p.unitDropped && !(p.unitStored && this.units.includes(live))) live.unitDropped = true; // R63: a chip's unit (Ans's too) dropped; G782: a ratio's never is; R1060: not by a store in Units, which keeps it
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
         line = latex;
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
