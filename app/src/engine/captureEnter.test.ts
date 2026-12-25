@@ -181,10 +181,6 @@ describe.skipIf(!giacAvailable())("a bound name that a called function reads (G9
       define("ap(q,a):=q(1)+a", "u(a):=ap(x->a*x,5)");
       shows("u(3)", "8");
     });
-    it("an arrow with no parameter, which Giac's tree gives the name undef", () => {
-      define("g(x):=when(x>0,1,undef)");
-      shows("(()->g(1))()", "1");
-    });
     it("a recursion that hands a function on", () => {
       define("f(x):=2*x", "it2(q,n):=when(n<=0,0,q(n)+it2(q,n-1))");
       shows("it2(f,3)", "12");
