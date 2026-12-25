@@ -94,13 +94,13 @@ test("σ: the chip draws its number and σ, m/s² in its box; × 2, then the box
   await expect(page.getByTestId("unit-unit")).toHaveCount(0);
 });
 
-test("a picked Home row's chip goes to Units as its number, its unit in its box", async ({ page }) => {
+test("a Home line's chip, copied by the units key, goes to Units as its number, its unit in its box", async ({ page }) => {
   await tap(page, ["d3"]);
   await unitsKey(page);
   await tap(page, ["d9", "enter"]);
   await expect(rows(page)).toHaveCount(1);
   await tap(page, ["esc", "esc"]);
-  // Units' Ans row put on Home's line by The number into Home's own chip path, then copied back by the units key
+  // Home's line set to a unit result's chip as a tapped row draws it, then the units key copies the line
   await page.evaluate(() => window.n62.session.setView("home"));
   await page.evaluate(() => window.n62.entry.set("\\res{1}{3\\htmlStyle{color:var(--muted);font-size:smaller}{\\,\\text{m}}}", { "res:1": { value: "3", exact: true, unit: { text: "m", dim: "m1", slot: { tokens: [{ unit: "m" }] } } } }));
   await unitsKey(page);
