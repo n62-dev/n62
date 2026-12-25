@@ -89,11 +89,13 @@ export interface HwTarget {
   onDesk?(as: string, key: Key | null | undefined, layer: Layer | undefined, repeat: boolean): void;
 }
 
+/** One letter of the keyboard's own alphabet: a name's letter (R198), a sheet's filter letter. */
+const isLetter = (s: string): boolean => /^[A-Za-z]$/.test(s);
 /** The keypad key that each character types, and its layer: the table's one-character names that are no letter
  *  (letters go to onLetter, R45). */
 const KEYS: ReadonlyMap<string, readonly [string, Layer]> = new Map(
   [...desktop.byName].flatMap(([name, t]) =>
-    "key" in t && (name.length === 1 || name === "Space") && !/^[A-Za-z]$/.test(name) ? [[name === "Space" ? " " : name, [t.key, t.layer] as const]] : [],
+    "key" in t && (name.length === 1 || name === "Space") && !isLetter(name) ? [[name === "Space" ? " " : name, [t.key, t.layer] as const]] : [],
   ),
 );
 /** R131's characters (onDesk). */
@@ -211,7 +213,7 @@ export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, pas
   ev.stopPropagation();
   if (mod && !sheet && ev.key.toLowerCase() === "v") return paste(); // R895: a paste, refused with its notice (no paste event follows a stopped keydown)
   if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || tg.onDead(ev.repeat));
-  if (sheet && (/^[A-Za-z]$/.test(ev.key) || sheetText(typedChar(ev), tg))) return tg.onLetter(typedChar(ev), ev.repeat); // (R1078)
+  if (sheet && (isLetter(ev.key) || sheetText(typedChar(ev), tg))) return tg.onLetter(typedChar(ev), ev.repeat); // (R1078)
   // the table's two that the view takes, as on the line: Shift + Enter, the Enter cell's Shift layer (evaluate now), and F1, Help (R870)
   if (!sheet && (ev.key === "F1" || (ev.key === "Enter" && ev.shiftKey)) && pressChord(ev, tg)) return;
   const ch = typedChar(ev);
@@ -269,7 +271,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   else if (k && ch === "^" && tg.onDesk && !sheet) tg.onDesk(`${k[0]}:hw`, typedCaret(k[0]), k[1], ev.repeat);
   else if (k) tg.onKey(k[0], k[1], ev.repeat);
   else if (sym !== undefined) void (sheet ? tg.onDead(ev.repeat) : tg.onSymbol(sym, ev.repeat));
-  else if (/^[A-Za-z]$/.test(ch)) {
+  else if (isLetter(ch)) {
     askIndex();
     tg.onLetter(ch, ev.repeat);
   } else tg.onDead(ev.repeat);

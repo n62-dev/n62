@@ -19,9 +19,8 @@ const isDigit = (ch: string): boolean => ch.length === 1 && ch >= "0" && ch <= "
  *  characters a list's filter takes besides, which keep their job). `text` (R1078): a hardware keyboard's character, which is
  *  only itself: one that is no letter or digit is refused too. */
 export function nameRefusal(filter: string, ch: string, text = false): string | undefined {
-  if (text && !/^[\p{L}\p{Nd}]$/u.test(ch)) return notAName(filter + ch);
   if (isDigit(ch)) return filter === "" ? notAName(ch) : undefined;
-  return /^\p{L}$/u.test(ch) && !isName(ch) ? notAName(filter + ch) : undefined;
+  return (/^\p{L}$/u.test(ch) ? !isName(ch) : text) ? notAName(filter + ch) : undefined;
 }
 
 /** The symbols of Shift + 9's palette that are no letter, as the line writes them in the grammar's refusal (`ΔT! is not a name`). */
