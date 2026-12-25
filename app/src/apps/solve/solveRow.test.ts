@@ -286,6 +286,28 @@ describe("R368f1: each known keeps the mark Num showed it with", () => {
   });
 });
 
+describe("F595: Polynomial roots puts its one real root on the value line", () => {
+  // x^5 − x − 1 = 0 from the guess 3: one real root, 1.16730397826141868… (mpmath polyroots, solve.yaml f595-poly-quintic-x).
+  it("the line holds the root, not the guess, and Enter keeps it with every digit", async () => {
+    const full = "1.16730397826141868425604589985";
+    const x = root("x", "1.16730397826", { exact: false, reliableDigits: 30 });
+    x.result = { ...x.result, full } as typeof x.result;
+    const { app } = solveApp(() => outcome([x]));
+    let line = "";
+    (app as unknown as { host: AppHost }).host.setEntry = (latex) => void (line = latex);
+    app.define(0, "x^5-x-1=0");
+    app.unknowns = ["x"];
+    app.values = { x: "3" };
+    app.selectUnknown("x");
+    expect(line).toBe("3");
+    await app.polyRoots();
+    expect(line).toBe("1.16730397826");
+    app.enter("num", line);
+    expect(app.value("x")).toBe("1.16730397826");
+    expect(await app.fullOf("x")).toBe(full);
+  });
+});
+
 describe("R368f1: under the decimal comma the screen draws the row as the exports write it", () => {
   const two: AppRow = {
     kind: "solve",
