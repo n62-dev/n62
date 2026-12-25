@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # N62 architecture for the precision-engineering goal
 
-*sandra, 2026-10-12. **This document supersedes [02-architecture-plan.md](02-architecture-plan.md) wherever the two differ.** What docs/02 still holds: [README](README.md). Binding inputs: [rules-core.md](rules-core.md) (goal, three principles, hard rules), [03-feature-analysis.md](03-feature-analysis.md) (the owner's design rules), [decisions.md](decisions.md) P8. A claim about the code cites the file or a probe (`tools/probes/`, its README; Appendix A); **(to verify)** marks what was not checked, with who checks it and how (Appendix C).*
+*sandra, 2026-10-12. **This document supersedes [02-architecture-plan.md](02-architecture-plan.md) wherever the two differ.** What docs/02 still holds: [README](README.md). Binding inputs: [rules-core.md](rules-core.md), [03-feature-analysis.md](03-feature-analysis.md), [decisions.md](decisions.md) P8. A claim about the code cites the file or a probe (`tools/probes/`; Appendix A); **(to verify)**: not checked yet (Appendix C).*
 
 Each area: **state** (verified), **decision** (with the reason), **alternatives**, **budgets and gates**, **risks**, **what would change it**. Section 8: the component diagram, the interfaces, the budgets.
 
@@ -223,7 +223,7 @@ No usage boost (P11), so the same query always gives the same order (docs/03 rul
 - Functions insert `\operatorname{name}\left(#0\right)` (`#0`: a selection becomes the argument); templates (the cube root; dB ↔ ratio, G504) insert their LaTeX, each with a parser rule and round-trip case.
 
 ### 3.7 Keys inside Find
-Every key types its Alpha letter in lower case (no Alpha press); a hardware `/`, `*` or `^` types itself (R946); Shift + key types the key's primary character (digits, `.`); the space key types a space; ⌫ deletes; ▲▼ and the trackpad move the selection; Enter inserts; Esc closes. Vars, Memory, a digit and Help in the sheet: [archive](archive/04-built-2026-11.md) section 32.
+Every key types its Alpha letter in lower case (no Alpha press); a hardware character that is no letter or digit types itself (R946, R1078; a name field refuses it, but not `_` after a name in Store in); Shift + key types the key's primary character (digits, `.`); the space key types a space; ⌫ deletes; ▲▼ and the trackpad move the selection; Enter inserts; Esc closes. Vars, Memory, a digit and Help in the sheet: [archive](archive/04-built-2026-11.md) section 32.
 **Keystroke budget:** an item used before: Math, first letter, Enter (3 presses); a new one: Math, the letters, Enter. Benchmark task 5 checks it.
 
 ### 3.8 The query test
@@ -263,16 +263,15 @@ A result chip after ± is the σ too (R271): its whole value in the value's unit
 - **Entry (P11, P14; `spec/unit-pad.yaml`):** the formula read-only with its unit slots, the unit pad up; a slot holds unit ids, never text (5.5). In full: [archive](archive/04-built-2026-11.md) sections 1, 62, 65 and 78.
 - **Grammar per slot:** a product of unit factors with one `÷`, powers, `x⁻¹`, `√`; the parser's units mode writes pasu<n>, pask<j>, pasupm(value,σ) and the end slot; one symbol from Find's unit list per factor; a slot is two lists and a caret (R806). Details: [archive](archive/04-built-2026-11.md) section 33.
 - **Live reading:** under the formula, for the active slot, in words (an empty end slot says what it does, R352; a name's slot names it, "m: kilogram", R346); a prefixed unit outside Find's common list is marked; a factor that is no symbol is an error naming it with the near symbols. A prefix alone is an error.
-- **The evaluator checks:** one term, matching units, no store (G390); an equation checks units, then values (G388). In full: [archive](archive/04-built-2026-11.md) sections 65 and 78.
-- **Result:** our formatter and Home's mark rules; the end slot's unit, else the typed units, else SI; a verdict is words alone. In full: [archive](archive/04-built-2026-11.md) sections 34, 56 and 78.
+- **The evaluator checks:** one term, matching units, no store (G390); an equation checks units, then values (G388). In full: [archive](archive/04-built-2026-11.md) 65, 78.
+- **Result:** our formatter and Home's mark rules; the end slot's unit, else the typed units, else SI; a verdict is words alone. In full: [archive](archive/04-built-2026-11.md) 34, 56, 78.
 - **Temperature:** `°C` and `°F` alone are absolute, inside a compound unit an interval; T1 − T2 of one scale is an interval in K (G370, G385); T + ΔT (one absolute term, the rest in K or such a difference) is a temperature (G577). Details: [archive](archive/04-built-2026-11.md) section 35.
 - **Logarithmic units, angles, currency:** `rad` stays in the dimension key and an angle is a quantity both ways; dB, bel, Np, dBm and dBW convert by decisions.md G17; currencies are off. In full: [archive](archive/04-built-2026-11.md) section 42.
-- **The way back (`units/row.ts`; the apps' rows, `apps/appRow.ts`, R368):** each result of a visit is one row of Units' own list (`Session.units`) with Home's number and mark; Home does not read the unit; a name stored from it keeps unit and σ (6.2). A formula row (R347) has no value; an app writes its own row the same way (R368, R369), never picked and never Ans. In full: [archive](archive/04-built-2026-11.md) sections 43, 56, 61 and 62.
-- **Solve with units (G500):** each equation becomes a plain equation in the typed units (`units/solveJob.ts`); the solver does not change (S45).
-- **Solve's rows hold units (R502, R521):** the answer is in its row's unit, else the unit view's rule.
+- **The way back (`units/row.ts`; the apps' rows, `apps/appRow.ts`, R368, R369):** each result is a row of Units' list with Home's number and mark; Home does not read the unit; a name stored from it keeps unit and σ (6.2). In full: [archive](archive/04-built-2026-11.md) 43, 56, 61, 62, 79.
+- **Solve with units (G500, R502, R521):** each equation becomes a plain one in the typed units (`units/solveJob.ts`; S45); an answer is in its row's unit, else the unit view's rule.
 
 ### 4.4 Budgets and gates
-No engine chunk: the unit view is a lazy chunk the size gate keeps out of the start chunk (`units/open.ts` in `LAZY_PARTS`, 8.3). Its factor table is built from the Find index, fetched when idle after the start. First result < 1 s on the Tab One; desktop p95 ≤ 5 ms per evaluation. Also: `units.yaml` in the golden gate; **a unit in ≤ 4 presses at the median** (`tools/probes/unit-presses.mjs`, then the same list as an e2e replay); benchmark tasks 1–4 and 10 within budget (decisions.md "M4-2"); the owner's hand timing (rule 2).
+No engine chunk: the unit view is a lazy chunk the size gate keeps out of the start chunk (`units/open.ts` in `LAZY_PARTS`, 8.3). Its factor table is built from the Find index, fetched when idle after the start. First result < 1 s on the Tab One; desktop p95 ≤ 5 ms per evaluation. Also: `units.yaml` in the golden gate; **a unit in ≤ 4 presses at the median** (`tools/probes/unit-presses.mjs`); benchmark tasks 1–4 and 10 within budget (decisions.md "M4-2"); the owner's hand timing (rule 2).
 
 ### 4.5 Risks, would change
 Risks: a wrong factor that G13's audit missed; a long CAS job delays a conversion until Cancel. Would change if the owner wants `5 km + 300 m` in Home (P8: the same worker behind a setting).
