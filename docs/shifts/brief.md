@@ -94,6 +94,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C87 | [R1060](packages/R1060.md) a Units chip is drawn as its number; its unit lives in its box (F592; kept branch at 437d0422d, audit APPROVED in round 2, cut by the work cap during its checks: run it next with `--no-worker`, its file's last line) | ron, Sonnet | `p1/ron-unitchipbox` | – |
+| C103 | [A320](packages/A320.md) an approved run finishes its checks past the work cap; the pre-flight runs the text-rules baseline (F639) | annabell, Sonnet | `p1/annabell-capafterapproved` | – |
 | C90 | [R1063](packages/R1063.md) line-entry ⌫ that empties a power's base takes the ^ (F596) | ron, Sonnet | `p1/ron-linebaseback` | R1059 |
 | C88 | [R1061](packages/R1061.md) an empty variable box in lim, Σ, ∂ says fill the empty box (F594) | ron, Sonnet | `p1/ron-calcemptyvar` | – |
 | C91 | [R1064](packages/R1064.md) Plot's Window rows read π and 1/2 (F597) | ron, Sonnet | `p1/ron-windowlinedec` | – |
