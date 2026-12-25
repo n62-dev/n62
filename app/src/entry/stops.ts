@@ -44,7 +44,8 @@ const intD = (mf: Field, o: number): boolean =>
  * True if a key typed at position `c` lands in a box. Not a stop: inside a name (`\operatorname`, the i and eˣ atoms), right
  * after ∫'s upright d (a digit there joins it: `\mathrm{d7}`), right before a mark (`if `, ∫'s `\,` d, ∂, the evaluate-at
  * subscript), and between a function name and its bracket (G2 item 50). AND, OR and XOR are no function names
- * (R117): the cursor stops between one and a bracket typed after it.
+ * (R117): the cursor stops between one and a bracket typed after it. Nor between a bracket and its power (R1059, F591): a
+ * key typed there would be the power's new base, the bracket left without it.
  */
 export function isStop(mf: Field, c: number): boolean {
   if (NO_BOX.test(owner(mf, c))) return false;
@@ -53,6 +54,7 @@ export function isStop(mf: Field, c: number): boolean {
   const next = atomAfter(mf, c);
   if (MARK_AHEAD.test(next)) return false;
   if (before === THIN && next === DIFF) return false;
+  if (before.startsWith("\\left") && next.startsWith("^")) return false;
   return !(isName(before) && next.startsWith("\\left"));
 }
 
@@ -96,6 +98,16 @@ function prevOn(mf: Level, o: number): number {
   let k = o - 1;
   while (k > 0 && depthAt(mf, k) > d) k--;
   return k;
+}
+
+/**
+ * R1059: the offset where the scripts (an exponent, a subscript) on the atom at `q` end, `q` where it has none. `)` leaves a
+ * pair past them (hwkeys.ts), and `)` closing an empty pair takes what follows them (closeEmpty.ts).
+ */
+export function scriptsEnd(mf: Level, q: number): number {
+  let o = q;
+  for (let s = nextOn(mf, o); s !== undefined && /^[_^]/.test(latexAt(mf, s)); s = nextOn(mf, o)) o = s;
+  return o;
 }
 
 /**
