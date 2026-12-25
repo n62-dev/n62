@@ -619,6 +619,8 @@ Digits:=40:; pc("g854-keep-int-sin-x2",'(int(2*x*sin(x^2)+1/(x+1)^2,x,0,8))',(14
 Digits:=40:; pc("g854-keep-int-cos-exp",'(int(exp(x)*cos(exp(x))+1/(x+1)^2,x,0,5))',-(695829063169/10^12),5/10^13);
 // g97-keep-flat-pow-2 (home.yaml, derived)
 Digits:=40:; pc("g97-keep-flat-pow-2",'([1,2]^2)',5,5/10^12);
+// g913-keep-det-3x3 (home.yaml, derived)
+Digits:=40:; pc("g913-keep-det-3x3",'(det([[1,2,3],[4,5,6],[7,8,10]]))',-3,5/10^12);
 // g169-normald-cdf-scalar (home.yaml, oracle)
 Digits:=40:; pc("g169-normald-cdf-scalar",'(normald_cdf(0,1,1/2))',(691462461274/10^12),5/10^13);
 // g169-student-cdf-scalar (home.yaml, oracle)
