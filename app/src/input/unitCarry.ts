@@ -4,23 +4,20 @@
 // (clipboard/actions.svelte.ts), so an app row's answer goes on either line drawn the same.
 import { commaResult } from "../state/displayMode.ts";
 import type { Chip } from "./chips.ts";
-import { unitLatex } from "./chipUnit.ts";
+import { UNIT_OPEN, unitLatex } from "./chipUnit.ts";
 import { groupClose } from "./groupClose.ts";
 
 const ANS = /\\ans(?![A-Za-z])/g;
 
 export const hasAns = (latex: string): boolean => latex.search(ANS) >= 0;
 
-/** unitLatex's opening, up to the group that holds the unit's text. */
-const UNIT = unitLatex("").slice(0, unitLatex("").indexOf("{\\,"));
-
 /** R1060 (F592): `latex` with each result chip drawn as its number (and σ) alone: on a Units line a chip's unit is in its
  *  box (chipUnit.ts chipSlot), so what is drawn is what computes, and a box emptied or changed leaves no unit behind. The
  *  chip keeps its unit in the chip table. Only unitLatex writes this wrapper on a line. */
 export function bareChips(latex: string): string {
   let out = latex;
-  for (let at = out.indexOf(UNIT); at >= 0; at = out.indexOf(UNIT)) {
-    const end = groupClose(out, at + UNIT.length);
+  for (let at = out.indexOf(UNIT_OPEN); at >= 0; at = out.indexOf(UNIT_OPEN)) {
+    const end = groupClose(out, at + UNIT_OPEN.length);
     if (end < 0) break;
     out = out.slice(0, at) + out.slice(end + 1);
   }
