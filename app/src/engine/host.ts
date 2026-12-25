@@ -483,8 +483,7 @@ export class EngineHost implements FactsHost {
     const programs = this.inputReads.programsOf(input); // R552f1
     this.afterInput.post = null;
     const cleared = this.clearing(input, () => this.useCasMode(s));
-    const run = this.casRun(cleared?.answer ?? input, s, lentFactsOf(lent));
-    const out = casLent(run, lent, this.tree.formFor(input).defined?.kind === "fn"); // G914
+    const out = casLent(this.casRun(cleared?.answer ?? input, s, lentFactsOf(lent)), this.defsLog, lent, this.tree.formFor(input).defined?.kind === "fn"); // G914
     if (used.length && out.result.ok) out.result.uses = used;
     if (out.result.ok) out.result.reads = reads;
     if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
@@ -492,7 +491,6 @@ export class EngineHost implements FactsHost {
     // G67, G65: the call after the input, if the run did not make it (an error or a refusal)
     const post = cleared?.post ?? this.afterInput.post ?? this.afterInput.after(input, false, out.result.error !== "syntax" && this.tree.formFor(input).stores);
     out.defs = this.defsLog.followLost(post, out.defs);
-    if (out !== run) this.defsLog.record(out.defs.filter((c) => "set" in c));
     this.commit(post);
     if (post.reset) out.result.settingReset = true;
     return out;
