@@ -648,6 +648,8 @@ export class SolveApp implements AppInstance {
     if (r.ok && real.length === 1) {
       this.setFromResult(name, real[0]!.result.display, isWarned(real[0]!.result, s));
       this.settling = this.keepFull(name, real[0]!.result.display, real[0]!.result);
+      this.loadEntry(); // F595: the root goes on the line, as apply() puts an answer, so Enter keeps it
+      this.save();
       void this.writeRow(asked, [name]); // R368: the one real root is the answer, as a solve's
     }
   }

@@ -103,6 +103,23 @@ test("Solve: polynomial roots of x⁴+x+1=0, complex included (oracle)", async (
   await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
 });
 
+// F595: Polynomial roots puts its one real root on the value line, as Solve does, so Enter keeps it.
+test("Solve: after Polynomial roots the line holds the one real root and Enter keeps it (F595)", async ({ page }) => {
+  await openSolve(page);
+  await tap(page, ["x", "pow", "d5", "right", "sub", "x", "sub", "d1", "shift", "dot", "d0", "enter", "@num"]);
+  await setValue(page, "x", ["d3"]);
+  await page.locator('[data-testid="solve-table"] tr[data-name="x"] th button').tap(); // the guess is back on the line
+  expect(await entryValue(page)).toBe("3");
+  await tap(page, ["@menu", "d2"]); // Polynomial roots
+  await expect(value(page, "x")).toHaveText("1.16730397826"); // oracle mpmath polyroots, solve.yaml f595-poly-quintic-x
+  expect(await entryValue(page)).toBe("1.16730397826");
+  await tap(page, ["enter"]);
+  expect(await entryValue(page)).toBe("");
+  await expect(value(page, "x")).toHaveText("1.16730397826");
+  const full = await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { fullOf(n: string): Promise<string> }).fullOf("x"));
+  expect(full).toMatch(/^1\.1673039782614\d*$/); // mpmath: 1.16730397826141868…
+});
+
 test("Solve: 1/x=0 — the sign change at the pole is not a root; ⚠ and the reason", async ({ page }) => {
   await openSolve(page);
   await tap(page, ["d1", "div", "x", "right", "shift", "dot", "d0", "enter"]);
