@@ -64,7 +64,7 @@
   "src/entry/delete.ts": 10,
   "src/entry/field.ts": 16,
   "src/entry/grow.ts": 5,
-  "src/entry/hwkeys.ts": 14,
+  "src/entry/hwkeys.ts": 13,
   "src/entry/kept.ts": 1,
   "src/entry/linePower.ts": 2,
   "src/entry/macros.ts": 4,

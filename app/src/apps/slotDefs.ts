@@ -25,29 +25,35 @@ export function callsSlot(giac: string, names: readonly UserName[]): boolean {
 }
 
 /** One slot's change at a time, in the order the app made them (an edit, then Clear, never ends defined). */
-let chain: Promise<void> = Promise.resolve();
+let chain: Promise<unknown> = Promise.resolve();
 
 /** Slot `name` defined in the engine as `giac` (or purged, ""), its pair registered (or dropped), and Vars' names read
  *  again. The registry's start runs first (a pair committed before it would end the seed of old data). A Cancel or a crash
- *  meanwhile leaves the engine as it is: the next edit of the slot defines it again. */
-export function setSlot(session: Session, name: string, giac: string): Promise<void> {
-  const run = async (): Promise<void> => {
+ *  meanwhile leaves the engine as it is: the next edit of the slot defines it again. R1088 (F631): the answer is the words
+ *  of the engine's `captured` refusal (G912), which the slot shows; else undefined. */
+export function setSlot(session: Session, name: string, giac: string): Promise<string | undefined> {
+  const run = async (): Promise<string | undefined> => {
     await startNames(session);
     const { digits, angle, format } = session.settings;
     let set = giac !== "";
+    let why: string | undefined;
     try {
       const r = await session.calc.home(slotCommand(name, giac), { digits, angle, format });
       // G912: a definition the engine refuses (it would read this slot's x in a function it calls) never leaves the slot's old one
       if (set && !r.ok) {
         set = false;
+        if (r.error === "captured") why = r.display;
         await session.calc.home(slotCommand(name, ""), { digits, angle, format });
       }
     } catch {
-      return;
+      return why;
     }
     const m = await import("../state/nameStore.ts");
     await (set ? m.names.commit([{ display: name, engine: name }]) : m.names.drop(name));
     await session.refreshNames();
+    return why;
   };
-  return (chain = chain.then(run, run));
+  const done = chain.then(run, run);
+  chain = done;
+  return done;
 }

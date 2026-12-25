@@ -16,10 +16,11 @@ const isDigit = (ch: string): boolean => ch.length === 1 && ch >= "0" && ch <= "
 
 /** Why `ch` typed after `filter` makes no name: a digit in first place, or a letter that is no name's (π, ο, ς, a Latin
  *  look-alike capital: GREEK_NAMES marks them `-`); undefined for anything else (a letter of a name, a digit after one, and the
- *  characters a list's filter takes besides, which keep their job). */
-export function nameRefusal(filter: string, ch: string): string | undefined {
+ *  characters a list's filter takes besides, which keep their job). `text` (R1078): a hardware keyboard's character, which is
+ *  only itself: one that is no letter or digit is refused too. */
+export function nameRefusal(filter: string, ch: string, text = false): string | undefined {
   if (isDigit(ch)) return filter === "" ? notAName(ch) : undefined;
-  return /^\p{L}$/u.test(ch) && !isName(ch) ? notAName(filter + ch) : undefined;
+  return (/^\p{L}$/u.test(ch) ? !isName(ch) : text) ? notAName(filter + ch) : undefined;
 }
 
 /** The symbols of Shift + 9's palette that are no letter, as the line writes them in the grammar's refusal (`ΔT! is not a name`). */

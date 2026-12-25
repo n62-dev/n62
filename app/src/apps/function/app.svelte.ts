@@ -352,13 +352,24 @@ export class FunctionApp implements AppInstance {
   define(i: number, latex: string): void {
     const c = this.compile(latex, this.host.settings.angle);
     this.slots.set(i, latex, c.error === "not a function of x" ? numText("function.notFunction") : c.error);
-    void this.host.slot?.(this.slots.names[i] ?? "", c.giac); // R370: F1(x):=… for Home and CAS; a text that does not compile purges it
+    // R370: F1(x):=… for Home and CAS; a text that does not compile purges it. The answers come in the order of the calls
+    void this.host.slot?.(this.slots.names[i] ?? "", c.giac)?.then((why) => void (this.slots.latex[i] === latex && this.setRefused(i, why ?? "")));
     const next = [...this.compiled];
     next[i] = c;
     this.compiled = next;
     this.marks = [];
     this.readout = undefined;
     this.save();
+  }
+  /** R1088 (F631): the engine's refusal of slot i's definition ("": none). A refused slot is off: nothing of it stays. */
+  private setRefused(i: number, why: string): void {
+    if (this.slots.refused[i] === why) return;
+    this.slots.refused[i] = why;
+    this.dropAnswers();
+    this.save();
+    this.fixTraceSlot();
+    void this.refreshTrace();
+    if (this.numSlots.includes(i)) void this.refreshNum();
   }
   /** The drawing evaluators follow the angle mode (R64a): compile again when it has changed. True if they did. */
   syncAngle(): boolean {
@@ -408,9 +419,10 @@ export class FunctionApp implements AppInstance {
     if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.calls)) this.host.count?.("plot-userfn");
   }
   /** R361: the note lines under the board, one per stored name a slot on reads that is not drawn or is drawn with its σ or
-   *  unit dropped, and one for a call to a user function that is not drawn (R504). */
+   *  unit dropped, and one for a call to a user function that is not drawn (R504); first one per refused slot (R1088). */
   get notes(): string[] {
-    return this.active.flatMap((i) => {
+    const refused = this.slots.refused.flatMap((why, i) => (why ? [numText("plot.slotRefused", { slot: this.slots.names[i] ?? "", why })] : []));
+    return refused.concat(this.active.flatMap((i) => {
       const c = this.compiled[i];
       const huge = c?.huge ? [numText("plot.huge").replace("{slot}", this.slots.names[i] ?? "")] : []; // R948
       const stored = (c?.uses ?? []).flatMap((n) => {
@@ -420,7 +432,7 @@ export class FunctionApp implements AppInstance {
       });
       const call = c?.refused ? [numText(c.refused.key, { slot: this.slots.names[i] ?? "", ...c.refused.vars })] : [];
       return [...huge, ...call, ...stored];
-    });
+    }));
   }
   select(i: number): void {
     this.slots.select(i);

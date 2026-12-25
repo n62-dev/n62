@@ -31,12 +31,12 @@
 
 <ol class="slots" bind:this={list} aria-label={numText("symb.label")}>
   {#each slots.names as name, i (name)}
-    <li class="slot" data-slot={i} data-name={name} data-selected={slots.selected === i} aria-current={slots.selected === i} data-on={slots.enabled[i]}>
+    <li class="slot" data-slot={i} data-name={name} data-selected={slots.selected === i} aria-current={slots.selected === i} data-on={slots.on(i)}>
       <button
         type="button"
         class="toggle"
         role="switch"
-        aria-checked={slots.enabled[i]}
+        aria-checked={slots.on(i)}
         aria-label={numText("symb.toggle")}
         style:--c={colors[i % colors.length] ?? "var(--text)"}
         onpointerdown={(e) => e.preventDefault()}
@@ -46,7 +46,7 @@
         <span class="name">{label(i)}</span>
         {#if slots.latex[i]}<Math latex={slots.latex[i] ?? ""} products />{/if}
       </button>
-      {#if slots.errors[i]}<span class="error" role="alert">{slots.errors[i]}</span>{/if}
+      {#if slots.errors[i] || slots.refused[i]}<span class="error" role="alert">{slots.errors[i] || slots.refused[i]}</span>{/if}
     </li>
   {/each}
 </ol>
