@@ -108,6 +108,65 @@ describe.skipIf(!giacAvailable())("a definition that would make one function rea
       refused("n:=f", words("f", "a", "m"));
       refused("f ▶ n", words("f", "a", "m"));
     });
+    it("unapply, the callee last (k(6) was 7, by the definitions 1 + x) and the callee first", () => {
+      define("k(x):=g(1)");
+      refused("g:=unapply(t+x,t)", words("g", "x", "k"));
+      refused("unapply(t+x,t) ▶ g", words("g", "x", "k"));
+      refused("g:=unapply(t+x*s,[t,s])", words("g", "x", "k"));
+      refused("g:=unapply(t+x,t)", words("g", "x", "k"), cas);
+      define("k(y):=g(1)", "g:=unapply(t+x,t)");
+      refused("k(x):=g(1)", words("g", "x", "k"));
+    });
+    it("unapply as the caller, and with a function or a stored expression put into its body", () => {
+      define("f(x):=q*x", "m(n):=when(n>0,m(n-1)+q,0)");
+      refused("h:=unapply(m(n)+q*n,q)", words("m", "q", "h"));
+      define("k(q):=g(1)");
+      refused("g:=unapply(f(t),t)", words("g", "q", "k"));
+      expect(cas("w:=2*q").result.ok).toBe(true);
+      refused("g:=unapply(w*t,t)", words("g", "q", "k"));
+    });
+    it("unapply whose body stores, read as typed: it does not run", () => {
+      define("c:=0", "k(x):=g(1)");
+      refused("g:=unapply((c:=c+1)*t+x,t)", words("g", "x", "k"));
+      shows("c", "0");
+    });
+    it("an arrow in a list, the list last (h(3) was 6, by the definitions 10)", () => {
+      define("a:=7", "L:=[x->2*x]", "h(a):=(L[0])(1)+a");
+      shows("h(3)", "5");
+      refused("L:=[x->a*x]", words("L", "a", "h"));
+      refused("L:=[sin(1),[2,x->a*x]]", words("L", "a", "h"));
+      refused("[x->a*x] ▶ L", words("L", "a", "h"));
+      refused("L[0]:=x->a*x", words("L", "a", "h"));
+      refused("L:=[x->a*x]", words("L", "a", "h"), cas);
+      shows("h(3)", "5");
+    });
+    it("a stored function in a list with a call in it, the list last", () => {
+      define("a:=7", "f(x):=a*x", "L:=[2]", "h(a):=(L[0])(1)+a");
+      refused("L:=[f,sin(1)]", words("f", "a", "h"));
+      refused("L[0]:=f", words("f", "a", "h"));
+    });
+    it("two arrows stored by one line, and in one list", () => {
+      define("a:=7");
+      refused("[f,h]:=[x->a*x,a->f(1)+a]", words("f", "a", "h"));
+      refused("[f,h]:=[unapply(x*z,x),z->f(1)+z]", words("f", "z", "h"));
+      refused("L:=[x->a*x,a->(L[0])(1)+a]", words("L", "a", "L"));
+    });
+    it("a list whose arrow is the caller", () => {
+      define("a:=7", "f(x):=a*x");
+      refused("L:=[2,a->f(1)+a]", words("f", "a", "L"));
+    });
+    it("two names that swap their functions", () => {
+      define("a:=7", "f(x):=a*x", "g(x):=2*x", "h(a):=g(1)+a");
+      refused("[f,g]:=[g,f]", words("g", "a", "h"));
+    });
+    it("an arrow that a choice gives", () => {
+      define("a:=7", "h(a):=g(1)+a");
+      refused("g:=when(1>0,x->a*x,3)", words("g", "a", "h"));
+    });
+    it("an arrow longer than the bridge gives in a list", () => {
+      define("a:=7", "h(a):=(L[0])(1)+a");
+      refused(`L:=[x->a+${Array.from({ length: 600 }, (_, k) => `x^${k + 2}`).join("+")},2]`, words("L", "a", "h"));
+    });
     it("in CAS, and across the two views", () => {
       for (const t of ["a:=7", "f(x):=a*x"]) expect(cas(t).result.ok).toBe(true);
       refused("h(a):=f(1)+a", words("f", "a", "h"), cas);
@@ -153,6 +212,24 @@ describe.skipIf(!giacAvailable())("a definition that would make one function rea
       expect(cas("w:=2*z").result.ok).toBe(true);
       define("h(z):=w+z");
       expect(cas("h(3)").result.text).toBe("2*z+3");
+    });
+    it("unapply that reads its own parameter, or a name whose number Giac puts in", () => {
+      define("f:=unapply(x^2,x)", "h(x):=f(x)");
+      shows("h(3)", "9");
+      define("a:=7", "m(a):=g(1)+a", "g:=unapply(a*t,t)");
+      shows("m(3)", "10");
+      define("p(t):=q(1)+t", "q:=unapply(t*2,t)");
+      shows("p(3)", "5");
+    });
+    it("arrows in a list that read their own parameters, and a list with one under each target", () => {
+      define("a:=7", "h(a):=(L[0])(1)+a", "L:=[x->2*x,a->a+1]");
+      shows("h(3)", "5");
+      define("[u,v]:=[x->a*x,b->u(1)+b]");
+      shows("v(3)", "10");
+    });
+    it("a list whose values call a function that reads the name", () => {
+      define("a:=7", "f(x):=a*x", "h(a):=(L[0])+a", "L:=[f(1),2]", "M:=makelist(a->a^2,1,3)");
+      shows("h(3)", "10");
     });
     it("a redefinition that takes the read away, then the definition", () => {
       define("a:=7", "f(x):=a*x");
