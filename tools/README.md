@@ -48,6 +48,10 @@ scripts/night.sh --until 07:30   # start it as brief section 0c says (phase-1 wo
 scripts/night.sh --until 07:30 --dry-run   # prints each step's kind on a simulated clock and the two closing steps; starts nothing
 ```
 
+**Pre-push weight hook (A252; `tools/hooks/`, no device).** `tools/hooks/install.sh` puts `pre-push` into the common hooks dir of the clone it is run from, so every worktree of it is covered; run it in the main checkout (idempotent; it refuses to overwrite a different hook, or when `core.hooksPath` is set). Each pushed tip is measured with `tools/repo-weight.sh --limit 5000000 <tip> --remotes=<remote>` and the push refused over 5 MB, with a binary or a file over 1 MB raw outside `weight-allow.txt`, or when it cannot be measured (a remote without tracking refs, a push by URL: `git fetch <remote>` first). The pipeline's `**Weight:**` line does not reach the hook; the override is `N62_WEIGHT_OK="<reason>" git push …`, which prints the reason. The installed hook runs the installing checkout's `tools/hooks/pre-push`, so while that checkout is on a commit without it every push is refused. Test: `tools/hooks/pre-push.test.sh` (run by `app/scripts/pre-push.test.ts`, so in `npm run gate`).
+
+Clones it is installed in (the coordinator adds each after running `install.sh` there): none yet; due are this machine's main checkout and lin99's checkout.
+
 Desktop probes (no device): `tools/probes/` checks what the engine, the parser and the qalc and Find data do today; see its README.
 
 `N62_ORACLE_MEM_MB` (default 4096; 0: none) caps the address space of the sweep's and the Find census' Python oracle (A298): a case past it is the skip `oracle memory cap (<n> MB)`, not an out-of-memory kill of the lane.
