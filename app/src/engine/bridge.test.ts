@@ -160,6 +160,7 @@ describe.skipIf(!giacAvailable())("the engine loaders with the wrappers", () => 
       { local: false, in: 0, names: ["k"], uses: ["q", "k"] },
     ]);
     expect(bridge.parse("n->sum(f(k),k,1,n)").binders).toEqual([{ local: false, in: -1, names: ["n"], uses: ["f", "n"] }]);
+    expect(bridge.parse("()->f(1)").binders).toMatchObject([{ in: -1, names: [] }]);
     for (const t of ["sum(f(1),a,1,3)", "int(f(1),a,0,3)", "limit(f(1),a,3)", "makelist(f(1),a,1,3)", "a*x"]) expect(bridge.parse(t).binders, t).toEqual([]);
   }, 60_000);
 

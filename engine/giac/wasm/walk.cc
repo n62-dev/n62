@@ -50,6 +50,7 @@ void walkTarget(const gen &t, Walk &w) {
 
 // Pushes the names of a parameter list, a local list or a variable argument onto the scope; returns how many.
 size_t names(const gen &p, Walk &w) {
+  if (p.type == giac::_IDNT && giac::is_undef(p)) return 0;  // ()->x holds undef as its parameter (G922)
   if (p.type == giac::_IDNT) {
     w.add(w.bound, w.seenB, p._IDNTptr->id_name);
     w.scope.push_back(p._IDNTptr->id_name);
