@@ -25,7 +25,7 @@ export const allocateName = (calc: Calc, display: string, earlier: readonly Name
  *  pending). `defines`: the function the line defines, noted for the next parse at once (R56; refreshNames then reads the log's).
  *  `line` (G507): the line's LaTeX when `giac` was parsed from it (not a given text): `src` of a function it defines. `pairs` (R356): the line's new name pairs, held in the registry before it runs (a CAS row draws σmax from it); a store or
  *  a definition keeps them after the row (R1001, nameStore.ts noteRow). */
-export async function runJob(session: Session, live: HistoryItem, view: "home" | "cas", giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[], line?: string): Promise<void> {
+export async function runJob(session: Session, live: HistoryItem, view: "home" | "cas", giac: string, defines?: string, named?: ChipTable, consts?: ConstTable, pairs?: readonly NamePair[], line?: string, loose?: ChipTable): Promise<void> {
   // G507: the line itself (src), for a function it defines; none when a chip or Ans is in it (not the text its definition stored)
   const src = live.chips === undefined && live.ans === undefined ? line : undefined;
   const st = session.settings;
@@ -53,7 +53,7 @@ export async function runJob(session: Session, live: HistoryItem, view: "home" |
       // A result that is not a number is drawn from Giac's latex(), as in CAS (R18f3); numbers from our formatter.
       if (r.ok) live.resultLatex = latex;
     } else {
-      const r = await session.calc.cas(giac, s, src);
+      const r = await session.calc.cas(giac, s, src, loose && chipFactsOf(loose)); // G914
       if (live.status !== "pending") return;
       const latex = r.ok ? await tidyOr(tidy, r.latex, r.latex, r.text) : "";
       if (live.status !== "pending") return;

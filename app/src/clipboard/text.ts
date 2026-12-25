@@ -26,6 +26,7 @@ import { mapNames } from "../engine/giacPrintStart.ts";
 import { typedName, writtenAsDisplay } from "../engine/nameRegistry.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { rationalOf, withUnit } from "../state/results.ts";
+import { drawnByUs } from "../state/fmtModes.ts";
 import { commaResult, drawnFormat, markFor, modeOf, renderNumeric, type DisplayContext, type DrawnSettings, type FmtMode, type FormStep, type Rational, type ResultFacts } from "../state/displayMode.ts";
 
 /** The part of a history item that Copy reads (HistoryItem in state/session.svelte.ts has all of it). */
@@ -55,6 +56,8 @@ export interface CopySource {
   /** The item's display settings (Format key): the mode and the a b/c form the screen draws it in. */
   fmt?: FmtMode;
   form?: FormStep;
+  /** G914: drawn as the engine wrote it, though it has facts (state/results.ts). */
+  asWritten?: true;
   chips?: ChipTable;
   /** R63f2: a unit-view row (units/row.ts UnitRow, read back unchecked): `input` the request as drawn (unit after each
    *  number, → the end unit), `text` the ` ± σ unit` after the value. Both strings, else the row is exported as Home's. */
@@ -352,14 +355,11 @@ function latexText(s: string): string {
   return s.replace(/[\\&%$#_{}~^]/g, (c) => (c === "\\" ? "\\textbackslash{}" : c === "~" ? "\\textasciitilde{}" : c === "^" ? "\\textasciicircum{}" : `\\${c}`));
 }
 
-/** Session.display draws the row through renderNumeric (not as the engine wrote it). */
-const drawnShown = (i: CopySource): boolean => i.view === "home" || i.fmt !== undefined || i.form !== undefined || i.facts !== undefined;
-
 /** The result of a row as LaTeX the way Session.display draws it: a Home row, or one with a Format-key mode, form or facts,
  *  through renderNumeric in the row's mode (so a b/c, the digits and the decimal comma follow the screen); else the
  *  engine's LaTeX (or the value's text) with the decimal comma applied. A unit row's σ and unit are added by the caller. */
 function drawnLatex(i: CopySource, o: TextOptions, ctx: DisplayContext): string {
-  const r = drawnShown(i) ? renderNumeric(i, modeOf(i, ctx), ctx) : undefined; // renderNumeric applies ctx.decimalComma itself
+  const r = drawnByUs(i) ? renderNumeric(i, modeOf(i, ctx), ctx) : undefined; // renderNumeric applies ctx.decimalComma itself
   if (r) return r.latex;
   const plain = i.resultLatex || valueFull({ ...i, units: undefined }, { ...o, decimalComma: false }) || i.text;
   return o.decimalComma || ctx.decimalComma ? commaResult(plain, true) : plain;
@@ -383,7 +383,7 @@ export function sessionLatex(items: readonly CopySource[], o: TextOptions, ctx: 
       return `\\begin{align*}${exportLatex(`${r.request} &\\Rightarrow ${answers}`)}\\end{align*}`;
     }
     const { input, unitRow } = rowInput(i, comma);
-    const { mark, info } = rowMark(i, ctx, drawnShown(i));
+    const { mark, info } = rowMark(i, ctx, drawnByUs(i));
     const rel = mark === "=" ? "=" : mark === "≈" ? "\\approx" : "\\mathrel{\\triangle}";
     let result = drawnLatex(i, o, ctx);
     // R886: σ's ⚠ as the file's ⚠ relation (\triangle), not a glyph LaTeX has no font for

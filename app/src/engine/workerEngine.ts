@@ -259,8 +259,8 @@ export class WorkerEngine implements MathEngine {
     return r.result;
   }
 
-  async cas(input: string, settings: CasSettings, src?: string): Promise<CasResult> {
-    const r = await this.ask({ type: "cas", input, settings, src });
+  async cas(input: string, settings: CasSettings, src?: string, lent?: ChipFactsTable): Promise<CasResult> {
+    const r = await this.ask({ type: "cas", input, settings, src, ...(lent ? { lent } : {}) });
     this.keep(r.defs);
     return r.result;
   }

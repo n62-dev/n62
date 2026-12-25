@@ -415,8 +415,9 @@ function weakest(a: MarkInfo, b: MarkInfo): MarkInfo {
  */
 export function markOf(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {
   const m = markOfValue(f, o);
-  // G550: a σ input whose σ is not carried (why.sigmaLost) is ⚠ on any row with a mark, never = or a bare ≈
-  return m && m.mark !== "⚠" && f.why?.sigmaLost ? { mark: "⚠" } : m;
+  // G550: a σ input whose σ is not carried (why.sigmaLost) is ⚠, never = or a bare ≈; G914: on a symbol's row too
+  if (!f.why?.sigmaLost || m?.mark === "⚠") return m;
+  return m || !f.items ? { mark: "⚠" } : null;
 }
 
 function markOfValue(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {

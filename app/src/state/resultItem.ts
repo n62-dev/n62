@@ -123,10 +123,9 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
   if (r.full !== undefined && r.full !== r.text && !r.numeric?.value && r.text.length <= FULL_LIMIT) out.drawn = r.text; // G46f1
   // A true or false that rests on a float, or on an inexact chip, is marked approximate (R18f1); a non-number with a
   // float in it comes approximate and unchecked, so ⚠ (G27)
-  if (r.approximate || (inexactInput && isTruth(r.text))) {
-    out.approximate = true;
-    out.facts = { ...(r.numeric ? {} : r.facts), exact: false, reliableDigits: null };
-  }
+  if (r.approximate || (inexactInput && isTruth(r.text))) out.approximate = true;
+  // G914: a result from an inexact input has facts too (docs/04 2.4, 2.8), with the engine's ⚠, count and σ-lost reason
+  if (out.approximate || inexactInput) out.facts = { ...(r.numeric ? {} : r.facts), exact: false, reliableDigits: r.numeric ? null : (r.facts.reliableDigits ?? null) };
   // A result with a float in it comes with its value and facts (docs/04 2.9): drawn by our formatter, marked. A list or
   // matrix has no value but its elements' facts (`items`), kept as Home keeps them (G794: it was unmarked).
   const n = r.numeric;
@@ -139,6 +138,8 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
       out.fullExact = false;
     }
   }
+  // G914: an exact-looking one keeps its own text (a fraction stays one), unless there are digits to cut
+  if (inexactInput && !out.approximate && !n?.value && !n?.items && out.facts?.reliableDigits === null) out.asWritten = true;
   return out;
 }
 

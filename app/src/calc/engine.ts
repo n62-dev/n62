@@ -52,8 +52,8 @@ export class EngineCalc implements Calc {
     return mapCancel(r);
   }
 
-  cas(giac: string, s: CalcSettings, src?: string): Promise<CasOutcome> {
-    return mapCancel(this.word().then(([w, m, e]) => w.stamp(e.cas(giac, w.cas(s), src).then(m.passCas))));
+  cas(giac: string, s: CalcSettings, src?: string, lent?: ChipFactsTable): Promise<CasOutcome> {
+    return mapCancel(this.word().then(([w, m, e]) => w.stamp(e.cas(giac, w.cas(s), src, lent).then(m.passCas))));
   }
 
   solve(req: SolveRequest, s: CalcSettings): Promise<SolveOutcome> {

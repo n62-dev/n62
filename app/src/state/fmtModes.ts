@@ -117,6 +117,11 @@ export interface DisplayContext {
 
 /** The mode an item is drawn in: the a b/c form when one is chosen, else the Format key's notation (`dec`: the notation,
  *  or the global format). The one rule the screen and Copy session share. */
+/** Session.display draws the row by our formatter, not as the engine wrote it: a Home row, one with a Format-key mode or
+ *  form, or one with facts (G914: unless they only mark it, `asWritten`). Copy asks too (clipboard/text.ts). */
+export const drawnByUs = (i: { view?: string; fmt?: FmtMode; form?: FormStep; facts?: unknown; asWritten?: true }): boolean =>
+  i.view === "home" || i.fmt !== undefined || i.form !== undefined || (i.facts !== undefined && !i.asWritten);
+
 export function modeOf(item: { fmt?: FmtMode; form?: FormStep }, settings: { format: NumberFormat }): FmtMode | undefined {
   if (item.form === "dec") return item.fmt ?? settings.format;
   return item.form ?? item.fmt;
