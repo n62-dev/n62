@@ -188,7 +188,7 @@ export class Session {
   readonly calc: Calc;
   /** Settles once the stored names were first read (or the engine failed): a parse waits for it, so a function from
    *  before a relaunch is a call from the first Enter on (R56). */
-  private readonly namesRead: Promise<void>;
+  readonly namesRead: Promise<void>;
   /** R899: the entry step once loaded (as the engine is ready, or at the first Enter) and the names once read: an Enter then parses at once, so its caller knows a refusal before it returns. */
   private entryMod: Awaited<ReturnType<typeof loadEntry>> | null = null;
   private namesDone = false;

@@ -23,6 +23,7 @@ import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "..
 import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
 import { EngineJobs } from "./jobs.svelte.ts";
 import { plotHook } from "./plotHook.ts";
+import { retryRefused } from "./slotRetry.ts";
 import { editLabelKey, fitRange, holding, sampleXs, typedProblem, boxWindow, type PlotEdit } from "./plotWindow.ts";
 import { drawNames, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
@@ -126,6 +127,7 @@ export class FunctionApp implements AppInstance {
 
   show(view: ViewId): void {
     this.plotEdit = undefined;
+    void retryRefused(this, this.host); // R1088f1
     if (view === "symb") this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     if (view === "num" || view === "plot") this.recompile();
     if (view === "num") void this.refreshNum();
@@ -362,14 +364,14 @@ export class FunctionApp implements AppInstance {
     this.save();
   }
   /** R1088 (F631): the engine's refusal of slot i's definition ("": none). A refused slot is off: nothing of it stays. */
-  private setRefused(i: number, why: string): void {
+  setRefused(i: number, why: string): void {
     if (this.slots.refused[i] === why) return;
     this.slots.refused[i] = why;
     this.dropAnswers();
     this.save();
     this.fixTraceSlot();
     void this.refreshTrace();
-    if (this.numSlots.includes(i)) void this.refreshNum();
+    if (!why || this.numSlots.includes(i)) void this.refreshNum(); // (a slot on again is a new column)
   }
   /** The drawing evaluators follow the angle mode (R64a): compile again when it has changed. True if they did. */
   syncAngle(): boolean {
@@ -389,7 +391,7 @@ export class FunctionApp implements AppInstance {
    *  anew. Counts the open (`event:plot-open`, a slot on), a drawing of a stored value (`event:plot-stored`) and one of
    *  a user function (`event:plot-userfn`). A name read before that now has another value or defining line: the last
    *  analysis goes, as with a new definition. */
-  async readStored(): Promise<void> {
+  async readStored(count = true): Promise<void> {
     const on = this.active;
     const ask = on.filter((i) => (!this.compiled[i]?.fn && !this.compiled[i]?.huge) || this.compiled[i]?.uses || this.compiled[i]?.calls);
     if (ask.length) {
@@ -414,6 +416,7 @@ export class FunctionApp implements AppInstance {
         // a Cancel or a crash: the curves stay as they were
       }
     }
+    if (!count) return; // (R1088f1: a retried slot read after the open is no further open)
     if (on.length) this.host.count?.("plot-open");
     if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.uses)) this.host.count?.("plot-stored");
     if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.calls)) this.host.count?.("plot-userfn");
