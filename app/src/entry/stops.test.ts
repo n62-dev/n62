@@ -95,6 +95,9 @@ const SIN: Atom[] = [["", 0], ["\\sin", 0], ["", 1], ["1", 1], ["\\left(1\\right
 // (2)+1: a pair with no power keeps its stop after it: 1 (body), 2 `2`, 3 the pair, 4 `+`, 5 `1`
 const PLAIN: Atom[] = [["", 0], ["", 1], ["2", 1], ["\\left(2\\right)", 0], ["+", 0], ["1", 0]];
 
+/** `field` as `isStop` takes it: it only reads the atoms. */
+const reads = (atoms: Atom[]): Parameters<typeof isStop>[0] => field(atoms) as Parameters<typeof isStop>[0];
+
 /** A field whose ◀ ▶ move one offset. */
 function walker(atoms: Atom[], at: number): Parameters<typeof settle>[0] {
   const mf = { ...field(atoms), position: at, selectionIsCollapsed: true } as unknown as { position: number; lastOffset: number; executeCommand: (c: string) => void };
@@ -104,12 +107,12 @@ function walker(atoms: Atom[], at: number): Parameters<typeof settle>[0] {
 
 describe("R1059: no stop between a bracket and its power", () => {
   test.each([["(-3)²", POWER], ["sin(1)²", SIN]] as const)("%s: the offset after the bracket is no stop", (_, atoms) => {
-    const f = field([...atoms]);
+    const f = reads([...atoms]);
     expect(isStop(f, 4)).toBe(false);
     for (const c of [3, 5, 6, 7]) expect(isStop(f, c)).toBe(true);
   });
   test("a bracket without a power keeps its stop after it", () => {
-    expect(isStop(field(PLAIN), 3)).toBe(true);
+    expect(isStop(reads(PLAIN), 3)).toBe(true);
   });
   test.each([["(-3)²", POWER], ["sin(1)²", SIN]] as const)("%s: ▶ from the bracket goes into the exponent, ◀ back into the bracket", (_, atoms) => {
     const right = walker([...atoms], 4);
