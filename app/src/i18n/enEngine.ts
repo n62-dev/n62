@@ -44,6 +44,7 @@ export const enEngine = {
   "index.columns": "{n} columns",
   "index.theList": "The list",
   "index.theMatrix": "The matrix",
+  "error.captured": "{inner} reads {name}, which {outer} uses as its parameter: rename one", // G912 (engine/capture.ts)
   "error.sumUnchecked": SUM_UNCHECKED,
   "error.notInvertible": "The matrix has no inverse", // G809 (engine/converge.ts errorRefusal)
   "error.rootsLost": "Not every real solution was found", // G527 (engine/rootCount.ts)

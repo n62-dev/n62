@@ -13,7 +13,8 @@ import { defaultCasSettings } from "../engine/types.ts";
 import { giacOfEntry } from "../input/entry.ts";
 import { latexToGiacInfo } from "../input/latex-to-giac.ts";
 import { compileDefinition } from "./function/compile.ts";
-import { callsSlot, slotCommand, SLOT_FUNCTIONS } from "./slotDefs.ts";
+import type { Session } from "../state/session.svelte.ts";
+import { callsSlot, setSlot, slotCommand, SLOT_FUNCTIONS } from "./slotDefs.ts";
 
 const S = { ...defaultHomeSettings, angle: "rad" as const };
 const CALL = "\\operatorname{F1}\\left(2.5\\right)";
@@ -89,5 +90,24 @@ describe.skipIf(!giacAvailable())("R370: F1 set in the Function app, called from
     expect(home(CALL)).toBe("7.25");
     expect(giacOfEntry("x_{1}", "home").giac).toBe("x_1");
     expect(() => latexToGiacInfo("\\operatorname{F1}")).toThrow("read in Home and CAS only"); // Solve's read (no registry): R356's refusal stays
+  });
+
+  it("G912: a slot whose new definition is refused (g reads x, F1's parameter) is purged: F1(2.5) is never the old slot's 7.25", async () => {
+    log = [];
+    log = applyDefChanges(log, h.home("g(t):=t+x", S).defs);
+    const session = {
+      settings: S,
+      userNames: [],
+      kv: { get: async () => undefined, set: async () => undefined },
+      calc: { ready: async () => undefined, names: async () => userNamesOf(log), home: async (g: string) => { const r = h.home(g, S); log = applyDefChanges(log, r.defs); return r.result; } },
+      refreshNames: async () => undefined,
+    } as unknown as Session;
+    await setSlot(session, "F1", "x^2+1");
+    expect(home(CALL)).toBe("7.25");
+    await setSlot(session, "F1", "g(1)");
+    expect(userNamesOf(log).map((n) => n.name)).toEqual(["g"]);
+    expect(home(CALL)).toBe("F1(5/2)");
+    await setSlot(session, "F1", "x^2");
+    expect(home(CALL)).toBe("6.25");
   });
 });
