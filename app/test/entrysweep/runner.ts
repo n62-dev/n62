@@ -6,7 +6,7 @@
 import type { Page } from "@playwright/test";
 import { anyTap, tap, unitsKey } from "../helpers.ts";
 import {
-  deadPress, drainLimit, drainProblem, enterProblem, g2Walk, gluedDigits, hasEmptyBox, lineProblem, nDigits, pasteGlued, separatorLeft, strayLeft,
+  deadPress, drainLimit, drainProblem, enterProblem, g2Walk, gluedDigits, hasEmptyBox, lineProblem, nDigits, pasteGlued, powerTaken, separatorLeft, strayLeft,
   walkAsked, walkBack, walkLimit,
   sweepDigitsDropped,
   type Snap,
@@ -241,6 +241,7 @@ export async function runSequence(r: Runner, seq: Sequence, stopAt?: string): Pr
         ["b7", strayLeft(prev, now, walk?.before ?? (lastKind === "template" || lastKind === "type" ? beforeLast : undefined))],
       ] as [string, string | undefined][]) : []),
       ["s3", kind === "paste" ? pasteGlued(prev.value, now.value, clip) : undefined],
+      ["b8", kind === "type" || kind === "template" || kind === "paste" ? powerTaken(prev, now) : undefined],
       ["b3", kind !== "enter" && nDigits(now.value) <= nDigits(prev.value) ? gluedDigits(prev.value, now.value) : undefined],
       ["b6g", b6g(kind, now)],
       ...caretFound,

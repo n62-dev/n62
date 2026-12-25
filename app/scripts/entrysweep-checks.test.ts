@@ -5,7 +5,7 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, walkBack, gluedDigits, lineProblem, looseSeparators, pasteGlued, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
+  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, walkBack, gluedDigits, lineProblem, looseSeparators, pasteGlued, powerTaken, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
@@ -172,6 +172,21 @@ describe("b7: a typed comma next to a bracket is no lost box (R1050)", () => {
     expect(strayLeft(at(EQ("1,2"), 8), at(EQ(","), 8))).toMatch(/EQ without a box/);
     expect(strayLeft(at(EQ("1,2"), 8), at(`${EQ(",")}+\\left(1,\\right)`, 8))).toMatch(/EQ without a box/);
     expect(straysOf(EQ(`${PH},${PH}`))).toEqual([]);
+  });
+});
+
+describe("b8: a bracket keeps its power (R1059)", () => {
+  const PW = "\\left(-3\\right)^2";
+  it("fails on a key that made itself the power's base (F591)", () => {
+    expect(powerTaken(at(PW, 4), at("\\left(-3\\right)+^2", 5))).toMatch(/lost its power/);
+    expect(powerTaken(at("\\sin\\left(1\\right)^{2}", 4), at("\\sin\\left(1\\right)7^2", 5))).toMatch(/lost its power/);
+  });
+  it("passes a key in the bracket, in the exponent or after the power, a plain digit base, and a replaced selection", () => {
+    expect(powerTaken(at(PW, 3), at("\\left(-37\\right)^2", 4))).toBeUndefined();
+    expect(powerTaken(at(PW, 5), at("\\left(-3\\right)^{72}", 6))).toBeUndefined();
+    expect(powerTaken(at(PW, 7), at("\\left(-3\\right)^2+1", 9))).toBeUndefined();
+    expect(powerTaken(at("3^2", 1), at("35^2", 2))).toBeUndefined();
+    expect(powerTaken(at(PW, 7, 7, PW, "[[0,7]]"), at("7", 1))).toBeUndefined();
   });
 });
 

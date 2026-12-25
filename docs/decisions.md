@@ -46,6 +46,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 The defaults that bind code and tests, one line each. A default changes when its "would change if" happens or the owner says so.
 
 **Entry and keys**
+- **R1059 (run 2475):** a hardware `)` or `|` leaves a bracket past its power (`(1+1)²`, `)`, `+1` is (1+1)²+1); an empty exponent takes the caret. ▶ goes into the exponent (the package). Would change if: the owner wants `)` to go into the exponent as ▶ does.
 - **R1009's boxes:** none empty: first; ⌫ keeps them unless the line is emptied.
 - **R502's Solve rows:** a value entered without the units key keeps the row's unit. Would change if: the owner wants a plain value to drop it.
 - **R1014 (run 2246):** F5, F7–F12 act in type mode too; a name prompt keeps its typing.
