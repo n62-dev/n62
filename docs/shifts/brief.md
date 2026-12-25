@@ -58,13 +58,13 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N98 | [R1068](packages/R1068.md) ▶ steps over a key's fixed exponent (F602); first since pass 357: after R1059, ▶ from a bracket lands before the 2 | ron, Sonnet | `p1/ron-fixedexpstep` | R1059 |
 | N92 | [R1074](packages/R1074.md) a picked row: Shift+Enter approximates it, Shift+Esc drops the pick (F608) | ron, Sonnet | `p1/ron-pickapprox` | – |
 | N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | G919 |
 | N94 | [R1070](packages/R1070.md) a Solve root CAS checked as exact goes to Home as `=` (F604) | ron, Sonnet | `p1/ron-exactrootrow` | R521 |
 | N95 | [R1073](packages/R1073.md) Function Num says not a number for an unset name (F607) | ron, Sonnet | `p1/ron-numunset` | – |
 | N96 | [R1071](packages/R1071.md) Function keeps a half-typed definition (F605) | ron, Sonnet | `p1/ron-fnkeeptyped` | – |
 | N97 | [R1072](packages/R1072.md) an app reopens in the view it was left in (F606) | ron, Sonnet | `p1/ron-appviewback` | – |
-| N98 | [R1068](packages/R1068.md) ▶ steps over a key's fixed exponent (F602) | ron, Sonnet | `p1/ron-fixedexpstep` | R1059 |
 | N99 | [R1069](packages/R1069.md) line-entry x² on an empty line gives (□)^2 (F603) | ron, Sonnet | `p1/ron-linesqempty` | R1063 |
 | N100 | [R1076](packages/R1076.md) a share sheet closed without sharing does not say Shared (F615) | ron, Sonnet | `p1/ron-sharecancel` | – |
 | N103 | [R1079](packages/R1079.md) the stats and linreg sheets draw the true minus (F620) | ron, Sonnet | `p1/ron-statminus` | – |
