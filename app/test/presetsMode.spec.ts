@@ -176,12 +176,62 @@ test.describe("by keys", () => {
     await expect(notice(page)).toHaveText("Renamed to Bench");
     await tap(page, ["@mode"]);
     await expect(row(page, "preset").getByTestId("sheet-value")).toHaveText("Bench");
-    await tap(page, ["d1", "d3", "d1", "d7", "d2"]);
+    await tap(page, ["d1", "d3", "d1", "d7", "d2", "d1"]); // Delete, then the ask's Delete (R1090)
     await expect(sheet(page)).toHaveCount(0);
     await expect(notice(page)).toHaveText("Bench deleted");
     await tap(page, ["@mode"]);
     await expect(row(page, "preset").getByTestId("sheet-value")).toHaveText("None");
     expect(await historyRows(page)).toBe(0);
+  });
+});
+
+// R1090 (F635): Delete asks first; only the ask's Delete removes the preset.
+test.describe("deleting a preset asks first", () => {
+  const ask = "Delete preset Lab?";
+  const question = (page: Page) => sheet(page).getByTestId("find-preview");
+  /** Settings › Mode › Presets › Edit › Lab › Rename or delete › Delete. */
+  async function askDelete(page: Page): Promise<void> {
+    await saveAs(page, "Lab");
+    await tap(page, ["@mode", "d1", "d3", "d1", "d7"]);
+    await row(page, "delete").tap();
+    await expect(question(page)).toHaveText(ask);
+    expect(await rowIds(page)).toEqual(["confirm", "cancel"]);
+    await expect(row(page, "confirm").locator(".label")).toHaveText("Delete");
+    await expect(row(page, "cancel").locator(".label")).toHaveText("Cancel");
+  }
+  async function kept(page: Page): Promise<void> {
+    await tap(page, ["@mode", "d1"]);
+    await expect.poll(() => rowIds(page)).toEqual(["p1", "save", "edit"]);
+  }
+
+  test("Cancel keeps it", async ({ page }) => {
+    await askDelete(page);
+    await row(page, "cancel").tap();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(notice(page)).not.toHaveText("Lab deleted");
+    await kept(page);
+  });
+
+  test("Android back closes the ask and keeps it, as Esc does", async ({ page }) => {
+    await askDelete(page);
+    await page.goBack();
+    await expect(title(page)).toHaveText("Edit › Lab › Rename or delete");
+    await row(page, "delete").tap();
+    await expect(question(page)).toHaveText(ask);
+    await tap(page, ["esc"]);
+    await expect(title(page)).toHaveText("Edit › Lab › Rename or delete");
+    await tap(page, ["esc", "esc", "esc", "esc", "esc"]);
+    await expect(sheet(page)).toHaveCount(0);
+    await kept(page);
+  });
+
+  test("Delete removes it", async ({ page }) => {
+    await askDelete(page);
+    await row(page, "confirm").tap();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(notice(page)).toHaveText("Lab deleted");
+    await tap(page, ["@mode", "d1"]);
+    await expect.poll(() => rowIds(page)).toEqual(["save", "edit"]);
   });
 });
 
