@@ -61,8 +61,9 @@ export interface AppHost {
    *  entered at Home in between stays below the answer. */
   rowPlace?(): number | undefined;
   /** R370: a Function slot as an engine function Home and CAS call by name: `name(x):=giac`, through the definitions log, its
-   *  pair `name`↔`name` registered; "" purges it and drops the pair (apps/slotDefs.ts setSlot). Vars' names are read again. */
-  slot?(name: string, giac: string): Promise<void>;
+   *  pair `name`↔`name` registered; "" purges it and drops the pair (apps/slotDefs.ts setSlot). Vars' names are read again.
+   *  R1088: the words when the engine refuses the definition (G912), else undefined. */
+  slot?(name: string, giac: string): Promise<string | undefined>;
 }
 
 /** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house, Units' ruler). */
