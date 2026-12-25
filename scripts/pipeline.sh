@@ -15,7 +15,7 @@
 #                           fix round for <agent>), then the checks, the audit and the merge as usual
 #       --checks LIST       auto (default), none, or a comma list of docs,trust,typecheck,size,redfirst,vitest,golden,e2e,pwa,shell (auto
 #                           runs them in that order, A83, and the pre-flight before each queue entry; a list runs no pre-flight)
-#       --no-merge          stop after the audit; print the merge command instead
+#       --no-merge          stop after the audit; print the merge command (and the branch's weight) instead
 #       --sync              A256: a sync or merge-back run (a clone's SYNC<k>, the merge-back of n62-next): the audit reads the merge
 #                           commits' conflict resolutions (--remerge-diff), the run's own commits in full and a stat of the rest,
 #                           which was audited where it was made; refused at the start on a branch with no merge commit since phase-1
@@ -93,6 +93,7 @@ source "$self_dir/pipeline-lockwaits.sh"  # A301: the work budget (lock waits no
 source "$self_dir/pipeline-pwa.sh"  # A306: PWA_RE, pwa_selected, pwa_port
 source "$self_dir/pipeline-e2efirst.sh"  # A309: the specs of an e2e red run first in the next round
 source "$self_dir/pipeline-giacsrc.sh"  # A315: the patched Giac source for a patch package
+source "$self_dir/pipeline-weight.sh"  # A250: the branch weight guard at the merge sites
 source "$self_dir/pipeline-rounds.sh"  # A290: the agents, checks, queue entry and audit of a run's rounds
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
@@ -435,7 +436,7 @@ if [[ $dry -eq 1 ]]; then
   echo "git -C $wt diff -U5 phase-1...<audited sha> | claude -p --agent sofia --model ${audit_model/auto/<auto: opus for --model opus or app/src/input/, app/src/engine/, engine/, spec/keyboard.yaml; else sonnet>} ${audit_tools[*]} \"AUDIT ...\""; fi
   echo "audit input: the criteria, the diff, then \"## Behaviour changes\": when the diff touches engine/, app/src/engine/, app/src/input/ or app/src/units/, GIAC_MJS_A=<phase-1 engine>/giac.mjs GIAC_MJS_B=<the branch's engine>/giac.mjs node app/scripts/behaviour-diff.ts <phase-1 worktree> $wt (once per audit round, timeout 20 min, never retried; timeout -> \"timed out after 20 min\"; over half of a tree's runs throwing -> \"failed to run\"), else \"none\"; a change the package does not name is a FIX"
   echo "audited=\$(git -C $wt rev-parse HEAD) at each audit; the merge takes that sha, or stops with NOT MERGED (the branch is not the audited HEAD) when $branch is not at it"
-  echo "git -C $integ merge --no-ff --signoff <audited sha>; git worktree remove $wt; git branch -d $branch   (still in the queue; NOT MERGED when phase-1 is not an ancestor of the audited sha)"
+  echo "git -C $integ merge --no-ff --signoff <audited sha>; git worktree remove $wt; git branch -d $branch   (still in the queue; NOT MERGED when phase-1 is not an ancestor of the audited sha, or tools/repo-weight.sh refuses its weight, A250)"
   echo "environment for the worker, the fix rounds and the checks: N62_QALC_DL_DIR, N62_DL_DIR, PW_PORT=$PW_PORT"
   rm -rf "$run"; echo "RESULT #$n $id: DRY RUN (nothing started)"; exit 0
 fi
@@ -581,11 +582,13 @@ if ! why="$(audited_head_check "$wt" "$branch" "$audited")"; then
   queue_leave; log "pipeline #$n $id: NOT MERGED (the branch is not the audited HEAD): $why; branch $branch kept"
   echo "RESULT #$n $id: NOT MERGED (the branch is not the audited HEAD; $why; worktree $wt kept)"; exit 1
 fi
+weight_ok=1; weight_check "$audited" "$id" || weight_ok=0; runlog "$weight_why"  # A250
 if [[ $merge -eq 0 ]]; then
-  queue_leave; echo "RESULT #$n $id: APPROVED, not merged (--no-merge); merge: git -C $integ merge --no-ff --signoff $audited"; exit 0
+  queue_leave; echo "RESULT #$n $id: APPROVED, not merged (--no-merge); merge: git -C $integ merge --no-ff --signoff $audited ($weight_line)"; exit 0
 fi
 integ_clean "$integ" || dirty_stop  # the audit read the branch, not the phase-1 worktree: an edit made meanwhile is still stopped
 git merge-base --is-ancestor phase-1 "$audited" || queue_stop "phase-1 moved while the run held integ, so the audited commit lacks it"
+[[ $weight_ok -eq 1 ]] || queue_stop "$weight_why"  # no new commit shrinks history: the owner squashes, or writes the Weight line
 merge_key_before=""; [[ $engine_managed -eq 0 ]] || merge_key_before="$(engine_key "$main" phase-1)"
 if git -C "$integ" merge --no-ff --signoff -m "Merge $branch: $id (pipeline run $n)" "$audited" > "$run/merge.log" 2>&1; then
   mc="$(git -C "$integ" rev-parse --short HEAD)"
