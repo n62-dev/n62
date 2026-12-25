@@ -61,6 +61,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N91 | [R521](packages/R521.md) Solve solves with the rows' units (kept branch, R521f1: its file's last line; in v0.1.0, owner 12-24) | ron, Opus | `p1/ron-solvewithunits` | – |
 | N101 | [R1077](packages/R1077.md) a typed `)` closes the √ box a typed `sqrt(` opened (F617) | ron, Sonnet | `p1/ron-hwsqrtclose` | – |
 | N102 | [R1078](packages/R1078.md) a hardware character under a sheet types itself (F618) | ron, Sonnet | `p1/ron-hwsheetchar` | – |
+| N112 | [R1088](packages/R1088.md) a Function slot whose definition is refused says why (F631) | ron, Sonnet | `p1/ron-slotrefused` | – |
 | N92 | [R1074](packages/R1074.md) a picked row: Shift+Enter approximates it, Shift+Esc drops the pick (F608) | ron, Sonnet | `p1/ron-pickapprox` | – |
 | N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | G919 |
 | N94 | [R1070](packages/R1070.md) a Solve root CAS checked as exact goes to Home as `=` (F604) | ron, Sonnet | `p1/ron-exactrootrow` | R521 |
@@ -79,6 +80,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B117 | [G919](packages/G919.md) a result from a measured constant carries no exact rational (F616) | gorge, Sonnet | `p1/gorge-inexactrational` | – |
+| B120 | [G922](packages/G922.md) a bound name that a called function reads is refused at Enter too (F630) | gorge, Opus | `p1/gorge-capturebound` | – |
 | B111 | [G913](packages/G913.md) det of a non-square matrix is refused; row × row says the sizes (F593) | gorge, Sonnet | `p1/gorge-detshape` | – |
 | B112 | [G914](packages/G914.md) a CAS number from a measured constant is marked; stored, it stays inexact (F599) | gorge, Sonnet | `p1/gorge-casconstmark` | – |
 | B113 | [G915](packages/G915.md) a negative chip in a signed base is drawn in decimal (F610) | gorge, Sonnet | `p1/gorge-signedchip` | – |
