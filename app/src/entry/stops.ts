@@ -10,7 +10,7 @@
 // R867 (owner, 2026-11-22): a drag step on the round pad (and a hardware Ctrl+← →) steps on over the rest of a token:
 // `crossRun`, after `settle`; a tap stays one character.
 import type { MathfieldElement } from "mathlive";
-import { DIFF, THIN, depthAt, dmsMark, endsBox, isName, latexAt } from "./boxes.ts";
+import { DIFF, THIN, depthAt, dmsMark, endsBox, isName, isScript, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { isNumberLatex } from "./numberRun.ts";
 
@@ -106,7 +106,7 @@ function prevOn(mf: Level, o: number): number {
  */
 export function scriptsEnd(mf: Level, q: number): number {
   let o = q;
-  for (let s = nextOn(mf, o); s !== undefined && /^[_^]/.test(latexAt(mf, s)); s = nextOn(mf, o)) o = s;
+  for (let s = nextOn(mf, o); s !== undefined && isScript(mf, s); s = nextOn(mf, o)) o = s;
   return o;
 }
 
