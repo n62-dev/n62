@@ -14,6 +14,7 @@ import { giacOfEntry } from "../input/entry.ts";
 import { latexToGiacInfo } from "../input/latex-to-giac.ts";
 import { compileDefinition } from "./function/compile.ts";
 import type { Session } from "../state/session.svelte.ts";
+import { CalcCancelled } from "../calc/port.ts";
 import { callsSlot, setSlot, slotCommand, SLOT_FUNCTIONS } from "./slotDefs.ts";
 
 const S = { ...defaultHomeSettings, angle: "rad" as const };
@@ -102,12 +103,15 @@ describe.skipIf(!giacAvailable())("R370: F1 set in the Function app, called from
       calc: { ready: async () => undefined, names: async () => userNamesOf(log), home: async (g: string) => { const r = h.home(g, S); log = applyDefChanges(log, r.defs); return r.result; } },
       refreshNames: async () => undefined,
     } as unknown as Session;
-    await setSlot(session, "F1", "x^2+1");
+    expect(await setSlot(session, "F1", "x^2+1")).toBe(""); // R1088f1: accepted
     expect(home(CALL)).toBe("7.25");
-    await setSlot(session, "F1", "g(1)");
+    expect(await setSlot(session, "F1", "g(1)")).toContain("g reads x");
     expect(userNamesOf(log).map((n) => n.name)).toEqual(["g"]);
     expect(home(CALL)).toBe("F1(5/2)");
     await setSlot(session, "F1", "x^2");
     expect(home(CALL)).toBe("6.25");
+    // R1088f1: a job that gives no answer decides nothing
+    const cancelled = { ...session, calc: { ...session.calc, home: async () => Promise.reject(new CalcCancelled()) } } as unknown as Session;
+    expect(await setSlot(cancelled, "F1", "x^3")).toBeUndefined();
   });
 });

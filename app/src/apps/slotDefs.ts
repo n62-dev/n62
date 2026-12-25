@@ -30,7 +30,8 @@ let chain: Promise<unknown> = Promise.resolve();
 /** Slot `name` defined in the engine as `giac` (or purged, ""), its pair registered (or dropped), and Vars' names read
  *  again. The registry's start runs first (a pair committed before it would end the seed of old data). A Cancel or a crash
  *  meanwhile leaves the engine as it is: the next edit of the slot defines it again. R1088 (F631): the answer is the words
- *  of the engine's `captured` refusal (G912), which the slot shows; else undefined. */
+ *  of the engine's `captured` refusal (G912), which the slot shows; "" when the engine accepts; undefined when nothing was
+ *  decided (a Cancel, a crash, another error: R1088f1's retry then keeps the refusal). */
 export function setSlot(session: Session, name: string, giac: string): Promise<string | undefined> {
   const run = async (): Promise<string | undefined> => {
     await startNames(session);
@@ -39,6 +40,7 @@ export function setSlot(session: Session, name: string, giac: string): Promise<s
     let why: string | undefined;
     try {
       const r = await session.calc.home(slotCommand(name, giac), { digits, angle, format });
+      if (r.ok) why = "";
       // G912: a definition the engine refuses (it would read this slot's x in a function it calls) never leaves the slot's old one
       if (set && !r.ok) {
         set = false;
