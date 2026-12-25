@@ -13,9 +13,9 @@
 import type { GiacBridge, GiacParse } from "./bridge.ts";
 import { passed, under, type Conflict, type FnNode, type Held, type Reach } from "./captureFlow.ts";
 import type { FactsHost } from "./facts.ts";
-import { isError } from "./giacPrint.ts";
+import { isError, wordsOf } from "./giacPrint.ts";
 import { shownName } from "./listIndex.ts";
-import { valueTargets } from "./stores.ts";
+import { mayStore, valueTargets } from "./stores.ts";
 
 /** The refusal's code (HomeResult.error, CasResult.error); its words come with it. */
 export type CaptureRefusal = "captured";
@@ -60,6 +60,14 @@ export class Captures {
 
   constructor(state: CaptureState) {
     this.s = state;
+  }
+
+  /** Whether `input` may need the check, told with no engine call (its tree would be one): it may store, writes an arrow,
+   *  or names something that holds a function. Over-reads only. */
+  mayRefuse(input: string): boolean {
+    const { byName, stored } = this.s.host;
+    const holds = (n: string): boolean => byName.get(n)?.kind === "fn" || (stored.get(n)?.fn ?? false) || (stored.get(n)?.text.includes("->") ?? false);
+    return mayStore(input) || input.includes("->") || wordsOf(input).some(holds);
   }
 
   /** The words that refuse `input` (its tree `tree`), or null: for what it stores, then for what it runs. */

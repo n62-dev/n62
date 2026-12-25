@@ -138,6 +138,17 @@ describe.skipIf(!giacAvailable())("a bound name that a called function reads (G9
     });
   });
 
+  it("a line that stores nothing, writes no arrow and names no function is not parsed for the check", () => {
+    f7();
+    const seen: string[] = [];
+    const parse = L.bridge.parse.bind(L.bridge);
+    L.bridge.parse = (t) => (seen.push(t), parse(t));
+    shows("2+3", "5");
+    expect(seen).toEqual([]);
+    refused("map([1,2],a->f(1))", binds("f", "a", LINE));
+    expect(seen.filter((t) => t.startsWith("map"))).toHaveLength(2); // once per Enter: Home, CAS
+  });
+
   describe("as before", () => {
     it("the variable of int, limit, diff (the operator's own), sum, product, seq and makelist", () => {
       f7();

@@ -228,7 +228,7 @@ export class EngineHost implements FactsHost {
   private refusedFirst(input: string): { code: "notHere" | "unknownFunction" | "captured"; text: string } | null {
     if (wordsOf(input).some((w) => NOT_HERE_HEADS.has(w)) && this.tree.treeOf(input).heads.some((h) => NOT_HERE_HEADS.has(h))) return { code: "notHere", text: enEngine["error.notHere"] };
     if (this.unknownEmptyCall(input)) return { code: "unknownFunction", text: enEngine["error.unknownFunction"] };
-    const text = this.captures.refusal(input, this.tree.treeOf(input));
+    const text = this.captures.mayRefuse(input) ? this.captures.refusal(input, this.tree.treeOf(input)) : null;
     return text === null ? null : { code: "captured", text };
   }
 
