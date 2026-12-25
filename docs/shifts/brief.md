@@ -60,6 +60,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N102 | [R1078](packages/R1078.md) a hardware character under a sheet types itself (F618) | ron, Sonnet | `p1/ron-hwsheetchar` | – |
 | N112 | [R1088](packages/R1088.md) a Function slot whose definition is refused says why (F631) | ron, Sonnet | `p1/ron-slotrefused` | – |
+| N113 | [R1089](packages/R1089.md) a phone browser tab held sideways can reach the line and history (F633) | ron, Sonnet | `p1/ron-landscapescroll` | – |
+| N114 | [R1090](packages/R1090.md) deleting a preset asks first (F635) | ron, Sonnet | `p1/ron-presetdelask` | – |
 | N92 | [R1074](packages/R1074.md) a picked row: Shift+Enter approximates it, Shift+Esc drops the pick (F608) | ron, Sonnet | `p1/ron-pickapprox` | – |
 | N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | G919 |
 | N94 | [R1070](packages/R1070.md) a Solve root CAS checked as exact goes to Home as `=` (F604) | ron, Sonnet | `p1/ron-exactrootrow` | R521 |
@@ -106,6 +108,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
 | C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
 | C95 | [A318](packages/A318.md) a system font-size change keeps the half-typed line (emulator; F614) | annabell, Sonnet | `p1/annabell-fontscalekeep` | – |
+| C102 | [A319](packages/A319.md) Settings › Data on Android says kept on this device (emulator; F634) | annabell, Sonnet | `p1/annabell-datakept` | – |
 | C96 | [R1082](packages/R1082.md) under Alpha a unit-pad key with no letter keeps its face (F624) | ron, Sonnet | `p1/ron-padalphaface` | – |
 | C97 | [R1086](packages/R1086.md) a list on the Units line is refused in plain words (F628) | ron, Sonnet | `p1/ron-unitlistrefuse` | – |
 | C98 | [R1084](packages/R1084.md) an own unit in More…, a cell's Find and Help (F626) | ron, Sonnet | `p1/ron-ownunitlists` | – |
