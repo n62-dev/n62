@@ -41,7 +41,9 @@
 //            request as text (the equations and the knowns, `V = I·R | I = 2, R = 4700`), no LaTeX; `mark` the worst of its
 //            answers' (a ⚠ is never hidden), `value` the one answer's (absent with several); Copy as Python leaves it untranslated
 //   answers  R368: an app's row's answers, each `{"name":…,"mark":…,"value":…,"chip":{"value":…,"exact":b}}`: its own mark
-//            as the app showed it, its plain decimal (`.`, `E`) and the chip a tap on the row inserts; absent on another row
+//            as the app showed it, its plain decimal (`.`, `E`) and the chip a tap on the row inserts; absent on another row.
+//            R521: `"unit":"cm"` after `value` on a Solve answer whose row has a unit: `value` (the line's too) is the number
+//            in that unit; absent on an answer without one. A known's unit stands in `input` (`v = 2 m/s`)
 //   angle    `rad` or `deg`, the angle mode the row was worked out in; null when the row does not keep it. It applies
 //            to `input` and `value` only, never to `giac` or `exact` (radians)
 //   digits   the digits setting of the row; null when the row does not keep it
@@ -152,7 +154,7 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     slotNames: Array.isArray(u?.slotNames) && u.slotNames.length ? u.slotNames.filter((n): n is string => typeof n === "string") : undefined,
     formula: isFormulaRow(item) || undefined,
     row: a && item.app?.kind,
-    answers: a?.answers.map((x) => ({ name: x.name, mark: x.mark, value: x.value, chip: { value: x.chip.value, exact: x.chip.exact, ...(x.chip.unc !== undefined ? { unc: x.chip.unc } : {}) } })),
+    answers: a?.answers.map((x) => ({ name: x.name, mark: x.mark, value: x.value, unit: x.unit, chip: { value: x.chip.value, exact: x.chip.exact, ...(x.chip.unc !== undefined ? { unc: x.chip.unc } : {}) } })),
     angle: item.angle ?? null,
     digits: item.digits ?? null,
     word: item.word ?? null,

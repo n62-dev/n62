@@ -11,12 +11,12 @@ import { unitTextLatex } from "../units/symbol.ts";
 const str = (x: unknown, re: RegExp): x is string => typeof x === "string" && re.test(x);
 const ID = /^[^\s{}\\]{1,32}$/;
 
-/** R61: a chip's unit when it has its shape (text ≤ 40 characters, a dimension key, a slot of 1 to 16 Find ids with an
+/** R61: a chip's unit when it has its shape (text ≤ 40 characters, a dimension key, R521f1: `m1/2` too, a slot of 1 to 16 Find ids with an
  *  optional prefix id and power), else undefined: a stored table keeps the unit unchecked (chips.ts validChips, so the
  *  check is not in the start chunk), and a bad one is dropped here, never thrown. Each field read is checked. */
 export function chipUnit(c: Chip | undefined): ChipUnit | undefined {
   const { text, dim, slot } = (c?.unit ?? {}) as Partial<Record<keyof ChipUnit, unknown>>;
-  if (!str(text, /^[^]{1,40}$/) || !str(dim, /^(?=.{1,64}$)(?:[A-Za-z]+-?\d+)+$/)) return undefined;
+  if (!str(text, /^[^]{1,40}$/) || !str(dim, /^(?=.{1,64}$)(?:[A-Za-z]+-?\d+(?:\/\d+)?)+$/)) return undefined;
   const s = validSlot(slot);
   return s && { text, dim, slot: s };
 }

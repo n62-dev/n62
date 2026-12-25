@@ -334,9 +334,9 @@ export function sessionCsv(items: readonly CopySource[], o: TextOptions, ctx: Di
   const rows = exported(items).flatMap((i): string[][] => {
     if (i.status === "error") return [[entryText(frozenInput(i.latex, i.ans, { decimalComma: !!o.decimalComma }), o), i.text, "", "", ""]];
     if (i.app) {
-      // R368: one line per answer: the request and the answer's name as the input, its value as shown (the decimal mark's), its mark
+      // R368: one line per answer: the request and the answer's name as the input, its value as shown (the decimal mark's), its mark and unit (R521)
       const r = rowText(i.app, !!o.decimalComma, (l) => entryText(l, o));
-      return r.answers.map((a) => [`${r.input} ⇒ ${a.name}`, a.text, a.mark, "", ""]);
+      return r.answers.map((a) => [`${r.input} ⇒ ${a.name}`, o.decimalComma ? commaResult(a.value, false) : a.value, a.mark, a.unit ?? "", ""]);
     }
     const { input } = rowInput(i, !!o.decimalComma);
     const sigma = rowSigma(i, "sci", !!o.decimalComma) ?? ""; // as the value column: E, never a PFX prefix (a number cell)

@@ -17,6 +17,7 @@ import { Session, type HistoryItem } from "../../state/session.svelte.ts";
 import { appRowItem, type AppRow } from "../appRow.ts";
 import type { AppShell } from "../shell.svelte.ts";
 import { host, showView } from "../shellOpen.ts";
+import { unitProduct } from "../../units/dims.ts";
 import type { AppHost, AppInstance } from "../types.ts";
 import { SolveApp } from "./app.svelte.ts";
 
@@ -107,6 +108,57 @@ describe("R368: the host puts one row per visit and counts it", () => {
     const taps = await session.taps.load();
     await vi.waitFor(() => expect(taps?.counts.keys["event:solve-row"]).toBe(3));
     expect(taps?.counts.presses).toBe(0); // an event, no press
+  });
+  // R521f1 (solve.spec.ts R56b's flake): the row landed after a line entered at Home while its chunk loaded
+  it("a line entered at Home before the row is put stays below it, so the last row is the user's", async () => {
+    const session = new Session(new FakeCalc(), fakeKv());
+    const s = shellOf(session);
+    const line = (text: string): HistoryItem => ({ id: session.newId(), view: "home", latex: text, status: "done", resultLatex: text, text, approximate: false, full: text, fullExact: true, startedAt: 0 });
+    session.home.push(line("1"));
+    showView(s, app, "num");
+    const h = host(s);
+    h.appRow?.(row("9400"));
+    session.home.push(line("9"));
+    await vi.waitFor(() => expect(session.home).toHaveLength(3));
+    expect(session.home.map((i) => i.text)).toEqual(["1", "V = 9400", "9"]);
+    h.appRow?.(row("9500")); // the same visit's next answer takes the row's place
+    await vi.waitFor(() => expect(session.home.map((i) => i.text)).toEqual(["1", "V = 9500", "9"]));
+  });
+  it("the place is the answer's, also while Solve still fetches the answer's digits", async () => {
+    const session = new Session(new FakeCalc(), fakeKv());
+    const s = shellOf(session);
+    const { app: solve } = solveApp(() => outcome([root("V", "9400")]));
+    showView(s, app, "num");
+    const h = host(s);
+    Object.assign((solve as unknown as { host: AppHost }).host, { appRow: h.appRow, rowPlace: h.rowPlace });
+    let settle = (): void => undefined;
+    (solve as unknown as { keepFull(): Promise<void> }).keepFull = () => new Promise<void>((r) => (settle = r)).then(() => void (solve.copies = { V: "9400" }));
+    await solve.solve();
+    session.home.push({ id: session.newId(), view: "home", latex: "9", status: "done", resultLatex: "9", text: "9", approximate: false, full: "9", fullExact: true, startedAt: 0 });
+    settle();
+    await vi.waitFor(() => expect(session.home).toHaveLength(2));
+    expect(session.home.map((i) => i.text)).toEqual(["V ≈ 9400", "9"]); // ≈: the held digits here come without facts
+  });
+  // R521f1: a known's or an answer's unit text over 40 characters made the check refuse the whole row
+  it("a row with a unit of 16 tokens is put, saved and restored whole", async () => {
+    const tokens = Array.from({ length: 16 }, (_, i) => ({ prefix: "da", unit: "gal_US", power: `-${i + 1}/7` }));
+    const unit = unitProduct(tokens.map((t) => [`da${t.unit}`, t.power]));
+    expect(unit.length).toBeGreaterThan(200);
+    const long = row("9400") as Extract<AppRow, { kind: "solve" }>;
+    long.knowns[0]!.unit = unit;
+    long.answers[0]!.unit = unit;
+    const kv = fakeKv([], { cloneReads: true });
+    const session = new Session(new FakeCalc(), kv);
+    await session.restoreHistory();
+    const s = shellOf(session);
+    showView(s, app, "num");
+    host(s).appRow?.(long);
+    await vi.waitFor(() => expect(session.home).toHaveLength(1));
+    session.flushHistory();
+    await vi.waitFor(() => expect(kv.writes).toContain("history"));
+    const next = new Session(new FakeCalc(), kv);
+    await next.restoreHistory();
+    expect(next.home.map((i) => i.app)).toEqual([long]);
   });
   it("the row is never Ans, never picked: Home's last result stays Ans", async () => {
     const session = new Session(new FakeCalc(), fakeKv());
