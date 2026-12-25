@@ -433,7 +433,7 @@ function pageRow(m: Presets, p: Preset, host: PresetsHost): MenuItem {
         {
           id: "delete",
           label: pt("delete", { name: p.name }),
-          run: () => {
+          submenu: deleteAsk(p.name, () => {
             const name = now()?.name ?? "";
             try {
               m.remove(id);
@@ -441,12 +441,27 @@ function pageRow(m: Presets, p: Preset, host: PresetsHost): MenuItem {
             } catch (e) {
               fault(e);
             }
-          },
+          }),
         },
       ],
     },
   };
   return { id: `p${id}`, label: p.name, hint: summary(p), submenu: { title: p.name, remember: false, items: [...groups, update, manage] } };
+}
+
+/** R1090: Delete asks first: Delete runs `remove`; Cancel, like Restore's and Library's, only closes the sheet. The
+ *  question stands under the rows, wrapped: in the title's crumbs a name would be cut. */
+function deleteAsk(name: string, remove: () => void): SubMenu {
+  return {
+    title: pt("delete.go"),
+    remember: false,
+    longPreview: true,
+    note: () => pt("delete.ask", { name }),
+    items: [
+      { id: "confirm", label: pt("delete.go"), run: remove },
+      { id: "cancel", label: pt("delete.cancel"), run: () => {} },
+    ],
+  };
 }
 
 /** Counters' row (R88 counts each apply in `session.taps`). */
