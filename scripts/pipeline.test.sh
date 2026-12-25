@@ -654,5 +654,6 @@ source "$here/pipeline-idonce.test-part.sh"  # A288: a run refuses an id that a 
 source "$here/pipeline-e2efirst.test-part.sh"  # A309: a fix round after an e2e red runs the failed specs first
 source "$here/pipeline-giacsrc.test-part.sh"  # A315: a patch package reads the patched Giac source in .tasks/giac-src
 source "$here/pipeline-emulator.test-part.sh"  # A317: the emulator as a night device
+source "$here/pipeline-weight.test-part.sh"  # A250: a heavy branch is refused at the merge sites
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"
