@@ -75,7 +75,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B117 | [G919](packages/G919.md) a result from a measured constant carries no exact rational (F616) | gorge, Sonnet | `p1/gorge-inexactrational` | – |
 | B120 | [G922](packages/G922.md) a bound name that a called function reads is refused at Enter too (F630) | gorge, Opus | `p1/gorge-capturebound` | – |
 | B111 | [G913](packages/G913.md) det of a non-square matrix is refused; row × row says the sizes (F593) | gorge, Sonnet | `p1/gorge-detshape` | – |
 | B112 | [G914](packages/G914.md) a CAS number from a measured constant is marked; stored, it stays inexact (F599) | gorge, Sonnet | `p1/gorge-casconstmark` | – |

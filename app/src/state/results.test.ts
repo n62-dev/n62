@@ -63,8 +63,8 @@ const F40 = "1.414213562373095048801688724209698078570";
 const EXPECT: Record<string, ItemResult & { chip: unknown }> = {
   "home exact rational": {"approximate": false, "facts": {"exact": true, "reliableDigits": null}, "rational": {"n": "1", "d": "3"}, "full": "1/3", "fullExact": true, "chip": {"value": "1/3", "exact": true}},
   "home exact symbolic": {"approximate": false, "facts": {"exact": false, "reliableDigits": null}, "full": "sqrt(2)", "fullExact": true, "chip": {"value": "sqrt(2)", "exact": true}},
-  "home inexact input": {"approximate": false, "facts": {"exact": true, "reliableDigits": null}, "rational": {"n": "1", "d": "3"}, "full": "0.333333333333333333333333333333333333333", "fullExact": false, "chip": {"value": "0.333333333333333333333333333333333333333", "exact": false, "reliableDigits": null}},
-  "home inexact input, no full": {"approximate": false, "facts": {"exact": false, "reliableDigits": null}, "rational": {"n": "1", "d": "3"}, "chip": null},
+  "home inexact input": {"approximate": false, "facts": {"exact": true, "reliableDigits": null}, "full": "0.333333333333333333333333333333333333333", "fullExact": false, "chip": {"value": "0.333333333333333333333333333333333333333", "exact": false, "reliableDigits": null}},
+  "home inexact input, no full": {"approximate": false, "facts": {"exact": false, "reliableDigits": null}, "chip": null},
   "home float": {"approximate": true, "facts": {"exact": false, "reliableDigits": 40}, "full": F40, "fullExact": false, "chip": {"value": F40, "exact": false, "reliableDigits": 40}},
   "home warn": {"approximate": true, "facts": {"exact": false, "reliableDigits": 8, "warn": "unaudited", "why": {"unaudited": ["foo"]}}, "full": "0.12345678", "fullExact": false, "chip": {"value": "0.12345678", "exact": false, "reliableDigits": 8, "warn": "unaudited"}},
   "home cut exact text": {"approximate": false, "facts": {"exact": true, "reliableDigits": null}, "rational": {"n": "1", "d": "7".repeat(2100)}, "full": "0.1428571428571428571428571428571428571429", "fullExact": false, "chip": {"value": "0.1428571428571428571428571428571428571429", "exact": false, "reliableDigits": null}},
