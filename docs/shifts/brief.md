@@ -77,7 +77,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B121 | [G923](packages/G923.md) Home takes simplify's rational only when it agrees with the confirmed digits (F632; first: a silent wrong `=`) | gorge, Sonnet | `p1/gorge-provedagree` | – |
 | B117 | [G919](packages/G919.md) a result from a measured constant carries no exact rational (F616) | gorge, Sonnet | `p1/gorge-inexactrational` | – |
 | B120 | [G922](packages/G922.md) a bound name that a called function reads is refused at Enter too (F630) | gorge, Opus | `p1/gorge-capturebound` | – |
 | B111 | [G913](packages/G913.md) det of a non-square matrix is refused; row × row says the sizes (F593) | gorge, Sonnet | `p1/gorge-detshape` | – |

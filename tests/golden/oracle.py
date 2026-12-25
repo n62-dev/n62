@@ -59,7 +59,7 @@ NOT_CASES = {"g2.yaml", "corpus.yaml"}  # corpus.yaml (G55) is inputs with no id
 SOURCES = {"oracle", "derived", "device", "virtual-calc", "reference", "assumed"}
 KEYS = ["id", "kind", "input", "define", "to", "tap", "target", "letters", "slotted", "lone", "latex", "eq", "var", "guess", "knowns", "eqs", "targets", "poly", "f", "g", "x0", "lo", "hi", "a", "b", "xs", "settings", "budgetMs", "bare", "oracle",
         "options", "formula", "slots", "before", "beforeCas", "beforeHome", "relaunch", "own", "uses", "latexHas", "latexNo", "steps", "rpn", "consts", "code", "file", "home", "expect", "error", "chips",
-        "deg", "mark", "exact", "expression", "expression_oracle", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "verdict", "source", "g2",
+        "deg", "mark", "numeric_kept", "exact", "expression", "expression_oracle", "dim", "unit", "dimtext", "si", "si_oracle", "unc", "unc_oracle", "uncDigits", "shown", "unc_why", "unc_terms", "notice", "message", "verdict", "source", "g2",
         "status", "patch", "group", "cat", "note"]
 CASE_LINE = re.compile(r"^\s*- (\{.*\})\s*$")
 
@@ -528,6 +528,10 @@ def check_mark(case: dict, write: bool) -> list:
     # sin or cos (patch 0013), so Home shows their numeric value: asin(sin(2*i)) is exactly 2*i, shown ≈. G223f1: the
     # same for a top-level approx or evalf, a float by request (approx(bnot(5,8,0)) is exactly 250, shown ≈).
     if mark == "≈" and want == "=" and case.get("note") and re.match(r" *(round|trunc|asin|acos|approx|evalf)\(", str(case.get("input", ""))):
+        return []
+    # G923: Home keeps the numeric value, shown ≈, where Giac's exact form disagrees with its digits, though the right value
+    # is exact (-1, i): only a row that says so with `numeric_kept`.
+    if mark == "≈" and want == "=" and case.get("note") and case.get("numeric_kept"):
         return []
     if write:
         case["mark"] = want
