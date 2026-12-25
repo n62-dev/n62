@@ -25,7 +25,7 @@ import { exactRational, leafTexts } from "../engine/giacPrint.ts";
 import { mapNames } from "../engine/giacPrintStart.ts";
 import { typedName, writtenAsDisplay } from "../engine/nameRegistry.ts";
 import type { ChipTable } from "../input/chips.ts";
-import { withUnit } from "../state/results.ts";
+import { rationalOf, withUnit } from "../state/results.ts";
 import { commaResult, drawnFormat, markFor, modeOf, renderNumeric, type DisplayContext, type DrawnSettings, type FmtMode, type FormStep, type Rational, type ResultFacts } from "../state/displayMode.ts";
 
 /** The part of a history item that Copy reads (HistoryItem in state/session.svelte.ts has all of it). */
@@ -215,16 +215,18 @@ function valueFull(i: CopySource, o: TextOptions, seen?: NameSeen): string | und
   // R947 (F484): a list of numbers and an exact fraction are written as digits, whatever the DEG drawn text says (Paste refuses it)
   const items = itemsFull(i, o);
   if (items !== undefined) return engineText(items, o, seen);
-  if (i.drawn !== undefined && !(i.rational && i.rational.d !== "1" && i.value && isZero(i.value.im))) return engineText(i.drawn, o, seen); // R100: a list's elements by `;`
   const f = i.full;
+  // A CAS row from an inexact input has no `rational` (G919): its fraction is the text drawn (DEG) or `full`.
+  const frac = i.rational ?? rationalOf(i.drawn) ?? rationalOf(f);
+  if (i.drawn !== undefined && !(frac && frac.d !== "1" && i.value && isZero(i.value.im))) return engineText(i.drawn, o, seen); // R100: a list's elements by `;`
   if (isExactIntegerText(i)) return f; // an exact integer, however long (R975: an inexact all-digits `full` goes the decimal way)
   // A real the engine wrote as digits (CAS floats too): its confirmed digits, in the notation of docs/04 2.6.
   const dec = f !== undefined && !i.fullExact ? decimalFromString(f.replace("E", "e")) : null;
   // G796: a warned row is cut from its kept value, never from `full` already rounded to its count (13 → 12 would round twice)
   if (dec) return valueText(i, o, cutToShown(i, o) && i.value && isZero(i.value.im) ? i.value : { re: dec, im: ZERO_VALUE });
-  // An exact fraction: its 40 digits rounded from the 41st (the value kept only 40, cut).
-  if (i.rational && i.value && isZero(i.value.im)) {
-    const q = decimalFromRational(BigInt(i.rational.n), BigInt(i.rational.d), DECIMAL_KEEP + 1);
+  // A fraction: its 40 digits rounded from the 41st (the value kept only 40, cut).
+  if (frac && i.value && isZero(i.value.im)) {
+    const q = decimalFromRational(BigInt(frac.n), BigInt(frac.d), DECIMAL_KEEP + 1);
     return realText(q, DECIMAL_KEEP, o);
   }
   if (i.value) return valueText(i, o, i.value);
