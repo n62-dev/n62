@@ -45,6 +45,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 The defaults that bind code and tests, one line each. A default changes when its "would change if" happens or the owner says so.
 
 **Entry and keys**
+- **R1068, a line set from outside:** a recalled row and the line kept over a restart carry no mark of which exponent a key wrote, so there x²'s 2 has a typed one's stops. Would change if: the owner meets it (the mark would be stored with the row).
 - **R1090's ask (pass 356; the owner asked for an ask, Q38):** a level under Delete with Delete and Cancel and the question under them, as Library's clash; Cancel closes the sheet. Would change if: the owner wants Clear U1's form (a second pick of the same row deletes).
 - **R1078's text sheets (pass 356):** under a filter or a name field a hardware character that is no letter or digit is text, in Memory too. So a typed operator over Store in is refused there; it no longer closes the sheet and goes to the line (R281; a tap still does). Would change if: the owner types on from Store in by keyboard.
 - **R1059 (run 2475):** a hardware `)` or `|` leaves a bracket past its power (`(1+1)²`, `)`, `+1` is (1+1)²+1); an empty exponent takes the caret. ▶ goes into the exponent (the package). Would change if: the owner wants `)` to go into the exponent as ▶ does.
