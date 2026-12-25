@@ -529,6 +529,10 @@ def check_mark(case: dict, write: bool) -> list:
     # same for a top-level approx or evalf, a float by request (approx(bnot(5,8,0)) is exactly 250, shown ≈).
     if mark == "≈" and want == "=" and case.get("note") and re.match(r" *(round|trunc|asin|acos|approx|evalf)\(", str(case.get("input", ""))):
         return []
+    # G923: Home keeps the numeric value, shown ≈, where Giac's exact form disagrees with its digits, though the right value
+    # is exact (-1, i): only a row that says so with `numeric_kept`.
+    if mark == "≈" and want == "=" and case.get("note") and case.get("numeric_kept"):
+        return []
     if write:
         case["mark"] = want
         return []
