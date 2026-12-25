@@ -605,3 +605,84 @@ describe.skipIf(!giacAvailable())("G225f1 operands of different shape", () => {
     expect(held("pasr_0+pasr_1", m22, m22)).toMatchObject({ ok: true });
   });
 });
+
+// G913 (backlog F593): a non-square matrix has no determinant and Giac pads it (det of a 3x2 showed 0, of a 2x3 -3), so it
+// is refused as inv is; a matrix product whose sizes Giac calls invalid says the sizes do not match, as + and - do.
+// Source: derived (det [[1,2],[3,4]] = 1·4-2·3 = -2; det [[1,2,3],[4,5,6],[7,8,10]] = 2+4-9 = -3; [[1,2]]·[[3],[4]] = 11).
+describe.skipIf(!giacAvailable())("G913 det of a non-square matrix, and a product of sizes that do not match", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    const { giac, bridge } = await loadNodeGiac();
+    host = new EngineHost(giac, bridge);
+  });
+  const home = (input: string) => host.home(input, defaultHomeSettings).result;
+  const cas = (input: string) => host.cas(input, defaultCasSettings).result;
+  const notSquare = { ok: false, error: "notSquare" };
+  const sizes = { ok: false, error: "lengthsDiffer" };
+
+  it.each([
+    "det([[1,2],[3,4],[5,6]])",
+    "det([[1,2,3],[4,5,6]])",
+    "det([[1,2]])",
+    "det([1,2],[3,4],[5,6])",
+    "det([[1,2,3],[4,5,6]],lagrange)",
+    "Det([[1,2],[3,4],[5,6]])",
+    "det(list[list[1,2],list[3,4],list[5,6]])",
+    "det([[1,2],[3,4],[5,6]])+1",
+  ])("refuses %s, in Home and CAS", (input) => {
+    expect(home(input)).toMatchObject(notSquare);
+    expect(cas(input)).toMatchObject(notSquare);
+  });
+
+  // Home answers any DET(…) with a syntax error, a square one too; CAS computes it
+  it("refuses DET in CAS, its name for det", () => {
+    expect(cas("DET([[1,2],[3,4],[5,6]])")).toMatchObject(notSquare);
+  });
+
+  it("refuses a stored 2x3 and a stored 2x3 result, stores nothing, and walks a body", () => {
+    expect(cas("M:=[[1,2,3],[4,5,6]]")).toMatchObject({ ok: true });
+    for (const input of ["det(M)", "det(M*1)", "gdet:=det(M)"]) {
+      expect(home(input)).toMatchObject(notSquare);
+      expect(cas(input)).toMatchObject(notSquare);
+    }
+    expect(cas("gdet")).toMatchObject({ ok: true, text: "gdet" });
+    expect(cas("dt(X):=det(X)")).toMatchObject({ ok: true });
+    expect(home("dt(M)")).toMatchObject(notSquare);
+    expect(cas("dt(M)")).toMatchObject(notSquare);
+    expect(cas("dt([[1,2],[3,4]])")).toMatchObject({ ok: true, text: "-2" });
+  });
+
+  it("keeps the determinant of a square matrix", () => {
+    expect(cas("N:=[[1,2],[3,4]]")).toMatchObject({ ok: true });
+    for (const [input, value] of [
+      ["det([[1,2],[3,4]])", "-2"],
+      ["det([[1,2,3],[4,5,6],[7,8,10]])", "-3"],
+      ["det([1,2],[3,4])", "-2"],
+      ["det([[1,2],[3,4]],lagrange)", "-2"],
+      ["det(N)", "-2"],
+    ] as const) {
+      expect(home(input)).toMatchObject({ ok: true, display: value, approximate: false });
+      expect(cas(input)).toMatchObject({ ok: true, text: value });
+    }
+  });
+
+  it.each([
+    "[[1,2]]*[[3,4]]",
+    "[[1,2],[3,4]]*[[1,2]]",
+    "[[1],[2]]*[[1],[2]]",
+    "[[1,2]]*[1,2,3]",
+    "idn(2)*idn(3)",
+    "[[1,2]]*[[3],[4]]*[[1,2],[3,4]]",
+    "gprod:=[[1,2]]*[[3,4]]",
+  ])("says the sizes do not match for %s, in Home and CAS", (input) => {
+    expect(home(input)).toMatchObject(sizes);
+    expect(cas(input)).toMatchObject(sizes);
+  });
+
+  it("keeps a product whose sizes match, and Giac's elementwise product of { } lists", () => {
+    expect(home("[[1,2]]*[[3],[4]]")).toMatchObject({ ok: true, display: "[[11]]" });
+    expect(cas("[[1,2]]*[[3],[4]]")).toMatchObject({ ok: true, text: "[[11]]" });
+    expect(cas("[[1,2],[3,4]]*[5,6]")).toMatchObject({ ok: true, text: "[17,39]" });
+    expect(cas("list[list[1,2]]*list[list[3,4]]")).toMatchObject({ ok: true });
+  });
+});
