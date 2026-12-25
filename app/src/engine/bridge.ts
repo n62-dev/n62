@@ -58,6 +58,31 @@ export interface GiacParse {
   /** G328: by name a store sets, the heads on the way from the root to that store and the heads and free names of the
    *  value it stores (a list target's element at its place). Absent on an engine before G328. */
   sides?: Record<string, { heads: string[]; reads: string[] }>;
+  binders: GiacBinder[];
+  calls: GiacCall[];
+}
+
+/** G922: a program (its parameters) or a `local`: what Giac binds for everything its body calls (dynamic scope); a sum's,
+ *  a seq's or an int's variable is none. `uses`: the names its body reads, its own and those of the binders around it too,
+ *  but none that is bound inside it or by such a command; `in`: the index of the binder around it, or -1. A program's
+ *  index is before those of the binders in it. */
+export interface GiacBinder {
+  local: boolean;
+  in: number;
+  names: string[];
+  uses: string[];
+}
+/** G922: the functions an expression may give: names as they stand (`f`, `[f,g]`, `L[0]`, `f@g`) and programs (indices
+ *  in `binders`). An inner call gives none. */
+export interface GiacGiven {
+  names: string[];
+  fns: number[];
+}
+/** G922: a call of a user function with an argument that may be a function; `in`: the binder it stands in, or -1. */
+export interface GiacCall {
+  in: number;
+  fn: GiacGiven;
+  args: GiacGiven[];
 }
 
 /** G103: a node of a value's tree (bridge-3, api.cc treeOf): [1, head, source, children] a call or operator (source 0: a power whose exponent
