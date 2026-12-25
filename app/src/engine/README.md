@@ -99,6 +99,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `ctxGate.ts` | G102: Giac's `Digits` set through bridge-1, applied before the next call; called by `host.ts` |
 | `tree.ts` | G103: the tree of a quoted input or stored body for `nonsquare.ts` and `novalue.ts` |
 | `stores.ts` | G100: whether an input stores, from Giac's tree; called by `host.ts`, `homeEval.ts`, `defs.ts`, `library.ts` |
+| `capture.ts` | G912: a definition by which one function would read another's parameter (Giac's dynamic scoping), refused in words before it is stored, from Giac's trees; called by `host.ts` |
 | `flags.ts` | G67: Giac's global settings that user text can change, put back after the call; called by `host.ts`, `stores.ts`, `library.ts` |
 | `ourNames.ts` | G54: our replacements for Giac functions by the name the user writes; called by `input/emit.ts`, `host.ts`, `library.ts` |
 | `listargs.ts` | G111: functions that read one list argument as their argument list; called by `homeEval.ts`, `host.ts` |

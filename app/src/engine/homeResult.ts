@@ -11,6 +11,7 @@ import { decimalFromRational } from "./rational.ts";
 import { endsEarly, holdsRootof, valuePrecision, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { LIST_TYPE } from "./giacPrint.ts";
 import type { StoreRefusal } from "./stores.ts";
+import type { CaptureRefusal } from "./capture.ts";
 
 /** `numeric`: a value from a numeric method (Solve, Function analysis) at work precision, rounded for display. */
 export type HomePath = "exact" | "exact-big" | "float-big" | "float-timeout" | "float-error" | "numeric";
@@ -34,7 +35,7 @@ export interface HomeResult {
   /** Set when !ok: "syntax" (Giac could not parse the input), "engine", or a refusal of a number for something that does
    *  not exist (G39, converge.ts: a divergent integral or series, no limit), or "timeout" when Home's own steps ran past
    *  HOME_DEADLINE_MS (G58); the UI shows `error.<code>`. */
-  error?: "syntax" | "engine" | "timeout" | Refusal | StoreRefusal;
+  error?: "syntax" | "engine" | "timeout" | Refusal | StoreRefusal | CaptureRefusal;
   /** How far the value can be trusted (G76): `exact` with the format decides "=" (docs/04 section 2.4, 8.2). */
   facts: ValueFacts;
   /** G274: two or more uncertain inputs: each one's share of σ² (not in `facts`, which the start reads). */

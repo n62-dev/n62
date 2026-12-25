@@ -33,14 +33,20 @@ let chain: Promise<void> = Promise.resolve();
 export function setSlot(session: Session, name: string, giac: string): Promise<void> {
   const run = async (): Promise<void> => {
     await startNames(session);
-    const st = session.settings;
+    const { digits, angle, format } = session.settings;
+    let set = giac !== "";
     try {
-      await session.calc.home(slotCommand(name, giac), { digits: st.digits, angle: st.angle, format: st.format });
+      const r = await session.calc.home(slotCommand(name, giac), { digits, angle, format });
+      // G912: a definition the engine refuses (it would read this slot's x in a function it calls) never leaves the slot's old one
+      if (set && !r.ok) {
+        set = false;
+        await session.calc.home(slotCommand(name, ""), { digits, angle, format });
+      }
     } catch {
       return;
     }
     const m = await import("../state/nameStore.ts");
-    await (giac ? m.names.commit([{ display: name, engine: name }]) : m.names.drop(name));
+    await (set ? m.names.commit([{ display: name, engine: name }]) : m.names.drop(name));
     await session.refreshNames();
   };
   return (chain = chain.then(run, run));
