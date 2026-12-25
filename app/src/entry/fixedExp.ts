@@ -9,17 +9,17 @@ import { atomStart, latexAt } from "./boxes.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "lastOffset" | "position" | "selection" | "getValue">;
 
-/** A key's insert that ends in an exponent of its own: x², x⁻¹ (with the brackets R17 and R958 put round them). */
-const KEY_POWER = /#@(?:\\right\))?\^\{(?:2|3|-1)\}(?:\\right\))?$/;
+/** The inserts of spec/keyboard.yaml that write an exponent of their own: x², x⁻¹ and one-line x⁻¹. */
+const KEY_POWERS: ReadonlySet<string> = new Set(["#@^{2}", "#@^{-1}", "\\left(#@\\right)^{-1}"]);
 /** Such an exponent as MathLive writes its atom, braces or none. */
-const SCRIPT = /^\^(?:\{(?:2|3|-1)\}|[23])$/;
+const SCRIPTS: ReadonlySet<string> = new Set(["^2", "^{2}", "^{-1}"]);
 /** The lines Undo and Redo can still find their flags by. */
 const KEPT = 200;
 
 /** The offsets of the line's `^2` / `^-1` atoms, in order. */
 function scripts(mf: Field): number[] {
   const out: number[] = [];
-  for (let o = 1; o <= mf.lastOffset; o++) if (SCRIPT.test(latexAt(mf, o))) out.push(o);
+  for (let o = 1; o <= mf.lastOffset; o++) if (SCRIPTS.has(latexAt(mf, o))) out.push(o);
   return out;
 }
 
@@ -67,7 +67,7 @@ export class FixedExps {
   /** The key that inserted `latex` has run: where it wrote an exponent of its own (`had`: the atoms before it), the first
    *  such atom from the cursor on is it. */
   wrote(mf: Field, latex: string, had: number): void {
-    if (!KEY_POWER.test(latex)) return;
+    if (!KEY_POWERS.has(latex)) return;
     this.refresh(mf);
     const [lo] = caret(mf);
     const i = this.at.qs.findIndex((q) => q >= lo);
