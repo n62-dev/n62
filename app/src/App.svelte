@@ -436,7 +436,12 @@
   };
   const press = (key: Key, layer?: Layer): void => {
     touch(key.id === "enter");
+    // R1089: a column scrolled to the keys stays there while they type (MathLive scrolls the line into view at every input);
+    // Enter goes back up to the answer. Elsewhere there is no scroller and `at` is 0.
+    const box = document.querySelector("main")!;
+    const at = box.scrollTop;
     route.press(ctx, key, layer);
+    if (at) box.scrollTop = key.id === "enter" ? 0 : at;
     settled();
   };
   /** A241: what a press did to the line (a dead press said so already), read once its awaits are done (Esc clears the line after them, route.escape). */
@@ -668,5 +673,26 @@
     max-width: calc(100% - 2 * var(--sp-3));
     pointer-events: none;
     margin: 0;
+  }
+  /* R1089 (F633, docs/05 3.9), a stopgap: a landscape screen under 600 px tall (a phone's browser tab held sideways) scrolls the
+     column, line and history above, bar and keypad below. The pad takes every touch (touch-action: none), so a finger scrolls
+     on the history, the margins (the scroller spans the width, the column keeps its --app-max) and the bar, which sticks. */
+  @media (max-height: 599px) and (min-aspect-ratio: 1/1) {
+    .app {
+      max-width: none;
+      padding-inline: calc((100% - min(100%, var(--app-max))) / 2);
+      overflow-y: auto;
+    }
+    .screen {
+      flex: 1 0 60%; /* 60 % of the height with the keys up (they peek from below), the rest with them folded */
+    }
+    .app > :global(:not(.screen)) {
+      flex-shrink: 0;
+    }
+    .app > :global(.bar) {
+      position: sticky;
+      top: 0;
+      z-index: 4; /* over the pad, under a sheet (5) */
+    }
   }
 </style>

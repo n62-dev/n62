@@ -249,10 +249,10 @@ test.describe("R860: the mark of an empty view", () => {
     expect(h).toBeLessThan(128); // it shrank to the space
   });
 
-  // The history at 915 × 412 is 16 px, under the hint's one line (21 px): the hint cannot lie inside it there (the
-  // landscape layout's, not this package's); it keeps its whole line in the scroller, and the mark is left out.
-  test("at 915 × 412 the history is too short for the mark: it is left out, the hint keeps its line", async ({ page }) => {
-    await page.setViewportSize({ width: 915, height: 412 });
+  // A short upright screen: the history is under the hint's one line (21 px), so the hint cannot lie inside it there; it
+  // keeps its whole line in the scroller, and the mark is left out. (915 × 412 was the case until R1089.)
+  test("at 360 × 560 the history is too short for the mark: it is left out, the hint keeps its line", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 560 });
     await open(page);
     await page.evaluate(() => window.n62.session.setView("cas"));
     await expect(page.locator(".history .empty + p")).toBeVisible();
@@ -262,6 +262,14 @@ test.describe("R860: the mark of an empty view", () => {
     expect(b.history).toBeLessThan(45);
     const hint = (await page.locator(".history .empty + p").boundingBox())!;
     expect(hint.height).toBeGreaterThanOrEqual(18); // never squashed or cut by the empty block
+  });
+
+  test("at 915 × 412 the column scrolls (R1089), so the history has room for the whole mark and hint", async ({ page }) => {
+    await page.setViewportSize({ width: 915, height: 412 });
+    await open(page);
+    await page.evaluate(() => window.n62.session.setView("cas"));
+    await expect(page.locator(".history .faint")).toBeVisible();
+    expect(await boxes(page)).toMatchObject({ faint: true, hint: true });
   });
 
   test("a start with a stored row never puts the mark in the page", async ({ page }) => {
