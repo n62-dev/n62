@@ -54,7 +54,7 @@ Desktop probes (no device): `tools/probes/` checks what the engine, the parser a
 
 Trust facts (no device; from `app/`): `npm run trust:check` compares the table and "The counts" of `tests/golden/README.md` with the files; `npm run trust:refresh` runs `oracle.py --counts` and rewrites both (A93; A91 runs it at the tag). `TRUST_SKIP_ORACLE=1` skips the Python step; `ORACLE_PYTHON` picks the interpreter.
 
-Docs check (no device): `node tools/docs-check.mjs` checks every Markdown link and the docs' size budgets; `npm run gate` runs it (S7). `docs-check.test.mjs` tests it on fixture repos (the pipeline's `docs` check runs both). `line-baseline.yaml` lists the source files over 800 lines at their allowed size (A22; the docs check reads it).
+Docs check (no device): `node tools/docs-check.mjs` checks every Markdown link and the docs' size budgets; `npm run gate` runs it (S7). `docs-check.test.mjs` tests it on fixture repos (the pipeline's `docs` check runs both). `line-baseline.yaml` lists the source files over 800 lines at their allowed size (A22; the docs check reads it). It also refuses a tracked binary (or a file over 1 MB raw) outside `weight-allow.txt`, which catches what came in by a hand merge or a session commit (A251).
 
 Build-time tools (no device):
 - `find-index/`: `generate.mjs` builds the Find index from the pinned tarballs and `find/factors.yaml` (`npm run index`); `units-items.mjs`, `basis.mjs` and `state.mjs` are its parts; `refresh-factors.mjs` (developers, a qalc dev build) recomputes `find/factors.yaml` and prints the difference (P22).
