@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N91 | [R521](packages/R521.md) Solve solves with the rows' units (kept branch, R521f1: its file's last line; in v0.1.0, owner 12-24) | ron, Opus | `p1/ron-solvewithunits` | – |
 | N101 | [R1077](packages/R1077.md) a typed `)` closes the √ box a typed `sqrt(` opened (F617) | ron, Sonnet | `p1/ron-hwsqrtclose` | – |
 | N102 | [R1078](packages/R1078.md) a hardware character under a sheet types itself (F618) | ron, Sonnet | `p1/ron-hwsheetchar` | – |
 | N112 | [R1088](packages/R1088.md) a Function slot whose definition is refused says why (F631) | ron, Sonnet | `p1/ron-slotrefused` | – |
@@ -79,12 +78,13 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| B121 | [G923](packages/G923.md) Home takes simplify's rational only when it agrees with the confirmed digits (F632; first: a silent wrong `=`) | gorge, Sonnet | `p1/gorge-provedagree` | – |
 | B117 | [G919](packages/G919.md) a result from a measured constant carries no exact rational (F616) | gorge, Sonnet | `p1/gorge-inexactrational` | – |
 | B120 | [G922](packages/G922.md) a bound name that a called function reads is refused at Enter too (F630) | gorge, Opus | `p1/gorge-capturebound` | – |
 | B111 | [G913](packages/G913.md) det of a non-square matrix is refused; row × row says the sizes (F593) | gorge, Sonnet | `p1/gorge-detshape` | – |
 | B112 | [G914](packages/G914.md) a CAS number from a measured constant is marked; stored, it stays inexact (F599) | gorge, Sonnet | `p1/gorge-casconstmark` | – |
 | B113 | [G915](packages/G915.md) a negative chip in a signed base is drawn in decimal (F610) | gorge, Sonnet | `p1/gorge-signedchip` | – |
-| B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, rerun: its file's last line) | gorge, Sonnet | `p1/gorge-sqrtquot` | A315 |
+| B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, patch written: its file's last part, pass 355) | gorge, Sonnet | `p1/gorge-sqrtquot` | G923 |
 | B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
 | B114 | [G916](packages/G916.md) a power keeps the typed unit, (3 km)² = 9 km² (F611) | gorge, Sonnet | `p1/gorge-powunit` | – |
 | B115 | [G917](packages/G917.md) 20 °C + 5 K answers 25 °C (F612) | gorge, Sonnet | `p1/gorge-celsiusplusk` | G916 |

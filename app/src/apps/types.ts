@@ -55,8 +55,11 @@ export interface AppHost {
   /** R367: Home's last result as the Ans chip, for an app's Num line (undefined: no result yet). */
   ans?(): Chip | undefined;
   /** R368: the app's row in Home's history (apps/appRow.ts), one per visit: a second one in the same visit takes the first's
-   *  place. Counted as `event:<kind>-row`. */
-  appRow?(row: AppRow): void;
+   *  place. Counted as `event:<kind>-row`. R521f1: `place` (rowPlace's) is where a new row goes; without it, the place now. */
+  appRow?(row: AppRow, place?: number): void;
+  /** R521f1: the next place in Home's history, taken when an answer comes, for a row that is ready only later: a line
+   *  entered at Home in between stays below the answer. */
+  rowPlace?(): number | undefined;
   /** R370: a Function slot as an engine function Home and CAS call by name: `name(x):=giac`, through the definitions log, its
    *  pair `name`↔`name` registered; "" purges it and drops the pair (apps/slotDefs.ts setSlot). Vars' names are read again. */
   slot?(name: string, giac: string): Promise<void>;

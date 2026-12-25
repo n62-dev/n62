@@ -2,6 +2,7 @@
 // R368: an app's row in Home's history (apps/appRow.ts): its two cases, the check the start's reader and the backup share
 // (state/appRowCheck.ts, through state/storedItem.ts), its drawing and its export text from one place. The fixture holds a
 // well-formed row of each case (state/fixtures/app-rows-r368.json); the readout case is written by R369.
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import fixture from "../state/fixtures/app-rows-r368.json";
 import { checkBackup, VALIDATORS } from "../state/backup.ts";
@@ -11,9 +12,18 @@ import type { HistoryItem } from "../state/session.svelte.ts";
 import { parseDec } from "./decimal.ts";
 import { appRowItem, rowCount, rowParts, rowShown, rowText, type AppRow } from "./appRow.ts";
 import { sessionLine } from "../state/sessionLine.ts";
+import { sessionCsv } from "../clipboard/text.ts";
 import { pythonText } from "../clipboard/pyExport.ts";
 import { NameTable, setNames } from "../engine/nameRegistry.ts";
 import { homeResultToLatex } from "../render/home.ts";
+import { validSlot } from "../input/chipUnit.ts";
+import { unitProduct } from "../units/dims.ts";
+import { factorTable } from "../units/factors.ts";
+import type { IndexItem } from "../find/types.ts";
+
+const indexFile = new URL("../find/_gen/find-index.json", import.meta.url);
+const items: IndexItem[] = existsSync(indexFile) ? (JSON.parse(readFileSync(indexFile, "utf8")) as IndexItem[]) : [];
+const withIndex = items.some((i) => i.kind === "unit") || process.env["FIND_INDEX"] === "required" ? it : it.skip;
 
 const solveItem = fixture.solve as unknown as HistoryItem;
 const readoutItem = fixture.readout as unknown as HistoryItem;
@@ -64,6 +74,47 @@ describe("R368: the check of an app's row", () => {
     const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
     r.knowns[0]!.name = n;
     expect(validAppRow(r)).toEqual(r);
+  });
+  // R521: a row's unit as written, on a known and an answer; the fixture's row (written before R521) has none and reads
+  it("R521: takes a known's and an answer's unit text and an answer chip's unit, draws and writes the text; refuses one that is no text", () => {
+    const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
+    r.knowns[0]!.unit = "m/s";
+    r.answers[0]!.unit = "cm";
+    // the answer's chip with its unit, as Solve writes it (R61's ChipUnit): kept whole
+    r.answers[0]!.chip = { ...r.answers[0]!.chip, unit: { text: "cm", dim: "m1", slot: { tokens: [{ prefix: "c", unit: "m" }] } } };
+    expect(validAppRow(r)).toEqual(r);
+    const p = rowParts(r, false);
+    expect(p.request).toContain("\\,\\text{m/s}");
+    expect(p.answers[0]!.text).toBe(`${r.answers[0]!.value} cm`);
+    expect(p.answers[0]!.latex.endsWith("\\,\\text{cm}")).toBe(true);
+    expect(p.answers[0]!.value).toBe(r.answers[0]!.value);
+    expect(p.answers[0]!.unit).toBe("cm");
+    // every export writes a known's unit as History draws it (the session text, the work report, the session line)
+    const t = rowText(r, false, (l) => l);
+    expect(t.input).toBe("V=I\\cdot R | I = 2 m/s, R = 4700");
+    expect(t.result).toBe("V = 9400 cm");
+    for (const bad of ["", 3, "x".repeat(1001)]) {
+      const k = clone(r);
+      (k.knowns[0] as unknown as Record<string, unknown>)["unit"] = bad;
+      expect(validAppRow(k), String(bad)).toBeUndefined();
+      const a = clone(r);
+      (a.answers[0] as unknown as Record<string, unknown>)["unit"] = bad;
+      expect(validAppRow(a), String(bad)).toBeUndefined();
+    }
+  });
+  it("R521f1: takes the longest text a slot of 16 tokens gives: a prefix of 8, a unit of 32 (chipUnit.ts validSlot), a power of 8 over 8 digits, all below the ÷", () => {
+    const token = { prefix: "p".repeat(8), unit: "u".repeat(32), power: "-12345678/12345677" };
+    expect(validSlot({ tokens: Array(16).fill(token) })).toBeDefined();
+    const unit = unitProduct(Array.from({ length: 16 }, () => [token.prefix + token.unit, token.power] as const));
+    const r = clone(solve) as Extract<AppRow, { kind: "solve" }>;
+    r.knowns[0]!.unit = unit;
+    r.answers[0]!.unit = unit;
+    expect(validAppRow(r)).toEqual(r);
+  });
+  withIndex("R521f1: every symbol of Find's fits that bound, as drawn in a unit's text: a prefix's 8, a unit's 32", () => {
+    const t = factorTable(items);
+    expect([...t.units.values()].map((u) => u.symbol).filter((x) => x.length > 32)).toEqual([]);
+    expect([...t.prefixes.values()].map((p) => p.symbol).filter((x) => x.length > 8)).toEqual([]);
   });
   it.each(BAD)("refuses %s", (_, item) => {
     expect(validAppRow(item.app)).toBeUndefined();
@@ -174,6 +225,21 @@ describe("R368: an app's row in the session line and in Copy as Python", () => {
   it("one answer: its mark and its value", () => {
     expect([line(solveItem)["mark"], line(solveItem)["value"], line(solveItem)["input"]]).toEqual(["=", "9400", "V=I· R | I = 2, R = 4700"]);
     expect(line(readoutItem)["mark"]).toBe("≈");
+  });
+  it("R521: an answer's unit is a field of its own in the line, and stands after its value in the Python comment and in the CSV's unit column", () => {
+    const d: AppRow = {
+      kind: "solve",
+      equations: ["d=v\\cdot t"],
+      knowns: [{ name: "v", value: "2", mark: "=", unit: "m/s" }, { name: "t", value: "3", mark: "=", unit: "s" }],
+      answers: [{ name: "d", value: "600", mark: "=", unit: "cm", chip: { value: "600", exact: true, unit: { text: "cm", dim: "m1", slot: { tokens: [{ prefix: "c", unit: "m" }] } } } }],
+    };
+    const i = { ...item, ...appRowItem(d) } as HistoryItem;
+    const l = line(i);
+    expect(l["input"]).toBe("d=v· t | v = 2 m/s, t = 3 s");
+    expect(l["value"]).toBe("600"); // the number alone, as a unit row's
+    expect(l["answers"]).toEqual([{ name: "d", mark: "=", value: "600", unit: "cm", chip: { value: "600", exact: true } }]);
+    expect(pythonText([i], "0.1.0", new Date(0))).toContain("d = 600 cm");
+    expect(sessionCsv([i], {}, { format: "std", digits: 12, fixDecimals: 4, angle: "rad" }).split("\r\n")[1]).toBe('"d=v· t | v = 2 m/s, t = 3 s ⇒ d",600,=,cm,');
   });
   it("Copy as Python leaves it untranslated and writes each answer with its mark, ⚠ kept", () => {
     const py = pythonText([item], "0.1.0", new Date(0));

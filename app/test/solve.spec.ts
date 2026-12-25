@@ -619,25 +619,18 @@ test.describe("Solve Num: a row takes a unit (R502)", () => {
     await expect(value(page, "X")).toHaveText("0 m");
   });
 
-  test("a solve or Polynomial roots with a unit on a row waits for the next step; without it, it solves", async ({ page }) => {
+  test("R521: with a unit on a row Solve solves (X·T = 6, T = 2 s: X = 3 Hz); Polynomial roots waits for the next step (G501)", async ({ page }) => {
     await typeOn(page, "T", ["d2"]);
     await units(page);
     await tap(page, ["d3", "enter"]);
     await down(page);
     await select(page, "X");
-    await tap(page, ["@menu", "d1"]);
-    await expect(page.getByTestId("solve-info")).toHaveText("Units in Solve come with the next step");
-    await expect(value(page, "X")).toHaveText("0");
     await tap(page, ["@menu", "d2"]);
     await expect(page.getByTestId("solve-info")).toHaveText("Units in Solve come with the next step");
-    await select(page, "T");
-    await tap(page, ["shift", "esc"]);
-    await units(page);
-    await tap(page, ["shift", "esc", "enter"]);
-    await down(page);
-    await select(page, "X");
+    await expect(value(page, "X")).toHaveText("0");
     await tap(page, ["@menu", "d1"]);
-    await expect(value(page, "X")).toHaveText("3"); // X·2 = 6, derived
+    await expect(value(page, "X")).toHaveText("3 Hz"); // X = 6 / (2 s), derived; 1/s in coherent SI is Hz
+    await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
   });
 
   test("°C is taken, as an absolute temperature", async ({ page }) => {

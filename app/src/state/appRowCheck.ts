@@ -18,6 +18,11 @@ const text = (x: unknown, max = FULL_LIMIT): x is string => typeof x === "string
 /** R368f1: the Num views' plain decimal (apps/decimal.ts parseDec, one rule) in the row's form: the exponent's `E`, no space. */
 const dec = (x: unknown): x is string => typeof x === "string" && x.length <= 64 && !/[e\s]/.test(x) && parseDec(x) !== undefined;
 const name = (x: unknown): boolean => text(x, 64) && IDENT.test(x);
+/** R521f1: the longest unit text a slot gives, rounded up: 16 tokens (input/chipUnit.ts validSlot), each a prefix of 8, a unit
+ *  of 32 and a power of 21 characters (`^(12345678/12345678)` and a sign), 15 dots, `1/(` and `)`: 995. */
+const UNIT_TEXT = 1000;
+/** R521: a Solve row's optional unit as written (`cm`), absent on a row from before it. */
+const unit = (x: unknown): boolean => x === undefined || text(x, UNIT_TEXT);
 /** The chip kept whole by the chips' check: the same keys, each with the same value. */
 function keptWhole(chip: Chip | undefined, x: unknown): boolean {
   if (!chip || !isObject(x)) return false;
@@ -40,8 +45,8 @@ export function validAppRow(x: unknown): AppRow | undefined {
     const ok =
       keysOnly(x, ["kind", "equations", "knowns", "answers"]) &&
       Array.isArray(e) && e.length >= 1 && e.length <= MAX && e.every((s) => text(s)) &&
-      Array.isArray(k) && k.length <= 64 && k.every((v) => isObject(v) && keysOnly(v, ["name", "value", "mark"]) && name(v["name"]) && dec(v["value"]) && MARKS.includes(v["mark"])) &&
-      Array.isArray(a) && a.length >= 1 && a.length <= MAX && a.every((v) => rowValue(v, ["name"]) && name((v as Record<string, unknown>)["name"]));
+      Array.isArray(k) && k.length <= 64 && k.every((v) => isObject(v) && keysOnly(v, ["name", "value", "mark", "unit"]) && name(v["name"]) && dec(v["value"]) && MARKS.includes(v["mark"]) && unit(v["unit"])) &&
+      Array.isArray(a) && a.length >= 1 && a.length <= MAX && a.every((v) => rowValue(v, ["name", "unit"]) && name((v as Record<string, unknown>)["name"]) && unit((v as Record<string, unknown>)["unit"]));
     return ok ? (x as unknown as SolveRow) : undefined;
   }
   if (x["kind"] === "readout") {

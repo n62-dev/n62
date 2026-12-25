@@ -13,7 +13,7 @@ import type { FormulaResult, Quantity, UnitCheck, UnitError, UnitRequest } from 
 import { ownUnits } from "./ownUnits.ts";
 import { mergedTable, type UnitDef } from "./userUnits.ts";
 
-type IndexSource = () => Promise<readonly IndexItem[]>;
+export type IndexSource = () => Promise<readonly IndexItem[]>;
 
 /** The app's Find index (docs/04 4.2): the same fetch as Find's (finder.ts imported here, not dynamically: the builder
  *  then holds no preload list for it, 0.3 kB raw). */
@@ -22,6 +22,15 @@ const appIndex: IndexSource = () => loadIndex(true).then((ix) => ix.items);
 const tables = new WeakMap<IndexSource, Promise<FactorTable>>();
 
 export async function evaluateUnits(engine: MathEngine, from: IndexSource | undefined, req: UnitRequest, s: HomeSettings, own?: readonly UnitDef[]): Promise<Quantity | FormulaResult | UnitCheck | UnitError> {
+  const table = await unitTable(from, own);
+  if ("error" in table) return table;
+  const job = buildJob(req, table);
+  return "error" in job ? job : engine.units(job, s);
+}
+
+/** The factor table of a request: Find's, built once per index source, with the units of your own (G233, G234) merged in;
+ *  also Solve's (R521, units/solveJob.ts), so both read one table. */
+export async function unitTable(from?: IndexSource, own?: readonly UnitDef[]): Promise<FactorTable | UnitError> {
   const load = from ?? appIndex;
   let pending = tables.get(load);
   if (!pending) tables.set(load, (pending = load().then(factorTable)));
@@ -37,6 +46,5 @@ export async function evaluateUnits(engine: MathEngine, from: IndexSource | unde
     await ownUnits.restore();
     defs = ownUnits.list();
   }
-  const job = buildJob(req, mergedTable(table, defs));
-  return "error" in job ? job : engine.units(job, s);
+  return mergedTable(table, defs);
 }
