@@ -65,11 +65,12 @@ const STEP: Readonly<Record<string, "moveToNextChar" | "moveToPreviousChar">> = 
   moveDown: "moveToPreviousChar",
 };
 
-/** After the arrow command `cmd`: step on while the cursor is not at a stop (or until it cannot move). */
-export function settle(mf: Field, cmd: string): void {
+/** After the arrow command `cmd`: step on while the cursor is not at a stop (or until it cannot move). `over`: the
+ *  positions this step goes past besides (R1068: a key's exponent; fixedExp.ts). */
+export function settle(mf: Field, cmd: string, over?: (p: number) => boolean): void {
   const step = STEP[cmd];
   if (!step) return;
-  for (let k = 0; k < 64 && mf.selectionIsCollapsed && !isStop(mf, mf.position); k++) {
+  for (let k = 0; k < 64 && mf.selectionIsCollapsed && (!isStop(mf, mf.position) || over?.(mf.position)); k++) {
     const at = mf.position;
     mf.executeCommand(step);
     if (mf.position === at) return;
@@ -137,13 +138,13 @@ export function runEnd(mf: Level, c: number, dir: 1 | -1): number {
  * R867: after a drag step `cmd` (◀ ▶ marked `drag` by the Keypad, or a hardware Ctrl+← →) and its `settle`, the cursor
  * goes on while it is inside a token, then settles again. Up and down, and every other command, are left alone.
  */
-export function crossRun(mf: Field, cmd: string): void {
+export function crossRun(mf: Field, cmd: string, over?: (p: number) => boolean): void {
   const dir = cmd === "moveToNextChar" ? 1 : cmd === "moveToPreviousChar" ? -1 : 0;
   if (dir === 0 || !mf.selectionIsCollapsed) return;
   const to = runEnd(mf, mf.position, dir);
   if (to === mf.position) return;
   mf.position = to;
-  settle(mf, cmd);
+  settle(mf, cmd, over);
 }
 
 /**

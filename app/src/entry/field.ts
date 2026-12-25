@@ -329,7 +329,7 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
   // MathLive typed itself) and after this key
   grown?.refresh(mf);
   onField(mf, a, grown, decimalComma);
-  grown?.refresh(mf);
+  grown?.refresh(mf, a.kind === "cmd" && (a.name === "undo" || a.name === "redo"));
 }
 
 function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, decimalComma: boolean): void {
@@ -346,7 +346,8 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     mf.focus();
     return;
   }
-  if (a.kind === "cmd" && a.name === "moveToNextChar" && nextBox(mf)) {
+  // R1068: ▶ from before a key's exponent is the plain step over it, not R10's jump to the next empty box
+  if (a.kind === "cmd" && a.name === "moveToNextChar" && !(mf.selectionIsCollapsed && grown?.fixed.follows(mf, mf.position)) && nextBox(mf)) {
     mf.focus();
     return;
   }
@@ -441,6 +442,8 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   const last = mf.lastOffset;
   const base = a.kind === "insert" ? emptyBase(mf) : undefined; // R989: a key into a power's empty base, which ⌫ takes back
   const at = a.kind === "insert" && mf.selectionIsCollapsed ? mf.position : undefined; // R1020: where the key inserts
+  const powers = grown?.fixed.count ?? 0; // R1068
+  const stood = mf.position;
   if (a.kind === "insert" && a.latex.includes("#@")) selectENumber(mf);
   let inBase: number | undefined; // R1054: where the base of the power after the caret starts (expBase.ts)
   if (a.kind === "insert" && (isPower(a) || isDms(a)) && !mf.selectionIsCollapsed) {
@@ -484,8 +487,11 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   else if (isDms(a)) keyDone(mf, { dms: true });
   else if (at !== undefined) keyDone(mf, { before: at });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
-  if (a.kind === "cmd") settle(mf, a.name); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box
-  if (a.kind === "cmd" && "drag" in a) crossRun(mf, a.name); // R867: a drag step goes over a whole number or name
+  if (a.kind === "insert") grown?.fixed.wrote(mf, a.latex, powers); // R1068: x², x⁻¹ wrote their own exponent
+  // R1068: ◀ and ▶ (not ▲ ▼, not a tap) go past a key's exponent in one step
+  const over = a.kind === "cmd" && (a.name === "moveToNextChar" || a.name === "moveToPreviousChar") ? (p: number) => !!grown?.fixed.inside(mf, p, stood) : undefined;
+  if (a.kind === "cmd") settle(mf, a.name, over); // R27b (F23): ◀ ▶ ▲ ▼ and the trackpad stop only at a box
+  if (a.kind === "cmd" && "drag" in a) crossRun(mf, a.name, over); // R867: a drag step goes over a whole number or name
   mf.focus();
 }
 

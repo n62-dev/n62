@@ -10,6 +10,7 @@
 // Loaded with MathLive, outside the start chunk. Public MathLive API only; offsets and depths as in boxes.ts.
 import type { MathfieldElement } from "mathlive";
 import { PLACEHOLDER, atomStart, depthAt, latexAt } from "./boxes.ts";
+import { FixedExps } from "./fixedExp.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "lastOffset" | "position" | "selection" | "selectionIsCollapsed" | "executeCommand" | "getValue" | "insert">;
 
@@ -153,10 +154,13 @@ export function toCellEnd(mf: Field): boolean {
 /** The matrices Shift + 5 made on the line (EntryController holds one, made with the field). */
 export class Grown {
   private anchors: Anchor[] = [];
+  /** R1068: the exponents a key wrote (x², x⁻¹), found again with the matrices. */
+  readonly fixed = new FixedExps();
 
   /** The line was set or cleared: nothing on it grows. */
   clear(): void {
     this.anchors = [];
+    this.fixed.clear();
   }
 
   /** Shift + 5 has just inserted its matrix: the one the cursor is in (or right after, when it wrapped a selection). */
@@ -170,7 +174,8 @@ export class Grown {
    * (or in it) the line before it; a matrix neither finds is gone. Where both find a matrix and they differ (something
    * typed right before it), the one with the old LaTeX is it.
    */
-  refresh(mf: Field): void {
+  refresh(mf: Field, undoing = false): void {
+    this.fixed.refresh(mf, undoing);
     if (this.anchors.length === 0) return;
     const found: number[] = [];
     for (const a of this.anchors) {
