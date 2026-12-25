@@ -47,9 +47,10 @@
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
-import { depthAt } from "./boxes.ts";
+import { depthAt, latexAt, PLACEHOLDER } from "./boxes.ts";
 import { closeEmptyPair } from "./closeEmpty.ts";
 import { EMARK } from "./macros.ts";
+import { scriptsEnd } from "./stops.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
 import { keysModeKey } from "../keyboard/keysMode.ts";
@@ -411,8 +412,9 @@ function afterNumber(mf: MathfieldElement): boolean {
   return k < p && !at(k, /^\p{L}$/u);
 }
 
-/** `)`, `|`, `}` or `]`: put the cursor after the innermost pair (or `)`: box) around it whose LaTeX `open` matches (CLOSES). False:
- *  none. */
+/** `)`, `|`, `}` or `]`: put the cursor after the innermost pair (or `)`: box) around it whose LaTeX `open`
+ *  matches (CLOSES). False: none. R1059: past the pair's power too, so the next key is no new base of it; an empty
+ *  exponent takes the caret. */
 function leave(mf: MathfieldElement, open: RegExp): boolean {
   let pos = mf.position;
   let d = depthAt(mf, pos);
@@ -422,7 +424,9 @@ function leave(mf: MathfieldElement, open: RegExp): boolean {
     while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o > mf.lastOffset) return false;
     if (open.test(mf.getElementInfo(o)?.latex ?? "")) {
-      mf.position = o;
+      const end = scriptsEnd(mf, o);
+      if (end === o + 3 && latexAt(mf, o + 2) === PLACEHOLDER) mf.selection = { ranges: [[o + 1, o + 2]] };
+      else mf.position = end;
       return true;
     }
     pos = o;

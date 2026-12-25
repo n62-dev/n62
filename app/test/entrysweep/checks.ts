@@ -13,7 +13,8 @@
 //   b6g ⌫ after a key, the G2 way (R957): repeated ⌫ brings the line back to before the key within the key's atoms + 2 presses, never
 //       through an orphan and never deleting what stood before the key (g2Walk);
 //   b7  (R958) a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base, a □
-//       base beside a filled one (strayLeft).
+//       base beside a filled one (strayLeft);
+//   b8  (R1059) a key that inserts leaves every bracket's power on its bracket (powerTaken).
 import { validateLatex } from "mathlive/ssr";
 import { ENTRY_MACROS } from "../../src/entry/macroTable.ts";
 
@@ -281,6 +282,17 @@ function separatorNodes(line: string): string[] {
 export function separatorLeft(prev: Snap, now: Snap): string | undefined {
   const [b, a] = [looseSeparators(prev.value), looseSeparators(now.value)];
   return a > b ? `a separator left its node (${b} loose before, ${a} after)` : undefined;
+}
+
+// ---- b8: a bracket keeps its power -----------------------------------------------------------------------------------
+/** A script right after a closing bracket: `\right)^`, `\right|^`, evaluate-at's `\right|_`. */
+const BRACKET_SCRIPT = /\\right(?:[)|\]]|\\\})\s*[\^_]/g;
+/** b8 (R1059, F591): a key that inserts, no node selected before it, leaves every bracket's power on its bracket. A key typed
+ *  where the caret stood between `)` and its exponent made itself the exponent's base: `(−3)‸²` then + 1 is `(−3)+1²`. */
+export function powerTaken(prev: Snap, now: Snap): string | undefined {
+  if (selectsNode(prev)) return undefined;
+  const [b, a] = [count(prev.value, BRACKET_SCRIPT), count(now.value, BRACKET_SCRIPT)];
+  return a < b ? `a bracket lost its power: ${prev.value} → ${now.value}` : undefined;
 }
 
 // ---- b6g: ⌫ after a key, the G2 way (R957) --------------------------------------------------------------------------
