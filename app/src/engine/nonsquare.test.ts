@@ -2,6 +2,7 @@
 // G97 (backlog F69): a power, inverse or division of a non-square matrix is refused; a square matrix, a flat vector and
 // the first power keep Giac's answer. Expected values are derived (the golden cases g97-* in home.yaml and precision.yaml).
 import { engineGiac } from "./nodeGiac.ts";
+import { latexToGiac } from "../input/latex-to-giac.ts";
 import { beforeAll, describe, expect, it } from "vitest";
 import { EngineHost, type GiacApi } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
@@ -650,6 +651,13 @@ describe.skipIf(!giacAvailable())("G913 det of a non-square matrix, and a produc
     expect(home("dt(M)")).toMatchObject(notSquare);
     expect(cas("dt(M)")).toMatchObject(notSquare);
     expect(cas("dt([[1,2],[3,4]])")).toMatchObject({ ok: true, text: "-2" });
+  });
+
+  it("refuses det of Ans when Ans is a 2x3 result", () => {
+    const value = home("[[1,2,3],[4,5,6]]").exact!;
+    const input = latexToGiac("\\operatorname{det}\\left(\\ans\\right)", { chips: { ans: { value, exact: true } } });
+    expect(home(input)).toMatchObject(notSquare);
+    expect(cas(input)).toMatchObject(notSquare);
   });
 
   it("keeps the determinant of a square matrix", () => {
