@@ -42,6 +42,8 @@
 // above (the sheet's own keys), and what would act on the line by itself here is the dead press: `<` `>` `!`, a character
 // outside ASCII (µ), a `)` `}` `]` that would leave its pair, Select all, cut and a word delete. field.ts does the same for a
 // system paste, MathLive's own text input and a cut from a menu.
+// R1078 (F618): under a sheet whose level takes text (a filter, a name field) a character that is no letter or digit is text
+// (sheetText): it goes to the sheet as a typed letter does, never as a key press, which reads the key's Alpha letter there.
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
@@ -71,7 +73,8 @@ export interface HwTarget {
   /** Press a keypad key in a layer, as a tap would (the shell's path: Ans first, one-line forms, open sheets). `repeat`
    *  is the event's KeyboardEvent.repeat: a held key's auto-repeat acts again but is no new press (docs/04 5.2). */
   onKey(id: string, layer: Layer, repeat: boolean): void;
-  /** A typed letter, through the shell's checks (open sheet, picked row, apps) before it reaches the line. */
+  /** A typed letter, through the shell's checks (open sheet, picked row, apps) before it reaches the line; R1078: an open
+   *  sheet's text too, a character that is none. */
   onLetter(ch: string, repeat: boolean): void;
   /** A key that does nothing here (docs/05 3.7); it is a press all the same (R107). */
   onDead(repeat: boolean): void;
@@ -110,6 +113,23 @@ const PALETTE: Readonly<Record<string, string>> = { "<": "<", ">": ">", "!": "!"
 /** R922: the chords the table names none for that MathLive acts on the line with (Select all, cut, a word delete), lower case:
  *  dead under a sheet. Copy, paste (field.ts's listener) and the browser's own chords stay theirs. */
 const LINE_CHORDS = new Set(["a", "x", "backspace", "delete"]);
+
+/** The open sheet's level when it takes text: a filter or a name field (a matrix grid's keys are its cells'). */
+function textLevel(tg: HwTarget): NonNullable<NonNullable<Where["sheet"]>["level"]> | undefined {
+  const level = tg.shell?.sheet?.level;
+  return level && !level.grid && (level.filterable || level.nameField) ? level : undefined;
+}
+
+/** R1078: `ch` is text to the open sheet: its level takes text and `ch` is no letter or digit. Not `.` or the space bar where
+ *  they number a row of the empty query (R780), nor `_` after a name in Store in: the line's subscript (R357). */
+function sheetText(ch: string, tg: HwTarget): boolean {
+  const level = textLevel(tg);
+  if (!level || ch.length !== 1 || /^[\p{L}\p{Nd}]$/u.test(ch)) return false;
+  if (ch === "_" && tg.shell?.sheet?.id === "store" && level.filter !== "") return false;
+  const [id, layer] = KEYS.get(tg.decimalComma && ch === "," ? "." : ch) ?? [];
+  const row = layer !== "primary" ? 0 : id === "dot" ? 11 : id === "space" ? 12 : 0;
+  return !(row && level.filter === "" && (level.numbered ?? 0) >= row);
+}
 
 /** The keypad key and layer a hardware control key presses (R45, F38): Backspace is ⌫, Delete is Shift + ⌫ (Del), the
  *  arrows are the pad's arrow keys, Enter is Enter and Escape is Esc. Shift + an arrow is none (MathLive's selection on
@@ -190,7 +210,7 @@ export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, pas
   ev.stopPropagation();
   if (mod && !sheet && ev.key.toLowerCase() === "v") return paste(); // R895: a paste, refused with its notice (no paste event follows a stopped keydown)
   if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || tg.onDead(ev.repeat));
-  if (sheet && /^[A-Za-z]$/.test(ev.key)) return tg.onLetter(ev.key, ev.repeat);
+  if (sheet && (/^[A-Za-z]$/.test(ev.key) || sheetText(typedChar(ev), tg))) return tg.onLetter(typedChar(ev), ev.repeat); // (R1078)
   // the table's two that the view takes, as on the line: Shift + Enter, the Enter cell's Shift layer (evaluate now), and F1, Help (R870)
   if (!sheet && (ev.key === "F1" || (ev.key === "Enter" && ev.shiftKey)) && pressChord(ev, tg)) return;
   const ch = typedChar(ev);
@@ -222,10 +242,11 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     else return false;
     return true;
   }
+  if (sheet && sheetText(ch, tg)) return tg.onLetter(ch, ev.repeat), true; // R1078
   // a character outside ASCII (é, µ, π from a keyboard layout) is left to MathLive, as before; under a sheet a dead press, but a
   // Greek letter (α, π) goes to the sheet (R357: a name field takes it, or refuses it with its line; any other sheet: dead)
   if (ch < " " || ch > "~") return sheet && (/^\p{Script=Greek}$/u.test(ch) ? (tg.onLetter(ch, ev.repeat), true) : dead(ev, tg));
-  if ((ch === "e" || ch === "E") && afterNumber(mf)) {
+  if ((ch === "e" || ch === "E") && afterNumber(mf) && !textLevel(tg)) { // (R1078: under a filter e is the letter)
     tg.onKey("emark", "primary", ev.repeat);
     return true;
   }
