@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N102 | [R1078](packages/R1078.md) a hardware character under a sheet types itself (F618) | ron, Sonnet | `p1/ron-hwsheetchar` | – |
 | N112 | [R1088](packages/R1088.md) a Function slot whose definition is refused says why (F631) | ron, Sonnet | `p1/ron-slotrefused` | – |
 | N113 | [R1089](packages/R1089.md) a phone browser tab held sideways can reach the line and history (F633) | ron, Sonnet | `p1/ron-landscapescroll` | – |
 | N114 | [R1090](packages/R1090.md) deleting a preset asks first (F635) | ron, Sonnet | `p1/ron-presetdelask` | – |
