@@ -95,6 +95,39 @@
     app.setWindow({ xmin: x1, xmax: x2, ymin, ymax: y1, h });
   }
 
+  const drawn = new Set<number>();
+  /** A curve for each slot on that has none yet (R1088f1: a refused slot may come on while Plot is open). */
+  function addCurves(b: NonNullable<typeof board>): void {
+    for (const i of app.active) {
+      if (drawn.has(i)) continue;
+      drawn.add(i);
+      // (R361f1: every slot on has a curve, NaN until it can draw: which stored names a slot reads is the engine's
+      // answer, so one may get its evaluator from readStored after the board is made)
+      // read through the app, so a recompile for another angle mode is drawn at once (R64a)
+      const c = b.create("functiongraph", [(x: number): number => app.compiled[i]?.fn?.(x) ?? NaN], {
+        strokeColor: (): string => curveColors()[i] ?? "",
+        strokeWidth: 2,
+        highlight: false,
+        fixed: true,
+        doAdvancedPlot: true,
+        numberPointsHigh: 400,
+        numberPointsLow: 120,
+      });
+      curves.push(c as unknown as Curve);
+    }
+  }
+  // R1088f1: a slot come on, or its evaluator read, after the board was made. In a microtask, as below (R64a's effects).
+  $effect(() => {
+    void app.active;
+    void app.compiled;
+    queueMicrotask(() => {
+      if (!ready || !board) return;
+      addCurves(board);
+      plotHook.curves = curves.length;
+      board.update();
+    });
+  });
+
   onMount(() => {
     let disposed = false;
     const sized = new ResizeObserver(resized);
@@ -127,21 +160,7 @@
       } as Parameters<JXGModule["JSXGraph"]["initBoard"]>[1]);
       board = b;
       b.suspendUpdate();
-      for (const i of app.active) {
-        // (R361f1: every slot on has a curve, NaN until it can draw: which stored names a slot reads is the engine's
-        // answer, so one may get its evaluator from readStored after the board is made)
-        // read through the app, so a recompile for another angle mode is drawn at once (R64a)
-        const c = b.create("functiongraph", [(x: number): number => app.compiled[i]?.fn?.(x) ?? NaN], {
-          strokeColor: (): string => curveColors()[i] ?? "",
-          strokeWidth: 2,
-          highlight: false,
-          fixed: true,
-          doAdvancedPlot: true,
-          numberPointsHigh: 400,
-          numberPointsLow: 120,
-        });
-        curves.push(c as unknown as Curve);
-      }
+      addCurves(b);
       // The trace cursor: drawn with the evaluator, its numbers come from the engine.
       b.create(
         "point",
@@ -173,6 +192,7 @@
       clearTimeout(saveTimer);
       clearTimeout(restTimer);
       curves = [];
+      drawn.clear();
       if (plotHook.board === board) plotHook.board = undefined;
       if (board && JXG) JXG.JSXGraph.freeBoard(board);
       board = undefined;
