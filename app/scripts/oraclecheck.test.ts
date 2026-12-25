@@ -81,6 +81,13 @@ describe("oracle.py (G200, F197)", () => {
     expect(ok.out).not.toMatch(/t-note|t-warn11:/);
     expect(ok.out).toMatch(/^PROBLEM home\.yaml t-warn11-nonote: mark ⚠ needs a note/m);
   }, SPAWN_MS);
+  it("--write refills a row with numeric_kept (G923): the key is one it can write back", () => {
+    const row = '  - { id: "t-kept", input: "sqrt(-1)", oracle: "I", expect: "i", mark: "≈", numeric_kept: true, source: "oracle", note: "Home keeps the numeric value" }';
+    const file = rows(row.slice(4).replace('expect: "i", ', ""));
+    const r = run(["--write", file]);
+    expect(r.code, r.out).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe(`cases:\n${row}\n`);
+  }, SPAWN_MS);
   it("leaves corpus.yaml out of a whole-tree run", () => {
     const r = run(["--g2", "--check"]);
     expect(r.code).toBe(0);
