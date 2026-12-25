@@ -80,12 +80,14 @@ export function homeItem(r: HomeIn, inexactInput: boolean, giac?: string, s?: Pi
     const f = factsFrom(r);
     if (f) out.facts = f;
   }
-  const q = r.value ? rationalOf(r.exact) : undefined;
+  // A result that is not exact (a float, or from an inexact chip or constant) has no exact rational either (G919):
+  // no "the exact value is", no Copy as › Exact, no fraction or base form (docs/04 2.4, 2.8).
+  const inexact = r.approximate || inexactInput;
+  const q = r.value && !inexact ? rationalOf(r.exact) : undefined;
   if (q) out.rational = q;
   // The chip value (docs/04 2.8): an exact result's exact text when it fits in 2 kB, else the engine's `full` (the
   // confirmed decimal), never nothing for a number (R44, F37). A result that is not exact (a float, or from an inexact
   // chip or constant) carries its confirmed decimal, never the rational of more digits (R65, D1, D2).
-  const inexact = r.approximate || inexactInput;
   const exactText = !inexact && r.exact !== undefined && r.exact.length <= FULL_LIMIT ? r.exact : undefined;
   const full = exactText ?? (r.full || (inexact ? undefined : r.exact));
   if (r.ok && full && full.length <= FULL_LIMIT) {
@@ -110,7 +112,7 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
   const q = rationalOf(r.text);
   const dec = q ? decimalFromRational(BigInt(q.n), BigInt(q.d)) : decimalFromString(r.text);
   if (dec) out.value = { re: dec, im: decimalFromRational(0n, 1n) };
-  if (q) out.rational = q;
+  if (q && !inexactInput && !r.approximate) out.rational = q; // G919: as homeItem
   // A float result: every confirmed digit the engine gave (r.text is drawn at the shown digits only).
   const nf = r.numeric?.full;
   const full = nf !== undefined && nf.length > 0 ? nf : (r.full ?? r.text); // G46: the radian text, not the DEG drawing
