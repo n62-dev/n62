@@ -143,21 +143,25 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
 /** G211: a unit row (units/row.ts putRow) as Home's history takes it: the id and uid of the row it replaces (`old`: one
  *  uid per unit visit), else new ones; `at` (it finished now), and the angle and digits it was worked out in (the
  *  session's settings now, as the view read them for the request). Here in the item chunk, as the rest of a row's facts. */
-export function placed(s: Session, row: Omit<HistoryItem, "id">, old: HistoryItem | undefined): HistoryItem {
-  const id = old ? old.id : s.newId();
+export function placed(s: Session, row: Omit<HistoryItem, "id">, old: HistoryItem | undefined, fresh?: number): HistoryItem {
+  const id = old ? old.id : (fresh ?? s.newId());
   return { ...row, id, uid: old?.uid ?? rowUid(id), at: Date.now(), angle: s.settings.angle, digits: s.settings.digits };
 }
 
 /** Put `row` in Home's history (R1007: Units' with `place` "units"): in place of the row `id` while that is still there,
- *  else as a new last row. Saved with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
+ *  else as a new last row, or with `fresh` (R521f1: an id taken earlier, Session.newId) above the rows entered since it was
+ *  taken. Saved with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
  *  row another view writes: the unit view's (units/row.ts, R63) and an app's (apps/appRowPut.ts, R368); here in the item
  *  chunk with placed, so neither adds a chunk of its own to the start's preload list. */
-export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number, place: "home" | "units" = "home"): number {
+export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number, place: "home" | "units" = "home", fresh?: number): number {
   const list = s[place];
   const k = id === undefined ? -1 : list.findIndex((i) => i.id === id);
-  const item = placed(s, row, list[k]);
-  if (k < 0) list.push(item);
-  else list[k] = item;
+  const item = placed(s, row, list[k], fresh);
+  if (k < 0) {
+    let end = list.length;
+    while (end > 0 && list[end - 1]!.id > item.id) end--;
+    list.splice(end, 0, item);
+  } else list[k] = item;
   if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
   s.saveHistory();
   return item.id;

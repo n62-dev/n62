@@ -44,8 +44,6 @@ sheetsview.spec.ts › 412 × 915 › (a) Copy ›: the sheet lies in the histor
 # no fixing row
 sheetsview.spec.ts › 412 × 915 › (a) the stats sheet: the sheet lies in the history area and clear of the keypad
 # no fixing row
-solve.spec.ts › Solve: E1 p(x)=4 after p(x):=x² in Home gives x = 2, p stays the function, also after a reload (R56b)
-# no fixing row
 store.spec.ts › Shift + ᴇ (Store ▶) opens it for the picked row; Esc leaves value ▶ on the line
 # no fixing row
 tasks.spec.ts › ui tasks, the clipboard › u02 (active, ui) Copy the last result: state and budget

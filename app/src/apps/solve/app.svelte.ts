@@ -600,6 +600,7 @@ export class SolveApp implements AppInstance {
   /** R368: a solve that ends with an answer leaves one Home history row (apps/appRow.ts; one per visit, the host's put): the
    *  answers with their marks and chips, once their full values are kept (the chip To Home would insert). */
   private async writeRow(asked: Pick<SolveRow, "equations" | "knowns">, names: readonly string[]): Promise<void> {
+    const place = this.host.rowPlace?.(); // R521f1: before the waits, so a line entered at Home meanwhile stays below
     await this.settled();
     const answers = await Promise.all(names.filter((n) => n in this.copies).map(async (name) => {
       const k = this.known(name);
@@ -608,7 +609,7 @@ export class SolveApp implements AppInstance {
       return chip && { name, value: rowDecimal(this.value(name)), mark, chip, ...this.unitText(name) };
     }));
     const ok = answers.filter((a) => a !== undefined);
-    if (ok.length && asked.equations.length) this.host.appRow?.({ kind: "solve", ...asked, answers: ok });
+    if (ok.length && asked.equations.length) this.host.appRow?.({ kind: "solve", ...asked, answers: ok }, place);
   }
 
   /** R521: a row's unit text, as the history row keeps it (SolveRow's optional `unit`). */
