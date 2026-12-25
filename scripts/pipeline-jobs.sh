@@ -84,6 +84,7 @@ if [[ "${1:-}" == "pass" ]]; then
       log "Opus pass $n: the room round mended the docs check ($(git -C "$wt" log -1 --format=%h))"
     fi
     tip="$(git -C "$wt" rev-parse HEAD)"
+    weight_check "$tip" "" || { pass_kept "$weight_why"; return 0; }  # A250
     if git -C "$integ" merge --no-ff --signoff -m "Merge $pbranch: Opus pass $n" "$tip" > "$run/merge.log" 2>&1; then
       mc="$(git -C "$integ" rev-parse --short HEAD)"; merged="MERGED $mc"
       log "Opus pass $n: MERGED $mc"

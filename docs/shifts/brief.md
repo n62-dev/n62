@@ -59,8 +59,10 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N91 | [R521](packages/R521.md) Solve solves with the rows' units (kept branch, R521f1: its file's last line; in v0.1.0, owner 12-24) | ron, Opus | `p1/ron-solvewithunits` | – |
+| N101 | [R1077](packages/R1077.md) a typed `)` closes the √ box a typed `sqrt(` opened (F617) | ron, Sonnet | `p1/ron-hwsqrtclose` | – |
+| N102 | [R1078](packages/R1078.md) a hardware character under a sheet types itself (F618) | ron, Sonnet | `p1/ron-hwsheetchar` | – |
 | N92 | [R1074](packages/R1074.md) a picked row: Shift+Enter approximates it, Shift+Esc drops the pick (F608) | ron, Sonnet | `p1/ron-pickapprox` | – |
-| N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | – |
+| N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | G919 |
 | N94 | [R1070](packages/R1070.md) a Solve root CAS checked as exact goes to Home as `=` (F604) | ron, Sonnet | `p1/ron-exactrootrow` | R521 |
 | N95 | [R1073](packages/R1073.md) Function Num says not a number for an unset name (F607) | ron, Sonnet | `p1/ron-numunset` | – |
 | N96 | [R1071](packages/R1071.md) Function keeps a half-typed definition (F605) | ron, Sonnet | `p1/ron-fnkeeptyped` | – |
@@ -68,12 +70,16 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N98 | [R1068](packages/R1068.md) ▶ steps over a key's fixed exponent (F602) | ron, Sonnet | `p1/ron-fixedexpstep` | R1059 |
 | N99 | [R1069](packages/R1069.md) line-entry x² on an empty line gives (□)^2 (F603) | ron, Sonnet | `p1/ron-linesqempty` | R1063 |
 | N100 | [R1076](packages/R1076.md) a share sheet closed without sharing does not say Shared (F615) | ron, Sonnet | `p1/ron-sharecancel` | – |
+| N103 | [R1079](packages/R1079.md) the stats and linreg sheets draw the true minus (F620) | ron, Sonnet | `p1/ron-statminus` | – |
+| N104 | [R1080](packages/R1080.md) LaTeX export writes an ᴇ input as ×10ⁿ (F621) | ron, Sonnet | `p1/ron-latexemark` | – |
+| N105 | [R1081](packages/R1081.md) CSV and Python export mark an exact terminating value `=` (F622) | ron, Sonnet | `p1/ron-exportexactmark` | G919 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B110 | [G912](packages/G912.md) a definition that would make one function read another's parameter is refused (F590) | gorge, Opus | `p1/gorge-capture` | – |
+| B117 | [G919](packages/G919.md) a result from a measured constant carries no exact rational (F616) | gorge, Sonnet | `p1/gorge-inexactrational` | – |
 | B111 | [G913](packages/G913.md) det of a non-square matrix is refused; row × row says the sizes (F593) | gorge, Sonnet | `p1/gorge-detshape` | – |
 | B112 | [G914](packages/G914.md) a CAS number from a measured constant is marked; stored, it stays inexact (F599) | gorge, Sonnet | `p1/gorge-casconstmark` | – |
 | B113 | [G915](packages/G915.md) a negative chip in a signed base is drawn in decimal (F610) | gorge, Sonnet | `p1/gorge-signedchip` | – |
@@ -82,6 +88,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | B114 | [G916](packages/G916.md) a power keeps the typed unit, (3 km)² = 9 km² (F611) | gorge, Sonnet | `p1/gorge-powunit` | – |
 | B115 | [G917](packages/G917.md) 20 °C + 5 K answers 25 °C (F612) | gorge, Sonnet | `p1/gorge-celsiusplusk` | G916 |
 | B116 | [G918](packages/G918.md) CAS in DEG shows the value form (F613) | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
+| B118 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
+| B119 | [G921](packages/G921.md) a library line storing into a built-in name says it is built in (F623) | gorge, Sonnet | `p1/gorge-libbuiltinname` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -99,8 +107,12 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
 | C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
 | C95 | [A318](packages/A318.md) a system font-size change keeps the half-typed line (emulator; F614) | annabell, Sonnet | `p1/annabell-fontscalekeep` | – |
-| C81 | [A250](packages/A250.md) the branch weight guard (finished, not yet audited: run it with `--no-worker`, pass 354) | annabell, Sonnet | `p1/annabell-repoweight` | – |
-| C82 | [A251](packages/A251.md) docs-check refuses a tracked binary outside the allow-list | annabell, Sonnet | `p1/annabell-binaryrule` | A250 |
+| C96 | [R1082](packages/R1082.md) under Alpha a unit-pad key with no letter keeps its face (F624) | ron, Sonnet | `p1/ron-padalphaface` | – |
+| C97 | [R1086](packages/R1086.md) a list on the Units line is refused in plain words (F628) | ron, Sonnet | `p1/ron-unitlistrefuse` | – |
+| C98 | [R1084](packages/R1084.md) an own unit in More…, a cell's Find and Help (F626) | ron, Sonnet | `p1/ron-ownunitlists` | – |
+| C99 | [R1085](packages/R1085.md) the Your units form reads keypad entry and keeps its draft (F627) | ron, Sonnet | `p1/ron-ownunitform` | R1084 |
+| C100 | [R1083](packages/R1083.md) Store's sheet names a Giac-reserved name before Enter (F625) | ron, Sonnet | `p1/ron-storegiacname` | – |
+| C101 | [R1087](packages/R1087.md) Help rows show a unit's symbol, not its internal name (F629) | ron, Sonnet | `p1/ron-helpunitnames` | – |
 | C83 | [A252](packages/A252.md) a pre-push hook refuses a heavy push | annabell, Sonnet | `p1/annabell-prepush` | A250 |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag (release mode, owner 2026-12-24): R503, R516, R515, R523, R517, G503, G508, G528, G516, G395, G630, G631, G515, G512, G513, G526, G525, G859, G860, G501, A207. Also after the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.

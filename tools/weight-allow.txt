@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# tools/repo-weight.sh (A250): the paths where a new binary (or a file over 1 MB raw) may come into history. One glob a line, then its
+# comment; `*` matches `/` too. The pipeline reads this file from phase-1, never from the branch it measures.
+fastlane/metadata/**           # store listing texts, icon and screenshots
+logo/**                        # the logo's sources and exports
+android/app/src/main/res/**    # launcher icons and splash images
+app/public/icons/**            # the web app's icons
+tests/ui-walk/probe/**         # T5's probe shots (owner, 2026-11-16)
+tests/ui-walk/ui-map.json      # T5's UI map, 3 MB of text (owner, 2026-11-16)
