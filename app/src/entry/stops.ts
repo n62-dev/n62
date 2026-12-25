@@ -10,7 +10,7 @@
 // R867 (owner, 2026-11-22): a drag step on the round pad (and a hardware Ctrl+← →) steps on over the rest of a token:
 // `crossRun`, after `settle`; a tap stays one character.
 import type { MathfieldElement } from "mathlive";
-import { DIFF, THIN, depthAt, dmsMark, endsBox, isName, isScript, latexAt } from "./boxes.ts";
+import { DIFF, THIN, boxTemplate, depthAt, dmsMark, endsBox, isName, isScript, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { isNumberLatex } from "./numberRun.ts";
 
@@ -44,8 +44,9 @@ const intD = (mf: Field, o: number): boolean =>
  * True if a key typed at position `c` lands in a box. Not a stop: inside a name (`\operatorname`, the i and eˣ atoms), right
  * after ∫'s upright d (a digit there joins it: `\mathrm{d7}`), right before a mark (`if `, ∫'s `\,` d, ∂, the evaluate-at
  * subscript), and between a function name and its bracket (G2 item 50). AND, OR and XOR are no function names
- * (R117): the cursor stops between one and a bracket typed after it. Nor between a bracket and its power (R1059, F591): a
- * key typed there would be the power's new base, the bracket left without it.
+ * (R117): the cursor stops between one and a bracket typed after it. Nor between a bracket, a matrix or piecewise, a root
+ * or a fraction and its power (R1059, F591; R1059f1): a key typed there would be the power's new base, the box left without
+ * it. (A subscript ahead is a mark already; ∫'s and Σ's limits are in the operator's own atom, so their stops stay.)
  */
 export function isStop(mf: Field, c: number): boolean {
   if (NO_BOX.test(owner(mf, c))) return false;
@@ -54,7 +55,7 @@ export function isStop(mf: Field, c: number): boolean {
   const next = atomAfter(mf, c);
   if (MARK_AHEAD.test(next)) return false;
   if (before === THIN && next === DIFF) return false;
-  if (before.startsWith("\\left") && next.startsWith("^")) return false;
+  if (next.startsWith("^") && (before.startsWith("\\left") || boxTemplate(mf, c))) return false;
   return !(isName(before) && next.startsWith("\\left"));
 }
 
