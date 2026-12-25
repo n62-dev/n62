@@ -82,6 +82,7 @@
   // list is scrolled or the highlight moves down, under a spacer as tall as they are (sheetWindow.ts); keyed by item.
   const searching = $derived(level.searching);
   let room = $state(0);
+  $effect(() => overlay?.scrollIntoView({ block: "nearest" })); // R1089: a column scrolled down to the keys shows the sheet (App.svelte)
   $effect(() => {
     if (!overlay || typeof ResizeObserver === "undefined") return;
     // the most the list can grow to: the overlay less the sheet's title row, preview and padding
