@@ -27,6 +27,12 @@ describe("an inexact input keeps no rational (G919)", () => {
     const item = { latex: "", status: "done", text: "2/3", ...casItem({ ...cas, text: "2/3" }, true) };
     expect(copyFull(item)).toBe(`0.${"6".repeat(39)}7`);
   });
+  it("Copy full value in DEG, where the text drawn is the fraction and `full` the radian text: the digits", () => {
+    // CAS DEG, G*asin(1/2): G's 66743/10^15 × 30 = 200229/10^14 = 2.00229E-9
+    const r = { ...cas, text: "200229/100000000000000", full: "66743/1000000000000000*pi/6/(pi/180)" };
+    const item = { latex: "", status: "done", text: r.text, ...casItem(r, true) };
+    expect(copyFull(item)).toBe("2.00229E-9");
+  });
   it("controls: an exact input keeps it", () => {
     const rational = { n: "66743", d: "500000000000000" };
     expect(homeItem(home, false).rational).toEqual(rational);

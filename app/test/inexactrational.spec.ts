@@ -80,6 +80,18 @@ test("a constant's row has no fraction form: a b/c changes nothing, and no Fmt s
   }
 });
 
+test("CAS, G × 2: the row keeps its own form, a b/c draws the decimal and back", async ({ page }) => {
+  await tap(page, ["@cas"]);
+  await insertG(page);
+  await tap(page, ["mul", "d2", "enter"]);
+  await done(page, 1);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "66743/500000000000000");
+  await tap(page, ["frac"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "1.33486E-10");
+  await tap(page, ["frac"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "66743/500000000000000");
+});
+
 test("controls: 2 ÷ 3 keeps its fraction, Copy as › Exact and the a b/c form", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await tap(page, ["d2", "div", "d3", "enter"]);
