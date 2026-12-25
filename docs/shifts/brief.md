@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N91 | [R521](packages/R521.md) Solve solves with the rows' units (kept branch, R521f1: its file's last line; in v0.1.0, owner 12-24) | ron, Opus | `p1/ron-solvewithunits` | – |
 | N101 | [R1077](packages/R1077.md) a typed `)` closes the √ box a typed `sqrt(` opened (F617) | ron, Sonnet | `p1/ron-hwsqrtclose` | – |
 | N102 | [R1078](packages/R1078.md) a hardware character under a sheet types itself (F618) | ron, Sonnet | `p1/ron-hwsheetchar` | – |
 | N112 | [R1088](packages/R1088.md) a Function slot whose definition is refused says why (F631) | ron, Sonnet | `p1/ron-slotrefused` | – |
