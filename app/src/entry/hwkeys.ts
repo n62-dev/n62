@@ -13,6 +13,8 @@
 //   value |x|, `{` the list braces { } and `[` the matrix [ ] (R131); `)`, a second `|`, `}` and `]` leave the pair they
 //   close (with no such pair, a dead press); R1049 (the owner, 2026-12-17): a `)` with no pair around the caret closes the nearest
 //   EMPTY pair before it on the same level and takes what lies between (`(□)3+4` then `)` is `(3+4)`; closeEmpty.ts).
+//   R1077 (F617): `)` leaves a root (√, ∛, the nth root) as it leaves a pair, the box a typed `sqrt(` or `cbrt(` or a √
+//   key opens, so `sqrt(2)+1` is √2 + 1.
 // - `e` or `E` right after a number's digits (or its point) is the exponent key ᴇ; R312: at `(`, a ᴇ right after a
 //   number followed by letters that with `e` form a known name (`2exp(`, `3erf(`) becomes that function (callKey).
 // - `<`, `>` and `!` insert the Shift palettes' own symbols (Shift + 6, Shift + 9). `%` is Shift + 0 (R323), which
@@ -43,9 +45,10 @@
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
-import { depthAt } from "./boxes.ts";
+import { depthAt, latexAt, PLACEHOLDER } from "./boxes.ts";
 import { closeEmptyPair } from "./closeEmpty.ts";
 import { EMARK } from "./macros.ts";
+import { scriptsEnd } from "./stops.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
 import { keysModeKey } from "../keyboard/keysMode.ts";
@@ -97,8 +100,9 @@ const BEFORE = new Set(["Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Backspace", "Delete
 /** The characters that the unit view's field does not take (units/open.ts: it keeps R24c's set; `%`, Shift + 0 since
  *  R323, stays out of it as before). */
 const LINE_ONLY = new Set([...DESK_CHARS, "|", "%"]);
-/** The pairs a closing character leaves (`leave`): the LaTeX its opening atom starts with. */
-const CLOSES: Readonly<Record<string, RegExp>> = { ")": /^\\left\(/, "|": /^\\left\|/, "}": /^\\left\\\{/, "]": /^\\begin\{pmatrix\}/ };
+/** The pairs a closing character leaves (`leave`): the LaTeX its opening atom starts with. R1077: `)` leaves a radical
+ *  too. */
+const CLOSES: Readonly<Record<string, RegExp>> = { ")": /^(?:\\left\(|\\sqrt)/, "|": /^\\left\|/, "}": /^\\left\\\{/, "]": /^\\begin\{pmatrix\}/ };
 /** The arrow keys and the keypad keys they press (R45, controlKey). */
 const ARROWS: Readonly<Record<string, string>> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 /** The Shift palettes' symbols typed by one ASCII character, and their inserts (spec/keyboard.yaml `relations` lt, gt;
@@ -387,8 +391,9 @@ function afterNumber(mf: MathfieldElement): boolean {
   return k < p && !at(k, /^\p{L}$/u);
 }
 
-/** `)`, `|`, `}` or `]`: put the cursor after the innermost pair around it whose LaTeX `open` matches (CLOSES). False:
- *  none. */
+/** `)`, `|`, `}` or `]`: put the cursor after the innermost pair (or `)`: box) around it whose LaTeX `open`
+ *  matches (CLOSES). False: none. R1059: past the pair's power too, so the next key is no new base of it; an empty
+ *  exponent takes the caret. */
 function leave(mf: MathfieldElement, open: RegExp): boolean {
   let pos = mf.position;
   let d = depthAt(mf, pos);
@@ -398,7 +403,9 @@ function leave(mf: MathfieldElement, open: RegExp): boolean {
     while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o > mf.lastOffset) return false;
     if (open.test(mf.getElementInfo(o)?.latex ?? "")) {
-      mf.position = o;
+      const end = scriptsEnd(mf, o);
+      if (end === o + 3 && latexAt(mf, o + 2) === PLACEHOLDER) mf.selection = { ranges: [[o + 1, o + 2]] };
+      else mf.position = end;
       return true;
     }
     pos = o;

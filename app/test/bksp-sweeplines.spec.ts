@@ -100,8 +100,9 @@ const LINES: [string, string, string, string][] = [
   ["(CAS)", "cas textbook: sq d9 tmpl:dms bksp bksp", `${PH}^2`, PH],
   ["(control: DMS after ∠ and a digit)", "home textbook: shift+mul d9 tmpl:dms bksp", "\\mathbin{\\measuredangle}9", ""],
   ["the caret is back before the ²", "home textbook: sq d9 tmpl:dms bksp d5", "95^2", ""],
-  ["DMS on a filled pair before a power", "home textbook: sq paren d2 right tmpl:dms bksp", "\\left(2\\right)^2", ""],
-  ["DMS on an empty pair before a power", "home textbook: sq paren right tmpl:dms bksp", `\\left(${PH}\\right)^2`, PH],
+  // (R1059: ▶ from a pair goes into its exponent, never between the two, so the DMS lands there)
+  ["DMS after ▶ from a filled pair with a power goes into the exponent", "home textbook: sq paren d2 right tmpl:dms bksp", "\\left(2\\right)^2", ""],
+  ["(an empty pair)", "home textbook: sq paren right tmpl:dms bksp", `\\left(${PH}\\right)^2`, ""],
   ["DMS on a power's empty base: ⌫ selects the □ again", "home textbook: sq tmpl:dms bksp", `${PH}^2`, PH],
   ["(a digit then fills the base)", "home textbook: sq tmpl:dms bksp d5", "5^2", ""],
   ["DMS before a subscript with no base: ⌫ selects its empty degrees □", "home textbook: shift+space d7 left left tmpl:dms bksp", `${PH}_7`, PH],

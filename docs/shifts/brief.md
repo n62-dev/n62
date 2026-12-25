@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N101 | [R1077](packages/R1077.md) a typed `)` closes the √ box a typed `sqrt(` opened (F617) | ron, Sonnet | `p1/ron-hwsqrtclose` | – |
 | N102 | [R1078](packages/R1078.md) a hardware character under a sheet types itself (F618) | ron, Sonnet | `p1/ron-hwsheetchar` | – |
 | N112 | [R1088](packages/R1088.md) a Function slot whose definition is refused says why (F631) | ron, Sonnet | `p1/ron-slotrefused` | – |
 | N92 | [R1074](packages/R1074.md) a picked row: Shift+Enter approximates it, Shift+Esc drops the pick (F608) | ron, Sonnet | `p1/ron-pickapprox` | – |
@@ -98,7 +97,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C86 | [R1059](packages/R1059.md) no caret stop between a bracket and its power (F591) | ron, Sonnet | `p1/ron-bracketpowerstop` | – |
 | C87 | [R1060](packages/R1060.md) a Units chip is drawn as its number; its unit lives in its box (F592) | ron, Sonnet | `p1/ron-unitchipbox` | – |
 | C89 | [R1062](packages/R1062.md) Polynomial roots loads the root onto Solve's line (F595) | ron, Sonnet | `p1/ron-polyrootsline` | – |
 | C90 | [R1063](packages/R1063.md) line-entry ⌫ that empties a power's base takes the ^ (F596) | ron, Sonnet | `p1/ron-linebaseback` | R1059 |
