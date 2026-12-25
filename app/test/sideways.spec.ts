@@ -83,7 +83,9 @@ for (const [width, height] of [[915, 412], [844, 390]] as const) {
     });
 
     test("a sheet opened from a key below comes into view; a flick on a key still types its layer", async ({ page }) => {
-      await tap(page, ["math"]);
+      await app(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
+      expect(await scrollTop(page)).toBeGreaterThan(0);
+      await tap(page, ["math"]); // Find: its key is in view down there, the sheet's place is not
       const find = page.getByTestId("find");
       await expect(find).toBeInViewport({ ratio: 0.9 });
       await tap(page, ["esc"]);
