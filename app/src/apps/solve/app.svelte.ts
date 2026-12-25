@@ -35,6 +35,8 @@ import type { InfoLine } from "../infoLine.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, UnitRowBox, ViewId } from "../types.ts";
 import { restoredUnits, type RowUnit } from "./units.ts";
 import type { UnitSlot } from "../../units/types.ts";
+import type { UnitSource } from "./withUnits.ts";
+import { unitLatex } from "../../input/chipUnit.ts";
 
 export interface SolveReport {
   /** What was solved for, e.g. ["X", "Y"]. */
@@ -108,6 +110,9 @@ function enteredKnown(name: string, e: Entered): KnownValue {
   return f.exact && !f.warn ? { name, value: e.text } : { name, value: e.text, facts: f };
 }
 
+/** R521: Solve with units (withUnits.ts), loaded by the first solve or chip with a unit; one import, so one preload list. */
+const withUnits = () => import("./withUnits.ts");
+
 /** R368: a stored value as an app's row keeps it: a plain decimal with `E` (the app's store writes `e`). */
 const rowDecimal = (v: string): string => v.toUpperCase(); // digits, a point, a sign and the exponent's e
 
@@ -147,6 +152,8 @@ export class SolveApp implements AppInstance {
   entered = $state<Record<string, Entered>>({});
   /** R502: the rows that hold a unit (units.ts). */
   units = $state.raw<Record<string, RowUnit>>({});
+  /** R521: where a solve with units reads its factor table (withUnits.ts; tests set their own). */
+  unitSource: UnitSource = {};
 
   private jobs = $state(0);
   private readonly host: AppHost;
@@ -166,8 +173,14 @@ export class SolveApp implements AppInstance {
   get active(): string[] {
     return this.slots.active.map((i) => this.giac[i] ?? "").filter((g) => g !== "");
   }
-  /** G68: what an unknown carries into the engine: every confirmed digit of an answer (typed values stay exact), its facts. */
-  known(name: string): KnownValue {
+  /** G68: what an unknown carries into the engine: every confirmed digit of an answer (typed values stay exact), its facts;
+   *  R521: and its row's slot, so the number goes in with its unit. */
+  known(name: string): KnownValue & { slot?: UnitSlot } {
+    const k = this.knownValue(name);
+    const u = this.units[name];
+    return u ? { ...k, slot: u.slot } : k;
+  }
+  private knownValue(name: string): KnownValue {
     const full = this.copies[name];
     const e = this.entered[name];
     if (full === undefined && e) return enteredKnown(name, e);
@@ -257,7 +270,7 @@ export class SolveApp implements AppInstance {
     this.report = undefined;
     this.save();
   }
-  /** R502: until R521 no row is solved unit-blind: a unit on an unknown of the equations says so instead. */
+  /** R502: until G501 Polynomial roots solves no row unit-blind: a unit on an unknown of the equation says so instead. */
   private unitsWait(names: string[]): boolean {
     if (!this.unknowns.some((u) => u in this.units)) return false;
     this.report = { names, info: [], lead: numText("solve.unitsNext"), warn: true, ok: false };
@@ -387,8 +400,8 @@ export class SolveApp implements AppInstance {
       },
       { id: "copy", label: tc("clip.copy"), disabled: noValue, reason: numText("why.noEquation"), run: () => void this.copyValue(this.selected) },
       { id: "shown", label: tc("clip.asShown"), disabled: noValue, reason: numText("why.noEquation"), run: () => void this.copyValue(this.selected, true) },
-      // R262: only an answer (its full value kept): a typed value does not go (R76, c56), nor, until R521, one with a unit (R502)
-      { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !(this.selected in this.copies) || this.selected in this.units, reason: numText(this.selected in this.units ? "solve.unitsNext" : "why.noAnswerSolve"), run: () => void this.toHome(this.selected) },
+      // R262: only an answer (its full value kept): a typed value does not go (R76, c56); R521: one with a unit goes with it
+      { id: "tohome", count: "tohome", label: numText("app.toHome"), disabled: !(this.selected in this.copies), reason: numText("why.noAnswerSolve"), run: () => void this.toHome(this.selected) },
       ...this.pasteRow(view),
       modeRow(this.host),
     ];
@@ -400,11 +413,19 @@ export class SolveApp implements AppInstance {
   /** R262: the answer to Home's line as a chip: the value and facts the next solve would carry (known(), the ⚠ kept). */
   async toHome(name: string): Promise<void> {
     await this.settled();
-    if (!(name in this.copies) || name in this.units) return; // R502: a chip would leave the unit behind
+    if (!(name in this.copies)) return;
     const k = this.known(name);
     const s = this.host.settings;
     const plain = showDecimal(this.value(name), s.digits, engineFormat(s.format));
-    this.host.toHome(answerShown(plain, k.facts, s.decimalMark === "comma"), answerChip(k.value, k.facts));
+    const chip = await this.chipOf(name, k);
+    this.host.toHome(answerShown(plain, k.facts, s.decimalMark === "comma") + (chip.unit ? unitLatex(chip.unit.text) : ""), chip);
+  }
+  /** R521: an answer's chip (R61's) carries its row's unit as a unit result's does (units/chip.ts), so Home says it was dropped. */
+  private async chipOf(name: string, k: KnownValue): Promise<ReturnType<typeof answerChip>> {
+    const chip = answerChip(k.value, k.facts);
+    const held = this.units[name];
+    const unit = held && (await (await withUnits()).chipUnit(held, this.unitSource));
+    return unit ? { ...chip, unit } : chip;
   }
 
   // ---- Symb
@@ -532,20 +553,32 @@ export class SolveApp implements AppInstance {
       return;
     }
     await Promise.all([this.settled(), this.entering]); // the full values of the last answers (F53: never the 12-digit display), the lines entered (R367f2)
-    if (this.unitsWait(names)) return;
-    const knowns: KnownValue[] = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
+    const knowns = this.unknowns.filter((u) => !names.includes(u)).map((u) => this.known(u));
     this.countKnowns(knowns);
     this.report = { names, info: [], lead: t("history.working"), warn: false, ok: true };
     const asked = this.asked(knowns);
-    const r = await this.job(() =>
-      this.calc.solve({ kind: "equations", equations, unknowns: names, guesses: names.map((u) => this.value(u)), knowns }, this.host.settings),
-    );
-    if (!r) {
+    const ran = await this.job(() => this.solveOf(equations, names, knowns));
+    if (!ran) {
       this.report = undefined;
       return;
     }
-    this.apply(names, r);
-    if (r.ok) void this.writeRow(asked, names);
+    if ("refused" in ran) {
+      this.report = { names, info: [], lead: ran.refused, warn: true, ok: false };
+      return;
+    }
+    this.apply(names, ran.r, ran.units);
+    if (ran.r.ok) void this.writeRow(asked, names);
+  }
+  /** R521: a solve with a unit on a row of the equations goes through G500's builder (withUnits.ts, loaded then): the
+   *  answers come back in their rows' units, or the refusal in G500's words; with none, the request is as before. */
+  private async solveOf(equations: string[], names: string[], knowns: (KnownValue & { slot?: UnitSlot })[]): Promise<{ r: SolveOutcome; units?: Record<string, RowUnit | null> } | { refused: string }> {
+    const guesses = names.map((u) => this.value(u));
+    const s = this.host.settings;
+    if (!this.unknowns.some((u) => u in this.units)) return { r: await this.calc.solve({ kind: "equations", equations, unknowns: names, guesses, knowns }, s) };
+    const m = await withUnits();
+    const targets = names.map((name, i) => ({ name, guess: guesses[i]!, ...(this.units[name] ? { slot: this.units[name].slot } : {}) }));
+    const job = await m.unitRequest(this.calc, { equations, knowns, targets }, this.unitSource);
+    return "refused" in job ? job : m.inRowUnits(await this.calc.solve(job.request, s), job.units, s.digits);
   }
   /** R368: what a solve asked, for its row: the equations it took (their LaTeX; `first`: Polynomial roots, the first on
    *  only, R368f1) and the knowns as shown, each with its mark (knownMark). */
@@ -553,7 +586,7 @@ export class SolveApp implements AppInstance {
     const on = this.slots.active.filter((i) => (this.giac[i] ?? "") !== "");
     return {
       equations: (first ? on.slice(0, 1) : on).map((i) => this.slots.latex[i] ?? ""),
-      knowns: knowns.map((k) => ({ name: k.name, value: rowDecimal(this.value(k.name)), mark: this.knownMark(k) })),
+      knowns: knowns.map((k) => ({ name: k.name, value: rowDecimal(this.value(k.name)), mark: this.knownMark(k), ...this.unitText(k.name) })),
     };
   }
   /** R368f1: a known's mark: `⚠` when warned; `=` only when it is exact (no facts, or exact) and the decimal the row
@@ -567,15 +600,22 @@ export class SolveApp implements AppInstance {
   /** R368: a solve that ends with an answer leaves one Home history row (apps/appRow.ts; one per visit, the host's put): the
    *  answers with their marks and chips, once their full values are kept (the chip To Home would insert). */
   private async writeRow(asked: Pick<SolveRow, "equations" | "knowns">, names: readonly string[]): Promise<void> {
+    const place = this.host.rowPlace?.(); // R521f1: before the waits, so a line entered at Home meanwhile stays below
     await this.settled();
-    const answers = names.filter((n) => n in this.copies).map((name) => {
+    const answers = await Promise.all(names.filter((n) => n in this.copies).map(async (name) => {
       const k = this.known(name);
-      const chip = validChips({ "res:0": answerChip(k.value, k.facts) })?.["res:0"];
+      const chip = validChips({ "res:0": await this.chipOf(name, k) })?.["res:0"];
       const mark: RowMark = this.warned[name] === true || chip?.warn ? "⚠" : chip?.exact && sameDecimal(k.value, this.value(name)) ? "=" : "≈";
-      return chip && { name, value: rowDecimal(this.value(name)), mark, chip };
-    });
+      return chip && { name, value: rowDecimal(this.value(name)), mark, chip, ...this.unitText(name) };
+    }));
     const ok = answers.filter((a) => a !== undefined);
-    if (ok.length && asked.equations.length) this.host.appRow?.({ kind: "solve", ...asked, answers: ok });
+    if (ok.length && asked.equations.length) this.host.appRow?.({ kind: "solve", ...asked, answers: ok }, place);
+  }
+
+  /** R521: a row's unit text, as the history row keeps it (SolveRow's optional `unit`). */
+  private unitText(name: string): { unit?: string } {
+    const u = this.units[name];
+    return u ? { unit: u.text } : {};
   }
 
   async polyRoots(): Promise<void> {
@@ -620,11 +660,14 @@ export class SolveApp implements AppInstance {
     return { lead: numText(r.error === "syntax" ? "solve.syntax" : "solve.failed"), info: [] };
   }
 
-  private apply(names: string[], r: SolveOutcome): void {
+  /** `units` (R521): the unit each answer is in, which its row keeps (null: none). */
+  private apply(names: string[], r: SolveOutcome, units?: Record<string, RowUnit | null>): void {
     if (r.ok)
       for (const root of r.roots)
         if (root.name) {
-          this.setFromResult(root.name, root.result.display, isWarned(root.result, this.host.settings));
+          const set = this.setFromResult(root.name, root.result.display, isWarned(root.result, this.host.settings));
+          const u = units?.[root.name];
+          if (set && u !== undefined) this.setUnit(root.name, u);
           this.settling = Promise.all([this.settling, this.keepFull(root.name, root.result.display, root.result)]).then(() => undefined);
         }
     // A failure is flagged like a failed residual check: nothing was substituted back successfully.
@@ -632,13 +675,13 @@ export class SolveApp implements AppInstance {
     this.loadEntry();
     this.save();
   }
-  private setFromResult(name: string, display: string, warn = false): void {
+  private setFromResult(name: string, display: string, warn = false): boolean {
     const v = display.replace("E", "e");
-    if (parseDec(v)) {
-      this.values = { ...this.values, [name]: v };
-      this.warned = { ...this.warned, [name]: warn };
-      this.dropCopy(name);
-    }
+    if (!parseDec(v)) return false;
+    this.values = { ...this.values, [name]: v };
+    this.warned = { ...this.warned, [name]: warn };
+    this.dropCopy(name);
+    return true;
   }
 
   // ---- persistence

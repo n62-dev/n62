@@ -2,7 +2,7 @@
 // The builder of the unit view (P15, docs/04 4.2): a UnitRequest (the formula with a placeholder per slot and per
 // constant, the slots as tokens) becomes a UnitJob, Giac text in which every unit is its exact SI factor from the
 // Find index times the dimension symbols of dims.ts. Main thread, plain TS, no engine.
-import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, siSlot, unitProduct } from "./dims.ts";
+import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, powerSlot, siSlot, unitProduct } from "./dims.ts";
 import { isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
 import { balanced, callsOf, closing, isName, isNameChar, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
@@ -532,10 +532,7 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
   const factor = rat ? (rat.q === 1n ? `${rat.p}` : `${rat.p}/${rat.q}`) : giac.join("*");
   const text = unitProduct(factors.map((f) => [tokenSymbol(f.token, table), `${f.power}`] as const));
   // R60: the same factors as tokens, in the order `text` has them
-  const tok = (f: Factor, p: bigint): UnitToken => ({ ...f.token, ...(p === 1n ? {} : { power: `${p}` }) });
-  const up = factors.filter((f) => f.power > 0n).map((f) => tok(f, f.power));
-  const down = factors.filter((f) => f.power < 0n).map((f) => tok(f, -f.power));
-  return { text, dim, factor, slot: down.length ? { tokens: [...up, ...down], per: up.length } : { tokens: up } };
+  return { text, dim, factor, slot: powerSlot(factors.map((f) => [f.token, `${f.power}`] as const)) };
 }
 
 /** The typed units a result without an end slot may be shown in, best first (G25): all slots together when they come

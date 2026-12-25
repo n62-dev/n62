@@ -211,6 +211,11 @@ describe("chip table", () => {
       expect(back["res:3"]).toStrictEqual(KMH);
       expect(chipUnit(back["res:3"])).toStrictEqual(KMH.unit);
     }
+    // R521f1: a dimension with a fraction is one (√m): refused, the chip's box in Units was empty and 50 m^(1/2) read as 50
+    const root = { text: "m^(1/2)", dim: "m1/2", slot: { tokens: [{ unit: "m", power: "1/2" }] } };
+    expect(chipUnit({ ...KMH, unit: root })).toStrictEqual(root);
+    expect(chipSlot({ ...KMH, unit: root })).toStrictEqual(root.slot);
+    for (const dim of ["m1/", "m/2", "m1/2/3"]) expect(chipUnit({ ...KMH, unit: { ...root, dim } }), dim).toBeUndefined();
     // a unit that is no object is not kept; a constant chip has none
     for (const unit of ["km/h", null, 3]) expect(validChips({ "res:2": { ...KMH, unit } })).toStrictEqual({ "res:2": { value: "72", exact: true } });
     expect(validChips({ "const:G": { value: "1", exact: true, unit: KMH.unit } })).toStrictEqual({ "const:G": { value: "1", exact: true } });

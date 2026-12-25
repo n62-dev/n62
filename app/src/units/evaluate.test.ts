@@ -8,7 +8,7 @@ import { EngineHost } from "../engine/host.ts";
 import { defaultHomeSettings } from "../engine/homeEval.ts";
 import { giacAvailable, loadNodeGiac } from "../engine/nodeGiac.ts";
 import type { IndexItem } from "../find/types.ts";
-import { buildJob } from "./build.ts";
+import { buildJob, slotGiac } from "./build.ts";
 import { factorTable } from "./factors.ts";
 import { parseDecimal } from "./uncertainty.ts";
 import { isUnitError, type Uncertainty, type UnitRequest } from "./types.ts";
@@ -53,6 +53,7 @@ const LEAVES = { fine_structure: { value: "7.3E-3", unc: "1E-12" }, exact_leaf: 
 const TABLE = factorTable([
   item("unit", "K", { dim: "K1", si: "1" }), item("unit", "oC", { dim: "K1", si: "1+5463/20" }), item("unit", "oF", { dim: "K1", si: "5/9+45967/180" }),
   item("unit", "m", { dim: "m1", si: "1" }), item("unit", "W", { dim: "kg1m2s-3", si: "1" }), item("unit", "dBm", { dim: "kg1m2s-3" }), item("pfx", "c", { si: "1/100" }),
+  item("unit", "s", { dim: "s1", si: "1" }), item("unit", "mol", { dim: "mol1", si: "1" }),
   item("const", "G", { value: "6.67430E-11", unc: "1.5E-15", dim: "kg-1m3s-2" }),
   item("const", "mu", { value: "1.2E-6", unc: "2E-16", basis: "pasl_exact_leaf*pasl_fine_structure", basisLeaves: LEAVES, dim: "kg1" }),
   item("const", "eps", { value: "8.8E-12", unc: "1E-21", basis: "1/pasl_fine_structure", basisLeaves: LEAVES, dim: "kg-1" }),
@@ -165,5 +166,24 @@ describe.skipIf(!giacAvailable())("σ's terms, each naming its input (G271, real
     no(unc({ formula: "pasupm(20,0.5)*pasu1", slots: [{ tokens: [{ unit: "oC" }] }], end: K }));
     no(unc({ formula: "pasupm(68,0.9)*pasu1", slots: [{ tokens: [{ unit: "oF" }] }], end: { tokens: [{ unit: "oC" }] } }));
     no(unc({ formula: "pasupm(1,0.1)*pasu1", slots: [{ tokens: [{ unit: "W" }] }], end: { tokens: [{ unit: "dBm" }] } }));
+  });
+});
+
+describe.skipIf(!giacAvailable())("the shown unit of a result as a slot (R521f1, real Giac)", () => {
+  // a unit with only negative powers has nothing to go above a ÷: the builder refuses that ÷, so the slot has none
+  it.each([
+    ["1/s", { tokens: [{ unit: "s", power: "-1" }] }],
+    ["1/mol", { tokens: [{ unit: "mol", power: "-1" }] }],
+    ["1/(s·mol)", { tokens: [{ unit: "s", power: "-1" }, { unit: "mol", power: "-1" }] }],
+  ])("a result in %s gives a slot the builder takes", async (text, slot) => {
+    const L = await loadNodeGiac();
+    const host = new EngineHost(L.giac, L.bridge);
+    const job = buildJob({ formula: "2*pasu1+3*pasu2", slots: [slot, slot] }, TABLE);
+    const q = isUnitError(job) ? job : host.units(job, { ...defaultHomeSettings, digits: 12 });
+    if (isUnitError(q)) throw new Error(JSON.stringify(q));
+    expect([q.value.display, q.unit, q.shownSlot]).toEqual(["5", text, slot]);
+    const again = buildJob({ formula: "5*pasu1", slots: [q.shownSlot!], end: slot }, TABLE);
+    expect("error" in again ? again : again.endUnit).toBe(text);
+    expect(slotGiac(q.shownSlot!, TABLE)).toBe(slotGiac(slot, TABLE));
   });
 });
