@@ -247,3 +247,52 @@ test("--budgets with another word is refused (A287)", () => {
   const r = run(base, ["--budgets", "soft"]);
   assert.equal(r.code, 2, r.out);
 });
+
+// A251: a tracked binary (a NUL in its first 8 kB) or a file over 1 MB raw passes only under a glob of tools/weight-allow.txt.
+const png = "\x89PNG\x00\x00data";
+const allow = { "tools/weight-allow.txt": "# SPDX\nlogo/**        # the logo\n" };
+const overMB = "x\n".repeat(524_289); // 1,048,578 bytes: text, over 1 MB raw
+
+test("a tracked binary outside the allow-list fails, naming it (A251)", () => {
+  const r = run({ ...base, ...allow, "docs/x.png": png, "docs/README.md": base["docs/README.md"] + "[x](x.png)\n" });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^binary not in tools\/weight-allow\.txt: docs\/x\.png$/m);
+  assert.match(r.out, /1 binaries, 0\.0 MB, 1 not allowed/);
+});
+
+test("a binary under a glob of the allow-list passes and is counted (A251)", () => {
+  const r = run({ ...base, ...allow, "logo/a.png": png, "logo/deep/b.png": png });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /2 binaries, 0\.0 MB, all allowed/);
+});
+
+test("with no allow-list every binary fails (A251)", () => {
+  const r = run({ ...base, "logo/a.png": png });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^binary not in tools\/weight-allow\.txt: logo\/a\.png$/m);
+});
+
+test("a NUL past the first 8 kB is no binary (A251)", () => {
+  const r = run({ ...base, "app/x.txt": "x".repeat(8192) + "\x00" });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /0 binaries, 0\.0 MB, all allowed/);
+});
+
+test("a tracked text file over 1 MB raw outside the allow-list fails (A251)", () => {
+  const r = run({ ...base, ...allow, "app/big.json": overMB });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^file over 1 MB not in tools\/weight-allow\.txt: app\/big\.json$/m);
+});
+
+const realAllow = join(root, "tools/weight-allow.txt");
+test("the repo's allow-list lets the UI map pass (A251)", { skip: !existsSync(realAllow) }, () => {
+  const r = run({ ...base, "tools/weight-allow.txt": readFileSync(realAllow, "utf8"), "tests/ui-walk/ui-map.json": overMB });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /all allowed/);
+});
+
+test("a binary with a non-ASCII name is not skipped (A251)", () => {
+  const r = run({ ...base, "app/ü.bin": png });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /^binary not in tools\/weight-allow\.txt: app\/ü\.bin$/m);
+});
