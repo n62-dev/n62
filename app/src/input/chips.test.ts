@@ -129,6 +129,10 @@ describe("chips in the parser", () => {
       const stored = (line: string) => latexToGiacInfo(line, { chips: c, chipNames: true }).unitStored;
       for (const line of ["\\res{1}{5}\\blacktriangleright A", "A:=\\res{1}{5}"]) expect(stored(line), line).toBe(true);
       for (const line of ["\\res{1}{5}\\times2\\blacktriangleright A", "\\res{1}{5}"]) expect(stored(line), line).toBeUndefined();
+      // a unit with no dimension (rev) is not one a name keeps: its store still says it was dropped
+      const rev = chip("5", u("rev", { unit: "rev" }));
+      const r = latexToGiacInfo("\\res{1}{5}\\blacktriangleright A", { chips: { ...rev, "res:1": { ...rev["res:1"]!, unit: { ...rev["res:1"]!.unit!, dim: "" } } }, chipNames: true });
+      expect([r.unitDropped, r.unitStored]).toEqual([true, undefined]);
     });
     it("the unit view keeps the chip as it is (its slot holds the unit, R63)", () => {
       expect(latexToGiac("\\res{1}{0.42}", { chips: chip("0.42", u("%", { unit: "percent" })), units: true })).toBe("(42/10^2)");

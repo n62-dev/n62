@@ -120,3 +120,20 @@ test("Store ▶ of a Units result: no \"unit dropped\" note, and A keeps km", as
   await tap(page, ["alpha", "vars", "mul", "d2", "enter", "shift", "enter"]);
   await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "10 km");
 });
+
+// A ▶ line typed after the boxes reads no box (R1009): the chip stores its own unit, so the row draws that unit again
+for (const [box, keys] of [["untouched", []], ["changed to s", ["bksp", "d3"]], ["emptied", ["bksp"]]] as const) {
+  test(`Esc, then ▶A with the box ${box}: the row draws 3 km, the unit A keeps`, async ({ page }) => {
+    await firstResult(page, ["d3"], ["d4", "d9"]);
+    await tap(page, ["shift", "add", "enter"]);
+    await drawnOnce(page, /^\\res\{\d+\}\{3\}/);
+    await tap(page, [...keys, "esc", "shift", "emark", "alpha", "vars", "enter"]);
+    await expect(rows(page)).toHaveCount(2);
+    const stored = (): Promise<string | undefined> => page.evaluate(() => window.n62.session.userNames.find((n) => n.name === "A")?.unit?.text);
+    await expect.poll(stored).toBe("km");
+    const row = await page.evaluate(() => window.n62.session.units.at(-1)?.latex ?? "");
+    expect(row).toContain(UNIT_DRAWN);
+    expect(row.match(/\\text\{[^}]*\}/g)).toEqual(["\\text{km}"]);
+    await expect(lastRow(page).getByTestId("unit-dropped")).toHaveCount(0);
+  });
+}

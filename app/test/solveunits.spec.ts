@@ -153,7 +153,7 @@ test.describe("Solve solves with the rows' units (R521)", () => {
     await expect(last.getByTestId("unit-dropped")).toHaveText("unit dropped: Home has no units");
   });
 
-  // R521f1: the units key takes the line the tap wrote, so the chip goes on Units' line drawn the same; Home takes a ratio
+  // R521f1: the units key takes the line the tap wrote, so the chip goes on Units' line with its unit (R1060: in its box); Home takes a ratio
   // as its pure number (G782). The label of a unit drops a ^ (input/chipUnit.ts textLatex), here as on every row. Derived: 50 % = 0.5, 50 ppm = 0.00005; m^(1/2) and cm: Home has no units, 50
   for (const [text, dim, slot, home] of [
     ["%", "", one("percent"), "0.5"],
@@ -161,7 +161,7 @@ test.describe("Solve solves with the rows' units (R521)", () => {
     ["m^(1/2)", "m1/2", { tokens: [{ unit: "m", power: "1/2" }] }, "50"],
     ["cm", "m1", one("m", "c"), "50"],
   ] as const)
-    test(`a tap on the history row of K = 50 ${text} puts 50 ${text} on Home's line, and the units key takes it to Units as drawn (R521f1)`, async ({ page }) => {
+    test(`a tap on the history row of K = 50 ${text} puts 50 ${text} on Home's line, and the units key takes it to Units, its unit in its box (R521f1, R1060)`, async ({ page }) => {
       await openSolve(page);
       await define(page, "K=A");
       await tap(page, ["@num"]);
@@ -178,8 +178,8 @@ test.describe("Solve solves with the rows' units (R521)", () => {
       await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toMatch(drawn);
       expect(await page.evaluate(() => Object.values(window.n62.entry.chips).map((c) => [c.value, c.unit?.text, c.unit?.dim]))).toEqual([["50", text, dim]]);
       await unitsKey(page);
-      expect(await page.evaluate(() => window.n62.unitView?.view.line)).toMatch(drawn);
-      // its box holds the unit drawn, so Enter gives it back
+      expect(await page.evaluate(() => window.n62.unitView?.view.line)).toMatch(/^\\res\{\d+\}\{50\}$/); // R1060: the number alone
+      // its box holds the unit, so Enter gives it back
       await tap(page, ["enter"]);
       await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", "50");
       await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", text);
