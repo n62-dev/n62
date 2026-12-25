@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N113 | [R1089](packages/R1089.md) a phone browser tab held sideways can reach the line and history (F633) | ron, Sonnet | `p1/ron-landscapescroll` | – |
 | N114 | [R1090](packages/R1090.md) deleting a preset asks first (F635) | ron, Sonnet | `p1/ron-presetdelask` | – |
 | N92 | [R1074](packages/R1074.md) a picked row: Shift+Enter approximates it, Shift+Esc drops the pick (F608) | ron, Sonnet | `p1/ron-pickapprox` | – |
 | N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | G919 |
