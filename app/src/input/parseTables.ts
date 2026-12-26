@@ -139,6 +139,8 @@ export interface ParseInfo {
   inexact: boolean;
   /** R63: a chip's unit was dropped (Home has no units); a ratio unit is not, its chip is its pure number (G782). */
   unitDropped?: true;
+  /** R1060: with `unitDropped`: the line stores that chip alone, so the name keeps the unit (G371). */
+  unitStored?: true;
   /** With `chipNames`: the chips that went in by name, keyed by that name (`pasr_<k>`, R40 `pasc_<id>`). */
   named?: ChipTable;
   /** Units mode only. */

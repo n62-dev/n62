@@ -789,5 +789,8 @@ export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
   let top = json; // R348: brackets that hold the whole line are no level of their own (equationJob.ts, G388f1)
   while (Array.isArray(top) && top[0] === "Delimiter") top = top[1] as Json;
   if (p.units && Array.isArray(top) && top[0] === "Equal") p.units.equation = true;
-  return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };
+  // R1060: a store of a unit chip alone keeps its unit (G371, engine/nameSigma.ts unitOfStore): `unitStored`
+  const [head, name, value] = Array.isArray(json) ? json : [];
+  const stored = head === "Assign" && typeof name === "string" && Array.isArray(value) && value[0] === "Chip" && !!p.named?.[(value[1] as { str: string }).str]?.unit?.dim; // (rev has none: not kept)
+  return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true, ...(stored ? { unitStored: true } : {}) } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };
 }
