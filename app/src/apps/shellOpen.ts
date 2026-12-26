@@ -111,12 +111,14 @@ export function shut(s: AppShell): void {
 }
 
 /** The rest of AppShell.open, which has already set the app and its loading state: load it, then show the view asked
- *  for (default: the view it was left in, else its first). An app closed before this part came in opens no layer. */
+ *  for (default: the view it was left in, else its first; before any view was shown, the one stored at the last exit,
+ *  where the app has it). An app closed before this part came in opens no layer. */
 export async function open(s: AppShell, id: AppId, view?: ViewId): Promise<void> {
   if (s.app === id && typeof history !== "undefined") back ??= openLayer(() => s.close()); // (no history: a unit test's shell)
   const l = await load(s, id);
   if (s.app !== id) return;
-  const v = view ?? (l.instance.views.includes(s.view) ? s.view : (l.instance.views[0] as ViewId));
+  const kept = s.leftIn ? s.leftIn[id] : s.view; // R1072: its own, not the view of the app left
+  const v = view ?? (kept && l.instance.views.includes(kept) ? kept : (l.instance.views[0] as ViewId));
   showView(s, l.instance, v);
 }
 
@@ -141,6 +143,7 @@ export function showView(s: AppShell, a: AppInstance, v: ViewId): void {
     s.entry.clear();
   }
   s.view = v;
+  if (s.app !== null) (s.leftIn ??= {})[s.app] = v;
   s.save();
   a.show?.(v);
 }
