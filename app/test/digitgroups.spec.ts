@@ -41,10 +41,10 @@ test("a long integer is grouped from the right; a short one and a small exponent
 });
 
 test("Copy gives the plain digits of a grouped result", async ({ page }) => {
-  await tap(page, ["d1", "div", "d3", "enter"]);
+  await tap(page, ["shift", "sq", "d3", "enter"]); // √3 (an exact fraction copies as p/q, R1075)
   await done(page, 1);
   await tap(page, COPY);
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("0." + "3".repeat(40));
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("1.73205080756887729352744634150587236694");
 });
 
 // ---- R125: the separator setting

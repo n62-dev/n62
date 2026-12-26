@@ -131,6 +131,14 @@ function exactOf(row: Row): { frac: Frac; exp: number } | null {
   return v.re.sticky ? null : { frac: fracOfDecimal(v.re), exp: v.re.exp };
 }
 
+/** The value of what Paste puts on the line: its fraction `p/q` (R1075) or its real number; null: neither. */
+function pastedFrac(latex: string): Frac | null {
+  const q = /^(-?)\\frac\{(\d+)\}\{(\d+)\}$/.exec(latex);
+  if (q) return { n: BigInt(`${q[1]}${q[2]}`), d: BigInt(q[3]!) };
+  const back = pastedReal(latex);
+  return back ? fracOfDecimal(back) : null;
+}
+
 /**
  * Null when the text Copy wrote of a row keeps its word; else what it broke. `copied` is copyFull's text (undefined: nothing to
  * copy). A number's digits are bounded by its confirmed count, or by the digits shown when nobody checked it; a list's or matrix's
@@ -161,9 +169,9 @@ export function judgeCopy(row: Row, copied: string | undefined, ctx: DisplayCont
   if (exact) {
     const p = parsePastedNumber(copied);
     if (!p) return `Paste refuses the copy ${copied} of the exact ${drawnText(row, ctx)}`;
-    const back = pastedReal(p.latex);
-    if (!back) return `Paste reads the copy ${copied} of the exact ${drawnText(row, ctx)} as ${p.latex}, not a real number`;
-    if (!sameTo40(fracOfDecimal(back), exact.frac, exact.exp)) return `Paste reads the copy ${copied} back as another value than the exact ${row.rational ? `${row.rational.n}/${row.rational.d}` : drawnText(row, ctx)}`;
+    const got = pastedFrac(p.latex);
+    if (!got) return `Paste reads the copy ${copied} of the exact ${drawnText(row, ctx)} as ${p.latex}, not a real number`;
+    if (!sameTo40(got, exact.frac, exact.exp)) return `Paste reads the copy ${copied} back as another value than the exact ${row.rational ? `${row.rational.n}/${row.rational.d}` : drawnText(row, ctx)}`;
   }
   return null;
 }

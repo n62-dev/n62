@@ -67,8 +67,8 @@ test("a hold on a result copies its full value and says so; no menu opens, the r
   await enter(page, ["d2", "add", "d3"], ["d1", "div", "d3"]);
   await setClipboard(page, "before");
   await finger(page, "result:last", { ms: 700 });
-  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.333 333 333 333…"); // R904: the copy's start and its count
-  await expect.poll(() => clipboard(page)).toBe("0.3333333333333333333333333333333333333333"); // Copy: every confirmed digit to P (docs/04 2.6)
+  await expect(page.getByTestId("notice")).toHaveText("Copied: 1/3"); // R904: the copied text
+  await expect.poll(() => clipboard(page)).toBe("1/3"); // Copy: an exact rational as its fraction (R1075, docs/04 2.6)
   await page.waitForTimeout(300);
   await expect(menu(page)).toHaveCount(0); // the nine-item menu on a hold is gone
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0); // the click after the lift was swallowed

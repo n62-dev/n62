@@ -122,7 +122,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 | What | Full value (Copy › 1; Shift + Select; a hold on a history row's result) | Copy › As shown | Copy › Exact | Copy › LaTeX |
 |---|---|---|---|---|
-| Home or CAS number | full value: every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped; an exact integer whole, marked `=` in any notation (R513), `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
+| Home or CAS number | full value: an exact non-integer rational as its fraction `p/q` (R1075; over 2 kB, a unit row or a warned row: digits), else every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped; an exact integer whole, marked `=` in any notation (R513), `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
 | Complex | `a+b*i`, each part as above | yes | yes | yes |
 | List, matrix | `{a,b}`, `[[a,b],[c,d]]`, elements as above; with decimal comma `{1,5;2}`, `[[a;b];[c;d]]`; the Home row's grid: [archive](archive/04-built-2026-11.md) section 54 | yes | yes | yes |
 | Solve root, analysis value | full value | yes | — | — |
@@ -136,7 +136,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 **Hold on a history row** (R276, docs/05 3.5): the input copies its plain text, the result Copy's text; in the unit view a hold copies what it is on (R797). In full: [archive](archive/04-built-2026-11.md) section 46.
 
-**Paste** (Shift + Deselect; any system paste): one number (grouped ones from outside: section 54), a list or a matrix as Copy writes it (R983), or a unit row's Copy text as its chip (R325), as the keyboard's own LaTeX; anything else, a unit Find lacks or a copied name is refused (`clipboard/strings.ts`); a result copied from N62 pastes back as the same value (P5). Details: [archive](archive/04-built-2026-11.md) section 37.
+**Paste** (Shift + Deselect; any system paste): one number (grouped ones from outside: section 54) or a fraction `p/q` (exact, R1075), a list or a matrix as Copy writes it (R983), or a unit row's Copy text as its chip (R325), as the keyboard's own LaTeX; anything else, a unit Find lacks or a copied name is refused (`clipboard/strings.ts`); a result copied from N62 pastes back as the same value (P5). Details: [archive](archive/04-built-2026-11.md) section 37.
 **Session line, Copy as Python, mechanics** (G210, G213, G214, G216, G217): `state/sessionLine.ts`, `clipboard/python.ts`; a ratio chip and an Ans from one go in as the pure number the row took (`pureChip`, G369; R968: section 54); as they stood: [archive](archive/04-built-2026-11.md) section 7.
 
 ### 2.7 Decision: SI prefix display, and prefix entry

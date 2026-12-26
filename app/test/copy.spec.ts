@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copy, paste, share and export (docs/04 section 2.6, backlog step 9, P5): one test per action and a copy → paste round
-// trip, by key sequences on the real engine. Expected values are derived: the decimal expansion of 1/3 and 2/3.
+// trip, by key sequences on the real engine. Expected values are derived: an exact 1/3 and 2/3 copy as the fraction (R1075),
+// their decimal expansion in the session text, √3 to its 39 confirmed digits (Python decimal).
 import { expect, test, type Page } from "@playwright/test";
 import { finger } from "./core-lib.ts";
 import { COPY, entryValue, KEYCOPY, KEYPASTE, lastResult, open, openCopyAs, PASTE, recordVibrations, savedText, savePicker, setClipboard, tap, vibrations } from "./helpers.ts";
@@ -15,8 +16,10 @@ test.beforeEach(async ({ page }) => {
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);
 
-const THIRD = "0." + "3".repeat(40);
-const TWO_THIRDS = "0." + "6".repeat(39) + "7";
+// the digits of 1/3 and 2/3 as the session text writes them beside their mark
+const THIRD_DIGITS = "0." + "3".repeat(40);
+const TWO_THIRDS_DIGITS = "0." + "6".repeat(39) + "7";
+const ROOT3 = "1.73205080756887729352744634150587236694"; // 39 confirmed digits
 
 /** 1 ÷ 3 Enter, then 2 ÷ 3 Enter. */
 async function thirds(page: Page): Promise<void> {
@@ -38,17 +41,18 @@ const pickCopyAs = async (page: Page, label: string): Promise<void> => {
 };
 
 test("Shift + Select (COPY) copies the full value of the last result, not the 12 shown digits", async ({ page }) => {
-  await thirds(page);
-  await expect(lastResult(page)).toHaveAttribute("data-text", "0.666666666667");
+  await tap(page, ["shift", "sq", "d3", "enter"]);
+  await done(page, 1);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "1.73205080757");
   await tap(page, COPY);
-  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.666 666 666 666…");
-  await expect.poll(() => clipboard(page)).toBe(TWO_THIRDS);
+  await expect(page.getByTestId("notice")).toHaveText("Copied 39 digits: 1.732 050 807 56…");
+  await expect.poll(() => clipboard(page)).toBe(ROOT3);
 });
 
 test("Shift + Select (COPY) copies the picked row (Up on an empty line)", async ({ page }) => {
   await thirds(page);
   await tap(page, ["up", "up", ...COPY]);
-  await expect.poll(() => clipboard(page)).toBe(THIRD);
+  await expect.poll(() => clipboard(page)).toBe("1/3");
 });
 
 test("Menu with a picked row copies that row, not the last result (R13, S2 I1)", async ({ page }) => {
@@ -60,20 +64,20 @@ test("Menu with a picked row copies that row, not the last result (R13, S2 I1)",
   await done(page, 3);
   await tap(page, ["up", "up"]);
   await pickCopyAs(page, "Full value");
-  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.666 666 666 666…");
-  await expect.poll(() => clipboard(page)).toBe(TWO_THIRDS);
+  await expect(page.getByTestId("notice")).toHaveText("Copied: 2/3");
+  await expect.poll(() => clipboard(page)).toBe("2/3");
 });
 
 // R723: Shift + Select is Copy, Shift + Deselect is Paste
 test("Shift + Select copies the picked row's full value, what a hold on that result copies", async ({ page }) => {
   await thirds(page);
   await finger(page, "result:last", { ms: 700 }); // (a hold on the last result: 2/3)
-  await expect.poll(() => clipboard(page)).toBe(TWO_THIRDS);
+  await expect.poll(() => clipboard(page)).toBe("2/3");
   await setClipboard(page, "");
   await tap(page, ["up", "up"]); // 1÷3 picked
   await tap(page, KEYCOPY);
-  await expect(page.getByTestId("notice")).toHaveText("Copied 40 digits: 0.333 333 333 333…");
-  await expect.poll(() => clipboard(page)).toBe(THIRD);
+  await expect(page.getByTestId("notice")).toHaveText("Copied: 1/3");
+  await expect.poll(() => clipboard(page)).toBe("1/3");
   await tap(page, ["d1", "div", "d3", "enter"]);
   await done(page, 3);
   await finger(page, "result:last", { ms: 700 }); // what a hold on the 1÷3 result copies
@@ -99,7 +103,7 @@ test("Shift + Select with no rows is a dead press (the double pulse, no clipboar
   expect(await clipboard(page)).toBe("untouched");
   await thirds(page);
   await tap(page, KEYCOPY);
-  await expect.poll(() => clipboard(page)).toBe(TWO_THIRDS);
+  await expect.poll(() => clipboard(page)).toBe("2/3");
 });
 
 test("Shift + Deselect pastes the clipboard's number onto the line", async ({ page }) => {
@@ -127,9 +131,9 @@ test("Paste refuses what is not a number, and says so", async ({ page }) => {
 
 test("copy → paste gives the value back (P5)", async ({ page }) => {
   await thirds(page);
-  await tap(page, COPY); // 2/3, 40 digits
+  await tap(page, COPY); // 2/3, the fraction (R1075)
   await tap(page, PASTE);
-  await expect.poll(() => entryValue(page)).toBe(TWO_THIRDS);
+  await expect.poll(() => entryValue(page)).toBe("\\left(\\frac{2}{3}\\right)"); // R988: one term on the empty line, brackets
   await tap(page, ["enter"]);
   await done(page, 3);
   await expect(lastResult(page)).toHaveAttribute("data-text", "0.666666666667");
@@ -152,7 +156,7 @@ test("Menu: Copy as › As shown, Exact, LaTeX", async ({ page }) => {
   await pickCopyAs(page, "LaTeX");
   await expect.poll(() => clipboard(page)).toContain("0.333333333333");
   await pickCopyAs(page, "Full value");
-  await expect.poll(() => clipboard(page)).toBe(THIRD);
+  await expect.poll(() => clipboard(page)).toBe("1/3");
 });
 
 test("Menu: Copy as › Python gives the row as a sympy script (R181)", async ({ page }) => {
@@ -194,7 +198,7 @@ test("Menu: Share session shares, or copies one line per entry when the device c
   await thirds(page);
   await pickMenu(page, "Share session");
   await expect(page.getByTestId("notice")).toHaveText("This device cannot share: copied instead");
-  expect((await clipboard(page)).split("\n")).toEqual([`1/3 ≈ ${THIRD}`, `2/3 ≈ ${TWO_THIRDS}`]);
+  expect((await clipboard(page)).split("\n")).toEqual([`1/3 ≈ ${THIRD_DIGITS}`, `2/3 ≈ ${TWO_THIRDS_DIGITS}`]);
 });
 
 test("Menu: Share session opens the share sheet where the platform has one", async ({ page }) => {
@@ -264,7 +268,7 @@ test("a long press on a history row copies that row's result (R276), opens no me
   await page.mouse.down();
   await page.waitForTimeout(700);
   await page.mouse.up();
-  await expect.poll(() => clipboard(page)).toBe(THIRD); // the first row, not the last
+  await expect.poll(() => clipboard(page)).toBe("1/3"); // the first row, not the last
   await expect(page.getByTestId("menu")).toHaveCount(0);
   await expect(page.getByTestId("row-actions")).toHaveCount(0);
   expect(await entryValue(page)).toBe("");
