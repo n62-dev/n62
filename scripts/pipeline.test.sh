@@ -655,5 +655,6 @@ source "$here/pipeline-e2efirst.test-part.sh"  # A309: a fix round after an e2e 
 source "$here/pipeline-giacsrc.test-part.sh"  # A315: a patch package reads the patched Giac source in .tasks/giac-src
 source "$here/pipeline-emulator.test-part.sh"  # A317: the emulator as a night device
 source "$here/pipeline-weight.test-part.sh"  # A250: a heavy branch is refused at the merge sites
+source "$here/pipeline-keptwip.test-part.sh"  # A321: a kept worktree left dirty by a cut round is committed first
 [[ $fails -eq 0 ]] || { echo "pipeline.test.sh: $fails failure(s) in $count packages" >&2; exit 1; }
 echo "pipeline.test.sh: ok ($count packages)"

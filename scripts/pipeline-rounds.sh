@@ -269,6 +269,29 @@ dead_links_drop() {
   fi
   log "pipeline #$n $id: dropped $total link(s) to deleted package files in ${#files[@]} file(s) on $branch ($(git -C "$wt" log -1 --format=%h)) (A140)"
 }
+# A321 (F646): a run cut inside a worker or fix round (usage limit, work cap, a kill) leaves the round's edits uncommitted in the kept
+# worktree, and git then refuses the merge of phase-1. At the next run's start (the branch lock held) they become one WIP commit, which
+# the checks and the audit judge with the rest: tracked changes and untracked files outside ignored paths, never a half-made
+# node_modules copy. Only in a worktree the pipeline made (pl-*), never someone's own checkout. With unmerged files (a resolve round
+# cut mid-merge) nothing is committed: merge_phase1 starts that round again. A commit that fails ends the run, the files named.
+kept_wip_commit() {
+  [[ "$wt" == */.claude/worktrees/pl-* && -z "$(git -C "$wt" diff --name-only --diff-filter=U)" ]] || return 0
+  local pick=(-- . ':(exclude)app/node_modules.tmp.*' ':(exclude)app/node_modules.old.*') st files cut trailer out="$run/kept-wip.log"
+  st="$(git -C "$wt" status --porcelain --untracked-files=all "${pick[@]}")"
+  [[ -n "$st" ]] || git -C "$wt" rev-parse -q --verify MERGE_HEAD >/dev/null || return 0  # a resolved, uncommitted merge is concluded too
+  files="$(cut -c4- <<<"$st" | tr '\n' ' ')"
+  # the cut run: the last one before this that started on the branch (else the worktree's number); its trailer: the branch's last one
+  cut="$({ grep -F " on $branch: started;" "$coord/log.md" 2>/dev/null || true; } | sed -nE 's/.*pipeline #([0-9]+) .*/\1/p' | awk -v n="$n" '$0 != n { last = $0 } END { print last }')"
+  [[ -n "$cut" ]] || { cut="${wt##*/pl-}"; cut="${cut%%-*}"; }
+  trailer="$(git -C "$wt" log --format='%(trailers:key=Co-Authored-By)' phase-1..HEAD | awk 'NF && !seen { print; seen = 1 }')"
+  [[ -n "$trailer" ]] || trailer="Co-Authored-By: Claude <noreply@anthropic.com>"
+  if ! { git -C "$wt" add -A "${pick[@]}" && git -C "$wt" commit -q -s -m "wip($id): uncommitted edits of run $cut, cut before its commit" -m "$trailer"; } > "$out" 2>&1; then
+    die "could not commit the uncommitted edits of an earlier cut round in $wt: $(cut -c1-600 <<<"$files")($(git_error_line "$out"))"
+  fi
+  log "pipeline #$n $id: committed the uncommitted edits of an earlier cut round ($(git -C "$wt" log -1 --format=%h))"
+}
+# git_error_line <log of a failed git command>: its first `error:` or `fatal:` line, else its first line.
+git_error_line() { { grep -m1 -E '^(error|fatal):' "$1" || head -n 1 "$1"; } | cut -c1-200; }
 # A38: bring phase-1 into the branch (a branch that already contains it is left alone); a conflict is a resolve round for the agent.
 # Sets merge_conflicts=1 when a resolve round ran; ends the run when it fails. A140: a merge that happened is followed by dead_links_drop.
 merge_phase1() {
@@ -279,7 +302,9 @@ merge_phase1() {
     local conflicts r; conflicts="$(git -C "$wt" diff --name-only --diff-filter=U)"
     if [[ -z "$conflicts" ]]; then
       git -C "$wt" merge --abort >/dev/null 2>&1 || true
-      die "merge of phase-1 into $branch failed without conflicts: $(tail -n 1 "$run/premerge.log")"
+      local first last; first="$(git_error_line "$run/premerge.log")"; last="$(tail -n 1 "$run/premerge.log" | cut -c1-200)"
+      [[ "$first" == "$last" ]] || first="$first ... $last"  # A321: git's own reason comes first, its last line says little
+      die "merge of phase-1 into $branch failed without conflicts: $first"
     fi
     resolves=$((resolves + 1)); r="$run/resolve-$resolves"
     resolve_brief "$wt" "$branch" "$conflicts" > "$r.txt"

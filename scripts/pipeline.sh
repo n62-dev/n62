@@ -491,6 +491,7 @@ if git show-ref --verify --quiet "refs/heads/$branch"; then
   existing="$(git worktree list --porcelain | awk -v b="refs/heads/$branch" '/^worktree /{w=$2} $0=="branch "b{print w}')"
   if [[ -n "$existing" ]]; then wt="$existing"; else git worktree add "$wt" "$branch" >/dev/null; fi
   runlog "resume $branch in $wt"; resumed=1
+  kept_wip_commit  # A321: before anything reads HEAD or merges phase-1
 else
   git worktree add "$wt" -b "$branch" phase-1 >/dev/null
 fi
