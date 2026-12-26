@@ -71,7 +71,7 @@ describe("R371f2: Window values", () => {
     expect(app.trace.x).toBe(x);
     expect(app.win).toEqual({ xmin: -10, xmax: 10, ymin: -5, ymax: 5 });
   });
-  it("an exponent of ten thousand or more is no number (and does not hang)", () => {
+  it("an exponent of ten thousand or more is no number (and does not hang)", async () => {
     expect(parseDec("1e10000")).toBeUndefined();
     expect(parseDec("1e-99999")).toBeUndefined();
     expect(parseDec("1e0000009")).toEqual({ m: 1n * 10n ** 9n, scale: 0 });
@@ -79,7 +79,7 @@ describe("R371f2: Window values", () => {
     const { app, notices } = make();
     ask(app, "xrange");
     app.enter("plot", "1e9999999999");
-    expect(notices).toHaveLength(1);
+    await vi.waitFor(() => expect(notices).toHaveLength(1)); // R1064: no plain number, so the line is read as a Num line (async)
   });
   it("after a relaunch (win null) x range keeps y as the board has it, not a square [-10, 10]", () => {
     const { app } = make();
