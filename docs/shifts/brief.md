@@ -84,7 +84,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
 | C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
 | C95 | [A318](packages/A318.md) a system font-size change keeps the half-typed line (emulator; F614) | annabell, Sonnet | `p1/annabell-fontscalekeep` | – |
 | C102 | [A319](packages/A319.md) Settings › Data on Android says kept on this device (emulator; F634) | annabell, Sonnet | `p1/annabell-datakept` | – |
