@@ -147,7 +147,9 @@ export interface Calc {
    *  `valueOnly` (R367f1, an app's value line): an input that stores, by the engine's own form, is refused before it runs.
    *  `src` (G507, Home and CAS): the LaTeX of the line `giac` was parsed from; a function it defines keeps it for the Plot. */
   home(giac: string, settings: CalcSettings, chips?: ChipFactsTable, consts?: ConstTable, valueOnly?: boolean, src?: string): Promise<HomeOutcome>;
-  cas(giac: string, settings: CalcSettings, src?: string): Promise<CasOutcome>;
+  /** `lent` (G914): the inexact chips and constants the line holds by value (`pasr_<k>`, `pasc_<id>`), whose facts the
+   *  result and a name it stores take. */
+  cas(giac: string, settings: CalcSettings, src?: string, lent?: ChipFactsTable): Promise<CasOutcome>;
   /** Solve app: equations from guesses (1-D or a system), or all roots of a polynomial. */
   solve(req: SolveRequest, settings: CalcSettings): Promise<SolveOutcome>;
   /** The variables in the equations, constants excluded, in order of appearance. */

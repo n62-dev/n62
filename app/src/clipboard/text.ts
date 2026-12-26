@@ -55,6 +55,8 @@ export interface CopySource {
   /** The item's display settings (Format key): the mode and the a b/c form the screen draws it in. */
   fmt?: FmtMode;
   form?: FormStep;
+  /** G914: drawn as the engine wrote it, though it has facts (displayMode.ts renderNumeric). */
+  asWritten?: true;
   chips?: ChipTable;
   /** R63f2: a unit-view row (units/row.ts UnitRow, read back unchecked): `input` the request as drawn (unit after each
    *  number, → the end unit), `text` the ` ± σ unit` after the value. Both strings, else the row is exported as Home's. */

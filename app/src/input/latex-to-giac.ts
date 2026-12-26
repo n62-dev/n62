@@ -82,7 +82,8 @@ function byKind(names: ChipTable): { named?: ChipTable; consts?: ChipTable } {
 }
 
 /** The Giac text; whether an inexact chip went into it (then the result is never marked "=", docs/04 2.4); the chips
- *  and constants it holds by name (Home); and the single letter it defines as a function, so the caller can count it
+ *  and constants it holds by name (Home); in CAS, as `named` too, the inexact ones it holds by value, keyed `pasr_<k>` /
+ *  `pasc_<id>` (G914: the engine takes their facts, casLent.ts); and the single letter it defines as a function, so the caller can count it
  *  before its names are read again. */
 export function latexToGiacInfo(
   latex: string,
@@ -90,7 +91,7 @@ export function latexToGiacInfo(
 ): { giac: string; inexact: boolean; unitDropped?: true; unitStored?: true; named?: ChipTable; consts?: ChipTable; defines?: string; units?: UnitsInfo; names?: Record<string, string> } {
   if (latex.trim() === "") throw parseError("parse.emptyInput");
   const user = o.userFunctions ?? DEFAULT_USER_FUNCTIONS;
-  const { json, inexact, unitDropped, unitStored, named, units, names } = parseLatexInfo(latex, {
+  const { json, inexact, unitDropped, unitStored, named, loose, units, names } = parseLatexInfo(latex, {
     userFunctions: user,
     ...(o.userValues ? { userValues: o.userValues } : {}),
     ...(o.userArrays ? { userArrays: o.userArrays } : {}),
@@ -101,5 +102,5 @@ export function latexToGiacInfo(
   });
   const giac = mathJsonToGiac(json, { ...o, userFunctions: user });
   const defines = definedFunction(json);
-  return { giac, inexact, ...(unitDropped ? { unitDropped } : {}), ...(unitStored ? { unitStored } : {}), ...(named ? byKind(named) : {}), ...(defines ? { defines } : {}), ...(units ? { units } : {}), ...(names ? { names } : {}) };
+  return { giac, inexact, ...(unitDropped ? { unitDropped } : {}), ...(unitStored ? { unitStored } : {}), ...(named ? byKind(named) : {}), ...(loose ? { named: loose } : {}), ...(defines ? { defines } : {}), ...(units ? { units } : {}), ...(names ? { names } : {}) };
 }

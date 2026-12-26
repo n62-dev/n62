@@ -80,6 +80,8 @@ export interface HistoryItem {
   facts?: ResultFacts;
   /** An exact rational result (Fraction and Mixed fraction modes). */
   rational?: Rational;
+  /** G914: a CAS row whose facts only mark it (ItemResult.asWritten). */
+  asWritten?: true;
   /** r∡θ, filled the first time the Format key shows this complex result in polar form. */
   polar?: Polar;
   /** The mode the Format key chose for this result only; undefined: the global setting (Home) or the exact form (CAS). */

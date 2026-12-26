@@ -29,6 +29,7 @@ import { resultFacts, sideShown, storedMark } from "./storedMark.ts";
 import { SOLVE_HARD_TIMEOUT_S, solveRequest, unknownsOf } from "./solve.ts";
 import { analyze, table } from "./analysis.ts";
 import { DIMS_KIT, UNIT_DEFINITIONS, withoutFormula, type FormulaReader } from "../units/evaluate.ts";
+import { casLent, lentFactsOf } from "./casLent.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
@@ -460,18 +461,18 @@ export class EngineHost implements FactsHost {
     return { result, defs };
   }
 
-  cas(typed: string, s: CasSettings, src?: string, later?: ReadonlySet<string>): { result: CasResult; defs: DefChange[] } {
+  cas(typed: string, s: CasSettings, src?: string, later?: ReadonlySet<string>, lent?: ChipFactsTable): { result: CasResult; defs: DefChange[] } {
     this.lineSrc = srcOf(src, true);
     this.captures.later = later;
     try {
-      return this.casEnter(typed, s);
+      return this.casEnter(typed, s, lent);
     } finally {
       this.lineSrc = undefined;
       this.captures.later = undefined;
     }
   }
 
-  private casEnter(typed: string, s: CasSettings): { result: CasResult; defs: DefChange[] } {
+  private casEnter(typed: string, s: CasSettings, lent?: ChipFactsTable): { result: CasResult; defs: DefChange[] } {
     this.tree.parsed = null;
     this.afterInput.assumeRisk = false;
     // G91: as in Home
@@ -482,7 +483,7 @@ export class EngineHost implements FactsHost {
     const programs = this.inputReads.programsOf(input); // R552f1
     this.afterInput.post = null;
     const cleared = this.clearing(input, () => this.useCasMode(s));
-    const out = this.casRun(cleared?.answer ?? input, s);
+    const out = casLent(this.casRun(cleared?.answer ?? input, s, lentFactsOf(lent)), this.defsLog, lent, this.tree.formFor(input).defined?.kind === "fn"); // G914
     if (used.length && out.result.ok) out.result.uses = used;
     if (out.result.ok) out.result.reads = reads;
     if (unitNames.length && out.result.ok) out.result.unitNames = unitNames;
@@ -495,7 +496,7 @@ export class EngineHost implements FactsHost {
     return out;
   }
 
-  private casRun(input: string, s: CasSettings): { result: CasResult; defs: DefChange[] } {
+  private casRun(input: string, s: CasSettings, lent: readonly NameFacts[]): { result: CasResult; defs: DefChange[] } {
     this.need(input);
     this.useCasMode(s);
     const t0 = performance.now();
@@ -554,8 +555,8 @@ export class EngineHost implements FactsHost {
       defsOf: (post, preview, facts) => {
         if (!single) return [];
         const read = readsFacts(this, post.reads).facts;
-        const fn = post.reads.fn ? fnFacts(facts ? [facts] : [], read) : null;
-        return this.defsLog.defsAfter(input, [typedExact], preview, storeFacts(facts, [], read), fn, "cas", Math.trunc(s.digits), s.angle, post);
+        const fn = post.reads.fn ? fnFacts([...lent, ...(facts ? [facts] : [])], read) : null;
+        return this.defsLog.defsAfter(input, [typedExact], preview, storeFacts(facts, lent, read), fn, "cas", Math.trunc(s.digits), s.angle, post);
       },
     };
     if (isError(text)) return casErrorAnswer(r);
@@ -737,7 +738,7 @@ export function createRequestHandler(load: GiacLoader, post: (r: Response) => vo
           post({ id: req.id, type: "home", ...host.home(req.input, req.settings, req.consts, req.chips, req.valueOnly, req.src) });
           break;
         case "cas":
-          post({ id: req.id, type: "cas", ...host.cas(req.input, req.settings, req.src) });
+          post({ id: req.id, type: "cas", ...host.cas(req.input, req.settings, req.src, undefined, req.lent) });
           break;
         case "solve":
           post({ id: req.id, type: "solve", result: host.solve(req.req, req.settings) });
