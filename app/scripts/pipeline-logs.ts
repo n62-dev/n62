@@ -17,6 +17,8 @@ export type Check = "vitest" | "e2e" | "golden";
 export interface Item {
   file: string;
   title: string;
+  /** golden steps only: the fast clock stopped the case (A322). */
+  stopped?: true;
 }
 
 /** Removes ANSI escape sequences (colour codes do not match a plain `^ *FAIL`). */
@@ -67,9 +69,16 @@ export function failedItems(check: Check, log: string): Item[] {
 function stepsItems(lines: string[], title: string): Item[] | null {
   const n = /: (\d+) new findings, \d+ known(?:, \d+ pending)?$/.exec(title);
   if (!n || !title.startsWith("PASS step-budget-test")) return null;
-  const found = lines.flatMap((l) => {
+  // A322: the cases whose "display" line shows the fast clock's stop; their mark and copy lines follow from it
+  const stopped = new Set(lines.flatMap((l) => {
+    const m = /^ {2}steps (\S+) (\S+) \[display\] .*, device "(.*)"$/.exec(l);
+    return m && isStopText(m[3]!) ? [`${m[1]}/${m[2]}`] : [];
+  }));
+  const found = lines.flatMap((l): Item[] => {
     const m = /^ {2}steps (?!known |pending: )(\S+) (\S+) \[/.exec(l);
-    return m ? [{ file: "steps", title: `${m[1]}/${m[2]}` }] : [];
+    if (!m) return [];
+    const id = `${m[1]}/${m[2]}`;
+    return [{ file: "steps", title: id, ...(stopped.has(id) ? { stopped: true as const } : {}) }];
   });
   return found.length === Number(n[1]) && found.length > 0 ? found : null;
 }
@@ -97,9 +106,22 @@ function flagsItems(title: string): Item[] | null {
   return failed.length > 0 ? failed : null;
 }
 
+/** A shown text that is Home's stop: the clock ran out (a precision record has "error: " before it). */
+export const isStopText = (shown: string): boolean => /^(?:error: )?Stopped: it took too long$/.test(shown);
+/** A322 (run 2510, R1065, 2026-12-26 14:04, a UI package): cases that stop on the 8× clock under load. They count only when
+ *  stopped; a value or a mark that differs without a stop stays a failure. */
+const STEPS_STOP_ITEMS = [
+  "home/g322-solve-ineq-x3-x-1-lt",
+  "precision/g322-solve-ineq-x3-x-1-lt-30",
+  "precision/g331-evalf-simplify-asinh-cbrt2-pow-pi-30",
+  "precision/g864-int-sqrt-one-minus-x-sq-cubed-neg2-2",
+];
 /** Golden steps cases that differ between the real clock and the 8× fast one only under load: Home's 300 ms budget (the
- *  agreement run of chisquare_icdf, the doubling of sin(10^2000)) is read from performance.now (A51, 3 runs at load 20-30). */
-export const STEPS_LOAD_ITEMS = new Set(["precision/prec-g44f2f1-chisquare_icdf-1-0.95-12", "precision/prec-G23-sin-1e2000"]);
+ *  agreement run of chisquare_icdf, the doubling of sin(10^2000)) is read from performance.now (A51, 3 runs at load 20-30);
+ *  and STEPS_STOP_ITEMS. */
+export const STEPS_LOAD_ITEMS = new Set(["precision/prec-g44f2f1-chisquare_icdf-1-0.95-12", "precision/prec-G23-sin-1e2000", ...STEPS_STOP_ITEMS]);
+/** Whether a steps finding of the case `title` ("<stage>/<id>") is load's doing; `stopped`: the fast clock stopped the case. */
+export const isStepsLoad = (title: string, stopped: boolean): boolean => STEPS_LOAD_ITEMS.has(title) && (stopped || !STEPS_STOP_ITEMS.includes(title));
 /** Golden flags sub-tests that run out of golden/engine.ts's spawnSync timeout under load: 40 gunzips of the Giac tarball. */
 export const FLAGS_LOAD_ITEMS = /^(?:patch-canary\.ts|canaries\.mjs): timed out after \d+ s$/;
 /** Golden precision cases of factorial(10^6) that miss their budgetMs under load (G153f1: 2119 ms against 2000 at load,
@@ -135,7 +157,7 @@ export const E2E_TIMING: readonly { file: string; title: RegExp }[] = [
 const escapeRe = (s: string): string => s.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
 export const E2E_TIMING_GREP: RegExp[] = E2E_TIMING.map((t) => new RegExp(`(?:^|[ /])${escapeRe(t.file)} .*(?:${t.title.source})`));
 
-/** A wall-clock test: the Find 16 ms/key test, the golden units p95 bar, the golden invariants 60 s limit (G154f1), two golden steps cases and two flags sub-tests (A51), the g58-factorial precision cases that only missed their budgetMs (G153f1), the e2e tests of E2E_TIMING, the G78 timing case, Home's acos deadline, the G83 library restore and first call, the Esc-before-Working test; FLAKES 1: G39's 3*int(1/x), the CAS -> Home budget, 10^1000000+7, the parser fuzz, Working… after 150 ms.
+/** A wall-clock test: the Find 16 ms/key test, the golden units p95 bar, the golden invariants 60 s limit (G154f1), the golden steps cases of STEPS_LOAD_ITEMS and two flags sub-tests (A51), the g58-factorial precision cases that only missed their budgetMs (G153f1), the e2e tests of E2E_TIMING, the G78 timing case, Home's acos deadline, the Area test with its check interrupted (A322), the G83 library restore and first call, the Esc-before-Working test; FLAKES 1: G39's 3*int(1/x), the CAS -> Home budget, 10^1000000+7, the parser fuzz, Working… after 150 ms.
  *  The golden g58-factorial cases count only when every failing case line of the precision stage (m - n of them) is such a
  *  miss; a value or mark mismatch, or another case id, is not timing (G153f1). */
 export function isTiming(check: Check, item: Item): boolean {
@@ -144,6 +166,8 @@ export function isTiming(check: Check, item: Item): boolean {
       (item.file.endsWith("engine/novalue.test.ts") && /timing case/.test(item.title)) ||
       (item.file.endsWith("engine/homeDeadline.test.ts") && /(?:^|> )acos\(120\^\(5\/2\+5\)\) answers/.test(item.title)) ||
       (item.file.endsWith("engine/library.test.ts") && /restore\(\) of the 200 takes under 50 ms/.test(item.title)) ||
+      // A322 (run 2498, R1074, 2026-12-26 05:29, a route and keys package): the 5 s test timeout under 3-lane load
+      (item.file.endsWith("engine/analysisArea.test.ts") && /1\/x on 0\.\.1 with the exact integral and the check interrupted/.test(item.title)) ||
       // F106 (FLAKES 78): its 1 ms Giac timeout races the interrupt under load
       (item.file.endsWith("engine/flags.test.ts") && /G102: a Digits set right after an interrupted call/.test(item.title)) ||
       // FLAKES 1 (2026-10-26, load 20-40): Giac's 1.5 s clock, a 2 s total, the 5 s test timeout
@@ -155,7 +179,7 @@ export function isTiming(check: Check, item: Item): boolean {
       (item.file.endsWith("input/fuzz.test.ts") && /20000 random token strings parse or fail/.test(item.title));
   }
   if (check === "e2e") return E2E_TIMING.some((t) => t.file === item.file && t.title.test(item.title));
-  if (item.file === "steps") return STEPS_LOAD_ITEMS.has(item.title);
+  if (item.file === "steps") return isStepsLoad(item.title, item.stopped === true);
   if (item.file === "flags") return FLAGS_LOAD_ITEMS.test(item.title);
   if (item.file === "precision") return PRECISION_LOAD_ITEMS.test(item.title);
   // units: every case matched (n/n) and only the p95 bar was missed

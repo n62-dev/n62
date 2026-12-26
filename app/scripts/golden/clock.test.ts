@@ -52,9 +52,12 @@ describe("A283: a wall-clock bar reports only on a GitHub runner", () => {
     expect(flagsClockOnly(runner, "canaries.mjs", false)).toBe(false);
     expect(flagsClockOnly(runner, "tanh-test.ts", true)).toBe(false);
   });
-  it("steps: only the two cases pipeline-logs knows as load items, and only on a runner", () => {
+  it("steps: only the cases pipeline-logs knows as load items, and only on a runner", () => {
     expect(stepsClockOnly(runner, "precision", "prec-G23-sin-1e2000")).toBe(true);
     expect(stepsClockOnly(desk, "precision", "prec-G23-sin-1e2000")).toBe(false);
     expect(stepsClockOnly(runner, "home", "anything")).toBe(false);
+    // A322: these cases only when the clock stopped them
+    expect(stepsClockOnly(runner, "precision", "g331-evalf-simplify-asinh-cbrt2-pow-pi-30", true)).toBe(true);
+    expect(stepsClockOnly(runner, "precision", "g331-evalf-simplify-asinh-cbrt2-pow-pi-30")).toBe(false);
   });
 });
