@@ -37,9 +37,8 @@ test("tapping a no-digit row puts no digit on the line (oracle: sin(10^2000) = +
   await submit(page, "\\sin\\left(10^{2000}\\right)");
   await expect(page.locator('[data-status="done"]')).toHaveCount(1);
   for (let i = 0; i < 2; i++) await page.locator('[data-testid="result"] .result').dispatchEvent("click"); // empty button: no box to hit; R147: the first picks
-  const line = await entryValue(page);
-  expect(line).toContain("{⚠}");
-  expect(line).not.toMatch(/\d\./);
+  await expect.poll(() => entryValue(page)).toContain("{⚠}"); // the insert waits for the clipboard code when it is not in yet
+  expect(await entryValue(page)).not.toMatch(/\d\./);
 });
 
 // R832f2 (principle 3): the row shows no number, so a hold on the result and Copy › As shown write none; the notice says why.

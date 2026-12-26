@@ -23,7 +23,7 @@ test("Solve: the roots of x²-2 read 1,41421356237 (Polynomial roots)", async ({
   await tap(page, ["x", "pow", "d2", "right", "sub", "d2", "shift", "dot", "d0", "enter", "@num"]);
   await expect(row(page, "x")).toBeVisible();
   await tap(page, ["@menu", "d2"]);
-  await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText(["x = -1,41421356237", "x = 1,41421356237"]);
+  await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText(["x = \u22121,41421356237", "x = 1,41421356237"]);
 });
 
 test("Solve: Num shows x·eˣ=5 as 1,32672466524, ☰ → Copy gives the comma, point mode still the point", async ({ page }) => {

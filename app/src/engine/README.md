@@ -68,6 +68,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `stateRead.ts` | G65: which names an input stored and read, from Giac's own state; called by `host.ts`, `facts.ts` |
 | `chipFacts.ts` | G49: a result reused through Ans or a chip (`pasr_<k>`) keeps its facts; called by `host.ts`, `workerEngine.ts` |
 | `nameSigma.ts` | G371: a name stored from a result keeps its σ and its unit chip's unit; a Home read of it takes its σ as a chip's; called by `host.ts` |
+| `casLent.ts` | G914: the facts of the inexact chips and constants a CAS line holds by value, on its result and the names it stores; called by `host.ts` |
 | `constUnc.ts` | G26: constants sent by name (`pasc_<id>`) with CODATA values and σ; the first-order σ of a Home result and its `uncDigits`; called by `host.ts` |
 | `constBasis.ts` | G81: an inexact constant's basis (value over its measured leaves); called by `constUnc.ts`, `units/` |
 | `converge.ts` | G39: refusals for a divergent integral or series and a limit that does not exist; called by `homeEval.ts`, `host.ts`, `analysis.ts` |
@@ -99,6 +100,8 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `ctxGate.ts` | G102: Giac's `Digits` set through bridge-1, applied before the next call; called by `host.ts` |
 | `tree.ts` | G103: the tree of a quoted input or stored body for `nonsquare.ts` and `novalue.ts` |
 | `stores.ts` | G100: whether an input stores, from Giac's tree; called by `host.ts`, `homeEval.ts`, `defs.ts`, `library.ts` |
+| `capture.ts` | G912, G922: a definition or a line by which a function would read a name that its caller binds (Giac's dynamic scoping), refused in words before it is stored or run, from Giac's trees; called by `host.ts` |
+| `captureFlow.ts` | G922: the captures in one tree: a function called under a binder, and one handed to a call and used there; called by `capture.ts` |
 | `flags.ts` | G67: Giac's global settings that user text can change, put back after the call; called by `host.ts`, `stores.ts`, `library.ts` |
 | `ourNames.ts` | G54: our replacements for Giac functions by the name the user writes; called by `input/emit.ts`, `host.ts`, `library.ts` |
 | `listargs.ts` | G111: functions that read one list argument as their argument list; called by `homeEval.ts`, `host.ts` |

@@ -15,7 +15,7 @@
 #                           fix round for <agent>), then the checks, the audit and the merge as usual
 #       --checks LIST       auto (default), none, or a comma list of docs,trust,typecheck,size,redfirst,vitest,golden,e2e,pwa,shell (auto
 #                           runs them in that order, A83, and the pre-flight before each queue entry; a list runs no pre-flight)
-#       --no-merge          stop after the audit; print the merge command instead
+#       --no-merge          stop after the audit; print the merge command (and the branch's weight) instead
 #       --sync              A256: a sync or merge-back run (a clone's SYNC<k>, the merge-back of n62-next): the audit reads the merge
 #                           commits' conflict resolutions (--remerge-diff), the run's own commits in full and a stat of the rest,
 #                           which was audited where it was made; refused at the start on a branch with no merge commit since phase-1
@@ -77,7 +77,8 @@
 # phase-1 (cpu_wait_released, pipeline-lockwaits.sh; host-cpu waits at most 7200 s in all), and the engine's promotion after a merge
 # only tries host-cpu (busy: the next start builds it). nodemods is still waited for under integ: its only holder without integ is a copy.
 # Work cap (A301, pipeline-lockwaits.sh): a run ends itself (RESULT ... NOT MERGED (work cap ...), branch and worktree kept) once its time
-# minus its lock waits passes N62_WORK_CAP s (21600: the worker's 4 h and 2 h for the checks, the audit and a fix round); its tokens line
+# minus its lock waits passes N62_WORK_CAP s (21600: the worker's 4 h and 2 h for the checks, the audit and a fix round); A320: not
+# between a round's audit APPROVED and the end of that round's checks, up to the cap plus N62_WORK_CAP_GRACE s (7200). Its tokens line
 # ends in `waits <s> s`. night.sh's timeout (N62_STEP_CAP, 10 h) is only a hang guard.
 # Children (A54): every check, agent, npm ci and device build runs in a session of its own (own_sh, pipeline-lib.sh); TERM, HUP, INT and
 # every EXIT trap kill those sessions and wait until they are empty (owned_kill) before integ, nodemods and host-cpu are dropped.
@@ -93,6 +94,7 @@ source "$self_dir/pipeline-lockwaits.sh"  # A301: the work budget (lock waits no
 source "$self_dir/pipeline-pwa.sh"  # A306: PWA_RE, pwa_selected, pwa_port
 source "$self_dir/pipeline-e2efirst.sh"  # A309: the specs of an e2e red run first in the next round
 source "$self_dir/pipeline-giacsrc.sh"  # A315: the patched Giac source for a patch package
+source "$self_dir/pipeline-weight.sh"  # A250: the branch weight guard at the merge sites
 source "$self_dir/pipeline-rounds.sh"  # A290: the agents, checks, queue entry and audit of a run's rounds
 own_traps  # A54: TERM, HUP and INT end the child sessions first (owned_kill), then the job (its EXIT trap drops the locks)
 
@@ -409,10 +411,10 @@ if [[ $dry -eq 1 ]]; then
   echo "checks order (auto): docs, typecheck, size, redfirst, vitest, golden, stages, e2e, pwa, shell (A83: the cheap ones first); every queue round runs the whole list, and after an e2e red first the spec files that failed, before golden, ending the round while they fail (A309); trust follows docs when a file trust reads changed (A279)"
   books_dry "$id" "$branch" "$pkg_drop" "$integ"
   echo "dead links (A140): after every merge of phase-1 into the branch (a resumed worker start, the queue entry, review-only) every link in tracked Markdown to a missing docs/shifts/packages/*.md, any id, is unlinked in a commit of its own: chore($id): drop links to deleted package files (A140)"
-  echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch, A275f1; no way out, A287), docs (--budgets warn: a full shared file warns, A287), trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
+  echo "pre-flight (auto; after the worker and after each fix round, before the queue, in $wt without integ): lint (a new engine/giac/patches/NNNN-*.patch has its README row; a report commit), the Docs step (each docs file the task's Docs step names is changed on the branch, A275f1; no way out, A287), docs (--budgets warn: a full shared file warns, A287), trust (npm run trust:check, only when a file under tests/golden/, README.md, engine/giac/patches/ or tools/trust/ changed, TRUST_RE, A279; a stale count says to run npm run trust:refresh from app/), typecheck, the text-rules baseline test alone when a file under app/src/ or app/scripts/ changed (A320), size when app/ or a file the build reads changed (BUILD_RE; under host-cpu); a failure is a fix round (one of the two; free when only docs, the Docs step, trust or size failed, A124) and never enters the queue"
   if git show-ref --verify --quiet "refs/heads/$branch"; then changed() { git diff --name-only "phase-1...$branch"; }; echo "checks for $branch as it is now: $(want_checks)"; fi
   echo "stray check (A88): before the worker and each fix or resolve round the top level of $(dirname "$main") and $main/.claude/worktrees is listed; afterwards one log line per new entry: pipeline #<n> $id: WARN new file outside the worktree: <path> (a worktree git knows is not new; warns only)"
-  echo "locks: $branch_lock for the whole run (a second run on $branch is refused); integ and host-cpu wait up to 7200 s each; lock order integ before host-cpu; in the queue host-cpu is only tried under integ: busy, integ is released while the run waits for it (A301), then waited for keeping host-cpu (at most ${N62_PAIR_WAIT:-60} s, A311) and the entry repeated; work cap ${N62_WORK_CAP:-21600} s of work, the lock waits not counted (A301)"
+  echo "locks: $branch_lock for the whole run (a second run on $branch is refused); integ and host-cpu wait up to 7200 s each; lock order integ before host-cpu; in the queue host-cpu is only tried under integ: busy, integ is released while the run waits for it (A301), then waited for keeping host-cpu (at most ${N62_PAIR_WAIT:-60} s, A311) and the entry repeated; work cap ${N62_WORK_CAP:-21600} s of work, the lock waits not counted (A301); after audit APPROVED the round's checks finish first, hard ceiling $(work_cap_grace) s over it (A320)"
   if [[ "$(model_cap "$coord")" == sonnet ]]; then echo "model cap (A262): sonnet for the worker and its rounds${cap_note:+ ($cap_note)}; the audit opus only for a gorge package or a diff matching $maths_re, else sonnet"; else
   [[ "$audit_model" == auto || "$audit_model" == opus ]] || { [[ "$agent" == gorge ]] && echo "audit model raised to opus: gorge package (--audit-model $audit_model is a floor)"; }
   echo "audit model: $audit_model$([[ "$audit_model" == auto ]] && { [[ "$model" == opus ]] && echo " (opus: --model opus; else opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)" || echo " (opus when the diff touches app/src/input/, app/src/engine/, app/src/units/, engine/ or spec/keyboard.yaml, else sonnet)"; })"; fi
@@ -435,7 +437,7 @@ if [[ $dry -eq 1 ]]; then
   echo "git -C $wt diff -U5 phase-1...<audited sha> | claude -p --agent sofia --model ${audit_model/auto/<auto: opus for --model opus or app/src/input/, app/src/engine/, engine/, spec/keyboard.yaml; else sonnet>} ${audit_tools[*]} \"AUDIT ...\""; fi
   echo "audit input: the criteria, the diff, then \"## Behaviour changes\": when the diff touches engine/, app/src/engine/, app/src/input/ or app/src/units/, GIAC_MJS_A=<phase-1 engine>/giac.mjs GIAC_MJS_B=<the branch's engine>/giac.mjs node app/scripts/behaviour-diff.ts <phase-1 worktree> $wt (once per audit round, timeout 20 min, never retried; timeout -> \"timed out after 20 min\"; over half of a tree's runs throwing -> \"failed to run\"), else \"none\"; a change the package does not name is a FIX"
   echo "audited=\$(git -C $wt rev-parse HEAD) at each audit; the merge takes that sha, or stops with NOT MERGED (the branch is not the audited HEAD) when $branch is not at it"
-  echo "git -C $integ merge --no-ff --signoff <audited sha>; git worktree remove $wt; git branch -d $branch   (still in the queue; NOT MERGED when phase-1 is not an ancestor of the audited sha)"
+  echo "git -C $integ merge --no-ff --signoff <audited sha>; git worktree remove $wt; git branch -d $branch   (still in the queue; NOT MERGED when phase-1 is not an ancestor of the audited sha, or tools/repo-weight.sh refuses its weight, A250)"
   echo "environment for the worker, the fix rounds and the checks: N62_QALC_DL_DIR, N62_DL_DIR, PW_PORT=$PW_PORT"
   rm -rf "$run"; echo "RESULT #$n $id: DRY RUN (nothing started)"; exit 0
 fi
@@ -444,14 +446,18 @@ runno="$n"
 log "pipeline #$n $id ($agent, $model, effort $effort) on $branch: started; PW_PORT $PW_PORT; bundle $bundle"
 [[ -z "$cap_note" ]] || log "pipeline #$n $id: $cap_note"
 runlog "start $id $agent $model $branch"
-# A301: the work budget (pipeline-lockwaits.sh): past N62_WORK_CAP s (21600) of work, its lock waits not counted, the run ends itself.
+# A301: the work budget (pipeline-lockwaits.sh): past N62_WORK_CAP s (21600) of work, its lock waits not counted, the run ends itself
+# (A320: an approved round's checks finish first).
 # The handler may run inside a redirected call (a check's own_sh > log), so the RESULT line goes to the run's own stdout, kept as result_fd.
 exec {result_fd}>&1
 work_cap_hit() {
-  trap - USR1; work_alarm=""
-  local w; w="$(work_done) s of work, $lock_waits_total s of lock waits"
-  log "pipeline #$n $id: NOT MERGED (work cap $work_cap s: $w); branch $branch kept"
-  echo "RESULT #$n $id: NOT MERGED (work cap $work_cap s: $w; branch $branch, worktree $wt kept; see $run)" >&"$result_fd"; exit 1
+  trap_returned=1  # A320: an own_sh or own_wait that this signal interrupted waits on
+  ! work_cap_extend || return 0
+  trap '' USR1
+  local c="$work_cap s" w; w="$(work_done) s of work, $lock_waits_total s of lock waits"
+  [[ $work_cap_passed -eq 0 || $work_cap -eq $work_cap_passed ]] || c="$c, the hard ceiling over $work_cap_passed s"
+  log "pipeline #$n $id: NOT MERGED (work cap $c: $w); branch $branch kept"
+  echo "RESULT #$n $id: NOT MERGED (work cap $c: $w; branch $branch, worktree $wt kept; see $run)" >&"$result_fd"; exit 1
 }
 work_cap_start "${N62_WORK_CAP:-21600}" work_cap_hit
 
@@ -485,6 +491,7 @@ if git show-ref --verify --quiet "refs/heads/$branch"; then
   existing="$(git worktree list --porcelain | awk -v b="refs/heads/$branch" '/^worktree /{w=$2} $0=="branch "b{print w}')"
   if [[ -n "$existing" ]]; then wt="$existing"; else git worktree add "$wt" "$branch" >/dev/null; fi
   runlog "resume $branch in $wt"; resumed=1
+  kept_wip_commit  # A321: before anything reads HEAD or merges phase-1
 else
   git worktree add "$wt" -b "$branch" phase-1 >/dev/null
 fi
@@ -539,7 +546,7 @@ while :; do
     reason="the pre-flight failed"; feedback="$run/preflight-$rounds.txt"; afix=0
   else
     queue_enter
-    run_checks "$rounds" || crc=1
+    round_checks=1; run_checks "$rounds" || crc=1; round_checks=0  # A320: here an APPROVED audit keeps the work cap off
     if [[ $crc -eq 1 ]]; then
       log "pipeline #$n $id: checks failed (round $rounds): $(fail_line "$run/fail-$rounds.txt" "$run/fail-$rounds.names")"
       queue_leave  # nothing merges this round: the audit, if it runs, finishes outside the queue
@@ -560,6 +567,7 @@ while :; do
     log "pipeline #$n $id: NOT MERGED after two fix rounds; branch $branch kept at $(git -C "$wt" log -1 --format=%h)"
     echo "RESULT #$n $id: NOT MERGED ($reason twice; branch $branch, worktree $wt kept; see $run)"; exit 1
   fi
+  work_cap_due work_cap_hit  # A320: the cap that an approved round passed stops its fix round
   rounds=$((rounds + 1))
   if [[ $free -eq 1 ]]; then free_used=$((free_used + 1)); rnd="fix round $rounds"; log "pipeline #$n $id: round $rounds free (docs or size only; $free_used of 2)"
   else counted=$((counted + 1)); rnd="fix round $counted of 2"; fi
@@ -581,11 +589,13 @@ if ! why="$(audited_head_check "$wt" "$branch" "$audited")"; then
   queue_leave; log "pipeline #$n $id: NOT MERGED (the branch is not the audited HEAD): $why; branch $branch kept"
   echo "RESULT #$n $id: NOT MERGED (the branch is not the audited HEAD; $why; worktree $wt kept)"; exit 1
 fi
+weight_ok=1; weight_check "$audited" "$id" || weight_ok=0; runlog "$weight_why"  # A250
 if [[ $merge -eq 0 ]]; then
-  queue_leave; echo "RESULT #$n $id: APPROVED, not merged (--no-merge); merge: git -C $integ merge --no-ff --signoff $audited"; exit 0
+  queue_leave; echo "RESULT #$n $id: APPROVED, not merged (--no-merge); merge: git -C $integ merge --no-ff --signoff $audited ($weight_line)"; exit 0
 fi
 integ_clean "$integ" || dirty_stop  # the audit read the branch, not the phase-1 worktree: an edit made meanwhile is still stopped
 git merge-base --is-ancestor phase-1 "$audited" || queue_stop "phase-1 moved while the run held integ, so the audited commit lacks it"
+[[ $weight_ok -eq 1 ]] || queue_stop "$weight_why"  # no new commit shrinks history: the owner squashes, or writes the Weight line
 merge_key_before=""; [[ $engine_managed -eq 0 ]] || merge_key_before="$(engine_key "$main" phase-1)"
 if git -C "$integ" merge --no-ff --signoff -m "Merge $branch: $id (pipeline run $n)" "$audited" > "$run/merge.log" 2>&1; then
   mc="$(git -C "$integ" rev-parse --short HEAD)"

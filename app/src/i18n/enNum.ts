@@ -19,6 +19,7 @@ export const enNum = {
   "plot.label": "Graph",
   /** R361: a slot on that reads a stored name, under the board: drawn at the engine's value (σ and unit named), or not */
   "plot.storedNot": "{slot} uses {name}: not drawn, {why}",
+  "plot.slotRefused": "{slot} is not drawn: {why}", // R1088: why is the engine's refusal (G912)
   /** R948: a literal ≥ 2^53 next to x: JS doubles would draw a false curve, so none is drawn (Num and Trace use the engine) */
   "plot.huge": "⚠ {slot}: x is lost next to a number this large",
   "plot.whyNotReal": "its value is not a real number",

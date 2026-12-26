@@ -10,7 +10,7 @@
 // R867 (owner, 2026-11-22): a drag step on the round pad (and a hardware Ctrl+← →) steps on over the rest of a token:
 // `crossRun`, after `settle`; a tap stays one character.
 import type { MathfieldElement } from "mathlive";
-import { DIFF, THIN, depthAt, dmsMark, endsBox, isName, latexAt } from "./boxes.ts";
+import { DIFF, THIN, boxTemplate, depthAt, dmsMark, endsBox, isName, isScript, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { isNumberLatex } from "./numberRun.ts";
 
@@ -44,7 +44,9 @@ const intD = (mf: Field, o: number): boolean =>
  * True if a key typed at position `c` lands in a box. Not a stop: inside a name (`\operatorname`, the i and eˣ atoms), right
  * after ∫'s upright d (a digit there joins it: `\mathrm{d7}`), right before a mark (`if `, ∫'s `\,` d, ∂, the evaluate-at
  * subscript), and between a function name and its bracket (G2 item 50). AND, OR and XOR are no function names
- * (R117): the cursor stops between one and a bracket typed after it.
+ * (R117): the cursor stops between one and a bracket typed after it. Nor between a bracket, a matrix or piecewise, a root
+ * or a fraction and its power (R1059, F591; R1059f1): a key typed there would be the power's new base, the box left without
+ * it. (A subscript ahead is a mark already; ∫'s and Σ's limits are in the operator's own atom, so their stops stay.)
  */
 export function isStop(mf: Field, c: number): boolean {
   if (NO_BOX.test(owner(mf, c))) return false;
@@ -53,6 +55,7 @@ export function isStop(mf: Field, c: number): boolean {
   const next = atomAfter(mf, c);
   if (MARK_AHEAD.test(next)) return false;
   if (before === THIN && next === DIFF) return false;
+  if (next.startsWith("^") && (before.startsWith("\\left") || boxTemplate(mf, c))) return false;
   return !(isName(before) && next.startsWith("\\left"));
 }
 
@@ -63,11 +66,12 @@ const STEP: Readonly<Record<string, "moveToNextChar" | "moveToPreviousChar">> = 
   moveDown: "moveToPreviousChar",
 };
 
-/** After the arrow command `cmd`: step on while the cursor is not at a stop (or until it cannot move). */
-export function settle(mf: Field, cmd: string): void {
+/** After the arrow command `cmd`: step on while the cursor is not at a stop (or until it cannot move). `over`: the
+ *  positions this step goes past besides (R1068: a key's exponent; fixedExp.ts). */
+export function settle(mf: Field, cmd: string, over?: (p: number) => boolean): void {
   const step = STEP[cmd];
   if (!step) return;
-  for (let k = 0; k < 64 && mf.selectionIsCollapsed && !isStop(mf, mf.position); k++) {
+  for (let k = 0; k < 64 && mf.selectionIsCollapsed && (!isStop(mf, mf.position) || over?.(mf.position)); k++) {
     const at = mf.position;
     mf.executeCommand(step);
     if (mf.position === at) return;
@@ -99,6 +103,16 @@ function prevOn(mf: Level, o: number): number {
 }
 
 /**
+ * R1059: the offset where the scripts (an exponent, a subscript) on the atom at `q` end, `q` where it has none. `)` leaves a
+ * pair past them (hwkeys.ts), and `)` closing an empty pair takes what follows them (closeEmpty.ts).
+ */
+export function scriptsEnd(mf: Level, q: number): number {
+  let o = q;
+  for (let s = nextOn(mf, o); s !== undefined && isScript(mf, s); s = nextOn(mf, o)) o = s;
+  return o;
+}
+
+/**
  * R867: position `c` is strictly inside a token: the atoms on both sides of it, on its level, are one token's. A token is a
  * run of digits, points and decimal commas (numberRun.ts), the ᴇ mark with the sign after it, or a run of single letters.
  */
@@ -125,13 +139,13 @@ export function runEnd(mf: Level, c: number, dir: 1 | -1): number {
  * R867: after a drag step `cmd` (◀ ▶ marked `drag` by the Keypad, or a hardware Ctrl+← →) and its `settle`, the cursor
  * goes on while it is inside a token, then settles again. Up and down, and every other command, are left alone.
  */
-export function crossRun(mf: Field, cmd: string): void {
+export function crossRun(mf: Field, cmd: string, over?: (p: number) => boolean): void {
   const dir = cmd === "moveToNextChar" ? 1 : cmd === "moveToPreviousChar" ? -1 : 0;
   if (dir === 0 || !mf.selectionIsCollapsed) return;
   const to = runEnd(mf, mf.position, dir);
   if (to === mf.position) return;
   mf.position = to;
-  settle(mf, cmd);
+  settle(mf, cmd, over);
 }
 
 /**

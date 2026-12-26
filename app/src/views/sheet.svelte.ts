@@ -331,7 +331,7 @@ export class Level {
 /** R357: what a name field (Level.nameField) needs of the names' code (views/nameField.ts; not this chunk's). */
 export interface NameField {
   /** Why `ch` typed after `filter` makes no name (a digit first, π, ο, a letter that is no name: the grammar's line), else undefined. */
-  refuse(filter: string, ch: string): string | undefined;
+  refuse(filter: string, ch: string, text?: boolean): string | undefined;
   /** The name as one token on the line (the registry's latexOf: `\operatorname{\Delta T}`). */
   latex(name: string): string;
   /** Shift + 9's pick (its palette over the field): the letter it types after `filter`, or the grammar's line. */

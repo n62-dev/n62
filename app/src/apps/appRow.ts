@@ -28,9 +28,10 @@ export interface SolveRow {
   equations: string[];
   /** The unknowns the solve did not move, each with the value it went in with (as shown) and its mark there (R368f1: `=` a
    *  typed or exact value, `≈` an inexact one, `⚠` one Num showed with ⚠). */
-  knowns: { name: string; value: string; mark: RowMark }[];
-  /** What the solve answered, the selected unknown first (the one a tap inserts). */
-  answers: (RowValue & { name: string })[];
+  knowns: { name: string; value: string; mark: RowMark; unit?: string }[];
+  /** What the solve answered, the selected unknown first (the one a tap inserts). R521: `unit`, a row's unit as written
+   *  (`cm`, `m/s`), on a known and an answer whose row has one; a row written before R521 has none. */
+  answers: (RowValue & { name: string; unit?: string })[];
 }
 
 export interface ReadoutRow {
@@ -88,6 +89,8 @@ export interface RowAnswer {
   text: string;
   /** The plain decimal (point), for a CSV's number cell before its own comma rule. */
   value: string;
+  /** R521: its row's unit as written (`cm`), which `latex` and `text` hold too and `value` never does. */
+  unit?: string;
   chip: Chip;
 }
 
@@ -95,14 +98,16 @@ export interface RowAnswer {
  *  later than the analysis formatted x, with the digits and format of then). */
 const X_READOUTS = ["fcn.root", "fcn.extremum", "fcn.intersection"] as const;
 const isArea = (r: ReadoutRow): boolean => r.name.startsWith(numText("fcn.area"));
+/** R1065: the slot's name as one atom (`F1` bare draws as F·1). */
+const slotLatex = (r: ReadoutRow): string => `\\operatorname{${r.slot}}`;
 /** R369: what a readout's answer is, as LaTeX and as text: never `F1(x)` for a number that is not F1's value at x. */
 function readoutName(r: ReadoutRow, comma: boolean): [string, string] {
   const x = valueLatex(r.x, comma);
   const xt = valueText(r.x, comma);
-  if (r.name === numText("fcn.slope")) return [`${r.slot}^{\\prime}(${x})`, `${r.slot}′(${xt})`];
+  if (r.name === numText("fcn.slope")) return [`${slotLatex(r)}^{\\prime}(${x})`, `${r.slot}′(${xt})`];
   if (isArea(r)) return [`\\text{${latexText(numText("fcn.area"))}}`, numText("fcn.area")];
   if (X_READOUTS.some((k) => r.name === numText(k))) return ["x", "x"];
-  return [`${r.slot}(${x})`, `${r.slot}(${xt})`];
+  return [`${slotLatex(r)}(${x})`, `${r.slot}(${xt})`];
 }
 
 /** The row's parts: `request` the LaTeX of what was asked (the equations and the knowns; the function, the readout and x),
@@ -120,14 +125,18 @@ export function rowParts(r: AppRow, comma: boolean): { request: string; answers:
   });
   if (r.kind === "readout") {
     return {
-      request: `${r.slot}(x)=${r.fn}\\quad\\text{${latexText(valueText(r.name, comma))}}`, // (an area's range in the name)
+      request: `${slotLatex(r)}(x)=${r.fn}\\quad\\text{${latexText(valueText(r.name, comma))}}`, // (an area's range in the name)
       answers: [answer(...readoutName(r, comma), r.answer)],
     };
   }
-  const knowns = r.knowns.map((k) => `${nameLatex(k.name)}${MARK_LATEX[k.mark]}${valueLatex(k.value, comma)}`).join(sep);
+  const unit = (u: string | undefined): string => (u ? `\\,\\text{${latexText(u)}}` : "");
+  const knowns = r.knowns.map((k) => `${nameLatex(k.name)}${MARK_LATEX[k.mark]}${valueLatex(k.value, comma)}${unit(k.unit)}`).join(sep);
   return {
     request: r.equations.join(sep) + (knowns ? `\\quad\\mid\\quad ${knowns}` : ""),
-    answers: r.answers.map((a) => answer(nameLatex(a.name), typedName(a.name), a)),
+    answers: r.answers.map((a) => {
+      const v = answer(nameLatex(a.name), typedName(a.name), a);
+      return a.unit ? { ...v, unit: a.unit, latex: v.latex + unit(a.unit), text: `${v.text} ${a.unit}` } : v;
+    }),
   };
 }
 
@@ -149,14 +158,14 @@ export function rowShown(r: AppRow, comma: boolean): { text: string; latex: stri
 export const rowRequest = (r: AppRow, comma: boolean): string => rowParts(r, comma).request;
 
 /** The row as an export writes it: the request as text (each equation or the function through `plain`, the clipboard's
- *  LaTeX-to-text, plaintext.ts entryText; the knowns with their marks, `I = 2`, `X ≈ 1.41421356237`, the readout's name and x as words) and the answers. */
+ *  LaTeX-to-text, plaintext.ts entryText; the knowns with their marks and units, `I = 2 A`, `X ≈ 1.41421356237`, the readout's name and x as words) and the answers. */
 export function rowText(r: AppRow, comma: boolean, plain: (latex: string) => string): { input: string; answers: RowAnswer[]; result: string } {
   const { answers } = rowParts(r, comma);
   const sep = comma ? "; " : ", ";
   const input =
     r.kind === "readout"
       ? `${r.slot}(x) = ${plain(r.fn)} | ${valueText(r.name, comma)}${isArea(r) ? "" : `, x = ${valueText(r.x, comma)}`}`
-      : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} ${k.mark} ${valueText(k.value, comma)}`).join(sep)}` : "");
+      : r.equations.map(plain).join(sep) + (r.knowns.length ? ` | ${r.knowns.map((k) => `${typedName(k.name)} ${k.mark} ${valueText(k.value, comma)}${k.unit ? ` ${k.unit}` : ""}`).join(sep)}` : "");
   return { input, answers, result: answersText(answers, comma) };
 }
 

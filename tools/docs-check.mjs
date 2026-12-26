@@ -21,9 +21,11 @@
 //    nor docs/README.md) appears in exactly one link of docs/README.md.
 // 7. A267: no conflict markers. Every tracked text file (not *.patch, not binary, not docs/archive/) is read once; a line starting
 //    `<<<<<<< ` or `>>>>>>> `, or a `=======` line after an opening marker, fails with path:line.
+// 8. A251: a tracked file that is binary (a NUL in its first 8 kB) or over 1 MB raw must match a glob of tools/weight-allow.txt
+//    (the list of tools/repo-weight.sh, A250; here for a hand merge or a session commit).
 // One line per failure, then one summary line; exit 1 on any failure. `npm run gate` runs it (step "docs").
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 // DOCS_CHECK_REPO: the root to check (the tests' fixture repos); else the repo this runs in.
@@ -196,13 +198,33 @@ if (existsSync(join(repo, "docs/README.md"))) {
   }
 }
 
-// 7. Conflict markers (A267).
+// 7. Conflict markers (A267). 8. Binaries (A251). One pass over the tracked files (-z: a non-ASCII name stays unquoted).
 const MARKER_SKIP = /\.patch$|^docs\/archive\/|(^|\/)node_modules\//;
+const ALLOW = "tools/weight-allow.txt";
+const BIG = 1024 * 1024; // as tools/repo-weight.sh
+// repo-weight.sh's globs: the first word of a line; `*` matches `/` too.
+const allowed = (existsSync(join(repo, ALLOW)) ? read(ALLOW).split("\n") : [])
+  .map((l) => l.trim().split(/\s+/)[0])
+  .filter((g) => g && !g.startsWith("#"))
+  .map((g) => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*+/g, ".*").replace(/\?/g, ".")}$`));
+let binaries = 0;
+let binaryBytes = 0;
+let refused = 0;
 
-for (const f of execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8", maxBuffer: 1 << 26 }).split("\n")) {
-  if (!f || MARKER_SKIP.test(f) || !existsSync(join(repo, f))) continue;
+for (const f of execFileSync("git", ["ls-files", "-z"], { cwd: repo, encoding: "utf8", maxBuffer: 1 << 26 }).split("\0")) {
+  if (!f) continue;
   let buf;
-  try { buf = readFileSync(join(repo, f)); } catch { continue; } // a directory (submodule) or unreadable file
+  try {
+    if (!lstatSync(join(repo, f)).isFile()) continue; // a symlink or a submodule
+    buf = readFileSync(join(repo, f));
+  } catch { continue; } // deleted or unreadable
+  const binary = buf.subarray(0, 8192).includes(0);
+  if (binary) { binaries++; binaryBytes += buf.length; }
+  if ((binary || buf.length > BIG) && !allowed.some((re) => re.test(f))) {
+    refused++;
+    failures.push(`${binary ? "binary" : "file over 1 MB"} not in ${ALLOW}: ${f}`);
+  }
+  if (MARKER_SKIP.test(f)) continue;
   if (!buf.includes("<<<<<<< ") && !buf.includes(">>>>>>> ") || buf.includes(0)) continue; // 0 byte: binary
   let open = false;
   buf.toString("utf8").split("\n").forEach((l, i) => {
@@ -211,6 +233,7 @@ for (const f of execFileSync("git", ["ls-files"], { cwd: repo, encoding: "utf8",
     else if (l.startsWith(">>>>>>> ")) { open = false; failures.push(`markers: ${f}:${i + 1} conflict marker ">>>>>>> "`); }
   });
 }
+sizes.push(`${binaries} binaries, ${(binaryBytes / (kB * kB)).toFixed(1)} MB, ${refused === 0 ? "all allowed" : `${refused} not allowed`}`);
 
 for (const w of warnings) console.log(`warning (untracked, not counted): ${w}`);
 for (const w of budgetWarnings) console.log(`warning: ${w}`);

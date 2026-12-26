@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # N62 architecture for the precision-engineering goal
 
-*sandra, 2026-10-12. **This document supersedes [02-architecture-plan.md](02-architecture-plan.md) wherever the two differ.** What docs/02 still holds: [README](README.md). Binding inputs: [rules-core.md](rules-core.md) (goal, three principles, hard rules), [03-feature-analysis.md](03-feature-analysis.md) (the owner's design rules), [decisions.md](decisions.md) P8. A claim about the code cites the file or a probe (`tools/probes/`, its README; Appendix A); **(to verify)** marks what was not checked, with who checks it and how (Appendix C).*
+*sandra, 2026-10-12. **This document supersedes [02-architecture-plan.md](02-architecture-plan.md) wherever the two differ.** What docs/02 still holds: [README](README.md). Binding inputs: [rules-core.md](rules-core.md), [03-feature-analysis.md](03-feature-analysis.md), [decisions.md](decisions.md) P8. A claim about the code cites the file or a probe (`tools/probes/`; Appendix A); **(to verify)**: not checked yet (Appendix C).*
 
 Each area: **state** (verified), **decision** (with the reason), **alternatives**, **budgets and gates**, **risks**, **what would change it**. Section 8: the component diagram, the interfaces, the budgets.
 
@@ -122,7 +122,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 | What | Full value (Copy › 1; Shift + Select; a hold on a history row's result) | Copy › As shown | Copy › Exact | Copy › LaTeX |
 |---|---|---|---|---|
-| Home or CAS number | full value: every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped; an exact integer whole, marked `=` in any notation (R513), `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
+| Home or CAS number | full value: an exact rational as its fraction `p/q` only when its decimal never ends within P digits (R1091: `0.75` stays; over 2 kB, a unit row or a warned row: digits), else every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped; an exact integer whole, marked `=` in any notation (R513), `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
 | Complex | `a+b*i`, each part as above | yes | yes | yes |
 | List, matrix | `{a,b}`, `[[a,b],[c,d]]`, elements as above; with decimal comma `{1,5;2}`, `[[a;b];[c;d]]`; the Home row's grid: [archive](archive/04-built-2026-11.md) section 54 | yes | yes | yes |
 | Solve root, analysis value | full value | yes | — | — |
@@ -130,13 +130,13 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
 | Session (Menu, Share) | text: one line per entry, `input = result` with the mark, full values ± σ | — | — | — |
 
-**A value with σ** (R885, R883, R935, `render/sigmaForm.ts`): σ at 2 significant digits, the value drawn to σ's last digit and in σ's form, never below its confirmed digits (a σ past 12 plain digits takes its own E form beside an STD or FIX value, or an SCI or ENG one of exponent 0, R976); the unit row, Copy as shown and the unit view draw through it. Details: [archive](archive/04-built-2026-11.md) section 38.
+**A value with σ** (`render/sigmaForm.ts`): σ at 2 significant digits, the value to σ's last digit and in σ's form, never below its confirmed digits. In full: [archive](archive/04-built-2026-11.md) sections 38, 81.
 
 **Names as typed** (G784): the stand-ins e_, i_, beta_ … are copied as their letters (`2*i`, `β*2`) in every copy, Share and the CSV; Copy as Python keeps Giac's names.
 
 **Hold on a history row** (R276, docs/05 3.5): the input copies its plain text, the result Copy's text; in the unit view a hold copies what it is on (R797). In full: [archive](archive/04-built-2026-11.md) section 46.
 
-**Paste** (Shift + Deselect; any system paste): one number (grouped ones from outside: section 54), a list or a matrix as Copy writes it (R983), or a unit row's Copy text as its chip (R325), as the keyboard's own LaTeX; anything else, a unit Find lacks or a copied name is refused (`clipboard/strings.ts`); a result copied from N62 pastes back as the same value (P5). Details: [archive](archive/04-built-2026-11.md) section 37.
+**Paste** (Shift + Deselect; any system paste): one number (grouped ones from outside: section 54) or a fraction `p/q` (exact, R1075), a list or a matrix as Copy writes it (R983), or a unit row's Copy text as its chip (R325), as the keyboard's own LaTeX; anything else, a unit Find lacks or a copied name is refused (`clipboard/strings.ts`); a result copied from N62 pastes back as the same value (P5). Details: [archive](archive/04-built-2026-11.md) section 37.
 **Session line, Copy as Python, mechanics** (G210, G213, G214, G216, G217): `state/sessionLine.ts`, `clipboard/python.ts`; a ratio chip and an Ans from one go in as the pure number the row took (`pureChip`, G369; R968: section 54); as they stood: [archive](archive/04-built-2026-11.md) section 7.
 
 ### 2.7 Decision: SI prefix display, and prefix entry
@@ -152,6 +152,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 - **Ans:** `\ans` (Shift + `+`) is the view's last result, resolved at Enter from its chip, so it survives a Cancel and a relaunch; a row that read Ans keeps a snapshot of it, a unit-view row too, drawn, copied and spoken in the mark and groups in force (G642, R836, R963). In full: [archive](archive/04-built-2026-11.md) sections 47 and 70.
 - **An app's Num line (R367, `apps/numLine.ts`):** a Solve known or Function's Start and Step typed as an expression, Ans or a stored name goes through Home's path, its confirmed digits kept and shown; in full: [archive](archive/04-built-2026-11.md) sections 49 and 70.
 - **An index (R630):** a bracket after a list or matrix (stored, Ans, a result chip) gives its element from 1, `L(2)`, `M(1,2)`, `M(2)` a row; after a number it multiplies; one outside or not whole is refused in our words (`engine/listIndex.ts`).
+- **A bound name that a called function reads (G912, G922):** Giac's scope is dynamic: a function that reads a name its caller binds takes the caller's value. A definition or line that would do it is refused (`engine/capture.ts`, `captureFlow.ts`; bridge-2's `binders` and `calls`). Not the variable of `int`, `limit`, `diff` or a sum. In full: [archive](archive/04-built-2026-11.md) section 80.
 - **Operator on an empty line:** `+ − × ÷ xʸ x² x⁻¹` on an empty entry line insert `\ans` first, as the reference does, except in a matrix grid's cell, where it types itself (R300; G2 item 74). `(−)` stays negation.
 - A value that leaves its evaluation (stored, Ans, a chip, an export) is the value shown, independent of the angle mode. Its exact text is radian text, the same in every mode, so it stays exact.
 - A stored name takes the facts of what its input read, and a run-once result that rests on a decision is ⚠. Names stored and read come from Giac's state and tree; whether an input stores, from its tree (stores.ts): a target, a state or string head, or a stored program that stores; over-reads only. The σ sheet's stored-name row (R551): [archive](archive/04-built-2026-11.md) section 55.
@@ -210,7 +211,7 @@ Its sources and steps (Giac's English help and libqalculate's XML, `find/factors
 **Licences:** 7.2 (Giac's English lines under P10); the About screen credits Giac and libqalculate.
 
 ### 3.4 Live entries
-The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames`, read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. The Function app's slots are functions too (R370, `apps/slotDefs.ts`). Find merges them at query time; a library function brings its one-line `desc` (G33). A name pair (G394's registry) is kept in the stored `names` only by a store or a definition (R1001, R1001f1). In full: [archive](archive/04-built-2026-11.md) sections 59 and 71.
+The engine host reports the name each stateful input defines (`defined: {name, kind}`, from `:=` and ▶). The session keeps `userNames`, read through `Calc.names()` from the persisted defs log (6.2), so Vars works after a relaunch. The Function app's slots are functions too (R370, `apps/slotDefs.ts`). Find merges them at query time, a library function with its `desc` (G33). Only a store or a definition keeps a name pair (R1001). In full: [archive](archive/04-built-2026-11.md) sections 59 and 71.
 
 ### 3.5 Ranking
 No usage boost (P11), so the same query always gives the same order (docs/03 rule 8); with an empty query Find shows the G2-style Math menu (fixed categories, fixed order). Our own code (`app/src/find/rank.ts`, built in G4). The order, ties and matching: the header of `rank.ts` ([archive](archive/04-built-2026-11.md) section 9). Nothing is stored.
@@ -222,7 +223,7 @@ No usage boost (P11), so the same query always gives the same order (docs/03 rul
 - Functions insert `\operatorname{name}\left(#0\right)` (`#0`: a selection becomes the argument); templates (the cube root; dB ↔ ratio, G504) insert their LaTeX, each with a parser rule and round-trip case.
 
 ### 3.7 Keys inside Find
-Every key types its Alpha letter in lower case (no Alpha press); a hardware `/`, `*` or `^` types itself (R946); Shift + key types the key's primary character (digits, `.`); the space key types a space; ⌫ deletes; ▲▼ and the trackpad move the selection; Enter inserts; Esc closes. Vars, Memory, a digit and Help in the sheet: [archive](archive/04-built-2026-11.md) section 32.
+Every key types its Alpha letter in lower case, Shift + key its primary character, a hardware character that is no letter or digit itself; ▲▼ and the trackpad move the selection, Enter inserts, Esc closes. In full: [archive](archive/04-built-2026-11.md) sections 32, 82.
 **Keystroke budget:** an item used before: Math, first letter, Enter (3 presses); a new one: Math, the letters, Enter. Benchmark task 5 checks it.
 
 ### 3.8 The query test
@@ -259,18 +260,18 @@ The formula result (G387; `FormulaResult`, asked for by the request's `letters`,
 A result chip after ± is the σ too (R271): its whole value in the value's unit, its confirmed digits and its ⚠; another dimension, a negative or a complex chip is refused; its own σ is dropped. The result's mark is the worse of the value's and σ's, decided once in the evaluator (R271f1, `units/sigmaFacts.ts`). In full: [archive](archive/04-built-2026-11.md) sections 17 and 64.
 
 ### 4.3 Decision: the unit view (entry, parsing, results)
-- **Entry (P11, P14; `spec/unit-pad.yaml`):** the view shows the formula read-only with one slot after every number and `\res` chip and one after each distinct name, placed by the parser (R346, R351), and the end slot "→ should be" only while → Check is on (R349; never on an equation, a line with one top-level `=`: R348). The unit pad is up while it is open; a slot holds unit ids, never text, written only with `setPromptValue` (5.5). The boxes stay with the line between visits (`units/kept.ts`) and follow its edits (`input/unitBoxes.ts`, R1009). In full: [archive](archive/04-built-2026-11.md) sections 1, 62 and 65.
+- **Entry (P11, P14; `spec/unit-pad.yaml`):** the formula read-only with its unit slots, the unit pad up; a slot holds unit ids, never text (5.5). In full: [archive](archive/04-built-2026-11.md) sections 1, 62, 65 and 78.
 - **Grammar per slot:** a product of unit factors with one `÷`, powers, `x⁻¹`, `√`; the parser's units mode writes pasu<n>, pask<j>, pasupm(value,σ) and the end slot; one symbol from Find's unit list per factor; a slot is two lists and a caret (R806). Details: [archive](archive/04-built-2026-11.md) section 33.
 - **Live reading:** under the formula, for the active slot, in words (an empty end slot says what it does, R352; a name's slot names it, "m: kilogram", R346); a prefixed unit outside Find's common list is marked; a factor that is no symbol is an error naming it with the near symbols. A prefix alone is an error.
-- **The evaluator checks:** the formula must give a single term, else "Units don't match: L vs T" naming the term (P11); an absolute temperature in arithmetic is refused ("Use K or Δ°C for a temperature difference", G577); with an end slot, a mismatch names both units and both dimensions (G391); W, VA and var meet in no conversion or sum; a store is refused (G390). An equation (`=`) checks units, then values (G388, `units/equation.ts`). In full: [archive](archive/04-built-2026-11.md) section 65.
-- **Result:** our formatter and Home's mark rules; in the end slot's unit, else the typed units (SI base units as their named unit, N, never J or Hz: G389, decisions.md), a named SI unit with its prefix, a constant's own unit (G801), else SI; the alternatives are end slots. An equation's verdict (G388) is a result of words alone, and its row, as a formula's, has no value: the words are its text and Copy (R348). Details (formula result: G387, R347): [archive](archive/04-built-2026-11.md) sections 34, 56.
+- **The evaluator checks:** one term, matching units, no store (G390); an equation checks units, then values (G388). In full: [archive](archive/04-built-2026-11.md) 65, 78.
+- **Result:** our formatter and Home's mark rules; the end slot's unit, else the typed units, else SI; a verdict is words alone. In full: [archive](archive/04-built-2026-11.md) 34, 56, 78.
 - **Temperature:** `°C` and `°F` alone are absolute, inside a compound unit an interval; T1 − T2 of one scale is an interval in K (G370, G385); T + ΔT (one absolute term, the rest in K or such a difference) is a temperature (G577). Details: [archive](archive/04-built-2026-11.md) section 35.
 - **Logarithmic units, angles, currency:** `rad` stays in the dimension key and an angle is a quantity both ways; dB, bel, Np, dBm and dBW convert by decisions.md G17; currencies are off. In full: [archive](archive/04-built-2026-11.md) section 42.
-- **The way back (`units/row.ts`; the apps' rows, `apps/appRow.ts`, R368):** each result of a visit is one row of Units' own list (`Session.units`) with Home's number and mark; Home does not read the unit; a name stored from it keeps unit and σ (6.2). A formula row (R347) has no value; an app writes its own row the same way (R368, R369), never picked and never Ans. In full: [archive](archive/04-built-2026-11.md) sections 43, 56, 61 and 62.
-- **Solve with units (G500):** each equation becomes a plain equation in the typed units (`units/solveJob.ts`); the solver does not change (S45).
+- **The way back (`units/row.ts`; the apps' rows, `apps/appRow.ts`, R368, R369):** each result is a row of Units' list with Home's number and mark; Home does not read the unit; a name stored from it keeps unit and σ (6.2). In full: [archive](archive/04-built-2026-11.md) 43, 56, 61, 62, 79.
+- **Solve with units (G500, R502, R521):** each equation becomes a plain one in the typed units (`units/solveJob.ts`; S45); an answer is in its row's unit, else the unit view's rule.
 
 ### 4.4 Budgets and gates
-No engine chunk: the unit view is a lazy chunk the size gate keeps out of the start chunk (`units/open.ts` in `LAZY_PARTS`, 8.3). Its factor table is built from the Find index, fetched when idle after the start. First result < 1 s on the Tab One; desktop p95 ≤ 5 ms per evaluation. Also: `units.yaml` in the golden gate; **a unit in ≤ 4 presses at the median** (`tools/probes/unit-presses.mjs`, then the same list as an e2e replay); benchmark tasks 1–4 and 10 within budget (decisions.md "M4-2"); the owner's hand timing (rule 2).
+No engine chunk: the unit view is a lazy chunk the size gate keeps out of the start chunk (`units/open.ts` in `LAZY_PARTS`, 8.3). Its factor table is built from the Find index, fetched when idle after the start. First result < 1 s on the Tab One; desktop p95 ≤ 5 ms per evaluation. Also: `units.yaml` in the golden gate; **a unit in ≤ 4 presses at the median** (`tools/probes/unit-presses.mjs`); benchmark tasks 1–4 and 10 within budget (decisions.md "M4-2"); the owner's hand timing (rule 2).
 
 ### 4.5 Risks, would change
 Risks: a wrong factor that G13's audit missed; a long CAS job delays a conversion until Cancel. Would change if the owner wants `5 km + 300 m` in Home (P8: the same worker behind a setting).
@@ -322,12 +323,13 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 ### 5.4 Decision: number bases (EN6)
 - **A base is a display mode of an integer result** (R192), not a property of the value. Shift + `−` opens the Base menu (R193); word size (8 to 64 bits) and signed are settings (R194, key `word`). Drawn whole, unpadded (`0xA`), marked as a fraction; a non-integer or a value outside the word keeps its notation.
+- **A negative value's chip and frozen Ans are drawn in decimal** (G915): `0xFF` for −1 in a signed byte would read as the typed `0xFF`, 255. The row keeps its base.
 - **Entry:** `0x…`, `0b…`, `0o…` (either case, R304) are one whole number (R191), written in decimal; hex digits A–F are the Alpha letters, the run greedy; a digit outside the base, a point, an ᴇ, spacing inside it or a prefix at the end is refused; `0x+1` stays 0·x+1. In full: [archive](archive/04-built-2026-11.md) section 72.
 - **Bitwise:** `bitand`, `bitor`, `bitxor` work, on big and negative integers too (two's complement, unbounded; patch 0062, G551); shifts and rotations are EN7 definitions in the word size. A row that calls one keeps the word it ran in, as a row keeps its angle (R265, R552): [archive](archive/04-built-2026-11.md) section 55.
 
 ### 5.5 Decision: the entry line, one key path and one box model
 
-**Decision:** one key path: every key goes through `press()`. One owner per key press (`keyboard/route.ts`: an open sheet, Find, a unit slot, a picked history row or the entry line); the unit view's keys and a sheet's are pure tables (R923; [archive](archive/04-built-2026-11.md) section 58). One box model, `entry/boxes.ts` (pairs and powers are boxes.ts nodes too, R943), checked by the cursor and ⌫ grids before a MathLive upgrade merges; a new template brings its parser rule, round trip and, for a new LaTeX shape, a recogniser. **Would change if:** a MathLive upgrade breaks the recognisers twice (then a registry).
+**Decision:** one key path: every key goes through `press()`. One owner per key press (`keyboard/route.ts`: an open sheet, Find, a unit slot, a picked history row or the entry line); the unit view's keys and a sheet's are pure tables (R923; [archive](archive/04-built-2026-11.md) section 58). One box model, `entry/boxes.ts` (pairs and powers too, R943), checked by the cursor and ⌫ grids before a MathLive upgrade merges; a new template brings its parser rule, round trip and, for a new LaTeX shape, a recogniser. **Would change if:** a MathLive upgrade breaks the recognisers twice (then a registry).
 
 **⌫ and Del (R941–R945; `entry/delete.ts` `press()`):** a leaf in a box, a node from its last box, a bare node at a box's start, a selection; Del mirrors them. In full: [archive](archive/04-built-2026-11.md) section 58.
 

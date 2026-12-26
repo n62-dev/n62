@@ -25,7 +25,7 @@ import { exactRational, leafTexts } from "../engine/giacPrint.ts";
 import { mapNames } from "../engine/giacPrintStart.ts";
 import { typedName, writtenAsDisplay } from "../engine/nameRegistry.ts";
 import type { ChipTable } from "../input/chips.ts";
-import { withUnit } from "../state/results.ts";
+import { rationalOf, withUnit } from "../state/results.ts";
 import { commaResult, drawnFormat, markFor, modeOf, renderNumeric, type DisplayContext, type DrawnSettings, type FmtMode, type FormStep, type Rational, type ResultFacts } from "../state/displayMode.ts";
 
 /** The part of a history item that Copy reads (HistoryItem in state/session.svelte.ts has all of it). */
@@ -55,6 +55,8 @@ export interface CopySource {
   /** The item's display settings (Format key): the mode and the a b/c form the screen draws it in. */
   fmt?: FmtMode;
   form?: FormStep;
+  /** G914: drawn as the engine wrote it, though it has facts (displayMode.ts renderNumeric). */
+  asWritten?: true;
   chips?: ChipTable;
   /** R63f2: a unit-view row (units/row.ts UnitRow, read back unchecked): `input` the request as drawn (unit after each
    *  number, → the end unit), `text` the ` ± σ unit` after the value. Both strings, else the row is exported as Home's. */
@@ -160,14 +162,27 @@ function itemsFull(i: CopySource, o: TextOptions): string | undefined {
 }
 
 /**
- * The default copy (the Copy key, docs/04 section 2.6): a number as every confirmed digit up to 40 with trailing
- * zeros dropped (an exact `1/3` as its 40 digits, an exact integer in full); anything else as the engine wrote it.
+ * The default copy (the Copy key, docs/04 section 2.6): an exact rational whose decimal never ends as its fraction `p/q`
+ * (R1075, R1091, exactFraction), another number as every confirmed digit up to 40 with trailing zeros dropped (an exact
+ * integer in full); anything else as the engine wrote it.
  * R269: a unit-view row adds its ` ± σ unit` (`39.488 ± 1.2 m²`) through withUnit, the writer of Copy as shown, so the
  * two agree on the unit part. undefined: nothing finished to copy.
  */
 export function copyFull(i: CopySource, o: TextOptions = {}, seen?: NameSeen): string | undefined {
-  const v = valueFull(i, o, seen);
+  const v = exactFraction(i, o) ?? valueFull(i, o, seen);
   return v === undefined || !i.units ? v : withUnit({ text: v, latex: "" }, i.units, o.decimalComma ? commaResult : undefined).text;
+}
+
+/** R1075 (F609): an exact non-integer rational as `p/q`, so it pastes back as itself (P5). Undefined, and valueFull's digits:
+ *  a decimal that ends within DECIMAL_KEEP digits (R1091: those digits are the value), no rational (an inexact input, G919),
+ *  a warned or unit row, the session format (`kept`: chips are matched by digits), or a fraction longer than Paste reads.
+ *  Not in valueFull: Share and the CSV write their mark beside a decimal. */
+function exactFraction(i: CopySource, o: TextOptions): string | undefined {
+  const q = i.rational;
+  if (i.status !== "done" || o.kept || !q || q.d === "1" || i.units || i.inexactInput || i.facts?.warn || i.facts?.exact === false) return undefined;
+  if (!decimalFromRational(BigInt(q.n), BigInt(q.d), DECIMAL_KEEP).sticky) return undefined; // sticky: digits were cut
+  const t = `${q.n}/${q.d}`;
+  return t.length <= EXACT_PASTE_MAX ? t : undefined;
 }
 
 /** G784f1: set by the copy writers when they turned a name into its display, so the text holds a name (Paste refuses it). */
@@ -215,23 +230,25 @@ function valueFull(i: CopySource, o: TextOptions, seen?: NameSeen): string | und
   // R947 (F484): a list of numbers and an exact fraction are written as digits, whatever the DEG drawn text says (Paste refuses it)
   const items = itemsFull(i, o);
   if (items !== undefined) return engineText(items, o, seen);
-  if (i.drawn !== undefined && !(i.rational && i.rational.d !== "1" && i.value && isZero(i.value.im))) return engineText(i.drawn, o, seen); // R100: a list's elements by `;`
   const f = i.full;
+  // A CAS row from an inexact input has no `rational` (G919): its fraction is the text drawn (DEG) or `full`.
+  const frac = i.rational ?? rationalOf(i.drawn) ?? rationalOf(f);
+  if (i.drawn !== undefined && !(frac && frac.d !== "1" && i.value && isZero(i.value.im))) return engineText(i.drawn, o, seen); // R100: a list's elements by `;`
   if (isExactIntegerText(i)) return f; // an exact integer, however long (R975: an inexact all-digits `full` goes the decimal way)
   // A real the engine wrote as digits (CAS floats too): its confirmed digits, in the notation of docs/04 2.6.
   const dec = f !== undefined && !i.fullExact ? decimalFromString(f.replace("E", "e")) : null;
   // G796: a warned row is cut from its kept value, never from `full` already rounded to its count (13 → 12 would round twice)
   if (dec) return valueText(i, o, cutToShown(i, o) && i.value && isZero(i.value.im) ? i.value : { re: dec, im: ZERO_VALUE });
-  // An exact fraction: its 40 digits rounded from the 41st (the value kept only 40, cut).
-  if (i.rational && i.value && isZero(i.value.im)) {
-    const q = decimalFromRational(BigInt(i.rational.n), BigInt(i.rational.d), DECIMAL_KEEP + 1);
+  // A fraction: its 40 digits rounded from the 41st (the value kept only 40, cut).
+  if (frac && i.value && isZero(i.value.im)) {
+    const q = decimalFromRational(BigInt(frac.n), BigInt(frac.d), DECIMAL_KEEP + 1);
     return realText(q, DECIMAL_KEEP, o);
   }
   if (i.value) return valueText(i, o, i.value);
   return engineText(f ?? i.text, o, seen); // (R57) a list or an expression the engine wrote
 }
 
-import { copyExact } from "./exact.ts";
+import { copyExact, EXACT_PASTE_MAX } from "./exact.ts";
 export { copyExact };
 
 /** A mark glyph (and a count) that R3's display may put before the shown text; Copy as shown leaves it out. */
@@ -334,9 +351,9 @@ export function sessionCsv(items: readonly CopySource[], o: TextOptions, ctx: Di
   const rows = exported(items).flatMap((i): string[][] => {
     if (i.status === "error") return [[entryText(frozenInput(i.latex, i.ans, { decimalComma: !!o.decimalComma }), o), i.text, "", "", ""]];
     if (i.app) {
-      // R368: one line per answer: the request and the answer's name as the input, its value as shown (the decimal mark's), its mark
+      // R368: one line per answer: the request and the answer's name as the input, its value as shown (the decimal mark's), its mark and unit (R521)
       const r = rowText(i.app, !!o.decimalComma, (l) => entryText(l, o));
-      return r.answers.map((a) => [`${r.input} ⇒ ${a.name}`, a.text, a.mark, "", ""]);
+      return r.answers.map((a) => [`${r.input} ⇒ ${a.name}`, o.decimalComma ? commaResult(a.value, false) : a.value, a.mark, a.unit ?? "", ""]);
     }
     const { input } = rowInput(i, !!o.decimalComma);
     const sigma = rowSigma(i, "sci", !!o.decimalComma) ?? ""; // as the value column: E, never a PFX prefix (a number cell)

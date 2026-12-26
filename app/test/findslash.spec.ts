@@ -82,9 +82,9 @@ test("control: Vars keeps typing a name's letters", async ({ page }) => {
   expect(await query(page)).toBe("ab");
 });
 
-test("control: Memory keeps its keys as before (a hardware / * ^ is no typed character there)", async ({ page }) => {
+test("Memory's filter too: a hardware / types itself (R1078)", async ({ page }) => {
   await flick(page, "math", "up");
   await expect(page.getByTestId("sheet-title")).toHaveText("Memory");
   await page.keyboard.type("a/b");
-  expect(await query(page)).toBe("atb");
+  expect(await query(page)).toBe("a/b");
 });

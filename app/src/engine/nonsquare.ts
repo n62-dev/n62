@@ -16,6 +16,8 @@
 // refused with the forms that mean something (A·B⁻¹, B⁻¹·A, or `./`); a `/` whose operands differ in size (a flat list
 // against a list of another length, a matrix against a flat list, a flat list against a matrix with another row count)
 // gets the shapes refusal. Two flat lists of one length keep Giac's meaning (as `./`), a number over a matrix a·M⁻¹.
+// G913 (backlog F593): Giac pads a non-square matrix for det (a 3x2 gives 0), so det is a candidate as inv is; and a
+// `*` Giac answers with "Invalid dimension" gets the sizes refusal when the operands' shapes are the reason.
 // Runs synchronously next to the engine; only erasable TypeScript syntax.
 import { type Giac } from "./numeric.ts";
 import { callsOf, functionsIn, names, namesIn, parsePrinted, withoutStrings } from "./giacPrint.ts";
@@ -27,6 +29,9 @@ import type { ParseNode } from "./bridge.ts";
 /** What can hold such a part: a power, a division or inv, and a list or a name (a stored matrix, a chip) to be M. */
 const powerIn = (t: string): boolean => t.includes("^");
 const inverseIn = (t: string): boolean => t.includes("/") || callsOf(t, ["inv"], "typed").length > 0;
+/** G913: every spelling of det in the pinned Giac that pads a non-square matrix (Det is its inert form). */
+const DETS: ReadonlySet<string> = new Set(["det", "DET", "Det"]);
+const detIn = (t: string): boolean => callsOf(t, DETS, "typed").length > 0;
 /** Names that hold no matrix. */
 const NO_MATRIX: ReadonlySet<string> = new Set(["pi", "e", "i", "euler_gamma", "pasdeg", "inf", "infinity"]);
 const operandIn = (t: string): boolean => t.includes("[") || [...names(t, "typed")].some((n) => !n.call && !NO_MATRIX.has(n.name));
@@ -57,6 +62,8 @@ export const isDimensionError = (output: string): boolean => DIMENSION_ERROR.tes
 const shapeCodes = (s: string): string =>
   `apply(v->when(subtype(v)==10 or type(v)!=DOM_LIST,0,when(count_eq(DOM_LIST,apply(type,v))==0,when(subtype(v)==23,${LIST},0)+size(v)+1,when(is_matrix(v),-(rowdim(v)*100000+coldim(v)),-1))),${s})`;
 const ROWS = 100000;
+/** G913: the columns of a matrix's code (< -1). */
+const colsOf = (c: number): number => -c % ROWS;
 /** G352: what shapeCodes adds to a flat list's code (no list is that long). */
 const LIST = 1000000000;
 /** G352: the length of a flat operand (a code > 0), vector or list. */
@@ -66,14 +73,17 @@ const rowsOf = (c: number): number => Math.floor(-c / ROWS);
  *  product and of a matrix and a vector Giac's own check; a row vector or a list times a matrix needs as many entries as
  *  rows, and G352: so does a matrix times a list (Giac scales row k by element k, R80, and drops or keeps the rest). G352:
  *  a pointwise head (`.*`, `./`, `.^`, `.+`, `.-`) of a matrix and a flat operand of any length is two shapes (Giac pairs
- *  row k with element k). */
-function shapesDiffer(op: string, codes: readonly number[]): boolean {
+ *  row k with element k). G913: once Giac answered "Invalid dimension" (`invalid`), a matrix times a matrix or a flat
+ *  vector also needs as many columns as rows or entries (without it Giac may multiply list-type operands element by element). */
+function shapesDiffer(op: string, codes: readonly number[], invalid = false): boolean {
   const flat = codes.filter((c) => c > 0);
   if (new Set(flat.map(lengthOf)).size > 1) return true;
   if (op === "*") {
     if (codes.length !== 2) return false;
     const [a, b] = codes as [number, number];
     if (a > 0 && b < -1) return lengthOf(a) !== rowsOf(b);
+    if (invalid && a < -1 && b < -1) return colsOf(a) !== rowsOf(b);
+    if (invalid && a < -1 && b > 0 && b < LIST) return colsOf(a) !== lengthOf(b);
     return a < -1 && b > LIST && lengthOf(b) !== rowsOf(a);
   }
   if ((op.startsWith(".") || op === "/") && flat.length > 0 && codes.some((c) => c < -1)) return true;
@@ -152,10 +162,10 @@ export function mayCombineLists(input: string, isList: (name: string) => boolean
   return combiningIn(t) && (t.includes("[") || namesIn(t, "typed").some(isList));
 }
 
-/** Cheap text test: could `input` hold a power, inverse or division of a matrix, or (G225) a dot or cross call? */
+/** Cheap text test: could `input` hold a power, inverse, division or (G913) determinant of a matrix, or (G225) a dot or cross call? */
 export function mayPowerMatrix(input: string): boolean {
   const t = withoutStrings(input, "", "typed");
-  return ((powerIn(t) || inverseIn(t)) && operandIn(t)) || productIn(t);
+  return ((powerIn(t) || inverseIn(t) || detIn(t)) && operandIn(t)) || productIn(t);
 }
 
 /** What the walk finds (nonSquarePower). */
@@ -194,6 +204,8 @@ export function shapeRefusal(found: ShapeFound): "notSquare" | "lengthsDiffer" |
  * pointwise ones, or a row vector and a matrix with another number of rows in `*`; G352: a matrix and a list in either order, and a matrix and a flat operand in a pointwise one).
  * G555: a `/` of two operands that can be lists (an inverse's part, under its rules) is one too: "matrixOverMatrix" or
  * "lengthsDiffer" (divisionRefusal), after its denominator's non-square check.
+ * G913: det(M) is a candidate under the same rules (true: M is not square; its answer is a number, so it proves nothing);
+ * and a `*` Giac answered with "Invalid dimension" is "lengthsDiffer" when its operands' sizes do not fit.
  */
 export function nonSquarePower(
   giac: Giac,
@@ -214,7 +226,8 @@ export function nonSquarePower(
   const productTyped = productIn(plain);
   const listName = bodies.isList ?? ((): boolean => false);
   const combinesTyped = mayCombineLists(input, listName) || ((mayInverse || isDimensionError(output)) && combiningIn(plain));
-  const typed = (mayPowerMatrix(input) && ((mayPower && powIn) || (mayInverse && invIn))) || productTyped || combinesTyped;
+  const detTyped = detIn(plain);
+  const typed = (mayPowerMatrix(input) && ((mayPower && powIn) || (mayInverse && invIn) || detTyped)) || productTyped || combinesTyped;
   // G101: the input's reads (its tree) when the typed text alone is not enough, or it calls a known stored function
   let read: ReturnType<typeof bodiesRead> | null = null;
   const reached = (): ReturnType<typeof bodiesRead> => (read ??= bodiesRead(bodies));
@@ -228,10 +241,11 @@ export function nonSquarePower(
   // G225: the bodies only for a call of a stored function (the input's reads are an engine call that every other input is spared)
   const callsStored = functionsIn(input, "typed").some((n) => !!bodies.of(n));
   const products = productTyped || (callsStored && inBodies(...VECTOR_PRODUCTS));
+  const dets = detTyped || (callsStored && inBodies(...DETS));
   // G225f1: and those bodies, for a list operand, only when a list can be in play: in the input, a name, or a body
   const listInPlay = (): boolean => plain.includes("[") || namesIn(plain, "typed").some(listName) || [...reached().known.values()].some((k) => k.list || k.reads.some(listName));
   const combines = combinesTyped || (callsStored && listInPlay() && inBodies(...COMBINING));
-  if (!(powers || inverses || products || combines) || !(typed || reached().known.size > 0)) return false;
+  if (!(powers || inverses || dets || products || combines) || !(typed || reached().known.size > 0)) return false;
   // G101: a call's arguments are evaluated once more to bind the body: not when the input stores, or reads a function
   // of the user's whose body is not known (the known bodies store nothing, nor do the functions they read)
   const inline = (): boolean => !once && !changesState(input, "typed") && !reached().unknown;
@@ -241,7 +255,7 @@ export function nonSquarePower(
   const overBudget = (): boolean => late() || performance.now() - t0 + exactMs > WALK_BUDGET_MS;
   try {
     // `proof`: the other operand is a number literal (an inverse's numerator, a power's exponent), G171
-    const candidates: { part: string; operand: string; power: boolean; bind: Bind; proof: boolean; product?: true; combine?: string }[] = [];
+    const candidates: { part: string; operand: string; power: boolean; bind: Bind; proof: boolean; product?: true; combine?: string; det?: true }[] = [];
     let nodes = 0;
     // G103: each tree (the input's, a body's) in one call (tree.ts), walked here: a power, a division or inv is a
     // candidate, a call of a known stored function is walked into
@@ -267,6 +281,8 @@ export function nonSquarePower(
         else if (t.kind === 1 && op === "inv" && inverses) {
           if (!literal(0)) candidates.push({ part: p, operand: `feuille(${p})`, power: false, bind, proof: true });
         }
+        // G913: det's arguments, as a list: one matrix (with a method), or its rows (a typed matrix literal is those too)
+        else if (t.kind === 1 && DETS.has(op) && dets) candidates.push({ part: p, operand: `[feuille(${p})]`, power: false, bind, proof: false, det: true });
         else if (t.kind === 1 && VECTOR_PRODUCTS.has(op) && products) candidates.push({ part: p, operand: `[op(${p})]`, power: false, bind, proof: false, product: true });
         // G225f1: two operands that can be lists at the least (a number literal is none); only a `*` of two is the product read from the left
         else if (t.kind === 1 && COMBINING.has(op) && combines && t.children.filter((c) => !c.number).length >= 2 && (op === "+" || t.children.length === 2)) candidates.push({ part: p, operand: `[op(${p})]`, power: false, bind, proof: false, combine: op });
@@ -332,8 +348,9 @@ export function nonSquarePower(
         break;
       }
       // G171 (F88): the part as Giac prints it (printing a part does not evaluate it), so its calls and stores are seen
-      // G225: of a dot or cross only the arguments are evaluated (notBuiltin takes the head DOT for a program of the user's)
-      const operandsOnly = c.product || c.combine !== undefined;
+      // G225: of a dot or cross only the arguments are evaluated (notBuiltin takes the head DOT for a program of the user's),
+      // G913: of a det too (DET, as DOT)
+      const operandsOnly = c.product || c.det || c.combine !== undefined;
       const printed = giac.eval(operandsOnly ? c.operand : c.part);
       // G225f1: a list the input asks for as coefficients (an operand that is a call of a polynomial function)
       if (c.combine !== undefined && asksPoly(printed, "printed")) continue;
@@ -351,7 +368,7 @@ export function nonSquarePower(
           if (refused) return refused;
           continue;
         }
-        if (shapesDiffer(c.combine, codes)) return "lengthsDiffer";
+        if (shapesDiffer(c.combine, codes, isDimensionError(output))) return "lengthsDiffer";
         continue;
       }
       if (c.product) {
@@ -361,6 +378,13 @@ export function nonSquarePower(
         const shape = giac.eval(productShape("pasnb")).trim();
         if (shape === "1") return "lengthsDiffer";
         if (shape === "2") return "vectorsOnly";
+        continue;
+      }
+      if (c.det) {
+        // a sequence of arguments whose first is no matrix is the matrix's rows
+        giac.eval(`pasnb:=eval(${c.bind(c.operand)})`);
+        giac.eval(`pasnb:=when(subtype(feuille(${c.part}))==1 and not(is_matrix(pasnb[0])),pasnb,pasnb[0])`);
+        if (giac.eval("when(is_matrix(pasnb) and rowdim(pasnb)!=coldim(pasnb),1,0)").trim() === "1") return true;
         continue;
       }
       const first = c.power ? `when(eval(${c.bind(`[op(${c.part})][1]`)})==1,0,1)` : "1";

@@ -210,7 +210,8 @@ export function parseLibrary(input: Uint8Array | string, parse: (text: string) =
 
 /** What the import needs of an engine: EngineHost has both (in the Worker, cas() and eval() answer synchronously). */
 export interface LibraryEngine {
-  cas(input: string, s: typeof defaultCasSettings): { result: Pick<CasResult, "ok" | "error">; defs: DefChange[] };
+  /** `later` (G912): the names the file defines again after this one, whose old definition is not read against it. */
+  cas(input: string, s: typeof defaultCasSettings, src?: undefined, later?: ReadonlySet<string>): { result: Pick<CasResult, "ok" | "error" | "text">; defs: DefChange[] };
   eval(input: string): { output: string; ok: boolean };
 }
 
@@ -304,8 +305,9 @@ export function importLibrary(engine: LibraryEngine, lib: LibFile, log: readonly
     } else {
       // G46: a library file is Giac text in radians, written without our degree factor; it goes in here, so a body's
       // sin(x) follows the mode at call time as a typed one does (S14 R14 section 5)
-      const r = engine.cas(bodyAsGiac(d.text), defaultCasSettings);
-      if (!r.result.ok) return fail(`line ${d.line}: ${d.name}: ${r.result.error ?? "the engine refused it"}`, d.line, { plan, dirty: true });
+      const later = new Set(lib.defs.slice(lib.defs.indexOf(d) + 1).map((x) => x.name).filter((n) => !plan.same.includes(n)));
+      const r = engine.cas(bodyAsGiac(d.text), defaultCasSettings, undefined, later);
+      if (!r.result.ok) return fail(`line ${d.line}: ${d.name}: ${(r.result.error === "captured" ? r.result.text : r.result.error) ?? "the engine refused it"}`, d.line, { plan, dirty: true });
       mine = r.defs.map((c) => ("set" in c && c.set.name === d.name ? { set: { ...c.set, desc: d.desc } } : c));
     }
     changes.push(...mine);

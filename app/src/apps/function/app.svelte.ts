@@ -12,7 +12,7 @@ import { modeRow } from "../modeRow.ts";
 import { tc } from "../../clipboard/strings.ts";
 import { commaResult } from "../../state/displayMode.ts";
 import { drawnGroups } from "../grouped.ts";
-import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, sameDecimal, showDecimal, type Dec } from "../decimal.ts";
+import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, sameDecimal, showDecimal, type Dec } from "../decimal.ts";
 import type { RowMark } from "../appRow.ts";
 import { validChips } from "../../input/chips.ts";
 import { lineDec } from "../numLine.ts";
@@ -23,6 +23,7 @@ import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "..
 import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
 import { EngineJobs } from "./jobs.svelte.ts";
 import { plotHook } from "./plotHook.ts";
+import { retryRefused } from "./slotRetry.ts";
 import { editLabelKey, fitRange, holding, sampleXs, typedProblem, boxWindow, type PlotEdit } from "./plotWindow.ts";
 import { drawNames, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
@@ -58,8 +59,8 @@ export class FunctionApp implements AppInstance {
   num = $state({ start: "0", step: "0.1", top: 0, rows: 12, edit: "start" as "start" | "step" });
   numXs = $state.raw<string[]>([]);
   numSlots = $state.raw<number[]>([]);
-  /** R367f1: the Num lines entered on each target (as Solve's `lines`): only the last one's value or notice lands. */
-  private readonly numLines = { start: 0, step: 0 };
+  /** R367f1, R1064: the Num and Window lines entered on each target (as Solve's `lines`): only the last one's value or notice lands. */
+  private readonly numLines = { start: 0, step: 0, plot: 0 };
 
   private readonly queue: EngineJobs;
   private readonly host: AppHost;
@@ -126,6 +127,7 @@ export class FunctionApp implements AppInstance {
 
   show(view: ViewId): void {
     this.plotEdit = undefined;
+    void retryRefused(this, this.host); // R1088f1
     if (view === "symb") this.host.setEntry(this.slots.latex[this.slots.selected] ?? "");
     if (view === "num" || view === "plot") this.recompile();
     if (view === "num") void this.refreshNum();
@@ -352,13 +354,24 @@ export class FunctionApp implements AppInstance {
   define(i: number, latex: string): void {
     const c = this.compile(latex, this.host.settings.angle);
     this.slots.set(i, latex, c.error === "not a function of x" ? numText("function.notFunction") : c.error);
-    void this.host.slot?.(this.slots.names[i] ?? "", c.giac); // R370: F1(x):=… for Home and CAS; a text that does not compile purges it
+    // R370: F1(x):=… for Home and CAS; a text that does not compile purges it. The answers come in the order of the calls
+    void this.host.slot?.(this.slots.names[i] ?? "", c.giac)?.then((why) => void (this.slots.latex[i] === latex && this.setRefused(i, why ?? "")));
     const next = [...this.compiled];
     next[i] = c;
     this.compiled = next;
     this.marks = [];
     this.readout = undefined;
     this.save();
+  }
+  /** R1088 (F631): the engine's refusal of slot i's definition ("": none). A refused slot is off: nothing of it stays. */
+  setRefused(i: number, why: string): void {
+    if (this.slots.refused[i] === why) return;
+    this.slots.refused[i] = why;
+    this.dropAnswers();
+    this.save();
+    this.fixTraceSlot();
+    void this.refreshTrace();
+    if (!why || this.numSlots.includes(i)) void this.refreshNum(); // (a slot on again is a new column)
   }
   /** The drawing evaluators follow the angle mode (R64a): compile again when it has changed. True if they did. */
   syncAngle(): boolean {
@@ -378,7 +391,7 @@ export class FunctionApp implements AppInstance {
    *  anew. Counts the open (`event:plot-open`, a slot on), a drawing of a stored value (`event:plot-stored`) and one of
    *  a user function (`event:plot-userfn`). A name read before that now has another value or defining line: the last
    *  analysis goes, as with a new definition. */
-  async readStored(): Promise<void> {
+  async readStored(count = true): Promise<void> {
     const on = this.active;
     const ask = on.filter((i) => (!this.compiled[i]?.fn && !this.compiled[i]?.huge) || this.compiled[i]?.uses || this.compiled[i]?.calls);
     if (ask.length) {
@@ -403,14 +416,16 @@ export class FunctionApp implements AppInstance {
         // a Cancel or a crash: the curves stay as they were
       }
     }
+    if (!count) return; // (R1088f1: a retried slot read after the open is no further open)
     if (on.length) this.host.count?.("plot-open");
     if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.uses)) this.host.count?.("plot-stored");
     if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.calls)) this.host.count?.("plot-userfn");
   }
   /** R361: the note lines under the board, one per stored name a slot on reads that is not drawn or is drawn with its σ or
-   *  unit dropped, and one for a call to a user function that is not drawn (R504). */
+   *  unit dropped, and one for a call to a user function that is not drawn (R504); first one per refused slot (R1088). */
   get notes(): string[] {
-    return this.active.flatMap((i) => {
+    const refused = this.slots.refused.flatMap((why, i) => (why ? [numText("plot.slotRefused", { slot: this.slots.names[i] ?? "", why })] : []));
+    return refused.concat(this.active.flatMap((i) => {
       const c = this.compiled[i];
       const huge = c?.huge ? [numText("plot.huge").replace("{slot}", this.slots.names[i] ?? "")] : []; // R948
       const stored = (c?.uses ?? []).flatMap((n) => {
@@ -420,7 +435,7 @@ export class FunctionApp implements AppInstance {
       });
       const call = c?.refused ? [numText(c.refused.key, { slot: this.slots.names[i] ?? "", ...c.refused.vars })] : [];
       return [...huge, ...call, ...stored];
-    });
+    }));
   }
   select(i: number): void {
     this.slots.select(i);
@@ -520,9 +535,11 @@ export class FunctionApp implements AppInstance {
     const e = this.plotEdit;
     if (!e) return;
     if (latex === "") return void (this.plotEdit = undefined);
-    const s = plainNumber(latex);
-    const d = s === undefined ? undefined : parseDec(s);
-    if (!d) return this.host.notice(numText("num.notNumber"));
+    const n = ++this.numLines.plot; // R1064: read as a Num line; an answer for a row since left or asked again is dropped too
+    void lineDec(this.host, latex, (d) => void (this.numLines.plot === n && this.plotEdit === e && this.setPlot(e, d)));
+  }
+  private setPlot(e: PlotEdit, d: Dec | undefined | "warned"): void {
+    if (d === "warned" || !d) return this.host.notice(numText(d ? "num.warned" : "num.notNumber"));
     const v = decToNumber(d);
     const bad = typedProblem(e, v, this.win);
     if (bad) return this.host.notice(numText(bad));

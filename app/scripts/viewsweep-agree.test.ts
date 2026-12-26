@@ -94,7 +94,8 @@ describe("Copy keeps its word (G799)", () => {
     const exact = home("0.09", "0.09", { exact: true, reliableDigits: null }, "9/100");
     expect(judgeCopy(exact, "0.09", ctx)).toBeNull();
     expect(judgeCopy(exact, "0.0900000001", ctx)).toMatch(/^Paste reads the copy 0\.0900000001 back as another value than the exact 9\/100/);
-    expect(judgeCopy(exact, "9/100", ctx)).toMatch(/^Paste refuses the copy 9\/100/);
+    expect(judgeCopy(exact, "9/100", ctx)).toBeNull(); // R1075: the fraction pastes back as itself
+    expect(judgeCopy(exact, "9/101", ctx)).toMatch(/^Paste reads the copy 9\/101 back as another value than the exact 9\/100/);
     const q = casRow({ ok: true, text: "1/3", facts: { exact: true, reliableDigits: null } })!;
     expect(judgeCopy(q, third, ctx)).toBeNull();
     expect(judgeCopy(q, "0.333333333333", ctx)).toMatch(/another value than the exact 1\/3/);

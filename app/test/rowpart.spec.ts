@@ -6,7 +6,7 @@
 // job (the input recalls, the result inserts; R858: text on the line takes the input at the caret, as Enter), on the other part
 // moves the light; on a whole-picked row it recalls or inserts,
 // elsewhere it drops the pick. A hold on the gap picks and copies nothing; a swipe or a drag never picks. Values are derived
-// (1/3 = 0.333…, 2+3 = 5). Real engine (1/3 to 40 digits); the two phone widths of the app.
+// (1/3 = 0.333…, 2+3 = 5). Real engine (1/3 exact); the two phone widths of the app.
 import { expect, test, type Page } from "@playwright/test";
 import { finger, STILL_MS } from "./core-lib.ts";
 import { entryValue, KEYCOPY, KEYSTORE, open, pickedRow, setClipboard, tap } from "./helpers.ts";
@@ -23,7 +23,7 @@ const notice = (page: Page) => page.getByTestId("notice");
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);
 const inputOf = (page: Page) => rows(page).last().locator(".in");
 const resultOf = (page: Page) => rows(page).last().locator(".result");
-const THIRD = "0.3333333333333333333333333333333333333333";
+const THIRD = "1/3"; // an exact rational copies as its fraction (R1075)
 
 async function ready(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: width === 412 ? 815 : 740 });
@@ -85,21 +85,21 @@ for (const width of [412, 360]) {
       await expect(notice(page)).toHaveText("Copied: 1/3");
     });
 
-    test("1/3: a tap on the result lights the result; Shift + Select copies 40 digits and names them", async ({ page }) => {
+    test("1/3: a tap on the result lights the result; Shift + Select copies the fraction and names it", async ({ page }) => {
       await enter(page, ["d1", "div", "d3"]);
       await setClipboard(page, "before");
       await resultOf(page).tap();
       expect(await part(page)).toBe("result");
       await tap(page, KEYCOPY);
       await expect.poll(() => clipboard(page)).toBe(THIRD);
-      await expect(notice(page)).toHaveText("Copied 40 digits: 0.333 333 333 333…");
+      await expect(notice(page)).toHaveText("Copied: 1/3");
       await expect(notice(page)).toHaveCSS("white-space", "nowrap"); // one line
     });
 
     test("a hold copies the half under the finger and the notice says what", async ({ page }) => {
       await enter(page, ["d1", "div", "d3"]);
       await finger(page, "result:last", { ms: 700 });
-      await expect(notice(page)).toHaveText("Copied 40 digits: 0.333 333 333 333…");
+      await expect(notice(page)).toHaveText("Copied: 1/3");
       await expect.poll(() => clipboard(page)).toBe(THIRD);
       await finger(page, "input:last", { ms: 700 });
       await expect(notice(page)).toHaveText("Copied: 1/3");

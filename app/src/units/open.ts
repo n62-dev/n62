@@ -30,7 +30,7 @@ import type { Chip, ChipTable } from "../input/chips.ts";
 import { noDigit } from "../state/displayMode.ts";
 import { dropLeft, putBoxes, takeBoxes } from "./kept.ts";
 import { END, nameChips, rowIds } from "../input/unitFormula.ts";
-import { appShown, chipForAns, hasAns } from "../input/unitCarry.ts";
+import { appShown, bareChips, chipForAns, hasAns } from "../input/unitCarry.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -52,6 +52,7 @@ import { ownUnits } from "./ownUnits.ts";
 import { unitCells } from "./userCells.svelte.ts";
 import { putRow, unitRow, verdictRow, type RowIn } from "./row.ts";
 import { targetRow } from "../state/pickRows.ts";
+import { asChipRow } from "../state/cycleForms.ts";
 import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
 import { HwTyping } from "./typed.ts";
@@ -111,7 +112,7 @@ function resultOn({ session, entry }: RouteCtx, item: HistoryItem): string | und
   const a = item.app && (item.app.kind === "solve" ? item.app.answers[0] : item.app.answer);
   const chip: Chip | undefined = a ? a.chip : item.status === "done" ? session.chipFor(item) : undefined;
   if (!chip) return undefined;
-  const shown = a ? appShown(a, session.decimalComma) : noDigit(session.mark(item)) ? "⚠" : session.display(item).latex;
+  const shown = a ? appShown(a, session.decimalComma) : noDigit(session.mark(item)) ? "⚠" : session.display(asChipRow(item)).latex;
   return entry.chip(shown, chip);
 }
 
@@ -159,14 +160,16 @@ function takeLine(c: RouteCtx, row?: HistoryItem, unit?: FindItem): { before: st
   }
   // Each Ans on the line as the chip of its last result: a copied line's is Home's or CAS's, never Units'; Units' own line's is
   // Units'. No result there: the word stays, and the parse says so
-  const before = typed ?? c.entry.value;
+  // R1060: every chip on Units' line, wherever it came from, is drawn without its unit: the box holds it
+  const raw = typed ?? c.entry.value;
+  const before = bareChips(raw);
   const last = typed === undefined ? targetRow(session.units) : src;
-  const next = chipForAns(before, () => last && resultOn(c, last));
+  const next = bareChips(chipForAns(before, () => last && resultOn(c, last)));
   // (Units' own line with its Ans read keeps its boxes; a whole other line has none)
   if (typed !== undefined) {
     if (next !== c.entry.value) replaceLine(c.entry, next, taken ?? c.entry.chips);
     else dropLeft();
-  } else if (next !== before) {
+  } else if (next !== raw) {
     const boxes = takeBoxes();
     replaceLine(c.entry, next, c.entry.chips);
     putBoxes(boxes);
@@ -317,7 +320,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     /** R92: Tools › the number into Home: the view leaves, the place becomes Home (R1008: Units' line is set aside as it is) and
      *  the result goes on Home's line as its chip (the way back). */
     const home = (): void => {
-      const item = rowId === undefined ? undefined : session.units.find((r) => r.id === rowId);
+      const item = session.units.find((r) => r.id === rowId); // (no row yet: rowId matches none)
       if (!item || current?.view !== view) return c.dead();
       close();
       c.picked = null;
@@ -328,7 +331,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), endRefused: () => view.endRefused, alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
     const resultRow = (): HistoryItem | undefined =>
-      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula" && view.shown.kind !== "verdict") ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
+      view.shown.kind !== "result" && view.shown.kind !== "formula" && view.shown.kind !== "verdict" ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
     const storeRefused = (): string | undefined => {
       if (view.shown.kind === "formula" || view.shown.kind === "verdict") return unitText("units.tool.needsNumber"); // R347, R348: no value to store
       const item = resultRow();
@@ -482,7 +485,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
           }));
         },
         uncertainty: () => {
-          const row = rowId === undefined ? undefined : c2.session.units.find((r) => r.id === rowId); // R327: the result's row (R1008: Units')
+          const row = c2.session.units.find((r) => r.id === rowId); // R327: the result's row (R1008: Units')
           lazy(c2, import("../views/uncSheet.ts").then((m) => m.showUncertainty(c2, row)));
         },
         dead: () => c2.dead(),

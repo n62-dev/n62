@@ -42,18 +42,20 @@ export function host(s: AppShell): AppHost {
     ans: () => s.session?.lastChip("home"),
     slot: async (name: string, giac: string) => {
       const home = s.session;
-      if (home) await import("./slotDefs.ts").then((m) => m.setSlot(home, name, giac), () => undefined); // (offline after an update: the next edit tries again)
+      return home && (await import("./slotDefs.ts").then((m) => m.setSlot(home, name, giac), () => undefined)); // (offline after an update: the next edit tries again)
     },
-    appRow: (r: AppRow) => {
+    namesRead: () => s.session?.namesRead,
+    rowPlace: () => s.session?.newId(),
+    appRow: (r: AppRow, place = s.session?.newId()) => {
       // R368: one row per visit, as the unit view's: a later answer of the visit takes the row's place (while it is there);
-      // in order, through the put chunk (apps/appRowPut.ts)
+      // in order, through the put chunk (apps/appRowPut.ts); a row entered at Home while that loads stays below it (R521f1)
       const home = s.session;
       const visit = visits;
       if (!home) return;
       if (r.kind === "readout") toPlot = true;
       mine = Promise.all([mine, import("./appRowPut.ts")]).then(
         ([was, m]) => {
-          const put = m.putAppRow(home, r, was?.visit === visit ? was.id : undefined);
+          const put = m.putAppRow(home, r, was?.visit === visit ? was.id : undefined, place);
           countEvent(s, put.count); // `event:solve-row`, R368's removal test; `event:solve-row-refused` a row its check refused
           return put.id === undefined ? was : { visit, id: put.id };
         },

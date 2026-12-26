@@ -544,3 +544,37 @@ describe("R1049: emptyPairBefore, the nearest empty pair before the caret on its
     expect(scan(line, 6)).toBeUndefined();
   });
 });
+
+// R1077 (F617): a ) leaves the radical around the cursor as it leaves a bracket pair. A line of [latex, depth] as
+// MathLive lists it: a box's sentinel and atoms come before the atom itself, one level deeper.
+describe("R1077: ) leaves a root", () => {
+  const ev = { key: ")", code: "", repeat: false, isComposing: false, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, getModifierState: () => false } as unknown as KeyboardEvent;
+  /** `)` with the cursor at `at`: where it goes, and whether the press was dead. */
+  const close = (atoms: [string, number][], at: number): { position: number; dead: boolean } => {
+    const field = {
+      position: at,
+      lastOffset: atoms.length,
+      selectionIsCollapsed: true,
+      focus: () => {},
+      getElementInfo: (o: number) => (o > 0 && o <= atoms.length ? { depth: atoms[o - 1]?.[1], latex: atoms[o - 1]?.[0] } : { depth: 0, latex: "" }),
+    };
+    let dead = false;
+    hardwareKey(ev, { field: field as unknown as HwTarget["field"], decimalComma: false, onSymbol: () => {}, onKey: () => {}, onLetter: () => {}, onDead: () => void (dead = true), onPress: () => {} });
+    return { position: field.position, dead };
+  };
+  const box = (latex: string): [string, number][] => [["", 1], ["2", 1], [latex, 0]];
+
+  it("√2, ∛2 and an nth root: the cursor goes after the root", () => {
+    for (const latex of ["\\sqrt2", "\\sqrt[3]{2}", "\\sqrt[\\placeholder{}]{2}"]) expect(close(box(latex), 2), latex).toEqual({ position: 3, dead: false });
+  });
+  it("the innermost one: (√2) is left one box a press", () => {
+    const atoms: [string, number][] = [["", 1], ["", 2], ["2", 2], ["\\sqrt2", 1], ["\\left(\\sqrt2\\right)", 0]];
+    expect(close(atoms, 3)).toEqual({ position: 4, dead: false });
+    expect(close(atoms, 4)).toEqual({ position: 5, dead: false });
+  });
+  it("control: with nothing around the cursor, or in an |x| (the | key closes that), the press is dead", () => {
+    expect(close(box("\\left|2\\right|"), 2)).toEqual({ position: 2, dead: true });
+    expect(close([["2", 0]], 1)).toEqual({ position: 1, dead: true });
+    expect(close(box("\\sqrt2"), 3)).toEqual({ position: 3, dead: true });
+  });
+});

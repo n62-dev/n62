@@ -36,4 +36,13 @@ test("CAS Σ cos(k)/k to 2000: a drawn note, no LaTeX source, and Copy still hol
   const after = await line();
   expect(after).toBe("");
   expect(after.length).toBeLessThan(100);
+  // R1074: ≈ on that picked row, a 2 below it, puts nothing on the line and sends no approx(Ans), the other row's number
+  await tap(page, ["d2", "enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+  await tap(page, ["up", "up", "shift", "enter"]);
+  await expect(page.getByTestId("notice")).toHaveText("Too long to insert: Copy holds it");
+  await page.waitForTimeout(500); // ≈ is sent from a chunk of its own
+  await page.waitForFunction(() => !window.n62.session.job);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+  expect(await line()).toBe("");
 });

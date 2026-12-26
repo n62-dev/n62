@@ -19,3 +19,18 @@ for (const [keys, words] of [
     await expect(error).toHaveText(words);
   });
 }
+
+// R1061 (F594): a template entered with its variable box left empty, in Home and in CAS
+for (const view of ["home", "cas"] as const) {
+  for (const [id, keys] of [["limit", []], ["sum", []], ["product", []], ["deriv", ["d2"]]] as const) {
+    test(`${view} ${id}, the variable box empty: fill the empty box`, async ({ page }) => {
+      await page.evaluate((v) => window.n62.session.setView(v), view);
+      await tap(page, ["tmpl"]);
+      await page.getByTestId("menu").locator(`[data-id="${id}"]`).tap();
+      await expect(page.getByTestId("menu")).toBeHidden();
+      await tap(page, [...keys, "enter"]);
+      const error = page.locator('[data-status="error"]').last().getByRole("alert");
+      await expect(error).toHaveText("fill the empty box");
+    });
+  }
+}

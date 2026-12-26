@@ -118,7 +118,7 @@ export function findKey(key: Key, layer: Layer | undefined, shift: boolean, empt
   if (memory && key.id === "bksp" && (layer === "shift" || (layer === undefined && shift))) return { kind: "delete" };
   const fixed = BY_ID[key.id];
   if (fixed) return fixed;
-  const typed = layer === "primary" && !memory ? HW_OPERATOR[key.id] : undefined; // R946: a hardware / * ^ types itself, never the key's Alpha letter (a tap has no layer); Memory's filter keeps its keys as before
+  const typed = layer === "primary" && !memory ? HW_OPERATOR[key.id] : undefined; // R946: a hardware / * ^ types itself, never the key's Alpha letter (a tap has no layer); since R1078 an open Find takes it as text (sheetLetter), so this reads one pressed before Find opened
   if (typed) return { kind: "letter", ch: typed };
   const letter = letterOf(key)?.toLowerCase();
   const byAlpha = layer === "alpha" || (layer === undefined && alpha && letter !== undefined); // a flick down, or Alpha armed on a key with a letter
@@ -293,14 +293,14 @@ export function sheetPress(c: RouteCtx, key: Key, layer: Layer | undefined, mods
   return sheetAct(c, key, layer, mods, was);
 }
 
-/** A letter from a hardware keyboard while a sheet is open (route.ts typeLetter, R930: here in the sheet's chunk). R300: an open
+/** A letter from a hardware keyboard, or a character that is text (R1078: hwkeys.ts sheetText), while a sheet is open (route.ts typeLetter, R930: here in the sheet's chunk). R300: an open
  *  matrix grid is asked first, as sheetPress asks it (the letter as a type action): it starts the cell's edit, or types into it;
  *  false when it leaves the letter to the line. Otherwise the letter goes to the level's filter (Find's in lower case, R4a). */
 export function sheetLetter(c: RouteCtx, ch: string): boolean {
   const sheet = c.shell.sheet;
   if (!sheet) return false;
   sheet.disarm(); // R281
-  if (!/^[A-Za-z]$/u.test(ch) && !sheet.level.nameField) {
+  if (/^\p{L}$/u.test(ch) && !/^[A-Za-z]$/u.test(ch) && !sheet.level.nameField) {
     c.dead(); // R357: a letter outside ASCII (α, é) is a name field's only; under any other sheet a dead press, as before
     return true;
   }
@@ -308,7 +308,7 @@ export function sheetLetter(c: RouteCtx, ch: string): boolean {
   // (the grid's menu took it, or its read is still to come; R300: a letter as a key whose one action types it)
   if (grid) return grid.key(c, { id: "letter", row: 0, col: 0, span: 1, cls: "fn", label: { primary: ch }, actions: { primary: { kind: "type", text: ch } } }, "primary") !== false;
   const level = sheet.level;
-  const why = level.nameField?.refuse(level.filter, ch); // R357: a letter no name takes (π, ο) types nothing; the line says why
+  const why = level.nameField?.refuse(level.filter, ch, true); // R357: a letter no name takes (π, ο) types nothing, R1078: nor a character that is none; the line says why
   if (why !== undefined) {
     level.said = why;
     c.dead();

@@ -16,6 +16,9 @@ test.beforeEach(async ({ page }) => {
 // [line, [stop offset, the line after a 7 typed there]…]: every stop from the start to the end, in order
 const STOPS: [string, [number, string][]][] = [
   ["\\sin\\left(2\\right)", [[0, "7\\sin\\left(2\\right)"], [2, "\\sin\\left(72\\right)"], [3, "\\sin\\left(27\\right)"], [4, "\\sin\\left(2\\right)7"]]],
+  // R1059 (F591): no stop between a bracket (a function's too) and its power
+  ["\\left(2\\right)^{2}", [[0, "7\\left(2\\right)^2"], [1, "\\left(72\\right)^2"], [2, "\\left(27\\right)^2"], [4, "\\left(2\\right)^{72}"], [5, "\\left(2\\right)^{27}"], [6, "\\left(2\\right)^27"]]],
+  ["\\sin\\left(2\\right)^{2}", [[0, "7\\sin\\left(2\\right)^2"], [2, "\\sin\\left(72\\right)^2"], [3, "\\sin\\left(27\\right)^2"], [5, "\\sin\\left(2\\right)^{72}"], [6, "\\sin\\left(2\\right)^{27}"], [7, "\\sin\\left(2\\right)^27"]]],
   ["\\log_{2}\\left(8\\right)", [[0, "7\\log_2\\left(8\\right)"], [1, "\\log_{72}\\left(8\\right)"], [2, "\\log_{27}\\left(8\\right)"], [4, "\\log_2\\left(78\\right)"], [5, "\\log_2\\left(87\\right)"], [6, "\\log_2\\left(8\\right)7"]]],
   ["\\operatorname{EQ}\\left(1,2\\right)", [[0, "7\\operatorname{EQ}\\left(1,2\\right)"], [5, "\\operatorname{EQ}\\left(71,2\\right)"], [6, "\\operatorname{EQ}\\left(17,2\\right)"], [7, "\\operatorname{EQ}\\left(1,72\\right)"], [8, "\\operatorname{EQ}\\left(1,27\\right)"], [9, "\\operatorname{EQ}\\left(1,2\\right)7"]]],
   ["\\operatorname{approx}\\left(2\\right)", [[0, "7\\operatorname{approx}\\left(2\\right)"], [9, "\\operatorname{approx}\\left(72\\right)"], [10, "\\operatorname{approx}\\left(27\\right)"], [11, "\\operatorname{approx}\\left(2\\right)7"]]],

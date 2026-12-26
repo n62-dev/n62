@@ -2,7 +2,7 @@
 // Solve app key-sequence tests on the real engine (docs/shifts/brief.md section 8, item 2).
 // Expected numbers come from tests/golden/solve.yaml (oracle = mpmath 1.3.0 at 30 digits, or derived).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, flick, inUnits, open, tap, tapCounts } from "./helpers.ts";
+import { entryValue, flick, inUnits, menuItem, open, tap, tapCounts } from "./helpers.ts";
 
 test.beforeEach(async ({ page }) => {
   await open(page, "");
@@ -81,9 +81,9 @@ test("Solve: the 2×2 system x²+y²=4, y=e^x from guesses (-1, 1) gives the ora
   await page.locator('[data-testid="solve-table"] tr[data-name="x"] th button').tap();
   await tap(page, ["@menu", "d1"]); // Solve: two equations on, so x and y
   // oracle findroot from (-1, 1): solve.yaml sys-circle-exp-left
-  await expect(value(page, "x")).toHaveText("-1.99537317006");
+  await expect(value(page, "x")).toHaveText("\u22121.99537317006");
   await expect(value(page, "y")).toHaveText("0.135962907412");
-  await expect(page.getByTestId("solve-info")).toContainText("substituted back");
+  await expect(page.getByTestId("solve-info")).toContainText("checked by putting it back in");
   await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
 });
 
@@ -95,12 +95,29 @@ test("Solve: polynomial roots of x⁴+x+1=0, complex included (oracle)", async (
   await tap(page, ["@menu", "d2"]); // Polynomial roots
   // oracle mpmath polyroots, our order: solve.yaml poly-quartic-complex
   await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText([
-    "x = -0.727136084491-0.43001428833*i",
-    "x = -0.727136084491+0.43001428833*i",
-    "x = 0.727136084491-0.934099289461*i",
-    "x = 0.727136084491+0.934099289461*i",
+    "x = −0.727136084491 − 0.43001428833i",
+    "x = −0.727136084491 + 0.43001428833i",
+    "x = 0.727136084491 − 0.934099289461i",
+    "x = 0.727136084491 + 0.934099289461i",
   ]);
   await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
+});
+
+// F595: Polynomial roots puts its one real root on the value line, as Solve does, so Enter keeps it.
+test("Solve: after Polynomial roots the line holds the one real root and Enter keeps it (F595)", async ({ page }) => {
+  await openSolve(page);
+  await tap(page, ["x", "pow", "d5", "right", "sub", "x", "sub", "d1", "shift", "dot", "d0", "enter", "@num"]);
+  await setValue(page, "x", ["d3"]);
+  await page.locator('[data-testid="solve-table"] tr[data-name="x"] th button').tap(); // the guess is back on the line
+  expect(await entryValue(page)).toBe("3");
+  await tap(page, ["@menu", "d2"]); // Polynomial roots
+  await expect(value(page, "x")).toHaveText("1.16730397826"); // oracle mpmath polyroots, solve.yaml f595-poly-quintic-x
+  expect(await entryValue(page)).toBe("1.16730397826");
+  await tap(page, ["enter"]);
+  expect(await entryValue(page)).toBe("");
+  await expect(value(page, "x")).toHaveText("1.16730397826");
+  const full = await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { fullOf(n: string): Promise<string> }).fullOf("x"));
+  expect(full).toMatch(/^1\.1673039782614\d*$/); // mpmath: 1.16730397826141868…
 });
 
 test("Solve: 1/x=0 — the sign change at the pole is not a root; ⚠ and the reason", async ({ page }) => {
@@ -151,7 +168,7 @@ test("Solve: equations and values are stored", async ({ page }) => {
   await tap(page, ["@num"]);
   await expect(value(page, "x")).toHaveAttribute("data-value", "-3");
   await tap(page, ["@menu", "d1"]);
-  await expect(value(page, "x")).toHaveText("-1.41421356237"); // oracle -sqrt(2), solve.yaml sqrt2-neg
+  await expect(value(page, "x")).toHaveText("\u22121.41421356237"); // oracle -sqrt(2), solve.yaml sqrt2-neg
 });
 
 test("Solve: the ⚠ of an answer is kept across a reload (M4-10)", async ({ page }) => {
@@ -230,7 +247,7 @@ test("Enter in Num empties the line and never rounds a root (R76f1)", async ({ p
   await openSolve(page);
   await tap(page, ["x", "sq", "shift", "dot", "d2", "enter", "@num"]);
   await tap(page, ["@menu", "d1"]);
-  await expect(value(page, "x")).toHaveText("-1.41421356237");
+  await expect(value(page, "x")).toHaveText("\u22121.41421356237");
   const full = await page.evaluate(() => (window.n62.shell.loaded.solve!.instance as unknown as { fullOf(n: string): Promise<string> }).fullOf("x"));
   expect(full.length).toBeGreaterThan(14);
   await page.locator('[data-testid="solve-table"] tr[data-name="x"] th button').tap();
@@ -420,9 +437,8 @@ test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; t
 // R368: a Solve answer leaves one Home history row (fh-8): the equations, the knowns and the answer with its mark, a muted note
 // row; a tap on it puts the answer's chip on the line as To Home does; the counts export holds event:solve-row (a row written)
 // and screen:solve-row (a tap on it): the removal test. Expected values derived: V = I·R = 2·4700 = 9400. Its mark is the
-// answer's: a Solve root is numeric, confirmed to its digits and never claimed exact (engine/solve.ts), so ≈ (every digit
-// shown confirmed), as To Home's chip carries it; the package's text said "=", which the root does not claim (principle 3).
-test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400 with its mark; a tap puts the chip on the line (R368)", async ({ page }) => {
+// answer's: the CAS proved the root an integer, shown as that very integer, so = (R1070), and its chip computes as exact.
+test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V = 9400 with its mark; a tap puts the chip on the line (R368)", async ({ page }) => {
   const counts = async (): Promise<Record<string, number>> => {
     await tapCounts(page); // the counter's chunk is in (R990)
     return page.evaluate(async () => {
@@ -444,8 +460,8 @@ test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400
   const row = page.locator('[data-count="solve-row"]');
   await expect(row).toHaveCount(1);
   await expect(row.locator(".in .math")).toHaveAttribute("data-latex", "V=I\\cdot R\\quad\\mid\\quad I=2,\\ R=4700");
-  await expect(row.locator(".result")).toHaveAttribute("data-text", "V ≈ 9400");
-  await expect(row.locator(".result .math")).toHaveAttribute("data-latex", "V\\approx 9400"); // the answer's mark as its relation
+  await expect(row.locator(".result")).toHaveAttribute("data-text", "V = 9400");
+  await expect(row.locator(".result .math")).toHaveAttribute("data-latex", "V=9400"); // the answer's mark as its relation
   // muted: the note colour, as History's notes (the theme's --muted)
   expect(await row.evaluate((el) => getComputedStyle(el).color)).toBe(await page.evaluate(() => { const p = document.createElement("p"); p.style.color = "var(--muted)"; document.querySelector(".history")!.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }));
   expect((await counts())["screen:solve-row"] ?? 0).toBe(0);
@@ -456,7 +472,7 @@ test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(2);
   await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "9400");
-  await expect(lastMark(page)).toHaveAttribute("data-mark", "≈"); // the chip's facts, as To Home's
+  await expect(lastMark(page)).toHaveAttribute("data-mark", "="); // the chip's facts, as To Home's
   expect((await counts())["event:solve-row"]).toBe(1);
   // its ✕ deletes it and counts as a button, never as a use of the row (the removal test reads screen:solve-row)
   const before = (await counts())["screen:button"] ?? 0;
@@ -619,25 +635,18 @@ test.describe("Solve Num: a row takes a unit (R502)", () => {
     await expect(value(page, "X")).toHaveText("0 m");
   });
 
-  test("a solve or Polynomial roots with a unit on a row waits for the next step; without it, it solves", async ({ page }) => {
+  test("R521: with a unit on a row Solve solves (X·T = 6, T = 2 s: X = 3 Hz); Polynomial roots waits for the next step (G501)", async ({ page }) => {
     await typeOn(page, "T", ["d2"]);
     await units(page);
     await tap(page, ["d3", "enter"]);
     await down(page);
     await select(page, "X");
-    await tap(page, ["@menu", "d1"]);
-    await expect(page.getByTestId("solve-info")).toHaveText("Units in Solve come with the next step");
-    await expect(value(page, "X")).toHaveText("0");
     await tap(page, ["@menu", "d2"]);
     await expect(page.getByTestId("solve-info")).toHaveText("Units in Solve come with the next step");
-    await select(page, "T");
-    await tap(page, ["shift", "esc"]);
-    await units(page);
-    await tap(page, ["shift", "esc", "enter"]);
-    await down(page);
-    await select(page, "X");
+    await expect(value(page, "X")).toHaveText("0");
     await tap(page, ["@menu", "d1"]);
-    await expect(value(page, "X")).toHaveText("3"); // X·2 = 6, derived
+    await expect(value(page, "X")).toHaveText("3 Hz"); // X = 6 / (2 s), derived; 1/s in coherent SI is Hz
+    await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
   });
 
   test("°C is taken, as an absolute temperature", async ({ page }) => {
@@ -714,5 +723,46 @@ test.describe("Solve Num: a row takes a unit (R502)", () => {
     await flick(page, "tmpl", "up");
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => window.n62.unitView === undefined)).toBe(true);
+  });
+});
+
+// R579 (F358): the roots and the info line in the app's words, drawn as Home draws them; the copy text is the engine's.
+const PLAIN = /Giac|GSL|proot|hybrid|Newton|polish/;
+
+test("Solve: polynomial roots of x³−2x−5=0 are drawn with a true minus and i, the info line in plain words (R579)", async ({ page }) => {
+  await openSolve(page);
+  await tap(page, ["x", "pow", "d3", "right", "sub", "d2", "x", "sub", "d5", "shift", "dot", "d0", "enter", "@num"]);
+  await expect(value(page, "x")).toBeVisible();
+  await tap(page, ["@menu", "d2"]); // Polynomial roots
+  const roots = page.locator('[data-testid="solve-roots"] li');
+  await expect(roots).toHaveCount(3);
+  const texts = await roots.allTextContents();
+  for (const text of texts) expect(text).not.toMatch(/[*-]/);
+  // oracle mpmath polyroots: -1.04727574077116 ∓ 1.13593988908893 i (the digit groups are gaps, not characters)
+  expect(texts).toContain("x = −1.04727574077 − 1.13593988909i");
+  expect(texts).toContain("x = −1.04727574077 + 1.13593988909i");
+  expect(await page.getByTestId("solve-info").textContent()).not.toMatch(PLAIN);
+});
+
+test("Solve: the system x²+y²=4, y=e^x from the default guesses says how it was found in plain words (R579)", async ({ page }) => {
+  await openSolve(page);
+  await tap(page, ["x", "pow", "d2", "right", "add", "shift", "x", "pow", "d2", "right", "shift", "dot", "d4", "enter", "down"]);
+  await tap(page, ["shift", "x", "shift", "dot", "shift", "ln", "x", "right", "enter", "@num"]);
+  await expect(value(page, "y")).toBeVisible();
+  await tap(page, ["@menu", "d1"]); // Solve from 0, 0: the first two methods fail
+  await expect(page.getByTestId("solve-info")).toHaveText("found on a later try from your guesses, checked by putting it back in");
+});
+
+test.describe("R579: the copy text of a negative root is unchanged", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+  test("x³−2x+5=0: drawn with a true minus, copied with the hyphen-minus (R325)", async ({ page }) => {
+    await openSolve(page);
+    await tap(page, ["x", "pow", "d3", "right", "sub", "d2", "x", "add", "d5", "shift", "dot", "d0", "enter", "@num"]);
+    await expect(value(page, "x")).toBeVisible();
+    await tap(page, ["@menu", "d2"]);
+    await expect(value(page, "x")).toHaveText(/2\.09455148154/);
+    await menuItem(page, "copy");
+    await expect(page.getByTestId("notice")).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^-2\.0945514815423265\d*$/);
   });
 });

@@ -348,7 +348,7 @@ own_sh() {
   if [[ "${own_tick_on:-0}" -eq 1 ]]; then  # A276: a long check: once a second own_tick may end the session (it returns 0 when it did)
     while pid_running "$pid"; do own_tick "$pid" && break; sleep 1 & wait $! || true; done
   fi
-  wait "$pid" || rc=$?
+  wait_through "$pid" || rc=$?
   session_kill "$pid" || true
   own_tag_end "$pid"
   for s in "${owned_sessions[@]}"; do [[ "$s" == "$pid" ]] || keep+=("$s"); done
@@ -363,7 +363,7 @@ own_bg() {
 }
 own_wait() {
   local rc=0
-  wait "$1" || rc=$?
+  wait_through "$1" || rc=$?
   session_kill "$1" || true
   own_tag_end "$1"
   owned_forget "$1"

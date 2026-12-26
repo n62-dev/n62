@@ -95,6 +95,11 @@ export function isZero(v: DecimalValue): boolean {
   return v.digits === "";
 }
 
+/** R1070: each part is a whole number that STD at `digits` writes whole (no ᴇ form, no digit cut off). */
+export function isWhole(v: ComplexValue, digits: number): boolean {
+  return [v.re, v.im].every((d) => isZero(d) || (!d.sticky && d.exp >= d.digits.length - 1 && d.exp < digits));
+}
+
 /** v rounded to n significant digits: exactly n digits (zero: "0"), exp of the first digit. */
 export function roundSignificant(v: DecimalValue, n: number): { neg: boolean; digits: string; exp: number } {
   if (!Number.isInteger(n) || n < 1) throw new RangeError(`digits must be a positive integer: ${n}`);
@@ -415,8 +420,8 @@ function weakest(a: MarkInfo, b: MarkInfo): MarkInfo {
  */
 export function markOf(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {
   const m = markOfValue(f, o);
-  // G550: a σ input whose σ is not carried (why.sigmaLost) is ⚠ on any row with a mark, never = or a bare ≈
-  return m && m.mark !== "⚠" && f.why?.sigmaLost ? { mark: "⚠" } : m;
+  // G550: a σ input whose σ is not carried (why.sigmaLost) is ⚠, never = or a bare ≈; G914: on a symbol's row too
+  return f.why?.sigmaLost ? { ...m, mark: "⚠" } : m; // (a ⚠ keeps its count and warn)
 }
 
 function markOfValue(f: PrecisionFacts, o: FormatOptions): MarkInfo | null {

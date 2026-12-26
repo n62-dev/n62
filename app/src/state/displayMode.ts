@@ -126,6 +126,7 @@ export function renderNumeric(
   grouped = false,
 ): Drawn | undefined {
   if (r.app) return rows?.rowShown(r.app, ctx.decimalComma === true); // R368f1: an app's row from its parts, in the exports' decimal mark
+  if (r.asWritten && mode === undefined) return; // G914: its facts only mark it, so the engine's own text stays
   const out = renderPoint(r, mode, ctx, grouped);
   if (!out || !ctx.decimalComma) return out;
   return { ...out, text: commaResult(out.text, false), latex: commaResult(out.latex, true), ...(out.wrap ? { wrap: out.wrap.map((p) => commaResult(p, true)) } : {}) };

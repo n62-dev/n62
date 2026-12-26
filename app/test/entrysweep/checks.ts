@@ -13,7 +13,8 @@
 //   b6g ⌫ after a key, the G2 way (R957): repeated ⌫ brings the line back to before the key within the key's atoms + 2 presses, never
 //       through an orphan and never deleting what stood before the key (g2Walk);
 //   b7  (R958) a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base, a □
-//       base beside a filled one (strayLeft).
+//       base beside a filled one (strayLeft);
+//   b8  (R1059, R1059f1) a key that inserts leaves every bracket's, matrix's, root's and fraction's power on it (powerTaken).
 import { validateLatex } from "mathlive/ssr";
 import { ENTRY_MACROS } from "../../src/entry/macroTable.ts";
 
@@ -283,6 +284,42 @@ export function separatorLeft(prev: Snap, now: Snap): string | undefined {
   return a > b ? `a separator left its node (${b} loose before, ${a} after)` : undefined;
 }
 
+// ---- b8: a box keeps its power ---------------------------------------------------------------------------------------
+/** A script right after a closing bracket (`\right)^`, `\right|^`, evaluate-at's `\right|_`), or a power right after a matrix's
+ *  or piecewise's `\end`. */
+const CLOSED_SCRIPT = /\\right(?:[)|\]]|\\\})\s*[\^_]|\\end\{(?:[pbvBV]?matrix|cases)\}\s*\^/g;
+/** The offset after the LaTeX argument at `i`: a group `{…}` (or `[…]`), a command or one character. */
+function argEnd(line: string, i: number): number {
+  while (line[i] === " ") i++;
+  if (line[i] !== "{" && line[i] !== "[") return i + (/^\\(?:[A-Za-z]+|.)/.exec(line.slice(i))?.[0].length ?? 1);
+  let depth = 0;
+  for (const m of line.slice(i).matchAll(/\\.|[{}[\]]/g)) {
+    if (m[0] === "{" || m[0] === "[") depth++;
+    else if (m[0] === "}" || m[0] === "]") depth--;
+    if (depth === 0) return i + m.index + 1;
+  }
+  return line.length;
+}
+/** The roots and fractions of a line that carry a power (their arguments may be nested, so no one pattern finds their end). */
+function rootAndFractionPowers(line: string): number {
+  let n = 0;
+  for (const m of line.matchAll(/\\(sqrt|t?frac)(?![A-Za-z])/g)) {
+    let i = m.index + m[0].length;
+    if (m[1] !== "sqrt") i = argEnd(line, argEnd(line, i));
+    else i = argEnd(line, /^ *\[/.test(line.slice(i)) ? argEnd(line, i) : i);
+    if (/^ *(?:_(?:\{[^{}]*\}|.) *)?\^/.test(line.slice(i))) n++;
+  }
+  return n;
+}
+/** b8 (R1059, F591; R1059f1): a key that inserts, no node selected before it, leaves every bracket's, matrix's, root's and
+ *  fraction's power on it. A key typed where the caret stood between `)` and its exponent made itself the exponent's base:
+ *  `(−3)‸²` then + 1 is `(−3)+1²`. */
+export function powerTaken(prev: Snap, now: Snap): string | undefined {
+  if (selectsNode(prev)) return undefined;
+  const powers = (line: string): number => count(line, CLOSED_SCRIPT) + rootAndFractionPowers(line);
+  return powers(now.value) < powers(prev.value) ? `a box lost its power: ${prev.value} → ${now.value}` : undefined;
+}
+
 // ---- b6g: ⌫ after a key, the G2 way (R957) --------------------------------------------------------------------------
 /** A matrix's empty cells written alike: a grown cell holds nothing, a cell ⌫ emptied holds □ (rule 1); the field draws both as □. */
 const emptyCells = (v: string): string =>
@@ -304,9 +341,15 @@ export function bracketKept(before: string, line: string): boolean {
   }
   return false;
 }
-/** b6g: the walk is back: the line as before the key (a matrix's □ cell as an empty one), or with the key's bracket kept (A4). */
+/** F596: the one-line `^` that stood with no base before the key (xʸ after +) got one by it; ⌫ of that base leaves the base's □
+ *  before the exponent, and an empty `^` goes with it (R958). */
+const caretRebased = (before: string, now: string): boolean =>
+  straysOf(before).includes("a caret ^ without a base") &&
+  (now.replace(`${String.raw`\placeholder{}\char"5E`}`, String.raw`\char"5E`) === before || before.replace(String.raw`\char"5E `, "") === now);
+/** b6g: the walk is back: the line as before the key (a matrix's □ cell as an empty one), with the key's bracket kept (A4), or
+ *  with the base-less `^` given its □ or gone (F596). */
 export const walkBack = (beforeKey: Snap, now: Snap): boolean =>
-  emptyCells(now.value) === emptyCells(beforeKey.value) || bracketKept(beforeKey.value, now.value);
+  emptyCells(now.value) === emptyCells(beforeKey.value) || bracketKept(beforeKey.value, now.value) || caretRebased(beforeKey.value, now.value);
 /** b6g's bound: the atoms the key put on the line (its last offset's growth, at least 1) + 2: the press into an exponent (A1)
  *  and the press that removes the emptied exponent (A3). */
 export const walkLimit = (beforeKey: Snap, afterKey: Snap): number => Math.max(1, afterKey.last - beforeKey.last) + 2;
@@ -314,12 +357,13 @@ export const walkLimit = (beforeKey: Snap, afterKey: Snap): number => Math.max(1
  *  that changed the line (a space in maths only moves the caret). */
 export const walkAsked = (beforeKey: Snap, afterKey: Snap): boolean => !selectsNode(beforeKey) && afterKey.value !== beforeKey.value;
 /** R958 (F506): a □ base right after a filled one (`8□^{-1}`, `10□^{□}`): the base box closes on its atoms, no □ stands beside them. */
-const BESIDE_BASE = /(?:(?<!\\[A-Za-z]*)[0-9A-Za-z]|\\right[)|]|(?<!\\placeholder\{)\}|\\(?:ans|exponentialE|imaginaryI|pi)(?![A-Za-z]))\s*\\placeholder\{\}\s*(?:\^|\\char"5E)/;
+const BESIDE_BASE = /(?:(?<!\\[A-Za-z]*)[0-9A-Za-z]|\\right[)|]|(?<!\\placeholder\{|\\begin\{[a-z]*)\}|\\(?:ans|exponentialE|imaginaryI|pi)(?![A-Za-z]))\s*\\placeholder\{\}\s*(?:\^|\\char"5E)/;
 /** What no line a ⌫ or Del leaves may hold, as words: lineProblems, a one-line caret ^ with no base (F502), a □ base beside a filled one. */
 export function straysOf(line: string): string[] {
   const out = lineProblems(line);
-  if (/(^|[{+\-=,]|\\times|\\div|\\left(?:[(|.]|\\\{)|&)\s*\\char"5E/.test(line)) out.push("a caret ^ without a base");
-  if (BESIDE_BASE.test(line)) out.push("a □ base beside a filled one");
+  if (/(^|[{+\-=,;:]|\\times|\\div|\\pm|\\left(?:[(|.]|\\\{)|&)\s*\\char"5E/.test(line)) out.push("a caret ^ without a base");
+  // (F596: the caret written ^, or the E of `\char"5E` reads as a filled base before an exponent's own □)
+  if (BESIDE_BASE.test(line.replace(/\\char"5E ?/g, "^"))) out.push("a □ base beside a filled one");
   return out;
 }
 /** b7 (R958): a ⌫ or Del never leaves a stray (straysOf) that the line before it did not have. R1020: nor is one counted where the
