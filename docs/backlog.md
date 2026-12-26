@@ -51,7 +51,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F312's and F435's rests (from 12-04):** [the 12-08 note](research/night-review-2026-12-08.md) section 5.
 - **F567 (G533's `pending` row, pass 335; no package):** `floor(asin(1)*2/pi)` is refused as undecided (the value is 1; raw Giac says 0).
 - **F581 ([G906](shifts/packages/G906.md)):** Giac's `simplify` and `normal` give `sqrt(pi-4)/sqrt(4-pi)` the wrong sign (`-i`, right `i`); Home is right since G923.
-- **UI test pass 12-24 (coord; the bug is each package's Why, in docs/shifts/packages/<id>.md; an id goes when its package merges):** F554 G905, F598 R1065, F600 R1066, F601 R1067, F603 R1069, F604 R1070, F605 R1071, F606 R1072, F607 R1073, F612 G917, F613 G918, F614 A318, F615 R1076, F619 G920, F620 R1079, F621 R1080, F622 R1081, F623 G921, F624 R1082, F625 R1083, F626 R1084, F627 R1085, F628 R1086, F629 R1087, F634 A319.
+- **UI test pass 12-24 (coord; the bug is each package's Why, in docs/shifts/packages/<id>.md; an id goes when its package merges):** F554 G905, F600 R1066, F601 R1067, F603 R1069, F605 R1071, F606 R1072, F607 R1073, F612 G917, F613 G918, F614 A318, F615 R1076, F619 G920, F620 R1079, F621 R1080, F622 R1081, F623 G921, F624 R1082, F625 R1083, F626 R1084, F627 R1085, F628 R1086, F629 R1087, F634 A319.
 - **F586 (R1057's report, pass 352; no package):** ⌫ after a two-script atom with no base (Shift + Space, 7, End, x²: `_7^2`) takes both values at once. Families 7, 10. Nightly 356 (b6g): xʸ ◀ sin ⌫ empties the line, the ^ included (same with the stop rule before R1059).
 - **F587 (R348's report, pass 352; no package):** an equation with no number or name (`π = e`) opens Units with the end slot, which is then refused; a long verdict in a history row scrolls sideways.
 - **F636 (R521f1's report, pass 356; no package):** a unit's label drops the `^`: m^(1/2) is drawn `m(1/2)` on every unit row, chip and To Home (`input/chipUnit.ts` textLatex); a result chip whose unit has a power the pad cannot make (m^(1/3)) loses its unit in Units with no word (read, not run).
@@ -60,6 +60,9 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F641 (pass 358, G914's rest; no package, after the tag):** a lost σ is ⚠ on its own row only (docs/04 2.4: on each that reads it). Home `[G,2]` is ⚠, its Ans × 2 ≈ (`chipOf`, state/results.ts:111, passes no warn); a Home σ name in CAS, and `f(2)` of a CAS `f(x):=G*x`, read ≈; Home `G·x` has no mark. Family 1.
 - **F644 (pass 359, R1063's rest; no package):** line entry ⌫ on a DMS before a `^` still leaves it bare: `1°2′3″`, x², ◀ ◀, ⌫ ⌫ ⌫ gives `^2`; x² on ∫'s empty dx box, then ⌫, leaves `2`. Both as before R1063. Family 7.
 - **F645 (R1059f1's report, pass 359; no package):** a changed non-`.ts` file under `app/test/` (entrysweep's README.md) blocks the known-flake rerun (`rerunnable`, app/scripts/pipeline-logs.ts); a `.md` should not.
+- **F646 ([A321](shifts/packages/A321.md)):** a run cut in a fix round (limit or work cap) leaves the round's edits uncommitted; the rerun's merge of phase-1 then fails "without conflicts" (G905 run 2512, G906 run 2511).
+- **F647 ([G924](shifts/packages/G924.md)):** Home answers `DET([[1,2],[3,4]])` with Giac's syntax error; CAS gives -2.
+- **F648 ([A322](shifts/packages/A322.md)):** load-timing reds in analysisArea/library vitest and golden steps (g322, g331, g864) are not counted as timing.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
 
 ### Background stream (extreme inputs; at night, by reach)

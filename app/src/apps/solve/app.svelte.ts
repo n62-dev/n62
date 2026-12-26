@@ -9,6 +9,7 @@
 //   - Polynomial roots lists every root (complex too) of the one equation in the selected unknown.
 import { CalcCancelled, engineFormat, IDENT, type Calc, type KnownValue, type SolveOutcome, type ValueFacts } from "../../calc/port.ts";
 import { confirmedText, isWarned } from "../../calc/shown.ts";
+import { names as giacNames } from "../../engine/giacPrint.ts";
 import { decimalLatex } from "../../engine/decimalLatex.ts";
 import { confirmed, exactFacts } from "../../engine/trust.ts";
 import { mathJsonToGiac } from "../../input/emit.ts";
@@ -574,11 +575,19 @@ export class SolveApp implements AppInstance {
   private async solveOf(equations: string[], names: string[], knowns: (KnownValue & { slot?: UnitSlot })[]): Promise<{ r: SolveOutcome; units?: Record<string, RowUnit | null> } | { refused: string }> {
     const guesses = names.map((u) => this.value(u));
     const s = this.host.settings;
-    if (!this.unknowns.some((u) => u in this.units)) return { r: await this.calc.solve({ kind: "equations", equations, unknowns: names, guesses, knowns }, s) };
+    if (!this.unknowns.some((u) => u in this.units)) return { r: this.proofKept(equations, await this.calc.solve({ kind: "equations", equations, unknowns: names, guesses, knowns }, s)) };
     const m = await withUnits();
     const targets = names.map((name, i) => ({ name, guess: guesses[i]!, ...(this.units[name] ? { slot: this.units[name].slot } : {}) }));
     const job = await m.unitRequest(this.calc, { equations, knowns, targets }, this.unitSource);
-    return "refused" in job ? job : m.inRowUnits(await this.calc.solve(job.request, s), job.units, s.digits);
+    return "refused" in job ? job : m.inRowUnits(this.proofKept(equations, await this.calc.solve(job.request, s)), job.units, s.digits);
+  }
+  /** R1070: the engine's proof of a root does not know how far a function's stored values are trusted: with a call to a
+   *  user function while any stored name is inexact or ⚠, an exact root is only its shown digits (≈). */
+  private proofKept(equations: readonly string[], r: SolveOutcome): SolveOutcome {
+    const trusted = this.host.userNames.every((u) => !u.facts || (u.facts.exact && !u.facts.inexact && !u.facts.warn));
+    const fns = new Set(this.host.userNames.filter((u) => u.kind === "fn").map((u) => u.name));
+    if (trusted || !equations.some((e) => [...giacNames(e, "typed")].some((w) => w.call && fns.has(w.name)))) return r;
+    return { ...r, roots: r.roots.map((x) => (x.result.facts.exact ? { ...x, result: { ...x.result, facts: confirmed(this.host.settings.digits), approximate: true } } : x)) };
   }
   /** R368: what a solve asked, for its row: the equations it took (their LaTeX; `first`: Polynomial roots, the first on
    *  only, R368f1) and the knowns as shown, each with its mark (knownMark). */

@@ -58,7 +58,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N94 | [R1070](packages/R1070.md) a Solve root CAS checked as exact goes to Home as `=` (F604) | ron, Sonnet | `p1/ron-exactrootrow` | R521 |
+| N106 | [R1091](packages/R1091.md) Copy writes an exact rational whose decimal ends as that decimal (0.75), only a never-ending one as p/q (owner, 12-26) | ron, Sonnet | `p1/ron-copyenddec` | – |
 | N95 | [R1073](packages/R1073.md) Function Num says not a number for an unset name (F607) | ron, Sonnet | `p1/ron-numunset` | – |
 | N96 | [R1071](packages/R1071.md) Function keeps a half-typed definition (F605) | ron, Sonnet | `p1/ron-fnkeeptyped` | – |
 | N97 | [R1072](packages/R1072.md) an app reopens in the view it was left in (F606) | ron, Sonnet | `p1/ron-appviewback` | – |
@@ -72,13 +72,14 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, patch written: its file's last part, pass 355) | gorge, Sonnet | `p1/gorge-sqrtquot` | G923 |
-| B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch, G905f1: its file's last line) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
 | B114 | [G916](packages/G916.md) a power keeps the typed unit, (3 km)² = 9 km² (F611) | gorge, Sonnet | `p1/gorge-powunit` | – |
+| B92 | [G905](packages/G905.md) `==` between equal irrational sides answers false, unmarked (F554; kept branch at 349ae1466, rerun next after B114: its file's last two lines) | gorge, Sonnet | `p1/gorge-eqirr` | A315 |
+| B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch at 0e979ce0d, patch written; rerun after B92: its file's last two parts) | gorge, Sonnet | `p1/gorge-sqrtquot` | G923 |
 | B115 | [G917](packages/G917.md) 20 °C + 5 K answers 25 °C (F612) | gorge, Sonnet | `p1/gorge-celsiusplusk` | G916 |
 | B116 | [G918](packages/G918.md) CAS in DEG shows the value form (F613) | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
 | B118 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
 | B119 | [G921](packages/G921.md) a library line storing into a built-in name says it is built in (F623) | gorge, Sonnet | `p1/gorge-libbuiltinname` | – |
+| B122 | [G924](packages/G924.md) Home refuses `DET(…)` in our words, naming `det(…)` (F647) | gorge, Sonnet | `p1/gorge-upperdet` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -86,7 +87,8 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C92 | [R1065](packages/R1065.md) a readout's To Home row draws F1 (F598) | ron, Sonnet | `p1/ron-readoutslotname` | – |
+| C104 | [A321](packages/A321.md) a kept worktree left dirty by a cut round is committed before the next run merges phase-1 (F646) | annabell, Sonnet | `p1/annabell-dirtykept` | – |
+| C105 | [A322](packages/A322.md) two more load-timing reds count as timing and rerun once (F648) | annabell, Sonnet | `p1/annabell-moretiming` | – |
 | C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
 | C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
 | C95 | [A318](packages/A318.md) a system font-size change keeps the half-typed line (emulator; F614) | annabell, Sonnet | `p1/annabell-fontscalekeep` | – |

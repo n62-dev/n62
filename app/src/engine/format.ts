@@ -95,6 +95,11 @@ export function isZero(v: DecimalValue): boolean {
   return v.digits === "";
 }
 
+/** R1070: each part is a whole number that STD at `digits` writes whole (no ᴇ form, no digit cut off). */
+export function isWhole(v: ComplexValue, digits: number): boolean {
+  return [v.re, v.im].every((d) => isZero(d) || (!d.sticky && d.exp >= d.digits.length - 1 && d.exp < digits));
+}
+
 /** v rounded to n significant digits: exactly n digits (zero: "0"), exp of the first digit. */
 export function roundSignificant(v: DecimalValue, n: number): { neg: boolean; digits: string; exp: number } {
   if (!Number.isInteger(n) || n < 1) throw new RangeError(`digits must be a positive integer: ${n}`);

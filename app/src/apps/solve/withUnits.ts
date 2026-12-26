@@ -4,10 +4,11 @@
 // G500's plain request (units/solveJob.ts); each answer comes back in its row's unit, else the unit view's rule, and the
 // row keeps that unit. The table is the unit view's (units/calc.ts unitTable: Find's factors and the units of your own).
 import type { Calc, HomeResult, KnownValue, SolveOutcome, SolveRequest } from "../../calc/port.ts";
-import { decimalToString, formatConfirmed, isZero, type DecimalValue } from "../../engine/format.ts";
+import { decimalToString, formatConfirmed, isWhole, isZero, type DecimalValue } from "../../engine/format.ts";
 import { mapNames } from "../../engine/giacPrint.ts";
 import { valuePrecision } from "../../engine/numericRead.ts";
 import type { ChipUnit } from "../../input/chips.ts";
+import { confirmed } from "../../engine/trust.ts";
 import { slotDim } from "../../units/build.ts";
 import { unitTable, type IndexSource } from "../../units/calc.ts";
 import { siSlot } from "../../units/dims.ts";
@@ -60,14 +61,17 @@ export async function unitRequest(calc: Pick<Calc, "unitDims">, rows: UnitRows, 
   return { request, units };
 }
 
-/** `r` times 10^k: the same digits and facts (a power of ten moves no confirmed digit), the shown and full texts again. */
+/** `r` times 10^k: the same digits and facts (a power of ten moves no confirmed digit), the shown and full texts again.
+ *  R1070: an exact integer that the power leaves a fraction is its confirmed digits (no chip claims such a decimal exact). */
 function timesTen(r: HomeResult, k: number, digits: number): HomeResult {
   if (k === 0 || !r.ok || !r.value) return r;
   const by = (d: DecimalValue): DecimalValue => (isZero(d) ? d : { ...d, exp: d.exp + k });
   const value = { re: by(r.value.re), im: by(r.value.im) };
-  const p = { ...r.facts, value };
+  const P = valuePrecision(digits);
+  const facts = r.facts.exact && !isWhole(value, digits) ? confirmed(P) : r.facts;
+  const p = { ...facts, value };
   const { exact: _exact, rational: _rational, ...rest } = r; // Giac's exact text is the SI number's
-  return { ...rest, value, display: formatConfirmed(p, { format: "STD", digits }) ?? r.display, full: formatConfirmed(p, { format: "STD", digits: valuePrecision(digits) }) ?? r.full };
+  return { ...rest, facts, value, display: formatConfirmed(p, { format: "STD", digits }) ?? r.display, full: formatConfirmed(p, { format: "STD", digits: P }) ?? r.full };
 }
 
 /** The power of ten of an SI prefix's factor ("1000", "1/1000000"). */

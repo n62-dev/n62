@@ -437,9 +437,8 @@ test("Solve: Home's R = 4700 starts R in Num; I typed as 4÷2 solves V = 9400; t
 // R368: a Solve answer leaves one Home history row (fh-8): the equations, the knowns and the answer with its mark, a muted note
 // row; a tap on it puts the answer's chip on the line as To Home does; the counts export holds event:solve-row (a row written)
 // and screen:solve-row (a tap on it): the removal test. Expected values derived: V = I·R = 2·4700 = 9400. Its mark is the
-// answer's: a Solve root is numeric, confirmed to its digits and never claimed exact (engine/solve.ts), so ≈ (every digit
-// shown confirmed), as To Home's chip carries it; the package's text said "=", which the root does not claim (principle 3).
-test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400 with its mark; a tap puts the chip on the line (R368)", async ({ page }) => {
+// answer's: the CAS proved the root an integer, shown as that very integer, so = (R1070), and its chip computes as exact.
+test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V = 9400 with its mark; a tap puts the chip on the line (R368)", async ({ page }) => {
   const counts = async (): Promise<Record<string, number>> => {
     await tapCounts(page); // the counter's chunk is in (R990)
     return page.evaluate(async () => {
@@ -461,8 +460,8 @@ test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400
   const row = page.locator('[data-count="solve-row"]');
   await expect(row).toHaveCount(1);
   await expect(row.locator(".in .math")).toHaveAttribute("data-latex", "V=I\\cdot R\\quad\\mid\\quad I=2,\\ R=4700");
-  await expect(row.locator(".result")).toHaveAttribute("data-text", "V ≈ 9400");
-  await expect(row.locator(".result .math")).toHaveAttribute("data-latex", "V\\approx 9400"); // the answer's mark as its relation
+  await expect(row.locator(".result")).toHaveAttribute("data-text", "V = 9400");
+  await expect(row.locator(".result .math")).toHaveAttribute("data-latex", "V=9400"); // the answer's mark as its relation
   // muted: the note colour, as History's notes (the theme's --muted)
   expect(await row.evaluate((el) => getComputedStyle(el).color)).toBe(await page.evaluate(() => { const p = document.createElement("p"); p.style.color = "var(--muted)"; document.querySelector(".history")!.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }));
   expect((await counts())["screen:solve-row"] ?? 0).toBe(0);
@@ -473,7 +472,7 @@ test("Solve: V = I·R with I = 2, R = 4700 solved leaves one Home row V ≈ 9400
   await tap(page, ["enter"]);
   await expect(page.locator('[data-status="done"]')).toHaveCount(2);
   await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "9400");
-  await expect(lastMark(page)).toHaveAttribute("data-mark", "≈"); // the chip's facts, as To Home's
+  await expect(lastMark(page)).toHaveAttribute("data-mark", "="); // the chip's facts, as To Home's
   expect((await counts())["event:solve-row"]).toBe(1);
   // its ✕ deletes it and counts as a button, never as a use of the row (the removal test reads screen:solve-row)
   const before = (await counts())["screen:button"] ?? 0;
