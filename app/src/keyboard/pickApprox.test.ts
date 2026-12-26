@@ -67,3 +67,19 @@ test("a formula row: the request goes back, no ≈", () => {
   expect(log).toEqual(["request"]);
   expect(c.sheetLoad).toBeNull(); // ≈ would load its chunk
 });
+
+// Enter is as it was: a done row goes on at once, with no wait for the clipboard and Mode code
+test("plain Enter on a pick does not wait for the clipboard code", () => {
+  const log: string[] = [];
+  const c = {
+    session: { view: "home", items: [{ id: 1, status: "done", latex: "7" }] },
+    shell: { app: null },
+    entry: { empty: true, value: "" },
+    picked: 0 as number | null,
+    part: "row",
+    insertResult: () => void log.push("insert"),
+    withClip: () => void log.push("waits"),
+  };
+  expect(route.historyKey(c as unknown as RouteCtx, { kind: "special", name: "enter" })).toBe(true);
+  expect(log).toEqual(["insert"]);
+});
