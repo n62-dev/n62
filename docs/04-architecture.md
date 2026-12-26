@@ -122,7 +122,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 | What | Full value (Copy › 1; Shift + Select; a hold on a history row's result) | Copy › As shown | Copy › Exact | Copy › LaTeX |
 |---|---|---|---|---|
-| Home or CAS number | full value: an exact rational as its fraction `p/q` only when its decimal never ends within P digits (R1075, R1091: `0.75` stays `0.75`; over 2 kB, a unit row or a warned row: digits), else every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped; an exact integer whole, marked `=` in any notation (R513), `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
+| Home or CAS number | full value: an exact rational as its fraction `p/q` only when its decimal never ends within P digits (R1091: `0.75` stays; over 2 kB, a unit row or a warned row: digits), else every confirmed digit up to P (40) (a row nobody checked, a bare ⚠, copies the digits it shows), trailing zeros dropped; an exact integer whole, marked `=` in any notation (R513), `.` (`,` with the decimal-comma setting), plain for 1E-4 ≤ \|x\| < 1E21, else `d.ddd…E±k` | display text, without the mark | Giac's exact text when it exists (`1/3`, `sqrt(2)`) | the result LaTeX; a row with no confirmed digit (⚠ n 0) copies nothing in Full value, As shown and LaTeX (the notice says "No digit confirmed"), Exact and Python unchanged |
 | Complex | `a+b*i`, each part as above | yes | yes | yes |
 | List, matrix | `{a,b}`, `[[a,b],[c,d]]`, elements as above; with decimal comma `{1,5;2}`, `[[a;b];[c;d]]`; the Home row's grid: [archive](archive/04-built-2026-11.md) section 54 | yes | yes | yes |
 | Solve root, analysis value | full value | yes | — | — |
@@ -130,7 +130,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
 | Session (Menu, Share) | text: one line per entry, `input = result` with the mark, full values ± σ | — | — | — |
 
-**A value with σ** (R885, R883, R935, `render/sigmaForm.ts`): σ at 2 significant digits, the value drawn to σ's last digit and in σ's form, never below its confirmed digits (a σ past 12 plain digits takes its own E form beside an STD or FIX value, or an SCI or ENG one of exponent 0, R976); the unit row, Copy as shown and the unit view draw through it. Details: [archive](archive/04-built-2026-11.md) section 38.
+**A value with σ** (`render/sigmaForm.ts`): σ at 2 significant digits, the value to σ's last digit and in σ's form, never below its confirmed digits. In full: [archive](archive/04-built-2026-11.md) sections 38, 81.
 
 **Names as typed** (G784): the stand-ins e_, i_, beta_ … are copied as their letters (`2*i`, `β*2`) in every copy, Share and the CSV; Copy as Python keeps Giac's names.
 
@@ -223,7 +223,7 @@ No usage boost (P11), so the same query always gives the same order (docs/03 rul
 - Functions insert `\operatorname{name}\left(#0\right)` (`#0`: a selection becomes the argument); templates (the cube root; dB ↔ ratio, G504) insert their LaTeX, each with a parser rule and round-trip case.
 
 ### 3.7 Keys inside Find
-Every key types its Alpha letter in lower case (no Alpha press); a hardware character that is no letter or digit types itself (R946, R1078; a name field refuses it, but not `_` after a name in Store in); Shift + key types the key's primary character (digits, `.`); the space key types a space; ⌫ deletes; ▲▼ and the trackpad move the selection; Enter inserts; Esc closes. Vars, Memory, a digit and Help in the sheet: [archive](archive/04-built-2026-11.md) section 32.
+Every key types its Alpha letter in lower case, Shift + key its primary character, a hardware character that is no letter or digit itself; ▲▼ and the trackpad move the selection, Enter inserts, Esc closes. In full: [archive](archive/04-built-2026-11.md) sections 32, 82.
 **Keystroke budget:** an item used before: Math, first letter, Enter (3 presses); a new one: Math, the letters, Enter. Benchmark task 5 checks it.
 
 ### 3.8 The query test
