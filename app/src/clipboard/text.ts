@@ -162,9 +162,9 @@ function itemsFull(i: CopySource, o: TextOptions): string | undefined {
 }
 
 /**
- * The default copy (the Copy key, docs/04 section 2.6): an exact non-integer rational as its fraction `p/q` (R1075,
- * exactFraction), another number as every confirmed digit up to 40 with trailing zeros dropped (an exact integer in full);
- * anything else as the engine wrote it.
+ * The default copy (the Copy key, docs/04 section 2.6): an exact rational whose decimal never ends as its fraction `p/q`
+ * (R1075, R1091, exactFraction), another number as every confirmed digit up to 40 with trailing zeros dropped (an exact
+ * integer in full); anything else as the engine wrote it.
  * R269: a unit-view row adds its ` ± σ unit` (`39.488 ± 1.2 m²`) through withUnit, the writer of Copy as shown, so the
  * two agree on the unit part. undefined: nothing finished to copy.
  */
@@ -174,11 +174,13 @@ export function copyFull(i: CopySource, o: TextOptions = {}, seen?: NameSeen): s
 }
 
 /** R1075 (F609): an exact non-integer rational as `p/q`, so it pastes back as itself (P5). Undefined, and valueFull's digits:
- *  no rational (an inexact input, G919), a warned or unit row, the session format (`kept`: chips are matched by digits),
- *  or a fraction longer than Paste reads. Not in valueFull: Share and the CSV write their mark beside a decimal. */
+ *  a decimal that ends within DECIMAL_KEEP digits (R1091: those digits are the value), no rational (an inexact input, G919),
+ *  a warned or unit row, the session format (`kept`: chips are matched by digits), or a fraction longer than Paste reads.
+ *  Not in valueFull: Share and the CSV write their mark beside a decimal. */
 function exactFraction(i: CopySource, o: TextOptions): string | undefined {
   const q = i.rational;
   if (i.status !== "done" || o.kept || !q || q.d === "1" || i.units || i.inexactInput || i.facts?.warn || i.facts?.exact === false) return undefined;
+  if (!decimalFromRational(BigInt(q.n), BigInt(q.d), DECIMAL_KEEP).sticky) return undefined; // sticky: digits were cut
   const t = `${q.n}/${q.d}`;
   return t.length <= EXACT_PASTE_MAX ? t : undefined;
 }
