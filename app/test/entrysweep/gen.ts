@@ -90,6 +90,7 @@ export const WEIGHTS: Weights = [["template", 34], ["digit", 22], ["type", 10], 
 export function generate(seed: number, count: number, keys: KeyOf[] = keysOf(), weights: Weights = WEIGHTS): Sequence[] {
   const r = lcg(seed);
   const rc = lcg(seed ^ 0x2545f491); // (the clipboard's own stream: the presses do not depend on it)
+  const rb = lcg(seed ^ 0x1b873593); // (F596's stream: the steps into a caret's base, so the other presses do not depend on them)
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)] as T;
   const isDigit = (k: KeyOf): boolean => /^d\d$/.test(k.key) && k.layer === "primary";
   const pools = new Map<Kind | "digit", KeyOf[]>();
@@ -116,9 +117,22 @@ export function generate(seed: number, count: number, keys: KeyOf[] = keysOf(), 
       presses.push({ key: k.key, layer: k.layer });
       if ((k.kind === "template" || k.kind === "type") && presses.length < len && r() < 0.25) presses.push({ key: bksp.key, layer: bksp.layer });
     }
+    if (entry === "line") intoCaretBase(presses, keys, rb);
     out.push({ id: `${seed}:${i}`, view, entry, presses, clip: CLIPS[Math.floor(rc() * CLIPS.length)] as string });
   }
   return out;
+}
+
+/** F596: in line entry, half the time after xʸ or x², ◀ back between the base and the caret and ⌫ the base (b7 meets a `^` left
+ *  without one). xʸ leaves the cursor after its `^`, x² after its 2; `takes` tells the keypad's power keys from the unit pad's. */
+function intoCaretBase(presses: Press[], keys: readonly KeyOf[], r: () => number): void {
+  const bksp = keys.find((k) => k.kind === "bksp") as KeyOf;
+  for (let i = presses.length - 1; i >= 0; i--) {
+    const p = presses[i] as Press;
+    if (p.layer !== "primary" || (p.key !== "pow" && p.key !== "sq") || !keys.some((k) => k.key === p.key && k.takes) || r() >= 0.5) continue;
+    const left: Press = { key: "left", layer: "primary" };
+    presses.splice(i + 1, 0, ...(p.key === "sq" ? [left, left] : [left]), { key: bksp.key, layer: bksp.layer });
+  }
 }
 
 /** R955: the actions that are no key (runner.ts act): `walk` (⇤, then ▶ to the line's end and ◀ back: c1), `turn` (▶ ◀ and ◀ ▶ at

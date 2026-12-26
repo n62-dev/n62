@@ -245,6 +245,14 @@ describe("b6g: ⌫ after a key, the G2 way (R957)", () => {
     expect(walkBack(at("_{}", 1), at("_{7}", 2))).toBe(false);
     expect(walkBack(at("_{}", 1), at("_7", 2))).toBe(false);
   });
+  // F596: xʸ after + types a ^ with no base; ⌫ of the base typed before it leaves the base's □, or takes an empty ^ too
+  it("walkBack: a base-less one-line ^ given a base is back with a □ there, or gone when it was empty", () => {
+    const C = String.raw`\char"5E`;
+    expect(walkBack(at(`1+${C} 2`, 1), at(`1+${PH}${C} 2`, 1))).toBe(true);
+    expect(walkBack(at(`1+${C} `, 1), at("1+", 1))).toBe(true);
+    expect(walkBack(at(`1+x${C} 2`, 1), at(`1+${PH}${C} 2`, 1))).toBe(false);
+    expect(walkBack(at(`1+${C} 2`, 1), at("1+", 1))).toBe(false);
+  });
   it("bracketKept: the key's bracket round a part of the line, never a bracket that changes what stood there", () => {
     expect(bracketKept("3\\times1+2", "3\\times\\left(1+2\\right)")).toBe(true);
     expect(bracketKept("3\\times\\left(1+2\\right)", "3\\times1+2")).toBe(false);
@@ -292,6 +300,15 @@ describe("the generator", () => {
     const a = generate(7, 60, keys);
     for (const s of a) expect(CLIPS).toContain(s.clip);
     expect(new Set(a.map((s) => s.clip)).size).toBeGreaterThan(3);
+  });
+  // F596: in line entry, xʸ and x² are followed half the time by ◀ (x²: ◀ ◀) and ⌫, which takes the power's base
+  it("steps into a caret's base after xʸ and x², in line entry only", () => {
+    const power = keys.filter((k) => (k.key === "sq" || k.key === "pow") && k.layer === "primary");
+    const into = generate(7, 200, [...power, ...keys.filter((k) => k.kind === "bksp")]).filter((s) =>
+      s.presses.some((p, i) => p.key === "left" && s.presses[i + 1]?.key !== undefined && /^(?:left|bksp)$/.test(s.presses[i + 1]!.key)),
+    );
+    expect(into.length).toBeGreaterThan(20);
+    expect(new Set(into.map((s) => s.entry))).toEqual(new Set(["line"]));
   });
   it("gives the same sequences for a seed, 3 to 25 presses each, in both views and modes", () => {
     const a = generate(7, 60, keys);

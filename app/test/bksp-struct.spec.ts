@@ -30,6 +30,7 @@ async function lines(page: Page, id: string): Promise<string[]> {
 }
 
 const PH = "\\placeholder{}";
+const CARET = '\\char"5E ';
 const ROWS: [string, string][] = [
   ["F502", "home line: sin pow bksp"],
   ["F502", "home line: ln pow bksp"],
@@ -57,6 +58,22 @@ const ROWS: [string, string][] = [
   ["F510", "home line: tmpl:integral d6 d9 select select log"],
   ["F511", "cas textbook: shift+ln left tan bksp"],
   ["F511", "home textbook: shift+log left d6 shift+paren bksp"],
+  ["F596", "home line: x pow d2 left left bksp"],
+  ["F596", "function line: x sq left left bksp"],
+  ["F596", "solve line: x pow d2 left left bksp"],
+  ["F596", "home line: d1 add x pow d2 left left bksp"],
+  ["F596", "home line: x pow d2 left left left shift+bksp"],
+  ["F596", "home line: d2 pow d3 left left bksp"],
+  ["F596", "home line: x pow left bksp"],
+  ["F596", "home line: x pow d2 left left select bksp"],
+  // (a base typed before a ^ that stood with none, then taken back)
+  ["F596", "home line: d1 add sq left left x bksp"],
+  ["F596", "home line: pow left d5 bksp"],
+  // (a key into the base's □, taken back; an operator there; a ^ before an exponent that had its own)
+  ["F596", "home line: x pow d2 left left bksp cos bksp"],
+  ["F596", "home line: x pow d2 left left bksp sub bksp"],
+  ["F596", "home line: d5 sq left left sq bksp"],
+  ["F596", "home line: d8 sq left left bksp sq bksp"],
 ];
 
 let r: Runner;
@@ -90,6 +107,23 @@ const LINES: [string, string, string][] = [
   ["F510 a key on a selected ∫ takes all of it", "home line: tmpl:integral d6 d9 select select log", `\\log\\left(\\int_{69}^{${PH}}${PH}\\,\\mathrm{d}${PH}\\right)`],
   ["F511 ⌫ removes only the typed function", "cas textbook: shift+ln left tan bksp", `\\exponentialE^{${PH}}`],
   ["F511 (10ˣ, ∥)", "home textbook: shift+log left d6 shift+paren bksp", `106^{${PH}}`],
+  ["F596 a one-line base ⌫ empties shows □ before its exponent", "home line: x pow d2 left left bksp", `${PH}${CARET}2`],
+  ["F596 (x², Function)", "function line: x sq left left bksp", `${PH}${CARET}2`],
+  ["F596 (Solve)", "solve line: x pow d2 left left bksp", `${PH}${CARET}2`],
+  ["F596 (after +)", "home line: d1 add x pow d2 left left bksp", `1+${PH}${CARET}2`],
+  ["F596 (Del)", "home line: x pow d2 left left left shift+bksp", `${PH}${CARET}2`],
+  ["F596 (a number)", "home line: d2 pow d3 left left bksp", `${PH}${CARET}3`],
+  ["F596 (Ans)", "home line: shift+add pow d2 left left bksp", `${PH}${CARET}2`],
+  ["F596 (Select on the base)", "home line: x pow d2 left left select bksp", `${PH}${CARET}2`],
+  ["F596 the next ⌫ selects the whole power", "home line: x pow d2 left left bksp bksp", `${PH}${CARET}2`],
+  ["F596 and the one after deletes it", "home line: x pow d2 left left bksp bksp bksp", ""],
+  ["F596 an empty ^ goes with its base", "home line: x pow left bksp", ""],
+  ["F596 (in a bracket)", "home line: paren x pow left bksp", `\\left(${PH}\\right)`],
+  ["F596 a longer base keeps its ^", "home line: d1 d2 pow d3 left left bksp", `1${CARET}3`],
+  ["F596 a key into the □, taken back", "home line: x pow d2 left left bksp cos bksp", `${PH}${CARET}2`],
+  ["F596 an operator there too", "home line: x pow d2 left left bksp sub bksp", `${PH}${CARET}2`],
+  ["F596 x² into the □, taken back with its ^2", "home line: d8 sq left left bksp sq bksp", `${PH}${CARET}2`],
+  ["F596 textbook unchanged", "home textbook: x pow d2 left left bksp", `${PH}^2`],
 ];
 for (const [rule, id, line] of LINES) {
   test(`${rule}: ${id} leaves ${line || "(empty)"}`, async ({ page }) => {
