@@ -12,7 +12,7 @@ import { modeRow } from "../modeRow.ts";
 import { tc } from "../../clipboard/strings.ts";
 import { commaResult } from "../../state/displayMode.ts";
 import { drawnGroups } from "../grouped.ts";
-import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, plainNumber, sameDecimal, showDecimal, type Dec } from "../decimal.ts";
+import { addMul, decText, decToNumber, nearestK, niceStep, parseDec, sameDecimal, showDecimal, type Dec } from "../decimal.ts";
 import type { RowMark } from "../appRow.ts";
 import { validChips } from "../../input/chips.ts";
 import { lineDec } from "../numLine.ts";
@@ -59,8 +59,8 @@ export class FunctionApp implements AppInstance {
   num = $state({ start: "0", step: "0.1", top: 0, rows: 12, edit: "start" as "start" | "step" });
   numXs = $state.raw<string[]>([]);
   numSlots = $state.raw<number[]>([]);
-  /** R367f1: the Num lines entered on each target (as Solve's `lines`): only the last one's value or notice lands. */
-  private readonly numLines = { start: 0, step: 0 };
+  /** R367f1, R1064: the Num and Window lines entered on each target (as Solve's `lines`): only the last one's value or notice lands. */
+  private readonly numLines = { start: 0, step: 0, plot: 0 };
 
   private readonly queue: EngineJobs;
   private readonly host: AppHost;
@@ -535,9 +535,11 @@ export class FunctionApp implements AppInstance {
     const e = this.plotEdit;
     if (!e) return;
     if (latex === "") return void (this.plotEdit = undefined);
-    const s = plainNumber(latex);
-    const d = s === undefined ? undefined : parseDec(s);
-    if (!d) return this.host.notice(numText("num.notNumber"));
+    const n = ++this.numLines.plot; // R1064: read as a Num line; an answer for a row since left or asked again is dropped too
+    void lineDec(this.host, latex, (d) => void (this.numLines.plot === n && this.plotEdit === e && this.setPlot(e, d)));
+  }
+  private setPlot(e: PlotEdit, d: Dec | undefined | "warned"): void {
+    if (d === "warned" || !d) return this.host.notice(numText(d ? "num.warned" : "num.notNumber"));
     const v = decToNumber(d);
     const bad = typedProblem(e, v, this.win);
     if (bad) return this.host.notice(numText(bad));
