@@ -26,9 +26,13 @@ export function splitTop(text: string, ops: "terms" | "factors"): string[] {
   return out;
 }
 
+/** G916: the largest |p| and q of a power that raises the unit. The unit's factor to SI is raised to it as a BigInt on
+ *  the main thread, out of Cancel's reach (1000^100000000 froze it). */
+const MAX_POWER = 999n;
+
 /** G916: the exponent p/q of a formula that is a power or a root of one quantity, pure numbers beside it: 2·(3 km)² is
  *  2, √(9 km²) and surd(…,3) are 1/2 and 1/3, nested ones multiplied. null when it is none: a sum, two factors with a
- *  slot or a constant, a division by the power, an exponent that is no whole number or fraction, a power of 1 or 0. */
+ *  slot or a constant, a division by the power, an exponent that is no whole number or fraction, a power of 1 or 0, or one past MAX_POWER at any step. */
 export function powerOf(formula: string): { p: bigint; q: bigint } | null {
   let text = formula;
   let p = 1n;
@@ -40,6 +44,7 @@ export function powerOf(formula: string): { p: bigint; q: bigint } | null {
     const step = held.length === 1 && !held[0]!.startsWith("/") ? unwrap(held[0]!.replace(/^\*/, "").trim()) : null;
     if (!step) break;
     [text, p, q] = [step.inner, p * step.p, q * step.q];
+    if (p > MAX_POWER || p < -MAX_POWER || q > MAX_POWER) return null;
   }
   return p === 0n || p === q ? null : { p, q };
 }

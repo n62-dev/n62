@@ -79,3 +79,25 @@ describe.skipIf(!giacAvailable())("a power keeps the typed unit (G916, real Giac
     expect(q.unc?.value.value?.re.digits.startsWith("600166643")).toBe(true);
   });
 });
+
+// The unit's factor to SI is a BigInt power on the main thread, out of Cancel's reach: 1000^100000000 froze it.
+describe("a huge power keeps the SI unit (G916)", () => {
+  it.each([
+    "(3*pasu1)^100000000",
+    "(3*pasu1)^(-10000000000)",
+    "(3*pasu1)^(1/10000000000)",
+    "((3*pasu1)^9999)^9999",
+    // each step is small, the product is not
+    "((3*pasu1)^999)^999",
+  ])("%s: buildJob returns at once, no raised unit", (formula) => {
+    const job = buildJob({ formula, slots: [KM] }, TABLE);
+    if (isUnitError(job)) throw new Error(JSON.stringify(job));
+    expect(job.shows?.map((u) => u.text)).toEqual(["km"]);
+  });
+
+  it("three digits are still raised", () => {
+    const job = buildJob({ formula: "(3*pasu1)^999", slots: [KM] }, TABLE);
+    if (isUnitError(job)) throw new Error(JSON.stringify(job));
+    expect(job.shows?.map((u) => u.text)).toEqual(["km⁹⁹⁹", "km"]);
+  });
+});
