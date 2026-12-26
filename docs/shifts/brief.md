@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | G919 |
 | N94 | [R1070](packages/R1070.md) a Solve root CAS checked as exact goes to Home as `=` (F604) | ron, Sonnet | `p1/ron-exactrootrow` | R521 |
 | N95 | [R1073](packages/R1073.md) Function Num says not a number for an unset name (F607) | ron, Sonnet | `p1/ron-numunset` | – |
 | N96 | [R1071](packages/R1071.md) Function keeps a half-typed definition (F605) | ron, Sonnet | `p1/ron-fnkeeptyped` | – |

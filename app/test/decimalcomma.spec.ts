@@ -174,13 +174,13 @@ test("max(1;2) typed with letters and the , key (;) gives 2; a list element is n
   await resultIs(page, "2", 1);
 });
 
-test("a copied result reads 0,75, and copy → paste gives the value back", async ({ page }) => {
+test("a result that reads 0,75 copies as 3/4, and copy → paste gives the value back", async ({ page }) => {
   await tap(page, ["d1", "dot", "d5", "div", "d2", "enter"]);
   await resultIs(page, "0,75", 1);
   await tap(page, COPY);
-  await expect.poll(() => clipboard(page)).toBe("0,75");
+  await expect.poll(() => clipboard(page)).toBe("3/4"); // an exact rational copies as its fraction (R1075)
   await tap(page, ["esc", ...PASTE]);
-  await expect.poll(() => entryValue(page)).toBe("0{,}75");
+  await expect.poll(() => entryValue(page)).toBe("\\left(\\frac{3}{4}\\right)");
   await tap(page, ["mul", "d4", "enter"]);
   await resultIs(page, "3", 2);
 });

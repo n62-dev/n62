@@ -4,6 +4,7 @@
 // enters as the LaTeX our own keys would have typed, so the parser sees nothing it does not already know. A unit row's
 // Copy text (`39.488 ± 1.2 m²`) is pasteUnit.ts's, read with these numbers (R325); anything else is refused.
 import { EMARK } from "../entry/macros.ts";
+import { EXACT_PASTE_MAX } from "./exact.ts";
 import type { TextOptions } from "./text.ts";
 
 export interface PastedNumber {
@@ -12,9 +13,6 @@ export interface PastedNumber {
 }
 
 const MAX_LENGTH = 400;
-/** R950: a bare integer is read as long as Copy writes it, up to the exact chip's 2 kB (homeEval.ts FULL_EXACT_MAX), so a copied
- *  2^4500 pastes back (P5). */
-const MAX_INTEGER = 2048;
 
 export interface Real {
   neg: boolean;
@@ -43,11 +41,11 @@ export function parseReal(s: string, re: RegExp): Real | null {
   };
 }
 
-/** The clipboard text with its minus signs and spaces made plain, trimmed; null when empty, on several lines, over 400 characters, or over 2 kB for a bare integer (R950). */
+/** The clipboard text with its minus signs and spaces made plain, trimmed; null when empty, on several lines, over 400 characters, or over 2 kB for a bare integer (R950) or fraction (R1075). */
 export function pasteText(clip: string): string | null {
   const s = clip.replace(/[−‒–]/g, "-").replace(/[   ]/g, " ").trim();
   if (s === "" || /[\r\n]/.test(s)) return null;
-  return s.length <= MAX_LENGTH || (s.length <= MAX_INTEGER && /^-?\d+$/.test(s)) ? s : null;
+  return s.length <= MAX_LENGTH || (s.length <= EXACT_PASTE_MAX && /^-?\d+(\/\d+)?$/.test(s)) ? s : null;
 }
 
 /**
@@ -101,7 +99,7 @@ function pastedList(s: string, o: TextOptions): PastedNumber | null {
   const comma = o.decimalComma === true;
   if (comma && inner.includes(",") && !inner.includes(";")) return null;
   const sep = comma ? ";" : ",";
-  const parts = inner === "" ? [] : inner.split(sep).map((e) => parsePastedNumber(e, o));
+  const parts = inner === "" ? [] : inner.split(sep).map((e) => parsePastedElement(e, o));
   return parts.every((e) => e !== null) ? { latex: `\\left\\{${parts.map((e) => e!.latex).join(sep)}\\right\\}` } : null;
 }
 
@@ -121,10 +119,22 @@ function pastedMatrix(s: string, o: TextOptions): PastedNumber | null {
   if (inner.startsWith("[") && inner.endsWith("]")) rows = inner.slice(1, -1).split(new RegExp(String.raw`\]\s*${sep}\s*\[`));
   else rows = [inner];
   if (rows.some((r) => r.trim() === "" || /[{}[\]()]/.test(r))) return null;
-  const cells = rows.map((r) => r.split(sep).map((e) => parsePastedNumber(e, o)?.latex ?? null));
+  const cells = rows.map((r) => r.split(sep).map((e) => parsePastedElement(e, o)?.latex ?? null));
   const width = cells[0]?.length ?? 0;
   if (cells.some((r) => r.length !== width || r.some((e) => e === null))) return null;
   return { latex: `\\begin{pmatrix}${cells.map((r) => r.join(" & ")).join("\\\\ ")}\\end{pmatrix}` };
+}
+
+/** R1075 (F609): `p/q` as Copy writes an exact rational, onto the entry line as the stacked fraction: exact, as copied. */
+function pastedFraction(s: string): PastedNumber | null {
+  const [, sign = "", n, d] = /^([+-]?)\s*(\d+)\/(0*[1-9]\d*)$/.exec(s) ?? []; // no zero denominator
+  return n === undefined || d === undefined ? null : { latex: `${sign === "-" ? "-" : ""}\\frac{${n}}{${d}}` };
+}
+
+/** The clipboard text as one number (parsePastedElement), or the fraction Copy writes (not an element of a list or matrix). */
+export function parsePastedNumber(clip: string, o: TextOptions = {}): PastedNumber | null {
+  const s = pasteText(clip);
+  return (s === null ? null : pastedFraction(s)) ?? parsePastedElement(clip, o);
 }
 
 /**
@@ -132,7 +142,7 @@ function pastedMatrix(s: string, o: TextOptions): PastedNumber | null {
  * `1.5×10^-3`, `1,5` with the decimal comma (and then no `.`), and complex `a+b*i`, `a-bi`, `2i`, `-i`; a list of them
  * in braces (pastedList, `;` between them with the decimal comma), and a matrix or vector of them in brackets (pastedMatrix).
  */
-export function parsePastedNumber(clip: string, o: TextOptions = {}): PastedNumber | null {
+function parsePastedElement(clip: string, o: TextOptions): PastedNumber | null {
   const comma = o.decimalComma === true;
   const s = pasteText(clip);
   if (s === null) return null;
