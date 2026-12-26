@@ -20,7 +20,7 @@ import { userFunctionsOf } from "../../input/latex-to-giac.ts";
 import { slotNames, SlotsState, type SlotsJson } from "../slots.svelte.ts";
 import { answerChip, answerShown } from "../toHome.ts";
 import type { AppHost, AppInstance, MenuItem, NavDir, SubMenu, ViewId } from "../types.ts";
-import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
+import { compileDefinition, definitionAt, errorText, type Compiled } from "./compile.ts";
 import { EngineJobs } from "./jobs.svelte.ts";
 import { plotHook } from "./plotHook.ts";
 import { retryRefused } from "./slotRetry.ts";
@@ -156,6 +156,12 @@ export class FunctionApp implements AppInstance {
     this.editNum("start");
     this.save();
     void this.refreshNum();
+  }
+
+  /** R1071 (F605): a Symb line typed and not entered goes in as Enter would, before its view, slot or app is left. */
+  leave(view: ViewId): void {
+    const line = view === "symb" ? this.host.typed?.() : undefined;
+    if (line !== undefined) this.enter("symb", line);
   }
 
   nav(view: ViewId, dir: NavDir, edited: boolean): boolean {
@@ -341,7 +347,7 @@ export class FunctionApp implements AppInstance {
   }
   define(i: number, latex: string): void {
     const c = this.compile(latex, this.host.settings.angle);
-    this.slots.set(i, latex, c.error === "not a function of x" ? numText("function.notFunction") : c.error);
+    this.slots.set(i, latex, errorText(c.error));
     // R370: F1(x):=… for Home and CAS; a text that does not compile purges it. The answers come in the order of the calls
     void this.host.slot?.(this.slots.names[i] ?? "", c.giac)?.then((why) => void (this.slots.latex[i] === latex && this.setRefused(i, why ?? "")));
     const next = [...this.compiled];
@@ -410,10 +416,12 @@ export class FunctionApp implements AppInstance {
     if (on.some((i) => this.compiled[i]?.fn && this.compiled[i]?.calls)) this.host.count?.("plot-userfn");
   }
   /** R361: the note lines under the board, one per stored name a slot on reads that is not drawn or is drawn with its σ or
-   *  unit dropped, and one for a call to a user function that is not drawn (R504); first one per refused slot (R1088). */
+   *  unit dropped, and one for a call to a user function that is not drawn (R504); first one per refused slot (R1088) or
+   *  slot on whose text does not compile (R1071). */
   get notes(): string[] {
-    const refused = this.slots.refused.flatMap((why, i) => (why ? [numText("plot.slotRefused", { slot: this.slots.names[i] ?? "", why })] : []));
-    return refused.concat(this.active.flatMap((i) => {
+    const why = (i: number): string => this.slots.refused[i] || (this.slots.on(i) ? errorText(this.compiled[i]?.error ?? "") : "");
+    const undrawn = this.slots.names.flatMap((slot, i) => (why(i) ? [numText("plot.slotRefused", { slot, why: why(i) })] : []));
+    return undrawn.concat(this.active.flatMap((i) => {
       const c = this.compiled[i];
       const huge = c?.huge ? [numText("plot.huge").replace("{slot}", this.slots.names[i] ?? "")] : []; // R948
       const stored = (c?.uses ?? []).flatMap((n) => {
@@ -426,6 +434,7 @@ export class FunctionApp implements AppInstance {
     }));
   }
   select(i: number): void {
+    this.leave("symb");
     this.slots.select(i);
     this.host.setEntry(this.slots.latex[i] ?? "");
     this.save();

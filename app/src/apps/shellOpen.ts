@@ -33,6 +33,11 @@ export function host(s: AppShell): AppHost {
       s.entryBase = latex;
       s.entry.set(latex);
     },
+    typed: () => {
+      s.prompt?.cancel(); // R89: a name being typed ends first, and the line it set aside comes back
+      const line = s.editAside?.latex ?? s.entry.value; // R302: a matrix cell being typed is not the app's line
+      return line === s.entryBase ? undefined : line;
+    },
     copy: (text: string, notice?: string) => void s.clip?.copyRaw(text, notice),
     notice: (text: string) => s.clip?.say(text),
     toHome: (shown: string, chip: Chip) => toHome(s, shown, chip),
@@ -92,7 +97,15 @@ export function load(s: AppShell, id: AppId): Promise<LoadedApp> {
 /** R926 (F378): the app session's back layer (input/backLayer.ts): back closes the app to Home or CAS, where it was
  *  opened from. One per session: an app-to-app switch keeps it; `shut` (AppShell.close) takes it back. */
 let back: (() => void) | undefined;
-export function shut(): void {
+export function shut(s: AppShell): void {
+  const { entryBase: base, entryEdited: edited } = s;
+  const { value, chips } = s.entry;
+  leave(s);
+  // R34: what was typed still follows to an empty Home, gone in or not (close() decides)
+  if (edited) {
+    s.entryBase = base;
+    s.entry.set(value, chips);
+  }
   back?.();
   back = undefined;
 }
@@ -105,6 +118,16 @@ export async function open(s: AppShell, id: AppId, view?: ViewId): Promise<void>
   if (s.app !== id) return;
   const v = view ?? (l.instance.views.includes(s.view) ? s.view : (l.instance.views[0] as ViewId));
   showView(s, l.instance, v);
+}
+
+/** R1071: before the view or app is left (not while an app loads: the line is still the one left before, not `instance`'s). */
+export function leave(s: AppShell): void {
+  if (s.loading === null) s.instance?.leave?.(s.view);
+}
+
+export function switchView(s: AppShell, a: AppInstance, v: ViewId): void {
+  leave(s);
+  showView(s, a, v);
 }
 
 export function showView(s: AppShell, a: AppInstance, v: ViewId): void {
