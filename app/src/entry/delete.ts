@@ -342,8 +342,11 @@ function cutTemplate(mf: Pick<Field, "getElementInfo" | "lastOffset">, lo: numbe
 
 // ---- R958: a ^ or _ never stands without a base ----------------------------------------------------------------------
 
-/** The one-line mode's caret `^` (a typed character, not a script). */
-const LINE_CARET = /^\\char"5E/;
+/** The atom at `o` is the one-line mode's caret `^` (a typed character, not a script). */
+const isCaret = (mf: Field, o: number): boolean => /^\\char"5E/.test(latexAt(mf, o));
+
+/** A sign that opens a one-line exponent. */
+const isSign = (l: string): boolean => /^(?:-|\+|\\pm)$/.test(l);
 
 /** A mark of a template on the atom's own level: DMS's ° ′ ″, ∫'s d, a box mark (no value, neither a base nor an exponent). */
 const isTemplateMark = (mf: Field, o: number): boolean =>
@@ -360,7 +363,7 @@ function valueAt(mf: Field, o: number, d: number): boolean {
 /** F502: the one-line caret right after node `n` on its level (`(□)^`, as xʸ makes it on an empty box in line entry), or undefined. */
 function caretAfter(mf: Field, n: BoxNode): number | undefined {
   const o = n.reach + 1;
-  return o <= mf.lastOffset && depthAt(mf, o) === depthAt(mf, n.end) && LINE_CARET.test(latexAt(mf, o)) ? o : undefined;
+  return o <= mf.lastOffset && depthAt(mf, o) === depthAt(mf, n.end) && isCaret(mf, o) ? o : undefined;
 }
 
 /**
@@ -385,10 +388,9 @@ function lineExponentEnd(mf: Field, caret: number): number {
     while (q <= mf.lastOffset && depthAt(mf, q) > d) q++;
     return q <= mf.lastOffset && depthAt(mf, q) === d && latexAt(mf, q) !== "" ? q : 0;
   };
-  const is = (q: number, re: RegExp): boolean => q > 0 && re.test(latexAt(mf, q));
   const numeric = (q: number): boolean => q > 0 && (isNumberPart(latexAt(mf, q)) || latexAt(mf, q) === "{,}");
   let e = caret;
-  if (is(next(e), /^(?:-|\+|\\pm)$/)) e = next(e);
+  if (next(e) && isSign(latexAt(mf, next(e)))) e = next(e);
   let q = next(e);
   if (numeric(q)) while (numeric(next(e))) e = next(e);
   else if (q && !isOperator(latexAt(mf, q)) && !isTemplateMark(mf, q)) {
@@ -396,8 +398,8 @@ function lineExponentEnd(mf: Field, caret: number): number {
     q = next(e);
     if (isName(latexAt(mf, e)) && q) e = q; // (a function's name and its pair)
   }
-  while (is(next(e), /^\^/)) e = next(e); // (a script on the term, `(2)^{-1}`)
-  return is(next(e), LINE_CARET) ? lineExponentEnd(mf, next(e)) : e;
+  while (next(e) && latexAt(mf, next(e)).startsWith("^")) e = next(e); // (a script on the term, `(2)^{-1}`)
+  return next(e) && isCaret(mf, next(e)) ? lineExponentEnd(mf, next(e)) : e;
 }
 
 /**
@@ -408,12 +410,12 @@ function lineExponentEnd(mf: Field, caret: number): number {
 function lineBase(mf: Field, a: number, b: number): boolean {
   const d = depthAt(mf, b);
   const caret = b + 1;
-  if (caret > mf.lastOffset || depthAt(mf, caret) !== d || !LINE_CARET.test(latexAt(mf, caret))) return false;
-  if (isTemplateMark(mf, b) || LINE_CARET.test(latexAt(mf, b))) return false;
+  if (caret > mf.lastOffset || depthAt(mf, caret) !== d || !isCaret(mf, caret)) return false;
+  if (isTemplateMark(mf, b) || isCaret(mf, b)) return false;
   // (what stands before them is the base then, a script too, `(2)^{-1}x^2`; after a `^`, its sign with it, they are its exponent)
   const before = depthAt(mf, a) === d ? latexAt(mf, a) : "";
-  const exponentOf = /^(?:-|\+|\\pm)$/.test(before) ? latexAt(mf, atomStart(mf, a)) : before;
-  if (valueAt(mf, a, d) || before.startsWith("^") || LINE_CARET.test(exponentOf)) return false;
+  const exponentOf = isSign(before) ? atomStart(mf, a) : a;
+  if (valueAt(mf, a, d) || before.startsWith("^") || (before !== "" && isCaret(mf, exponentOf))) return false;
   if (lineExponentEnd(mf, caret) === caret || (b === a + 1 && latexAt(mf, b) === PLACEHOLDER)) caretBase(mf, a, caret);
   else {
     mf.selection = { ranges: [[a, b]] };
@@ -632,14 +634,14 @@ export function lineHole(mf: Field): number | undefined {
   if (mf.selectionIsCollapsed || r.length !== 1 || !r[0]) return undefined;
   const [a, b] = [Math.min(...r[0]), Math.max(...r[0])];
   const caret = b + 1;
-  return b === a + 1 && latexAt(mf, b) === PLACEHOLDER && caret <= mf.lastOffset && LINE_CARET.test(latexAt(mf, caret)) ? a : undefined;
+  return b === a + 1 && latexAt(mf, b) === PLACEHOLDER && caret <= mf.lastOffset && isCaret(mf, caret) ? a : undefined;
 }
 
 /** R1020: the node from `s`, no value in any of its boxes, that stands right before a one-line caret on its level, or undefined. */
 function beforeCaret(mf: Field, s: number): BoxNode | undefined {
   const d = depthAt(mf, s);
   let q = s + 1;
-  while (q <= mf.lastOffset && (depthAt(mf, q) > d || (depthAt(mf, q) === d && !LINE_CARET.test(latexAt(mf, q))))) q++;
+  while (q <= mf.lastOffset && (depthAt(mf, q) > d || (depthAt(mf, q) === d && !isCaret(mf, q)))) q++;
   if (q > mf.lastOffset || depthAt(mf, q) !== d) return undefined;
   const n = nodeAt(mf, q - 1);
   return n && n.start === s && n.reach === q - 1 && n.boxes.every((b) => !holdsValue(mf, b)) ? n : undefined;
