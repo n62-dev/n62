@@ -129,6 +129,9 @@ describe("b7: no stray left by a ⌫ (R958)", () => {
   it("reads a □ base beside a filled one (F506) and a caret without its base (F502)", () => {
     for (const l of [`8${PH}^{-1}`, `10\\ans${PH}^{${PH}}`, `\\log\\left(\\left(${PH}\\right)${PH}^{-1}\\right)`]) expect(straysOf(l)).toContain("a □ base beside a filled one");
     expect(straysOf(`\\sin\\left(\\char"5E \\right)`)).toContain("a caret ^ without a base");
+    // (a matrix's first cell is its own base; a □ after the whole matrix stands beside it)
+    expect(straysOf(`\\begin{pmatrix}${PH}^2\\end{pmatrix}`)).toEqual([]);
+    expect(straysOf(`\\begin{pmatrix}5\\end{pmatrix}${PH}^2`)).toContain("a □ base beside a filled one");
   });
   it("passes a □ base after an operator, a box's start or an empty box", () => {
     for (const l of [`2\\cdot${PH}^{2}`, `2+${PH}^{2}`, `\\left|${PH}^{2}\\right|`, `\\frac{1}{${PH}}^{2}`, `${PH}^{${PH}}`, `${PH}${PH}^{2}`]) expect(straysOf(l)).toEqual([]);
@@ -308,6 +311,8 @@ describe("the generator", () => {
       s.presses.some((p, i) => p.key === "left" && s.presses[i + 1]?.key !== undefined && /^(?:left|bksp)$/.test(s.presses[i + 1]!.key)),
     );
     expect(into.length).toBeGreaterThan(20);
+    // (the steps in count in the 25)
+    expect(Math.max(...into.map((s) => s.presses.length))).toBe(25);
     expect(new Set(into.map((s) => s.entry))).toEqual(new Set(["line"]));
   });
   it("gives the same sequences for a seed, 3 to 25 presses each, in both views and modes", () => {

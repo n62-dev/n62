@@ -357,7 +357,7 @@ export const walkLimit = (beforeKey: Snap, afterKey: Snap): number => Math.max(1
  *  that changed the line (a space in maths only moves the caret). */
 export const walkAsked = (beforeKey: Snap, afterKey: Snap): boolean => !selectsNode(beforeKey) && afterKey.value !== beforeKey.value;
 /** R958 (F506): a □ base right after a filled one (`8□^{-1}`, `10□^{□}`): the base box closes on its atoms, no □ stands beside them. */
-const BESIDE_BASE = /(?:(?<!\\[A-Za-z]*)[0-9A-Za-z]|\\right[)|]|(?<!\\placeholder\{|\\(?:begin|end)\{[a-z]*)\}|\\(?:ans|exponentialE|imaginaryI|pi)(?![A-Za-z]))\s*\\placeholder\{\}\s*(?:\^|\\char"5E)/;
+const BESIDE_BASE = /(?:(?<!\\[A-Za-z]*)[0-9A-Za-z]|\\right[)|]|(?<!\\placeholder\{|\\begin\{[a-z]*)\}|\\(?:ans|exponentialE|imaginaryI|pi)(?![A-Za-z]))\s*\\placeholder\{\}\s*(?:\^|\\char"5E)/;
 /** What no line a ⌫ or Del leaves may hold, as words: lineProblems, a one-line caret ^ with no base (F502), a □ base beside a filled one. */
 export function straysOf(line: string): string[] {
   const out = lineProblems(line);

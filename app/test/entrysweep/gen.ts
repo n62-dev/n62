@@ -118,6 +118,7 @@ export function generate(seed: number, count: number, keys: KeyOf[] = keysOf(), 
       if ((k.kind === "template" || k.kind === "type") && presses.length < len && r() < 0.25) presses.push({ key: bksp.key, layer: bksp.layer });
     }
     if (entry === "line") intoCaretBase(presses, keys, rb);
+    presses.splice(25); // (the steps in count in the 25)
     out.push({ id: `${seed}:${i}`, view, entry, presses, clip: CLIPS[Math.floor(rc() * CLIPS.length)] as string });
   }
   return out;

@@ -48,6 +48,7 @@ import {
   isPair,
   isScript,
   isOperator,
+  isInfixWord,
 } from "./boxes.ts";
 import { eNumberStart, numberRunStart } from "./numberRun.ts";
 import { level } from "./term.ts";
@@ -356,7 +357,7 @@ const isTemplateMark = (mf: Field, o: number): boolean =>
 function valueAt(mf: Field, o: number, d: number): boolean {
   if (o < 1 || depthAt(mf, o) !== d) return false;
   const l = latexAt(mf, o);
-  if (l === "" || isOperator(l) || isName(l) || /^(?:[_^]|\\char"5E)/.test(l)) return false;
+  if (l === "" || isOperator(l) || isInfixWord(l) || isName(l) || /^(?:[_^]|\\char"5E|\\mathbin\{\\measuredangle)/.test(l)) return false;
   return !isTemplateMark(mf, o);
 }
 

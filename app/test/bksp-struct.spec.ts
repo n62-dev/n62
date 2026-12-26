@@ -123,6 +123,8 @@ const LINES: [string, string, string][] = [
   ["F596 a key into the □, taken back", "home line: x pow d2 left left bksp cos bksp", `${PH}${CARET}2`],
   ["F596 an operator there too", "home line: x pow d2 left left bksp sub bksp", `${PH}${CARET}2`],
   ["F596 x² into the □, taken back with its ^2", "home line: d8 sq left left bksp sq bksp", `${PH}${CARET}2`],
+  ["F596 (after ∡)", "home line: d2 shift+mul x pow d2 left left bksp", `2\\mathbin{\\measuredangle}${PH}${CARET}2`],
+  ["F596 (after AND)", "home line: x shift+d6 d6 x pow d2 left left bksp", `x\\operatorname{\\mathrm{AND}}${PH}${CARET}2`],
   ["F596 textbook unchanged", "home textbook: x pow d2 left left bksp", `${PH}^2`],
 ];
 for (const [rule, id, line] of LINES) {
