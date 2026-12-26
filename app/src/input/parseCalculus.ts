@@ -31,6 +31,12 @@ export interface CalcParser {
   readonly nameSlot: NameReader["nameSlot"];
 }
 
+/** R1055, R1061: an emptied box where a template reads its variable asks to fill it, never "expected … at 'placeholder'". */
+function filled(pr: CalcParser): void {
+  const t = pr.peek();
+  if (t?.t === "cmd" && t.v === "placeholder") throw parseError("parse.emptyBox");
+}
+
 /**
  * The derivative template (Tmpl, R10): `\frac{\partial e}{\partial x}` = de/dx. Undefined (nothing consumed) when
  * the numerator does not start with \partial; a \partial fraction of any other shape is an error, never a guess.
@@ -45,6 +51,7 @@ export function tryPartial(pr: CalcParser): Json | undefined {
   pr.expectCh("{");
   if (!pr.isCmd("partial")) pr.fail("parse.derivativeExpectedBefore");
   pr.pos++;
+  filled(pr);
   const v = pr.peek();
   if (v?.t !== "ch" || !/^[A-Za-z]$/.test(v.v)) pr.fail("parse.derivativeExpectedA");
   const name = pr.symbol((v as Tok).v);
@@ -99,6 +106,7 @@ export function tryDerivative(pr: CalcParser): Json | undefined {
   if (!pr.isCh("{")) return restore();
   pr.pos++;
   if (!dsym()) return restore();
+  filled(pr); // (d/d□, \mathrm{d} too)
   const v = pr.peek();
   if (v?.t !== "ch" || !/^[A-Za-z]$/.test(v.v)) return restore();
   pr.pos++;
@@ -130,8 +138,7 @@ export function integral(pr: CalcParser): Json {
   const len = pr.diffLen();
   if (len === 0) pr.fail("parse.integralNeedsDx");
   pr.pos += len; // the d marker; the variable follows
-  const empty = pr.peek();
-  if (empty?.t === "cmd" && empty.v === "placeholder") throw parseError("parse.emptyBox"); // R1055: the dx box emptied
+  filled(pr); // the dx box
   const v = letterName((pr.peek() as Tok).v);
   pr.pos++;
   bind(pr, from, v);
@@ -144,6 +151,7 @@ export function bigOp(pr: CalcParser, head: "Sum" | "Product"): Json {
   pr.pos++;
   pr.expectCh("_");
   pr.expectCh("{");
+  filled(pr);
   const v = pr.peek();
   if (v?.t !== "ch" || !/^[A-Za-z]$/.test(v.v)) pr.fail("parse.expectedIndexVariable");
   pr.pos++;
@@ -178,6 +186,7 @@ export function limit(pr: CalcParser): Json {
   pr.pos++;
   pr.expectCh("_");
   pr.expectCh("{");
+  filled(pr);
   const v = pr.peek();
   if (v?.t !== "ch" || !/^[A-Za-z]$/.test(v.v)) pr.fail("parse.expectedLimitVariable");
   pr.pos++;
