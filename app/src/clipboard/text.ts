@@ -162,14 +162,25 @@ function itemsFull(i: CopySource, o: TextOptions): string | undefined {
 }
 
 /**
- * The default copy (the Copy key, docs/04 section 2.6): a number as every confirmed digit up to 40 with trailing
- * zeros dropped (an exact `1/3` as its 40 digits, an exact integer in full); anything else as the engine wrote it.
+ * The default copy (the Copy key, docs/04 section 2.6): an exact non-integer rational as its fraction `p/q` (R1075,
+ * exactFraction), another number as every confirmed digit up to 40 with trailing zeros dropped (an exact integer in full);
+ * anything else as the engine wrote it.
  * R269: a unit-view row adds its ` ± σ unit` (`39.488 ± 1.2 m²`) through withUnit, the writer of Copy as shown, so the
  * two agree on the unit part. undefined: nothing finished to copy.
  */
 export function copyFull(i: CopySource, o: TextOptions = {}, seen?: NameSeen): string | undefined {
-  const v = valueFull(i, o, seen);
+  const v = exactFraction(i, o) ?? valueFull(i, o, seen);
   return v === undefined || !i.units ? v : withUnit({ text: v, latex: "" }, i.units, o.decimalComma ? commaResult : undefined).text;
+}
+
+/** R1075 (F609): an exact non-integer rational as `p/q`, so it pastes back as itself (P5). Undefined, and valueFull's digits:
+ *  no rational (an inexact input, G919), a warned or unit row, the session format (`kept`: chips are matched by digits),
+ *  or a fraction longer than Paste reads. Not in valueFull: Share and the CSV write their mark beside a decimal. */
+function exactFraction(i: CopySource, o: TextOptions): string | undefined {
+  const q = i.rational;
+  if (i.status !== "done" || o.kept || !q || q.d === "1" || i.units || i.inexactInput || i.facts?.warn || i.facts?.exact === false) return undefined;
+  const t = `${q.n}/${q.d}`;
+  return t.length <= EXACT_PASTE_MAX ? t : undefined;
 }
 
 /** G784f1: set by the copy writers when they turned a name into its display, so the text holds a name (Paste refuses it). */
@@ -235,7 +246,7 @@ function valueFull(i: CopySource, o: TextOptions, seen?: NameSeen): string | und
   return engineText(f ?? i.text, o, seen); // (R57) a list or an expression the engine wrote
 }
 
-import { copyExact } from "./exact.ts";
+import { copyExact, EXACT_PASTE_MAX } from "./exact.ts";
 export { copyExact };
 
 /** A mark glyph (and a count) that R3's display may put before the shown text; Copy as shown leaves it out. */

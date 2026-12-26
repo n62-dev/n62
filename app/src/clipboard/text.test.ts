@@ -20,10 +20,10 @@ describe("realText: every confirmed digit, plain between 1E-4 and 1E21", () => {
   it("writes 1/3 and 2/3 with 40 digits, the last one rounded", () => {
     expect(realText(decimalFromRational(1n, 3n), 40)).toBe("0." + "3".repeat(40));
   });
-  it("copies an exact 2/3 rounded from the 41st digit, not cut", () => {
+  it("writes an exact 2/3's digits (the session format) rounded from the 41st, not cut", () => {
     const two3 = done({ full: "2/3", fullExact: true, value: ratio(2n, 3n), rational: { n: "2", d: "3" }, text: "0.666666666667" });
-    expect(copyFull(two3)).toBe("0." + "6".repeat(39) + "7");
-    expect(copyFull(done({ full: "-1/8", fullExact: true, value: ratio(-1n, 8n), rational: { n: "-1", d: "8" } }))).toBe("-0.125");
+    expect(copyFull(two3, { kept: true })).toBe("0." + "6".repeat(39) + "7");
+    expect(copyFull(done({ full: "-1/8", fullExact: true, value: ratio(-1n, 8n), rational: { n: "-1", d: "8" } }), { kept: true })).toBe("-0.125");
   });
   it("drops trailing zeros and keeps the sign", () => {
     expect(realText(decimalFromString("1.50") ?? ZERO_VALUE, 40)).toBe("1.5");
@@ -60,8 +60,8 @@ describe("complexText: a+b*i", () => {
 });
 
 describe("copyFull", () => {
-  it("copies 1/3 as 40 digits and an exact integer in full", () => {
-    expect(copyFull(done({ full: "1/3", fullExact: true, value: ratio(1n, 3n), rational: { n: "1", d: "3" }, text: "0.333333333333" }))).toBe("0." + "3".repeat(40));
+  it("copies 1/3 as the fraction and an exact integer in full", () => {
+    expect(copyFull(done({ full: "1/3", fullExact: true, value: ratio(1n, 3n), rational: { n: "1", d: "3" }, text: "0.333333333333" }))).toBe("1/3");
     const big = "1" + "0".repeat(60);
     expect(copyFull(done({ full: big, fullExact: true, text: "1E60" }))).toBe(big);
   });
@@ -421,15 +421,15 @@ describe("G46f1: a DEG result copies the text drawn, not the radian full", () =>
 describe("R947 (F484): a full-value Copy writes digits, never an exact text Paste refuses", () => {
   const frac = (n: bigint, d: bigint, drawn?: string): CopySource =>
     done({ text: drawn ?? `${n}/${d}`, full: `${n}/${d}`, fullExact: true, drawn, value: ratio(n, d), rational: { n: String(n), d: String(d) } });
-  it("a DEG CAS fraction (drawn text, rational) copies its digits and reads back", () => {
-    expect(copyFull(frac(-971n, 20n, "-971/20"))).toBe("-48.55");
-    expect(copyFull(frac(829n, 20n, "829/20"))).toBe("41.45");
-    expect(copyFull(frac(1n, 180n, "1/180"))).toBe("0.00" + "5".repeat(39) + "6");
+  it("a DEG CAS fraction (drawn text, rational) copies the fraction and reads back", () => {
+    expect(copyFull(frac(-971n, 20n, "-971/20"))).toBe("-971/20");
+    expect(copyFull(frac(829n, 20n, "829/20"))).toBe("829/20");
+    expect(copyFull(frac(1n, 180n, "1/180"))).toBe("1/180");
     expect(parsePastedNumber(copyFull(frac(-971n, 20n, "-971/20"))!)).not.toBeNull();
     expect(parsePastedNumber(copyFull(frac(4n, 3n, "4/3"))!)).not.toBeNull();
   });
   it("controls: the same fraction in RAD, an integer and a plain number copy as before", () => {
-    expect(copyFull(frac(-971n, 20n))).toBe("-48.55");
+    expect(copyFull(frac(-971n, 20n))).toBe("-971/20");
     expect(copyFull(done({ full: "42", fullExact: true, drawn: "42", rational: { n: "42", d: "1" }, value: ratio(42n, 1n) }))).toBe("42");
     expect(copyFull(done({ full: "1.5", value: re("1.5") }))).toBe("1.5");
   });
@@ -458,8 +458,8 @@ describe("R947f1: a list's exact elements are written as the scalar writes them"
     expect(parsePastedNumber(c!)?.latex).toBe(`\\left\\{${big},1\\right\\}`);
     expect(copyFull(done({ full: String(big), fullExact: true, value: ratio(big, 1n), rational: { n: String(big), d: "1" } }))).toBe(String(big));
   });
-  it("9409/9450 in a list copies the digits the scalar copy writes (rounded from the 41st: …757, Python Decimal)", () => {
-    const scalar = copyFull(done({ full: "9409/9450", fullExact: true, value: ratio(9409n, 9450n), rational: { n: "9409", d: "9450" } }));
+  it("9409/9450 in a list copies 40 digits rounded from the 41st (…757, Python Decimal), as the session format's scalar", () => {
+    const scalar = copyFull(done({ full: "9409/9450", fullExact: true, value: ratio(9409n, 9450n), rational: { n: "9409", d: "9450" } }), { kept: true });
     expect(scalar).toBe("0.9956613756613756613756613756613756613757");
     const m = copyFull(listOf("list[97/50,3/20,9409/9450]", [exactEl(97n, 50n), exactEl(3n, 20n), exactEl(9409n, 9450n)]));
     expect(m).toBe(`{1.94,0.15,${scalar}}`);
@@ -684,9 +684,9 @@ describe("G796: Copy of a row nobody checked copies what it shows", () => {
     expect(copyFull(list)).toBe("[1.41421356237,1.73205080757]");
     expect(copyFull({ ...list, facts: { ...list.facts!, warn: undefined } })).toBe("[1.414213562373,1.732050807569]");
   });
-  it("controls: an exact row copies 40 digits, a counted row (⚠ 11 of 12) its 11, Copy exact unchanged", () => {
+  it("controls: an exact row copies its fraction, a counted row (⚠ 11 of 12) its 11, Copy exact unchanged", () => {
     const third = done({ full: "1/3", fullExact: true, value: ratio(1n, 3n), rational: { n: "1", d: "3" }, facts: { exact: true, reliableDigits: null } });
-    expect(copyFull(third)).toBe("0." + "3".repeat(40));
+    expect(copyFull(third)).toBe("1/3");
     expect(copyFull(done({ full: CBRT2, value: cbrt2, facts: { exact: false, reliableDigits: 11 } }))).toBe("1.2599210499");
     expect(copyFull(done({ full: CBRT2, value: cbrt2, facts: { exact: false, reliableDigits: null } }))).toBe(CBRT2.replace(/0+$/, ""));
     expect(copyExact(third)).toBe("1/3");
@@ -722,10 +722,37 @@ describe("G796f1: a warned row copies the digits its mode draws", () => {
     expect(copyFull(warned({}), d("sci", 3))).toBe("1.26");
     expect(copyFull(warned({ fmt: "sci" }), d("std", 3))).toBe("1.26");
   });
-  it("controls: STD 12 copies 1.25992104989; an exact row 40 digits and a counted row its count, under FIX 4 too", () => {
+  it("controls: STD 12 copies 1.25992104989; an exact row its fraction and a counted row its count, under FIX 4 too", () => {
     expect(copyFull(warned({}), d("std", 12))).toBe("1.25992104989");
     const third = done({ full: "1/3", fullExact: true, value: ratio(1n, 3n), rational: { n: "1", d: "3" }, facts: { exact: true, reliableDigits: null }, fmt: "fix" });
-    expect(copyFull(third, d("std", 12))).toBe("0." + "3".repeat(40));
+    expect(copyFull(third, d("std", 12))).toBe("1/3");
     expect(copyFull(done({ full: CBRT2, value: cbrt2, facts: { exact: false, reliableDigits: 11 }, fmt: "fix" }), d("std", 12))).toBe("1.2599210499");
+  });
+});
+
+describe("R1075 (F609): Copy writes an exact non-integer rational as p/q, and Paste takes it", () => {
+  const facts = { exact: true, reliableDigits: null };
+  const exact = (n: bigint, d: bigint): CopySource => done({ full: `${n}/${d}`, fullExact: true, value: ratio(n, d), rational: { n: String(n), d: String(d) }, facts });
+  it("2/3 and -7/4 as the fraction, an exact integer in full; each pastes back", () => {
+    expect(copyFull(exact(2n, 3n))).toBe("2/3");
+    expect(copyFull(exact(-7n, 4n))).toBe("-7/4");
+    expect(copyFull(exact(2n, 3n), { decimalComma: true })).toBe("2/3");
+    const big = 2n ** 100n;
+    expect(copyFull(done({ full: String(big), fullExact: true, value: ratio(big, 1n), rational: { n: String(big), d: "1" }, facts }))).toBe(String(big));
+    expect(parsePastedNumber(copyFull(exact(-7n, 4n))!)?.latex).toBe("-\\frac{7}{4}");
+  });
+  it("digits, never a fraction: an inexact row, a row from an inexact input (G919), a warned row, the session format", () => {
+    expect(copyFull(done({ full: "0." + "6".repeat(40), value: ratio(2n, 3n), facts: { exact: false, reliableDigits: 12 }, inexactInput: true }))).toBe("0.666666666667");
+    const third = done({ full: "2/3", value: ratio(2n, 3n), inexactInput: true, facts: { exact: false, reliableDigits: null } });
+    expect(copyFull(third)).toBe("0." + "6".repeat(39) + "7");
+    expect(copyFull({ ...exact(2n, 3n), facts: { exact: true, reliableDigits: null, warn: {} as never } })).not.toContain("/");
+    expect(copyFull(exact(2n, 3n), { kept: true })).toBe("0." + "6".repeat(39) + "7");
+  });
+  it("a fraction too long to paste back (over 2 kB) is written as digits", () => {
+    const d = 3n ** 4400n; // 2100 digits
+    expect(copyFull(exact(1n, d))).not.toContain("/");
+    const short = 3n ** 1000n; // 478 digits: over Paste's 400 characters of any other text
+    expect(copyFull(exact(1n, short))).toBe(`1/${short}`);
+    expect(parsePastedNumber(`1/${short}`)).not.toBeNull();
   });
 });

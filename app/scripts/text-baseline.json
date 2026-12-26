@@ -13,7 +13,7 @@
   "src/clipboard/folder.ts": 1,
   "src/clipboard/nameCopy.ts": 1,
   "src/clipboard/noticeText.ts": 6,
-  "src/clipboard/paste.ts": 15,
+  "src/clipboard/paste.ts": 16,
   "src/clipboard/pasteUnit.ts": 7,
   "src/clipboard/plaintext.ts": 49,
   "src/clipboard/pySigma.ts": 1,
