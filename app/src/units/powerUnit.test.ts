@@ -49,6 +49,8 @@ describe.skipIf(!giacAvailable())("a power keeps the typed unit (G916, real Giac
     // 1/3, as the app writes a lone negative power (1/m, 1/s)
     ["(3 km)⁻¹ = 1/3 km⁻¹", "(3*pasu1)^(-1)", [KM], "0.333333333333 1/km"],
     ["√(9 km²) = 3 km", "sqrt(9*pasu1)", [KM2], "3 km"],
+    // phase-1 gave the SI prefix's "3 Mm"
+    ["√(9 000 000 km²) = 3000 km", "sqrt(9000000*pasu1)", [KM2], "3000 km"],
     ["∛(8 m³) = 2 m", "surd(8*pasu1,3)", [{ tokens: [{ unit: "m", power: "3" }] }], "2 m"],
     ["√ of Find's m² id is m", "sqrt(9*pasu1)", [{ tokens: [{ unit: "m^2" }] }], "3 m"],
     ["2·(3 km)² = 18 km²", "2*(3*pasu1)^2", [KM], "18 km²"],
