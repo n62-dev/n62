@@ -7,6 +7,7 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **R1071, a typed Function line and an empty Home:** the line now goes into its slot when Symb is left, and still follows to an empty Home line as before (R34, `setaside.spec.ts`), so it is then in both places. Recommended: keep; to stop the follow is a one-line change and that test row.
 - **R1073, a unit in a Num cell:** a stored value with a unit still reads as the engine's text (`(9/10)_m`), since it is a number with a unit, not "not a number". Recommended: keep until Num draws units.
 - **A231, the sync folder in Edge (hand check on win99):** not run (needs a person). Once deployed: install the web app in Edge, Settings › Data › Sync folder › Choose folder, enter `1+2`, reopen, enter `3+4`; expect two lines in the `.jsonl` and no `.crswap`; note Edge's version and whether the folder's name still shows (None: permission dropped, tap Choose folder again).
 - **R1022, the bracket on a lone □:** R43's answer of 2026-10-19 said "the power keys keep the bracket"; R1022 (queued from backlog E9) reverses that for textbook's x², xʸ, x⁻¹: `( ) x⁻¹` is `(□⁻¹)` and sin then x² is `sin(□²)`. A one-line ^ and DMS's degrees □ keep it. Recommended: keep R1022. Would change if: you want R43's bracket back.

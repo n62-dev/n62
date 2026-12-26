@@ -38,11 +38,20 @@ test("x² typed, then a tap on F2: F1 keeps it and F2 has the line", async ({ pa
   expect(await entryValue(page)).toBe("2x");
 });
 
-test("x² typed, then Home: F1 keeps it and Home's line stays empty", async ({ page }) => {
+test("x² typed, then Home: F1 keeps it and Home's set-aside line comes back", async ({ page }) => {
+  await tap(page, ["@home", "d2", "add", "d3", "@symb", "x", "sq"]);
+  const typed = await entryValue(page);
+  await tap(page, ["@home"]);
+  expect(await entryValue(page)).toBe("2+3");
+  await tap(page, ["@symb"]);
+  await expect(math(page, "F1")).toHaveAttribute("data-latex", typed);
+});
+
+test("x² typed, then an empty Home: F1 keeps it and the typing follows as before (R34)", async ({ page }) => {
   await tap(page, ["x", "sq"]);
   const typed = await entryValue(page);
   await tap(page, ["@home"]);
-  expect(await entryValue(page)).toBe("");
+  expect(await entryValue(page)).toBe(typed);
   await tap(page, ["@symb"]);
   await expect(math(page, "F1")).toHaveAttribute("data-latex", typed);
 });

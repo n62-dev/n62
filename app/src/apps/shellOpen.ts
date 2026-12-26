@@ -98,7 +98,14 @@ export function load(s: AppShell, id: AppId): Promise<LoadedApp> {
  *  opened from. One per session: an app-to-app switch keeps it; `shut` (AppShell.close) takes it back. */
 let back: (() => void) | undefined;
 export function shut(s: AppShell): void {
+  const { entryBase: base, entryEdited: edited } = s;
+  const { value, chips } = s.entry;
   leave(s);
+  // R34: what was typed still follows to an empty Home, gone in or not (close() decides)
+  if (edited) {
+    s.entryBase = base;
+    s.entry.set(value, chips);
+  }
   back?.();
   back = undefined;
 }
