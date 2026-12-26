@@ -179,7 +179,7 @@ describe("R368: the row's drawing and its export text, from one place", () => {
     expect(appRowItem(r).approximate).toBe(true);
   });
   it("the readout row (R369 writes it): the function, its slot, the readout's name, x and the value with its mark", () => {
-    expect(rowParts(readout, false).request).toBe("F1(x)=\\sin(x)\\quad\\text{Extremum}");
+    expect(rowParts(readout, false).request).toBe("\\operatorname{F1}(x)=\\sin(x)\\quad\\text{Extremum}");
     expect(rowShown(readout, false)).toEqual({ text: "x ≈ 1.57079632679", latex: "x\\approx 1.57079632679" });
     const item = appRowItem(readout);
     expect([item.text, item.resultLatex]).toEqual([readoutItem.text, readoutItem.resultLatex]);
@@ -282,7 +282,9 @@ describe("R369: the Plot's readout row names its answer", () => {
   it("a root, an extremum and an intersection answer x; a slope F1′(x); a signed area the area, its range in the name", () => {
     for (const n of ["Root", "Extremum", "Intersection"]) expect(rowShown(row(n, "1.5", "1.5"), false)).toEqual({ text: "x ≈ 1.5", latex: "x\\approx 1.5" });
     // a slope equal to its x textually is still a slope
-    expect(rowShown(row("Slope", "1", "1"), false)).toEqual({ text: "F1′(1) ≈ 1", latex: "F1^{\\prime}(1)\\approx 1" });
+    expect(rowShown(row("Slope", "1", "1"), false)).toEqual({ text: "F1′(1) ≈ 1", latex: "\\operatorname{F1}^{\\prime}(1)\\approx 1" });
+    // any other readout answers the function's value at x
+    expect(rowShown(row("Value", "1", "1"), false)).toEqual({ text: "F1(1) ≈ 1", latex: "\\operatorname{F1}(1)\\approx 1" });
     expect(rowShown(row("Signed area 0.5 … 1", "1", "0.291666666667"), true).text).toBe("Signed area ≈ 0,291666666667");
   });
   // To Home formats the number later than the analysis formatted x (digits or STD/SCI/FIX changed in between)

@@ -98,14 +98,16 @@ export interface RowAnswer {
  *  later than the analysis formatted x, with the digits and format of then). */
 const X_READOUTS = ["fcn.root", "fcn.extremum", "fcn.intersection"] as const;
 const isArea = (r: ReadoutRow): boolean => r.name.startsWith(numText("fcn.area"));
+/** R1065: the slot's name as one atom (`F1` bare draws as F·1). */
+const slotLatex = (r: ReadoutRow): string => `\\operatorname{${r.slot}}`;
 /** R369: what a readout's answer is, as LaTeX and as text: never `F1(x)` for a number that is not F1's value at x. */
 function readoutName(r: ReadoutRow, comma: boolean): [string, string] {
   const x = valueLatex(r.x, comma);
   const xt = valueText(r.x, comma);
-  if (r.name === numText("fcn.slope")) return [`${r.slot}^{\\prime}(${x})`, `${r.slot}′(${xt})`];
+  if (r.name === numText("fcn.slope")) return [`${slotLatex(r)}^{\\prime}(${x})`, `${r.slot}′(${xt})`];
   if (isArea(r)) return [`\\text{${latexText(numText("fcn.area"))}}`, numText("fcn.area")];
   if (X_READOUTS.some((k) => r.name === numText(k))) return ["x", "x"];
-  return [`${r.slot}(${x})`, `${r.slot}(${xt})`];
+  return [`${slotLatex(r)}(${x})`, `${r.slot}(${xt})`];
 }
 
 /** The row's parts: `request` the LaTeX of what was asked (the equations and the knowns; the function, the readout and x),
@@ -123,7 +125,7 @@ export function rowParts(r: AppRow, comma: boolean): { request: string; answers:
   });
   if (r.kind === "readout") {
     return {
-      request: `${r.slot}(x)=${r.fn}\\quad\\text{${latexText(valueText(r.name, comma))}}`, // (an area's range in the name)
+      request: `${slotLatex(r)}(x)=${r.fn}\\quad\\text{${latexText(valueText(r.name, comma))}}`, // (an area's range in the name)
       answers: [answer(...readoutName(r, comma), r.answer)],
     };
   }
