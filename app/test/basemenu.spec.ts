@@ -116,6 +116,24 @@ test("G915: in a signed byte the chip of −1 shown as 0xFF reads −1, and the 
   await expect(page.locator('[data-testid="result"] .result').first()).toHaveAttribute("data-text", "0xFF"); // the row itself stays in HEX
 });
 
+test("G915: a long negative value goes on as a chip of its exact integer, not as the rounded drawing", async ({ page }) => {
+  await open(page, "");
+  await ready(page);
+  await tap(page, ["help", "d3", "d7"]); // Settings › Numbers › Word: 64 bits (the default), signed
+  await row(page, "signed").tap();
+  await tap(page, ["esc", "esc", "esc"]);
+  await expect(sheet(page)).toBeHidden();
+  const digits = [..."1234567890123"].map((d) => `d${d}`);
+  await tap(page, ["neg", ...digits, "enter"]);
+  await tap(page, ["shift", "sub"]);
+  await row(page, "hex").tap();
+  await expect(last(page)).toHaveAttribute("data-text", "0xFFFFFEE08E04FB35"); // 2^64 − 1234567890123 (derived)
+  await tap(page, ["up", "enter"]);
+  expect(await entryValue(page)).toMatch(/^\\res\{1\}\{/);
+  await tap(page, ["add", ...digits, "enter"]);
+  await expect(last(page)).toHaveAttribute("data-text", "0"); // exact chip: −1234567890123 + 1234567890123
+});
+
 test("G915: the frozen Ans of that row is drawn −1 too", async ({ page }) => {
   await signedByte(page);
   await hexRow(page, ["neg", "d1"], "-1", "0xFF");

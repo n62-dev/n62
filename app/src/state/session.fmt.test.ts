@@ -28,6 +28,7 @@ async function engineCalc(): Promise<Calc> {
         display: r.display,
         approximate: r.approximate,
         ...safePrecision(r.display),
+        facts: r.facts, // as the app passes them on (calc/portKeys.ts passHome): the mark needs them
         ...(r.value ? { value: r.value } : {}),
         ...(r.exact ? { exact: r.exact } : {}),
       });
@@ -174,7 +175,14 @@ describe.skipIf(!giacAvailable())("Format key (real Giac)", () => {
     try {
       const s = new Session(await engineCalc(), fakeKv());
       const chips: string[] = [];
-      const entry = { insert: (l: string) => void chips.push(l), insertResult: (l: string) => void chips.push(l) } as unknown as EntryController;
+      let sent: { value: string; maths: boolean } | undefined;
+      const entry = {
+        insert: (l: string) => void chips.push(l),
+        insertResult: (l: string, chip: { value: string }, maths: boolean) => {
+          chips.push(l);
+          sent = { value: chip.value, maths };
+        },
+      } as unknown as EntryController;
       const clip = new ClipActions(s, { app: null, showsEntry: true } as unknown as AppShell, entry, { insert() {} });
       for (const [typed, base, row, chip] of [
         ["-1", "hex", "0xFF", "-1"],
@@ -190,6 +198,14 @@ describe.skipIf(!giacAvailable())("Format key (real Giac)", () => {
         expect(chips.at(-1)).toBe(chip);
         expect(s.ansOf(item, s.chipFor(item)!).shown).toBe(chip);
       }
+      // more digits than are shown: the decimal is drawn rounded (≈), so it goes on as the chip of the exact integer, never as maths
+      wordStore.set({ bits: 64, signed: true });
+      await s.submit("-1234567890123");
+      const long = s.home.at(-1)!;
+      long.fmt = "hex";
+      expect(s.display(long).text).toBe("0xFFFFFEE08E04FB35"); // 2^64 - 1234567890123 (derived)
+      clip.insertResult(long);
+      expect(sent).toEqual({ value: "-1234567890123", maths: false });
       wordStore.set({ bits: 8, signed: false }); // unsigned: 255 is 0xFF, and typed and chipped agree
       await s.submit("255");
       const n = s.home.at(-1)!;

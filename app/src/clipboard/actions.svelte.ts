@@ -564,9 +564,10 @@ export class ClipActions {
     const { session, entry } = this;
     const chip = session.chipFor(item);
     // a unit row with no chip (R63f1): Home's number alone, never its σ or unit (Home has no units); its chip shows both
-    const { units, ...number } = item;
-    const mark = session.mark(item);
-    const shown = noDigit(mark) ? "⚠" : session.display(asChipRow(units && !chip ? number : item)).latex;
+    const row = asChipRow(item); // G915: drawn and marked alike, so a rounded decimal is ≈ and stays a chip, never maths
+    const { units, ...number } = row;
+    const mark = session.mark(row);
+    const shown = noDigit(mark) ? "⚠" : session.display(units && !chip ? number : row).latex;
     if (chip) entry.insertResult(shown, chip, !!chip.exact && !chip.unc && !units && (mark ? mark.mark === "=" : item.view === "cas"));
     else if (tooLongToInsert(shown, false)) this.say(tooLongToInsertNote()); // R135f2: too long to draw, so to insert
     else entry.insert(shown, true); // too long for a chip: as drawn (render/insertable.ts), one term
