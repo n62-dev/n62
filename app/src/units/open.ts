@@ -52,6 +52,7 @@ import { ownUnits } from "./ownUnits.ts";
 import { unitCells } from "./userCells.svelte.ts";
 import { putRow, unitRow, verdictRow, type RowIn } from "./row.ts";
 import { targetRow } from "../state/pickRows.ts";
+import { asChipRow } from "../state/cycleForms.ts";
 import type { ConstPick } from "./menu.ts";
 import { unitTools, type UnitTool } from "./tools.ts";
 import { HwTyping } from "./typed.ts";
@@ -111,7 +112,7 @@ function resultOn({ session, entry }: RouteCtx, item: HistoryItem): string | und
   const a = item.app && (item.app.kind === "solve" ? item.app.answers[0] : item.app.answer);
   const chip: Chip | undefined = a ? a.chip : item.status === "done" ? session.chipFor(item) : undefined;
   if (!chip) return undefined;
-  const shown = a ? appShown(a, session.decimalComma) : noDigit(session.mark(item)) ? "⚠" : session.display(item).latex;
+  const shown = a ? appShown(a, session.decimalComma) : noDigit(session.mark(item)) ? "⚠" : session.display(asChipRow(item)).latex;
   return entry.chip(shown, chip);
 }
 
@@ -319,7 +320,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     /** R92: Tools › the number into Home: the view leaves, the place becomes Home (R1008: Units' line is set aside as it is) and
      *  the result goes on Home's line as its chip (the way back). */
     const home = (): void => {
-      const item = rowId === undefined ? undefined : session.units.find((r) => r.id === rowId);
+      const item = session.units.find((r) => r.id === rowId); // (no row yet: rowId matches none)
       if (!item || current?.view !== view) return c.dead();
       close();
       c.picked = null;
@@ -330,7 +331,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), endRefused: () => view.endRefused, alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
     const resultRow = (): HistoryItem | undefined =>
-      rowId === undefined || (view.shown.kind !== "result" && view.shown.kind !== "formula" && view.shown.kind !== "verdict") ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
+      view.shown.kind !== "result" && view.shown.kind !== "formula" && view.shown.kind !== "verdict" ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
     const storeRefused = (): string | undefined => {
       if (view.shown.kind === "formula" || view.shown.kind === "verdict") return unitText("units.tool.needsNumber"); // R347, R348: no value to store
       const item = resultRow();
@@ -484,7 +485,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
           }));
         },
         uncertainty: () => {
-          const row = rowId === undefined ? undefined : c2.session.units.find((r) => r.id === rowId); // R327: the result's row (R1008: Units')
+          const row = c2.session.units.find((r) => r.id === rowId); // R327: the result's row (R1008: Units')
           lazy(c2, import("../views/uncSheet.ts").then((m) => m.showUncertainty(c2, row)));
         },
         dead: () => c2.dead(),

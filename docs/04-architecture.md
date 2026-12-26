@@ -323,6 +323,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 ### 5.4 Decision: number bases (EN6)
 - **A base is a display mode of an integer result** (R192), not a property of the value. Shift + `−` opens the Base menu (R193); word size (8 to 64 bits) and signed are settings (R194, key `word`). Drawn whole, unpadded (`0xA`), marked as a fraction; a non-integer or a value outside the word keeps its notation.
+- **A negative value's chip and frozen Ans are drawn in decimal** (G915): `0xFF` for −1 in a signed byte would read as the typed `0xFF`, 255. The row keeps its base.
 - **Entry:** `0x…`, `0b…`, `0o…` (either case, R304) are one whole number (R191), written in decimal; hex digits A–F are the Alpha letters, the run greedy; a digit outside the base, a point, an ᴇ, spacing inside it or a prefix at the end is refused; `0x+1` stays 0·x+1. In full: [archive](archive/04-built-2026-11.md) section 72.
 - **Bitwise:** `bitand`, `bitor`, `bitxor` work, on big and negative integers too (two's complement, unbounded; patch 0062, G551); shifts and rotations are EN7 definitions in the word size. A row that calls one keeps the word it ran in, as a row keeps its angle (R265, R552): [archive](archive/04-built-2026-11.md) section 55.
 
