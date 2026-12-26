@@ -6,6 +6,7 @@
   import { t } from "../../i18n/index.ts";
   import { numText } from "../../i18n/enNum.ts";
   import { curveColors, type FunctionApp } from "./app.svelte.ts";
+  import { numNotes } from "./cells.ts";
   import { longpress } from "../longpress.ts";
   import Grouped from "../Grouped.svelte";
 
@@ -13,6 +14,7 @@
 
   let box: HTMLElement | undefined = $state();
   const ROW_PX = 34;
+  const whys = $derived(numNotes(app.numSlots, app.numCache, app.compiled, app.reads));
   $effect(() => {
     if (!box) return;
     const ro = new ResizeObserver(() => {
@@ -71,8 +73,19 @@
     </table>
   {/if}
 </div>
+{#if whys.length > 0}<p class="why" data-testid="num-notes">{#each whys as n (n)}<span>{n}</span>{/each}</p>{/if}
 
 <style>
+  .why {
+    margin: 0;
+    padding: var(--sp-15) var(--sp-3);
+    border-top: var(--stroke-thin) solid var(--line);
+    font-size: var(--fs-small);
+    color: var(--muted);
+  }
+  .why span {
+    display: block;
+  }
   td > .warn {
     color: var(--warn);
   }

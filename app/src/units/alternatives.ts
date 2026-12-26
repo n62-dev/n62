@@ -5,7 +5,7 @@
 // `units.targets` (the last unit tapped per dimension) orders the row only; it never changes the unit shown (G25).
 // Main thread, synchronous, no Giac; loaded with the unit view only. Only erasable TypeScript syntax (the golden gate).
 import type { Kv } from "../state/storage.ts";
-import { constUnits, endMixesPowers, powerKinds, shownUnits, slotText, tempDifference, tempSum } from "./build.ts";
+import { constUnits, endMixesPowers, powerKinds, shownUnits, slotText, tempDifference, tempSum, typedUnits } from "./build.ts";
 import { BASES, dimKeyOf, isExponent, parseDimKey, powerText, siSlot } from "./dims.ts";
 import type { FactorTable } from "./factors.ts";
 import { cellText, type PadLegUnit, type PadUnitCell } from "./padCells.ts";
@@ -142,7 +142,7 @@ export function alternatives(q: AltSource, ctx: AltContext): Alternative[] {
     seen.add(key);
     out.push({ slot, text, kind });
   };
-  const typed = shownUnits(asTyped, ctx.table).filter((u) => u.dim === dim);
+  const typed = typedUnits(asTyped, ctx.table).filter((u) => u.dim === dim);
   add(inKind(coherent(dim, typed, ctx)), "si");
   if (q.siPrefixed !== "") add(inKind(siSlot(dim, q.siPrefixed)), "siPrefixed");
   for (const u of constUnits(asTyped, ctx.table)) if (u.dim === dim) add(u.slot, "const");
