@@ -16,6 +16,7 @@ import type { HistoryItem, Session, View } from "../state/session.svelte.ts";
 import { sheetChunk, loadSheetView } from "../views/sheetView.svelte.ts";
 import { actionFor, keyboard, OPENS_SHEET, STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "./keyboard.ts";
 import type { SheetKey } from "../views/sheetKeys.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
 
 /** Shift and Alpha as one key would see them: the session's state, or the layer a gesture chose. */
 export type Mods = { shift: boolean; alpha: boolean };
@@ -41,7 +42,7 @@ export interface RouteCtx {
   /** The CAS view is under the keys (no app on top): Alpha types lower case there (R58). */
   readonly casKeys: boolean;
   enter(): void;
-  insertResult(item: HistoryItem): void;
+  insertResult(item: HistoryItem, whole?: boolean): void; // `whole`: R301, no value sheet
   /** A row's entry back on the line (Enter on a pick without a result). */
   recallRow(item: HistoryItem): void;
   goTo(view: View): void;
@@ -258,7 +259,7 @@ const uncertainty = (c: RouteCtx, row?: HistoryItem): void => (sheetChunk.palett
 
 /** P4: Up on an empty entry line picks the last history row (Home/CAS); Up/Down walk the rows, Enter puts the picked
  *  result on the entry line (L5; an entry without a result puts its input back on an empty line, else the line stays, R273), ◀ on an
- *  empty line puts the entry back too, with chips (R720), Esc drops the pick, Menu acts
+ *  empty line puts the entry back too, with chips (R720), Shift + Enter does Enter's job and then ≈, Esc and Shift + Esc drop the pick (R1074), Menu acts
  *  on the picked row, Store ▶ stores it (R280). Shift + Select (Copy) keeps the pick when the line has a selection (run keeps it for Fmt, Settings and Mode, R901); any other key drops the pick and does its normal job. True: the key was used up here. */
 export function historyKey(c: RouteCtx, action: ActionBody): boolean {
   const items = c.session.items;
@@ -304,7 +305,7 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
     return true;
   }
   if (action.kind !== "special") return false;
-  if (action.name === "esc") return true;
+  if (action.name === "esc" || action.name === "clear") return true; // R1074: Clear drops the pick first, the history stays
   if (action.name === "uncertainty") {
     uncertainty(c, item); // Shift + 1 on the picked row (R327)
     return true;
@@ -317,11 +318,25 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
     c.withClip((x) => x.openMenu(item, lit)); // ☰ acts on the picked row (R13)
     return true;
   }
-  if (action.name === "enter" && item) {
-    if (lit === "input") c.withClip((x) => x.enterInput(item)); // R832: the lit input, at the caret (an empty line: the recall)
-    else if (item.status === "done") c.insertResult(item);
-    else if (c.entry.empty) c.recallRow(item); // an empty line: the entry comes back with its chips
-    // (R273: text on the line stays; the pick is dropped above)
+  const approx = action.name === "approxLine" && c.session.view !== "units"; // R1074: ≈ takes the pick, not Ans (Units: Eval)
+  if ((approx || action.name === "enter") && item) {
+    const put = (): void => {
+      if (lit === "input") c.withClip((x) => x.enterInput(item)); // R832: the lit input, at the caret (an empty line: the recall)
+      else if (item.status === "done") c.insertResult(item, approx);
+      else if (c.entry.empty) c.recallRow(item); // an empty line: the entry comes back with its chips
+      // (R273: text on the line stays; the pick is dropped above)
+    };
+    if (!approx) put(); // Enter does not wait for the clipboard and Mode code: a done row or a recall is on the line at once
+    else
+      c.withClip(() => {
+        const before = c.entry.value;
+        put();
+        if (isFormulaRow(item)) return; // R347: a formula row's request only goes back; ≈ would drop its slots' units
+        // R1074: ≈ only when the row went on the line (not an error row beside text, a too-long result or a pick after ᴇ)
+        const go = (): void => void (c.entry.value !== before && special(c, "approxLine"));
+        if (lit === "input" && c.sheetLoad) void c.sheetLoad.then(go); // a lit input waits for a load (App.svelte tapped): ≈ comes after it
+        else go();
+      });
     return true;
   }
   return false;
