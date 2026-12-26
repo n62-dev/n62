@@ -38,13 +38,13 @@ describe("R815: definitionText", () => {
 });
 
 describe.skipIf(!giacAvailable())("R815: nameCopy (real Giac)", () => {
-  it("copies 1/3 in 40 digits, a complex, a list, a function, and says nothing for a name that is not stored", { timeout: 60_000 }, async () => {
+  it("copies 1/3 as the fraction (R1075), a complex, a list, a function, and says nothing for a name that is not stored", { timeout: 60_000 }, async () => {
     const calc = new EngineCalc(new WorkerEngine({ createWorker: () => new InProcessWorker() }));
     for (const s of ["A:=1/3", "Z:=1/3+i*2/7", "L:=list[1,2]", "f(x):=x^2+1"]) expect((await calc.home(s, settings)).ok).toBe(true);
     const session = { calc, settings, mark: () => null } as unknown as Session;
     const third = "0." + "3".repeat(40);
-    expect((await nameCopy(session, "A", {}))?.text).toBe(third);
-    expect((await nameCopy(session, "A", { decimalComma: true }))?.text).toBe(third.replace(".", ","));
+    expect((await nameCopy(session, "A", {}))?.text).toBe("1/3");
+    expect((await nameCopy(session, "A", { decimalComma: true }))?.text).toBe("1/3");
     expect((await nameCopy(session, "Z", {}))?.text).toBe(`${third}+0.${"285714".repeat(6)}2857*i`); // 2/7 = 0.285714 285714 …, 40 digits
     expect((await nameCopy(session, "L", {}))?.text).toBe("{1,2}");
     expect((await nameCopy(session, "f", {}))?.text).toBe("f(x)=x^2+1");

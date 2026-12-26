@@ -87,7 +87,7 @@ describe("parsePastedNumber", () => {
     expect(latex("1.25E-7-3.5E-8*i")).toBe("1.25\\emark-7-3.5\\emark-8\\imaginaryI");
   });
   it("refuses anything that is not one number", () => {
-    for (const s of ["", "abc", "0xFF", "1e", "1 000", "1/3", "1\n2", "1..5", "1+", "1++2i", "--1", "sqrt(2)", "1.5 apples", "x".repeat(500)])
+    for (const s of ["", "abc", "0xFF", "1e", "1 000", "1\n2", "1..5", "1+", "1++2i", "--1", "sqrt(2)", "1.5 apples", "x".repeat(500)])
       expect(parsePastedNumber(s), JSON.stringify(s)).toBeNull();
   });
   it("keeps a zero mantissa free of an exponent", () => {
@@ -187,5 +187,19 @@ describe("parsePastedNumber, a matrix in brackets (R983)", () => {
     expect(`[${Array.from({ length: 200 }, () => "1").join(",")}]`.length).toBeGreaterThan(400);
     expect(parsePastedNumber("[[1\t2],[3\t4]]")).toBeNull();
     expect(parsePastedNumber("1\t2\n3\t4")).toBeNull(); // a tab grid stays refused
+  });
+});
+
+describe("R1075 (F609): parsePastedNumber, an exact fraction as Copy writes it", () => {
+  it("reads p/q as the stacked fraction, with the decimal comma too", () => {
+    expect(latex("2/3")).toBe("\\frac{2}{3}");
+    expect(latex("-7/4")).toBe("-\\frac{7}{4}");
+    expect(latex("−7/4")).toBe("-\\frac{7}{4}");
+    expect(latex("2/3", { decimalComma: true })).toBe("\\frac{2}{3}");
+    expect(latexToGiac(latex("-7/4") ?? "")).toBe(latexToGiac("-\\frac{7}{4}"));
+  });
+  it("refuses what is no fraction of two integers", () => {
+    for (const s of ["2/x", "x/3", "1/0", "2/", "/3", "1.5/3", "1/2/3", "1/-3", "(1/3)", "1/3 m"]) expect(latex(s), s).toBeUndefined();
+    expect(latex("1,5/3", { decimalComma: true })).toBeUndefined();
   });
 });

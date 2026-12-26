@@ -105,10 +105,10 @@ test("no selection: the last row's full value; with a pick, the picked row's (R7
   await done(page, 2);
   await setClipboard(page, "untouched");
   await tap(page, KEYCOPY);
-  await expect.poll(() => clipboard(page)).toBe("0." + "6".repeat(39) + "7");
+  await expect.poll(() => clipboard(page)).toBe("2/3");
   await setClipboard(page, "untouched");
   await tap(page, ["up", "up", ...KEYCOPY]);
-  await expect.poll(() => clipboard(page)).toBe("0." + "3".repeat(40));
+  await expect.poll(() => clipboard(page)).toBe("1/3");
 });
 
 test("a pick with nothing selected: Shift + Select copies the picked row and lets the pick go (R723); Enter then acts on the empty line", async ({ page }) => {
@@ -120,7 +120,7 @@ test("a pick with nothing selected: Shift + Select copies the picked row and let
   await expect(page.locator('[data-selected="true"]')).toHaveCount(1);
   await setClipboard(page, "untouched");
   await tap(page, KEYCOPY);
-  await expect.poll(() => clipboard(page)).toBe("0." + "3".repeat(40));
+  await expect.poll(() => clipboard(page)).toBe("1/3");
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
 });
 

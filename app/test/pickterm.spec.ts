@@ -41,7 +41,7 @@ const cases: Case[] = [
   { name: "5×5 + input 6×6", rows: [["d6", "mul", "d6"]], line: ["d5", "mul", "d5"], part: "input", how: ["enter", "tap2"], entry: "5\\times5\\times\\left(6\\times6\\right)", value: "900" },
   { name: "5×5 + result 36", rows: [["d6", "mul", "d6"]], line: ["d5", "mul", "d5"], part: "result", how: ["enter", "tap2", "paste"], entry: "5\\times5\\times\\res{N}{36}", paste: "5\\times5\\times36", value: "900" },
   { name: "5 + result 36", rows: [["d6", "mul", "d6"]], line: ["d5"], part: "result", how: ["tap2", "paste"], entry: "5\\times\\res{N}{36}", paste: "5\\times36", value: "180" },
-  { name: "5 + Paste 1/3 (0.333…)", rows: [["d1", "div", "d3"]], line: ["d5"], part: "result", how: ["paste"], entry: "", paste: `5\\times0.${"3".repeat(40)}`, value: "1.66666666667" },
+  { name: "5 + Paste 1/3", rows: [["d1", "div", "d3"]], line: ["d5"], part: "result", how: ["paste"], entry: "", paste: "5\\times\\left(\\frac13\\right)", value: "1.66666666667" },
   { name: "caret at the start of 5×5 + input 6×6", rows: [["d6", "mul", "d6"]], line: ["d5", "mul", "d5"], caret: 0, part: "input", entry: "\\left(6\\times6\\right)\\times5\\times5", value: "900" },
   { name: "caret at the start of 5×5 + input 2+3", rows: [["d2", "add", "d3"]], line: ["d5", "mul", "d5"], caret: 0, part: "input", entry: "\\left(2+3\\right)\\times5\\times5", value: "125" },
   { name: "caret at the start of 5×5 + result 36", rows: [["d6", "mul", "d6"]], line: ["d5", "mul", "d5"], caret: 0, part: "result", how: ["enter", "paste"], entry: "\\res{N}{36}\\times5\\times5", paste: "36\\times5\\times5", value: "900" },
