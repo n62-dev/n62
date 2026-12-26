@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N92 | [R1074](packages/R1074.md) a picked row: Shift+Enter approximates it, Shift+Esc drops the pick (F608) | ron, Sonnet | `p1/ron-pickapprox` | – |
 | N93 | [R1075](packages/R1075.md) Copy of an exact rational writes the fraction; Paste takes it (F609) | ron, Sonnet | `p1/ron-copyfraction` | G919 |
 | N94 | [R1070](packages/R1070.md) a Solve root CAS checked as exact goes to Home as `=` (F604) | ron, Sonnet | `p1/ron-exactrootrow` | R521 |
 | N95 | [R1073](packages/R1073.md) Function Num says not a number for an unset name (F607) | ron, Sonnet | `p1/ron-numunset` | – |
@@ -89,8 +88,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C90 | [R1063](packages/R1063.md) line-entry ⌫ that empties a power's base takes the ^ (F596) | ron, Sonnet | `p1/ron-linebaseback` | R1059 |
-| C88 | [R1061](packages/R1061.md) an empty variable box in lim, Σ, ∂ says fill the empty box (F594) | ron, Sonnet | `p1/ron-calcemptyvar` | – |
 | C91 | [R1064](packages/R1064.md) Plot's Window rows read π and 1/2 (F597) | ron, Sonnet | `p1/ron-windowlinedec` | – |
 | C92 | [R1065](packages/R1065.md) a readout's To Home row draws F1 (F598) | ron, Sonnet | `p1/ron-readoutslotname` | – |
 | C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
