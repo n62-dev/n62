@@ -10,6 +10,7 @@ import { isChipName } from "../engine/ourNames.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { equationJob, equationSides } from "./equationJob.ts";
 import { holdsPlaceholder, withPlaceholders } from "./placeholders.ts";
+import { powerOf, splitTop } from "./formulaText.ts";
 
 const letters = (s: string): boolean => s !== "" && [...s].every((c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z"));
 const digits = (s: string): boolean => s !== "" && [...s].every((c) => c >= "0" && c <= "9");
@@ -550,6 +551,32 @@ export function shownUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   return out;
 }
 
+/** G916 (F611): shownUnits, and before them, for a formula that is a power or a root (powerOf), the same units raised:
+ *  (3 km)² is 9 km², √(9 km²) is 3 km. A unit whose raised power is not whole is left out. */
+export function typedUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
+  const base = shownUnits(req, table);
+  const e = powerOf(req.formula);
+  if (!e) return base;
+  const up = base.flatMap((u) => {
+    const slot = raised(u.slot, e);
+    return (slot && shownOf([slot], table, () => true)) || [];
+  });
+  return [...up, ...base];
+}
+
+/** A slot's unit to the power p/q (Find's m² and m³ as m), its powers signed; null when one is not whole. */
+function raised(slot: UnitSlot, { p, q }: { p: bigint; q: bigint }): UnitSlot | null {
+  const per = slot.per ?? slot.tokens.length;
+  const tokens: UnitToken[] = [];
+  for (const [i, t] of slot.tokens.entries()) {
+    const area = t.prefix === undefined ? FIND_M_POWERS.get(t.unit) : undefined;
+    const n = BigInt(signed(t.power ?? "1", i >= per)) * (area ?? 1n) * p;
+    if (n % q !== 0n) return null;
+    tokens.push({ ...t, ...(area !== undefined ? { unit: "m" } : {}), power: `${n / q}` });
+  }
+  return { tokens };
+}
+
 /** G801: the units of the request's constants a result without an end slot may be shown in, best first: their product
  *  (h·c in J·m), each constant's own unit (find/units.yaml constants.ownUnit) or base form standing for it, then each
  *  alone (h·c/c in J·s; a repeat is harmless, the first that fits is taken). All have factor exactly 1. The product of several is taken only when it has fewer symbols than
@@ -559,28 +586,6 @@ export function constUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   const all = shownOf(slots, table, () => true);
   const one = slots.flatMap((s) => shownOf([s], table, () => true) ?? []);
   return all && (slots.length < 2 || all.slot.tokens.length < parseDimKey(all.dim).size) ? [all, ...one] : one;
-}
-
-/** The places in `text` where it splits at depth 0: `+`, `-` (binary, not E notation) and `,` for terms; `*` and `/`
- *  for factors. Each piece keeps the operator before it. */
-function splitTop(text: string, ops: "terms" | "factors"): string[] {
-  const out: string[] = [];
-  let start = 0;
-  walk(text, 0, (i, depth, c) => {
-    if (depth === 0 && !"()[]{}".includes(c)) {
-      const before = text.slice(0, i);
-      const split =
-        ops === "factors"
-          ? c === "*" || c === "/"
-          : c === "," || ((c === "+" || c === "-") && before.trim() !== "" && !/[*/^(,[+-]\s*$/.test(before) && !/(^|[^A-Za-z_\d.])[\d.]+[eE]$/.test(before));
-      if (split) {
-        out.push(text.slice(start, i));
-        start = i;
-      }
-    }
-  }, "typed");
-  out.push(text.slice(start));
-  return out;
 }
 
 /** G35: the formula for the dimension check. In every term with a slot or a constant, the factors beside it that hold
@@ -763,7 +768,7 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
     const form = dimensionForm(formula, count);
     const check = count.k ? values(withPlaceholders(form, (kind, n) => (kind === "u" ? slots[n - 1]! : consts[n - 1]!.giac))) : null;
     // G391: with an end slot too, for the unit a mismatch names (the one the result is shown in without it)
-    const shows = shownUnits(req, table);
+    const shows = typedUnits(req, table);
     const own = constUnits(req, table);
     const chip = sigmaFacts(req);
     const cycle = cycleUnit([...req.slots, ...(req.end ? [req.end] : [])]);
