@@ -64,6 +64,11 @@ export function baseDrawn(r: NumericResult, mode: FmtMode | undefined, word: Wor
   return typeof s === "string" ? { text: s, latex: `\\mathrm{${s}}` } : undefined;
 }
 
+/** G915 (F610): the row as a chip and a frozen Ans draw it. A negative value's base form is the word's two's complement
+ *  (-1 is 0xFF in a signed byte), which typed is another number (255, R191), so such a row goes on in its decimal. */
+export const asChipRow = <T extends { fmt?: FmtMode; rational?: { n: string } }>(item: T): T =>
+  isBase(item.fmt) && item.rational?.n.startsWith("-") ? { ...item, fmt: undefined } : item;
+
 /** R192: `r` drawn in `mode` (Session.display): a base form when it applies (baseDrawn), else as renderNumeric draws it. */
 export function drawnIn(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayContext, grouped?: boolean): Drawn | undefined {
   return baseDrawn(r, mode) ?? renderNumeric(r, mode, ctx, grouped);
