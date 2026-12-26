@@ -255,6 +255,8 @@ describe.skipIf(!giacAvailable())("R1070: exact facts of a CAS-checked root (rea
       const r = solved(eq, guess);
       expect([eq, r.display, r.facts.exact, mark(r)]).toEqual([eq, root, true, "="]);
     }
+    const gamma = solved("Gamma(x)=24", "4"); // derived: Gamma(5) = 4! = 24
+    expect([gamma.display, mark(gamma)]).toEqual(["5", "="]);
     expect(solved("x-I*R=0", "1", [{ name: "I", value: "2" }, { name: "R", value: "4700" }]).facts).toEqual({ exact: true, reliableDigits: null });
   });
 
@@ -267,5 +269,9 @@ describe.skipIf(!giacAvailable())("R1070: exact facts of a CAS-checked root (rea
     expect(mark(solved("x-a=0", "1", [{ name: "a", value: "2", facts: { exact: true, reliableDigits: null, warn: "unchecked" } }]))).not.toBe("=");
     host.home("p(x):=x+evalf(1)", s);
     expect(mark(solved("p(x)=3", "1"))).toBe("≈"); // a float in the function's body
+    // a function that is a double only at the integer. derived: student_cdf(5,2) = 0.949030260585070821… (precision.yaml)
+    // and chisquare_cdf(2,2) = 1 − 1/e = 0.632120558828557678…, so neither root is the integer 2
+    expect(mark(solved("student_cdf(5,x)=0.94903026058507", "1"))).not.toBe("=");
+    expect(mark(solved("chisquare_cdf(2,x)=0.63212055882856", "1"))).not.toBe("=");
   });
 });

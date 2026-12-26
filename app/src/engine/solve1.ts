@@ -391,7 +391,7 @@ export function solve1(
   /** Snap to 0 or to the nearest integer when Giac proves it is an exact root of the equation
    *  (decimal literals made exact). Cancellation can't be fixed by more Newton steps: cos(x)-1 is
    *  exactly 0 at 30 digits for every |x| < 1e-15, so the numeric root lands anywhere in there. */
-  let floats = false; // R1070: a float a stored definition put into the equation (the proof then holds to a tolerance)
+  let floats = false; // R1070: a float from a definition, or a function a double at n (the proof holds to a tolerance)
   const snap = (): boolean => {
     const x = num(ev("pasx"));
     if (x === undefined) return false;
@@ -399,6 +399,7 @@ export function solve1(
     if (Math.abs(x - n) > 1e-9 * Math.max(1, Math.abs(x)) || !Number.isSafeInteger(n)) return false;
     floats = hasFloat(ev(`pasqx:=(${toExactLiterals(equation)})`));
     const lhsMinusRhs = hasEq ? "left(pasqx)-right(pasqx)" : "pasqx";
+    floats ||= hasFloat(ev(`subst(${lhsMinusRhs},${v}=${n})`));
     if (ev(`simplify(subst(${lhsMinusRhs},${v}=${n}))==0`) !== "true") return false;
     ev(`pasx:=${n}`);
     return true;

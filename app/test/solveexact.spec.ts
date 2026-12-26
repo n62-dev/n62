@@ -78,3 +78,15 @@ test("p(x):=x+a with a stored from an approximation: p(x) = 3 is x ≈, never = 
   await openSolve(page, "p\\left(x\\right)=3", 1);
   await solveToRow(page, "x", "2", "x ≈ 2");
 });
+
+test("a root with fewer confirmed digits than shown stays ⚠, and its chip is not exact (R1070)", async ({ page }) => {
+  // derived: (x − 1/3)⁴ expanded: a quadruple root at 1/3, confirmed to 7 digits (solve.test.ts SB2)
+  await openSolve(page, "x^4-\\frac{4}{3}x^3+\\frac{2}{3}x^2-\\frac{4}{27}x+\\frac{1}{81}=0", 1);
+  await setValue(page, "x", ["d1"]);
+  await solveToRow(page, "x", "0.3333333", "x ⚠ 0.3333333");
+  await page.locator('[data-count="solve-row"] .result').tap();
+  await expect.poll(() => entryValue(page)).toMatch(/^\\res\{\d+\}/);
+  await tap(page, ["add", "d1", "enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+  await expect(lastMark(page)).not.toHaveAttribute("data-mark", "=");
+});
