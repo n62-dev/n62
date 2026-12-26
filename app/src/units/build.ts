@@ -487,8 +487,9 @@ export function rationalTimes(rat: { p: bigint; q: bigint } | null, si: string |
 const FIND_M_POWERS: ReadonlyMap<string, bigint> = new Map([["m^2", 2n], ["m^3", 3n]]);
 
 /** The units of some slots as one ShownUnit, or null: a fractional power, a unit with no exact factor or dimension, or
- *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. */
-function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean): ShownUnit | null {
+ *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. G916: `to` raises
+ *  every token to p/q (Find's m² and m³ count as m then), null when a power is not whole. */
+function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean, to?: { p: bigint; q: bigint }): ShownUnit | null {
   const merged = new Map<string, Factor>();
   // G389f1: Find's m² and m³ ids (the index's symbols m^2, m^3) among other tokens are m to the power 2 or 3, so a product
   // merges them with m and draws m with its superscript (m·m² is m³; kg·m²/s², not kg·m^2/s²); a lone one as before
@@ -497,11 +498,13 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
     for (const [i, t] of slot.tokens.entries()) {
       const p = signed(t.power ?? "1", i >= per);
       if (!/^-?\d+$/.test(p)) return null;
-      const area = t.prefix === undefined && (slots[1] ?? slot.tokens[1]) !== undefined ? FIND_M_POWERS.get(t.unit) : undefined;
+      const area = t.prefix === undefined && (to ?? slots[1] ?? slot.tokens[1]) !== undefined ? FIND_M_POWERS.get(t.unit) : undefined;
       const unit = area === undefined ? t.unit : "m";
       const key = `${t.prefix ?? ""}:${unit}`;
       const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit }, power: 0n };
-      f.power += BigInt(p) * (area ?? 1n);
+      const n = BigInt(p) * (area ?? 1n) * (to?.p ?? 1n);
+      if (to && n % to.q) return null;
+      f.power += n / (to?.q ?? 1n);
       merged.set(key, f);
     }
   }
@@ -557,24 +560,7 @@ export function typedUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   const base = shownUnits(req, table);
   const e = powerOf(req.formula);
   if (!e) return base;
-  const up = base.flatMap((u) => {
-    const slot = raised(u.slot, e);
-    return (slot && shownOf([slot], table, () => true)) || [];
-  });
-  return [...up, ...base];
-}
-
-/** A slot's unit to the power p/q (Find's m² and m³ as m), its powers signed; null when one is not whole. */
-function raised(slot: UnitSlot, { p, q }: { p: bigint; q: bigint }): UnitSlot | null {
-  const per = slot.per ?? slot.tokens.length;
-  const tokens: UnitToken[] = [];
-  for (const [i, t] of slot.tokens.entries()) {
-    const area = t.prefix === undefined ? FIND_M_POWERS.get(t.unit) : undefined;
-    const n = BigInt(signed(t.power ?? "1", i >= per)) * (area ?? 1n) * p;
-    if (n % q !== 0n) return null;
-    tokens.push({ ...t, ...(area !== undefined ? { unit: "m" } : {}), power: `${n / q}` });
-  }
-  return { tokens };
+  return [...base.flatMap((u) => shownOf([u.slot], table, () => true, e) ?? []), ...base];
 }
 
 /** G801: the units of the request's constants a result without an end slot may be shown in, best first: their product

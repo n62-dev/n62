@@ -34,20 +34,14 @@ export function powerOf(formula: string): { p: bigint; q: bigint } | null {
   let p = 1n;
   let q = 1n;
   for (;;) {
-    const f = quantityFactor(text);
-    const step = f === null ? null : unwrap(f);
+    const terms = splitTop(text, "terms");
+    const held = terms.length === 1 ? splitTop(terms[0]!.trim().replace(/^[+-]/, ""), "factors").filter(holdsPlaceholder) : [];
+    // the one factor that holds a slot or a constant, not below a ÷
+    const step = held.length === 1 && !held[0]!.startsWith("/") ? unwrap(held[0]!.replace(/^\*/, "").trim()) : null;
     if (!step) break;
     [text, p, q] = [step.inner, p * step.p, q * step.q];
   }
   return p === 0n || p === q ? null : { p, q };
-}
-
-/** The one factor of a one-term `text` that holds a slot or a constant, not below a ÷; null when there is none. */
-function quantityFactor(text: string): string | null {
-  const terms = splitTop(text, "terms");
-  if (terms.length !== 1) return null;
-  const held = splitTop(terms[0]!.trim().replace(/^[+-]/, ""), "factors").filter(holdsPlaceholder);
-  return held.length === 1 && !held[0]!.startsWith("/") ? held[0]!.replace(/^\*/, "").trim() : null;
 }
 
 /** A factor without its outer power, bracket, sqrt or surd, and that step's exponent. */
