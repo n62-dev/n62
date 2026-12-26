@@ -23,12 +23,13 @@ async function keys(page: Page, view: "home" | "cas", presses: string): Promise<
   return entryValue(page);
 }
 
-// ∫₀¹ x ² dx: the template's keys, then the body (the ∫'s bounds 0 and 1)
+// ∫₀¹ x ² dx: the template's keys, then the body (the ∫'s bounds 0 and 1). ◀ steps over x²'s own exponent (R1068), so it
+// takes two presses fewer than xʸ 3's to get between the x and its power.
 const INT = "tmpl:integral d0 right d1 right";
 const CASES: [string, string][] = [
-  ["x² with ◀ ×4 and ⌫ (the caret between x and ²)", `${INT} x sq right x left left left left bksp`],
+  ["x² with ◀ ×2 and ⌫ (the caret between x and ²)", `${INT} x sq right x left left bksp`],
   ["xʸ 3 with ◀ ×4 and ⌫", `${INT} x pow d3 right right x left left left left bksp`],
-  ["x² with ◀ ×5 and Del (the body's start)", `${INT} x sq right x left left left left left shift+bksp`],
+  ["x² with ◀ ×3 and Del (the body's start)", `${INT} x sq right x left left left shift+bksp`],
 ];
 
 for (const view of ["home", "cas"] as const)
@@ -45,7 +46,7 @@ for (const view of ["home", "cas"] as const)
 for (const view of ["home", "cas"] as const)
   test(`R1055 ${view}: after the ⌫, a typed x gives ∫₀¹x²dx back and Enter shows 1/3`, async ({ page }) => {
     await open(page, "");
-    await keys(page, view, `${INT} x sq right x left left left left bksp`);
+    await keys(page, view, `${INT} x sq right x left left bksp`);
     expect(await selected(page)).toBe(PH); // the □ is the new base: a typed x replaces it
     await tap(page, ["x"]);
     expect(await entryValue(page)).toBe("\\int_0^1x^2\\,\\mathrm{d}x");

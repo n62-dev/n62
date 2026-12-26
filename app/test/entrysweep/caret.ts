@@ -2,7 +2,7 @@
 // R955: where a key lands. The line's boxes read from MathLive's own model (`treeIn`, run in the page; independent of
 // app/src/entry/), and the checks of the caret, the selection and a tap on the line (README.md):
 //   c1  ▶ from the line's start visits every box, in reading order, never stays put, and ends at the line's end; ◀ walks the same
-//       boxes back (walkProblem);
+//       boxes back (walkProblem). The exponent a key wrote (x²'s 2, x⁻¹'s -1) is one step, so neither walk need enter it (R1068);
 //   c2  ▶ then ◀ (and ◀ then ▶) leaves the caret where it was, except at an edge (turnProblem);
 //   c3  a digit typed at the caret lands in the caret's box: that box gains exactly the digit (and a × before a stacked fraction,
 //       R985), no other box changes (landProblem);
@@ -153,7 +153,7 @@ const runs = (w: readonly Step[]): number[] => w.map((s) => s.box).filter((b, i,
  *  at the line's end and ◀ at its start. On a line without an empty box ▶ enters every box in reading order and ◀ goes through the
  *  same boxes back. While an empty box is ahead ▶ goes on to it (R10, entry/stops.ts nextBox), so there ▶ must reach every empty
  *  box and ◀ (which has no such jump) every box (the order is not asked: the walk starts in the line's own box, wherever its □ is). */
-export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[], boxes: number, last: number, empty: readonly number[] = []): string | undefined {
+export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[], boxes: number, last: number, empty: readonly number[] = [], passed: readonly number[] = []): string | undefined {
   for (const [w, key, end] of [[walkRight, "▶", last], [walkLeft, "◀", 0]] as const) {
     // (R974: a press that changed the line did not stay put: ▶ at the end of a Shift + 5 matrix's last column adds a column, the
     // next ▶ takes it back on the way out (R185), and both may read the same offset)
@@ -168,7 +168,8 @@ export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[
   const [right, left] = [own(walkRight), own(walkLeft)];
   const order = entered(right);
   const all = Array.from({ length: boxes }, (_, i) => i);
-  const missed = (w: readonly number[], want: readonly number[]): number[] => want.filter((b) => !w.includes(b));
+  // (R1068: a box a walk may pass without entering it; one it does enter is still held to the order and to the walk back)
+  const missed = (w: readonly number[], want: readonly number[]): number[] => want.filter((b) => !w.includes(b) && !passed.includes(b));
   const say = (key: string, xs: number[], what = "box"): string => `${key} skipped the ${what}${xs.length > 1 ? "es" : ""} ${xs.join(", ")} (of ${boxes})`;
   if (empty.length > 0) {
     const m = missed(order, empty);
@@ -178,13 +179,17 @@ export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[
   }
   const skipped = missed(order, all);
   if (skipped.length > 0) return say("▶", skipped);
-  if (order.join() !== all.join()) return `▶ entered the boxes in the order ${order.join(", ")}, not in reading order`;
+  if (order.join() !== all.filter((b) => order.includes(b)).join()) return `▶ entered the boxes in the order ${order.join(", ")}, not in reading order`;
   const [r, l] = [runs(right), runs(left)];
   if (r.join() !== [...l].reverse().join()) return `◀ walked the boxes ${l.join(" ")}, not ▶'s ${r.join(" ")} back`;
   return undefined;
 }
 /** The boxes of a tree that hold an empty box (□), in the reading order of their □s. */
 export const emptyBoxes = (t: Tree): number[] => t.holes ?? [];
+/** R1068: the boxes of a tree shaped as an exponent a key writes, x²'s 2 or x⁻¹'s -1. Read from the line alone, so an xʸ
+ *  exponent typed with the same digits may be passed too: its stops are fixedexp.spec.ts's to hold. */
+export const keyExponents = (t: Tree): number[] =>
+  t.boxes.flatMap((b, i) => (b.path.endsWith(".superscript") && (b.toks.join(" ") === "2" || b.toks.join(" ") === "− 1") ? [i] : []));
 
 /** c2: from `at`, a key then its opposite came back to `back`; `moved` where the first key put the caret. Not asked at the edge
  *  the first key goes to (it cannot move). */
