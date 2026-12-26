@@ -58,7 +58,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F644 (pass 359, R1063's rest; no package):** line entry ⌫ on a DMS before a `^` still leaves it bare: `1°2′3″`, x², ◀ ◀, ⌫ ⌫ ⌫ gives `^2`; x² on ∫'s empty dx box, then ⌫, leaves `2`. Both as before R1063. Family 7.
 - **F649 (pass 360, R1070's rest; no package, after the tag):** a measured constant on Solve's line goes in as its digits (R747), so its mark is lost: `x = G×10^15` (G = 6.6743ᴇ-11) reads `x = 66743` with `=`, where Home marks a row from G. Family 1.
 - **F645 (R1059f1's report, pass 359; no package):** a changed non-`.ts` file under `app/test/` (entrysweep's README.md) blocks the known-flake rerun (`rerunnable`, app/scripts/pipeline-logs.ts); a `.md` should not.
-- **F646 ([A321](shifts/packages/A321.md)):** a run cut in a fix round (limit or work cap) leaves the round's edits uncommitted; the rerun's merge of phase-1 then fails "without conflicts" (G905 run 2512, G906 run 2511).
 - **F647 ([G924](shifts/packages/G924.md)):** Home answers `DET([[1,2],[3,4]])` with Giac's syntax error; CAS gives -2.
 - **F648 ([A322](shifts/packages/A322.md)):** load-timing reds in analysisArea/library vitest and golden steps (g322, g331, g864) are not counted as timing.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
