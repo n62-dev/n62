@@ -18,7 +18,6 @@ import {
   type Rational,
   type ResultFacts,
   modeOf,
-  asChipRow,
 } from "./fmtModes.ts";
 import { loadDraw, onDraw, type DrawCode } from "./drawFront.ts";
 import type { Look } from "../theme/look.ts";
@@ -434,7 +433,7 @@ export class Session {
    *  its result as the screen draws it in the fixed form (point, no groups; entry/ansForm.ts), stamped. */
   ansOf(src: HistoryItem, ans: Chip): AnsSnapshot {
     const { decimalComma: _, ...point } = this.displayContext();
-    return { ...ans, ...fixedShown(this.display(asChipRow(src), true, { ...point, groupSep: "thin" }).latex), from: src.uid };
+    return { ...ans, ...fixedShown(this.display(formsCode?.asChipRow(src) ?? src, true, { ...point, groupSep: "thin" }).latex), from: src.uid };
   }
   /** A fresh row id (state/resultItem.ts putRow adds a unit or app row to a list). */
   newId(): number {

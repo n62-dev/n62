@@ -11,7 +11,7 @@ import { loadForms, type HistoryItem, type Session } from "../state/session.svel
 import type { TapCounts } from "../state/taps.svelte.ts";
 import { drawnInput, targetRow, type PickPart } from "../state/pickRows.ts";
 import { commaResult, noDigit } from "../state/displayMode.ts";
-import { asChipRow } from "../state/fmtModes.ts";
+import { asChipRow } from "../state/cycleForms.ts";
 import { groupMarked } from "../render/groupText.ts";
 import { groupSepFor } from "../render/home.ts";
 import { tooLongToInsert, tooLongToInsertNote } from "../render/longInsert.ts";
