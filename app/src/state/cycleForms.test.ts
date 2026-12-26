@@ -8,6 +8,7 @@ import type { NumberFormat } from "../calc/port.ts";
 import { decimalFromRational } from "../engine/rational.ts";
 import { cycleForm, cycleFormat, fmtStep, formDead } from "./cycleForms.ts";
 import { NOTATION_MODES, type FmtMode } from "./displayMode.ts";
+import { casItem } from "./resultItem.ts";
 import { fakeKv } from "./fakeKv.ts";
 import { loadForms, Session, type HistoryItem, type View } from "./session.svelte.ts";
 
@@ -117,6 +118,22 @@ describe("G785: a b/c that changes nothing is a dead press", () => {
     expect(formDead(s, row("home", 1n, 1n, 1n), "cycleForm")).toBe(false);
     expect(formDead(s, row("cas", 5n, 2n), "cycleForm")).toBe(false);
     expect(formDead(s, row("cas", 5n), "cycleForm")).toBe(true);
+  });
+  it("G919: a CAS fraction from a measured constant keeps no rational, and a b/c still draws its decimal and back", async () => {
+    // G × 2: 2 × 66743/10^15 = 66743/500000000000000 = 1.33486E-10
+    const s = session("cas", ["std", "sci", "eng"]);
+    const text = "66743/500000000000000";
+    const item: HistoryItem = { id: id++, view: "cas", latex: text, resultLatex: text, text, status: "done", startedAt: 0, inexactInput: true, ...casItem({ ok: true, text, facts: { exact: false, reliableDigits: null } }, true) };
+    s.cas.push(item);
+    expect(item.rational).toBeUndefined();
+    expect(formDead(s, item, "cycleForm")).toBe(false);
+    expect(await cycleForm(s, s.calc, item)).toBe(true);
+    expect(s.display(item).text).toBe("1.33486E-10");
+    expect(await cycleForm(s, s.calc, item)).toBe(true);
+    expect(s.display(item).text).toBe(text);
+    // Fmt SCI draws the decimal already: a b/c would change nothing there, and a whole number has no other form
+    expect(formDead(s, { ...item, fmt: "sci" }, "cycleForm")).toBe(true);
+    expect(formDead(s, { ...item, text: "5" }, "cycleForm")).toBe(true);
   });
   it("Session.formRow: no row, or the forms code says dead, is undefined; else the row the key takes", () => {
     const s = session("home", ["std"]);

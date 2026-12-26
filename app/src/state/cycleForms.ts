@@ -22,6 +22,7 @@ import {
   renderNumeric,
   type Polar,
 } from "./displayMode.ts";
+import { rationalOf } from "./results.ts";
 import type { HistoryItem, Session } from "./session.svelte.ts";
 import { wordStore } from "./wordStore.svelte.ts";
 import { rowWordTag } from "./wordTag.ts";
@@ -131,6 +132,15 @@ async function computePolar(s: Session, calc: Calc, item: HistoryItem, v: Comple
   }
 }
 
+/** The facts the a b/c key reads. G919: a CAS row from an inexact input keeps no rational, but a row with no facts and no
+ *  notation of its own draws its text: a fraction there still toggles with its decimal. */
+function formFacts(item: HistoryItem): Facts {
+  const f = factsOf(item);
+  if (item.view !== "cas" || item.facts !== undefined || item.fmt !== undefined) return f;
+  const q = rationalOf(item.text);
+  return q && q.d !== "1" ? { ...f, properFraction: true } : f;
+}
+
 /** G785: what `item` draws in the form a key leaves it in (the text and the mark, as the row shows them): two steps that
  *  draw alike are one. */
 const look = (s: Session, item: HistoryItem): string => {
@@ -157,7 +167,7 @@ export function fmtStep(s: Session, item: HistoryItem): { mode: FmtMode | undefi
 
 /** G785: Fmt (`cycleFormat`) or a b/c (`cycleForm`) on `item` changes nothing (fmtStep, nextForm): a dead press (route.ts deadPress). */
 export const formDead = (s: Session, item: HistoryItem, key: "cycleFormat" | "cycleForm"): boolean =>
-  (key === "cycleFormat" ? fmtStep(s, item) : nextForm(item.form, factsOf(item), item.view === "cas")) === null;
+  (key === "cycleFormat" ? fmtStep(s, item) : nextForm(item.form, formFacts(item), item.view === "cas")) === null;
 
 void fmtSay.restore(); // R871: read when this code loads, as the word; cycleFormat awaits the read too (a press may load this code itself)
 
@@ -188,7 +198,7 @@ export async function cycleFormat(s: Session, calc: Calc, item: HistoryItem): Pr
 /** The a b/c key on an empty line (R10): `item` (the last result at the press) in its other form (decimal ↔ fraction, a+bi ↔ polar), that result
  *  only. True when the display changed; false when no other form applies (a whole number, a symbolic result). */
 export async function cycleForm(s: Session, calc: Calc, item: HistoryItem): Promise<boolean> {
-  const next = nextForm(item.form, factsOf(item), item.view === "cas");
+  const next = nextForm(item.form, formFacts(item), item.view === "cas");
   if (!next) return false;
   if (next.form === "polar" && item.value && polarStale(item, s.settings.angle) && !(await computePolar(s, calc, item, item.value)))
     return false;

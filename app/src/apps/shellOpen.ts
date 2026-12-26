@@ -44,6 +44,7 @@ export function host(s: AppShell): AppHost {
       const home = s.session;
       return home && (await import("./slotDefs.ts").then((m) => m.setSlot(home, name, giac), () => undefined)); // (offline after an update: the next edit tries again)
     },
+    namesRead: () => s.session?.namesRead,
     rowPlace: () => s.session?.newId(),
     appRow: (r: AppRow, place = s.session?.newId()) => {
       // R368: one row per visit, as the unit view's: a later answer of the visit takes the row's place (while it is there);

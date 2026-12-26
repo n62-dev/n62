@@ -62,8 +62,10 @@ export interface AppHost {
   rowPlace?(): number | undefined;
   /** R370: a Function slot as an engine function Home and CAS call by name: `name(x):=giac`, through the definitions log, its
    *  pair `name`↔`name` registered; "" purges it and drops the pair (apps/slotDefs.ts setSlot). Vars' names are read again.
-   *  R1088: the words when the engine refuses the definition (G912), else undefined. */
+   *  R1088: the words when the engine refuses the definition (G912), "" when it accepts, else (nothing decided) undefined. */
   slot?(name: string, giac: string): Promise<string | undefined>;
+  /** R1088f1: settles once the user's names are read after a start (a call compiled before it reads as a product). */
+  namesRead?(): Promise<void> | undefined;
 }
 
 /** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house, Units' ruler). */
