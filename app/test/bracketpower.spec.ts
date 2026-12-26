@@ -74,9 +74,9 @@ for (const [start, at, keys, line, result] of HW) {
   });
 }
 
-// R1059f1: the same gap on a matrix, a root and a fraction. Three ◀ from after the power now end inside the box, not before the
-// power: [15]^2 = [[225]]; [1+1]^2 = [[4]]; (√25)^2 = 25; (1/25)^2 = 0.0016.
-const M = "shift d5 d1 right right right right right sq left left left";
+// R1059f1: the same gap on a matrix, a root and a fraction. ◀ from after the power ends inside the box, not before the power
+// (one ◀ over x²'s own 2, R1068; three over a set line's): [15]^2 = [[225]]; [1+1]^2 = [[4]]; (√25)^2 = 25; (1/25)^2 = 0.0016.
+const M = "shift d5 d1 right right right right right sq left";
 const BOXES: [string, string, string][] = [
   [`${M} d5`, "\\begin{pmatrix}15\\end{pmatrix}^2", "[[225]]"],
   [`${M} add d1`, "\\begin{pmatrix}1+1\\end{pmatrix}^2", "[[4]]"],
