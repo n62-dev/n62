@@ -39,6 +39,8 @@ export interface AppHost {
   readonly userNames: readonly UserName[];
   /** Put LaTeX on the shared entry line (e.g. the selected slot, to edit it). Marks the line as unedited. */
   setEntry(latex: string): void;
+  /** R1071: the app's entry line when it was typed into and not entered; else undefined. */
+  typed?(): string | undefined;
   /** Put text on the clipboard and say so (Copy, docs/04 section 2.6). `notice` replaces the default "Copied". */
   copy(text: string, notice?: string): void;
   /** Show a short notice in the stage, as Copy's (R99: a value the Num entry refuses says why). */
@@ -225,6 +227,9 @@ export interface AppInstance {
   enter(view: ViewId, latex: string): void;
   /** Arrow keys. `edited`: the entry line differs from the last setEntry. Return true when handled. */
   nav?(view: ViewId, dir: NavDir, edited: boolean): boolean;
+  /** R1071: the view or the app is about to be left, its line still on screen: what was typed there and not entered may
+   *  go in (AppHost.typed). */
+  leave?(view: ViewId): void;
   /** R261: Undo on a line the app left as it put it: bring back what the view's Menu › Clear took. False: nothing to
    *  bring back (the line's own undo runs). */
   undo?(view: ViewId): boolean;

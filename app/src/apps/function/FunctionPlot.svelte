@@ -281,7 +281,7 @@
 <div class="plot" data-floor>
   <div class="board" bind:this={box} onpointerdown={pointerDown} onpointerup={pointerUp} aria-label={numText("plot.label")} role="img"></div>
   {#if !ready}<p class="note">{numText("plot.loading")}</p>{/if}
-  {#if ready && app.active.length === 0}<p class="note">{numText("plot.empty")}</p>{/if}
+  {#if ready && app.active.length === 0 && app.notes.length === 0}<p class="note">{numText("plot.empty")}</p>{/if}
   {#if ready && app.notes.length > 0}<p class="note" data-testid="plot-notes">{#each app.notes as n (n)}<span class="line">{n}</span>{/each}</p>{/if}
   {#if app.active.length > 0}
     <div class="readout" data-testid="readout">

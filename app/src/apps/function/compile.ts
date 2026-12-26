@@ -9,12 +9,16 @@ import { FN, mathJsonToGiac, type Json } from "../../input/emit.ts";
 import { NAMED_FUNCS } from "../../input/parseTables.ts";
 import { angleName } from "../../engine/angles.ts";
 import { parseFailText } from "../../input/errors.ts";
+import { numText } from "../../i18n/enNum.ts";
 import { jsonToJs, type NameValues } from "../../input/emit-js.ts";
 import { jsonToJsComplex, withComplexRetry } from "../../input/emit-js-complex.ts";
 import { inlineCalls, type DrawNames, type Refusal } from "./inline.ts";
 import { DEFAULT_USER_FUNCTIONS } from "../../input/latex-to-giac.ts";
 import { parseLatex } from "../../input/parse.ts";
 import { decText, parseDec } from "../decimal.ts";
+
+/** A compile error as the slot and Plot say it. */
+export const errorText = (error: string): string => (error === "not a function of x" ? numText("function.notFunction") : error);
 
 export interface Compiled {
   /** Giac text in x, or "" when the definition does not parse. */
