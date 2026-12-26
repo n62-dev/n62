@@ -8,7 +8,7 @@ import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { emptyBase, keyDone, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
+import { emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
 import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
 import { ownBox } from "./keyCaret.ts";
@@ -442,6 +442,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   const from = a.kind === "insert" && a.latex.startsWith("#@") && mf.selectionIsCollapsed ? mf.position : undefined;
   const last = mf.lastOffset;
   const base = a.kind === "insert" ? emptyBase(mf) : undefined; // R989: a key into a power's empty base, which ⌫ takes back
+  const hole = a.kind === "insert" ? lineHole(mf) : undefined; // F596: a one-line base's □, which ⌫ shows again
   const at = a.kind === "insert" && mf.selectionIsCollapsed ? mf.position : undefined; // R1020: where the key inserts
   const powers = grown?.fixed.count ?? 0; // R1068
   const stood = mf.position;
@@ -485,6 +486,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
   if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter
   if (base !== undefined) keyDone(mf, { base }); // (R1056: DMS too: ⌫ takes back its brackets on a power's □ base with it)
+  else if (hole !== undefined) keyDone(mf, { hole, end: hole + 1 + mf.lastOffset - last });
   else if (isDms(a)) keyDone(mf, { dms: true });
   else if (at !== undefined) keyDone(mf, { before: at });
   if (a.kind === "insert" && a.latex === GROW_MATRIX) grown?.add(mf); // R185: this matrix grows
