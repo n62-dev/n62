@@ -88,7 +88,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C91 | [R1064](packages/R1064.md) Plot's Window rows read π and 1/2 (F597) | ron, Sonnet | `p1/ron-windowlinedec` | – |
 | C92 | [R1065](packages/R1065.md) a readout's To Home row draws F1 (F598) | ron, Sonnet | `p1/ron-readoutslotname` | – |
 | C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
 | C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
