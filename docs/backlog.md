@@ -60,6 +60,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F641 (pass 358, G914's rest; no package, after the tag):** a lost σ is ⚠ on its own row only (docs/04 2.4: on each that reads it). Home `[G,2]` is ⚠, its Ans × 2 ≈ (`chipOf`, state/results.ts:111, passes no warn); a Home σ name in CAS, and `f(2)` of a CAS `f(x):=G*x`, read ≈; Home `G·x` has no mark. Family 1.
 - **F644 (pass 359, R1063's rest; no package):** line entry ⌫ on a DMS before a `^` still leaves it bare: `1°2′3″`, x², ◀ ◀, ⌫ ⌫ ⌫ gives `^2`; x² on ∫'s empty dx box, then ⌫, leaves `2`. Both as before R1063. Family 7.
 - **F645 (R1059f1's report, pass 359; no package):** a changed non-`.ts` file under `app/test/` (entrysweep's README.md) blocks the known-flake rerun (`rerunnable`, app/scripts/pipeline-logs.ts); a `.md` should not.
+- **F646 ([A321](shifts/packages/A321.md)):** a run cut in a fix round (limit or work cap) leaves the round's edits uncommitted; the rerun's merge of phase-1 then fails "without conflicts" (G905 run 2512, G906 run 2511).
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357).
 
 ### Background stream (extreme inputs; at night, by reach)
