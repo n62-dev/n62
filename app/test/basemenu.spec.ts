@@ -125,11 +125,12 @@ test("G915: a long negative value goes on as a chip of its exact integer, not as
   await expect(sheet(page)).toBeHidden();
   const digits = [..."1234567890123"].map((d) => `d${d}`);
   await tap(page, ["neg", ...digits, "enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1); // with no result yet, Shift + − is a dead press
   await tap(page, ["shift", "sub"]);
   await row(page, "hex").tap();
   await expect(last(page)).toHaveAttribute("data-text", "0xFFFFFEE08E04FB35"); // 2^64 − 1234567890123 (derived)
   await tap(page, ["up", "enter"]);
-  expect(await entryValue(page)).toMatch(/^\\res\{1\}\{/);
+  await expect.poll(() => entryValue(page)).toMatch(/^\\res\{1\}\{/);
   await tap(page, ["add", ...digits, "enter"]);
   await expect(last(page)).toHaveAttribute("data-text", "0"); // exact chip: −1234567890123 + 1234567890123
 });
