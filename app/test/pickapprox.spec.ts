@@ -51,6 +51,37 @@ test("text on the line: the picked row goes in as Enter puts it, then ≈", asyn
   await expect(lastResult(page)).toHaveAttribute("data-text", "5.33333333333");
 });
 
+// ≈ only when the row went on the line: a row that puts nothing there leaves the line as it was (no approx of it, or of Ans)
+/** ≈ is sent from a chunk of its own: time for it and its job, so a row it should not make would show. */
+const settled = async (page: Page): Promise<void> => {
+  await page.waitForTimeout(500);
+  await page.waitForFunction(() => !window.n62.session.job);
+};
+
+test("an error row picked beside text: Shift + Enter leaves the text on the line", async ({ page }) => {
+  await tap(page, ["d2", "add", "enter"]); // R899: the refused line stays, under its error row
+  await expect(page.locator('[data-status="error"]')).toHaveCount(1);
+  await tap(page, ["esc", "d3"]);
+  await rows(page).last().locator(".error").tap(); // the message lights the whole row (R832): its input does not go on
+  await expect(picked(page)).toHaveCount(1);
+  await tap(page, ["shift", "enter"]);
+  await expect(picked(page)).toHaveCount(0);
+  await settled(page);
+  await expect(rows(page)).toHaveCount(3);
+  expect(await entryValue(page)).toBe("3");
+});
+
+test("a pick refused after ᴇ: Shift + Enter does not send the line", async ({ page }) => {
+  await tap(page, ["d3", "emark"]);
+  const line = await entryValue(page);
+  await rows(page).first().locator(".result").tap();
+  await tap(page, ["shift", "enter"]);
+  await expect(picked(page)).toHaveCount(0);
+  await settled(page);
+  await expect(rows(page)).toHaveCount(2);
+  expect(await entryValue(page)).toBe(line);
+});
+
 test("Shift + Esc drops the pick and keeps the history; a second one clears it", async ({ page }) => {
   await tap(page, ["up", "up"]);
   await expect(picked(page)).toHaveCount(1);

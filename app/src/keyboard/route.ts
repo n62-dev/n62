@@ -16,6 +16,7 @@ import type { HistoryItem, Session, View } from "../state/session.svelte.ts";
 import { sheetChunk, loadSheetView } from "../views/sheetView.svelte.ts";
 import { actionFor, keyboard, OPENS_SHEET, STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "./keyboard.ts";
 import type { SheetKey } from "../views/sheetKeys.ts";
+import { isFormulaRow } from "../units/formulaRow.ts";
 
 /** Shift and Alpha as one key would see them: the session's state, or the layer a gesture chose. */
 export type Mods = { shift: boolean; alpha: boolean };
@@ -320,11 +321,16 @@ export function historyKey(c: RouteCtx, action: ActionBody): boolean {
   const approx = action.name === "approxLine" && c.session.view !== "units"; // R1074: ≈ takes the pick, not Ans (Units: Eval)
   if ((approx || action.name === "enter") && item) {
     c.withClip((x) => {
+      const before = c.entry.value;
       if (lit === "input") x.enterInput(item); // R832: the lit input, at the caret (an empty line: the recall)
       else if (item.status === "done") c.insertResult(item, approx);
       else if (c.entry.empty) c.recallRow(item); // an empty line: the entry comes back with its chips
       // (R273: text on the line stays; the pick is dropped above)
-      if (approx) special(c, "approxLine");
+      if (!approx || isFormulaRow(item)) return; // R347: a formula row's request only goes back; ≈ would drop its slots' units
+      // R1074: ≈ only when the row went on the line (not an error row beside text, a too-long result or a pick after ᴇ)
+      const go = (): void => void (c.entry.value !== before && special(c, "approxLine"));
+      if (lit === "input" && c.sheetLoad) void c.sheetLoad.then(go); // a lit input waits for a load (App.svelte tapped): ≈ comes after it
+      else go();
     });
     return true;
   }
