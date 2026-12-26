@@ -53,7 +53,7 @@ export async function runJob(session: Session, live: HistoryItem, view: "home" |
       // A result that is not a number is drawn from Giac's latex(), as in CAS (R18f3); numbers from our formatter.
       if (r.ok) live.resultLatex = latex;
     } else {
-      const r = await session.calc.cas(giac, s, src);
+      const r = await session.calc.cas(giac, s, src, named && chipFactsOf(named)); // G914: CAS's `named` are the inexact ones it holds by value
       if (live.status !== "pending") return;
       const latex = r.ok ? await tidyOr(tidy, r.latex, r.latex, r.text) : "";
       if (live.status !== "pending") return;

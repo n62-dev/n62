@@ -22,6 +22,8 @@ export interface ValueParser {
   readonly units: UnitsInfo | null;
   readonly chips: ChipTable;
   readonly named: ChipTable | null;
+  /** G914: the inexact chips and constants put in as values (chipNames off), keyed as `named`. */
+  loose?: ChipTable;
   inexact: boolean;
   unitDropped: boolean;
   /** F25 (R29): the token index right after the last result chip. */
@@ -271,6 +273,9 @@ export function chip(pr: ValueParser, key: string, what: string): Json {
   if (c.unit && !pr.units) pr.unitDropped = true;
   // a value with an == or ≠ test in it stays a value (R18f3); R353: an exact chip with a unit goes by name, so a store keeps its unit (G371)
   const name = (!c.exact || c.unit !== undefined) && pr.named && !/==|<>|!=/.test(c.value) ? chipName(key) : undefined;
+  // G914: an inexact one put in as its value (CAS) is listed beside the line, so the engine still knows of it
+  const by = !c.exact && !pr.named && !pr.units ? chipName(key) : undefined;
+  if (by) (pr.loose ??= {})[by] = c;
   if (name && pr.named) {
     chipToGiac(c.value); // the same refusals as a value put in
     pr.named[name] = c;

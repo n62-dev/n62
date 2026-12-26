@@ -143,6 +143,8 @@ export interface ParseInfo {
   unitStored?: true;
   /** With `chipNames`: the chips that went in by name, keyed by that name (`pasr_<k>`, R40 `pasc_<id>`). */
   named?: ChipTable;
+  /** G914: without `chipNames` (CAS): the inexact chips and constants put in as values, keyed as `named`. */
+  loose?: ChipTable;
   /** Units mode only. */
   units?: UnitsInfo;
   /** R356: the displays read as name tokens that the registry does not hold yet, under their proposed engine names; the
