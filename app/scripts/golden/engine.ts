@@ -5,6 +5,7 @@ import { SPEED_KNOWN, speedFindings } from "../golden-speed.ts";
 import { describe as describeFinding } from "../golden-compare.ts";
 import { root, mjs, cases, report } from "./lib.ts";
 import { flagsClockOnly, stepsClockOnly } from "./clock.ts";
+import { isStopText } from "../pipeline-logs.ts";
 
 export function stageInterrupt(): void {
   const r = spawnSync(process.execPath, [`${root}tests/engine/interrupt-test.mjs`], {
@@ -21,9 +22,11 @@ export async function stageSteps(): Promise<void> {
   const canary = `${r.stdout}${r.stderr}`.trim().split("\n").slice(-3).join(" | ");
   const all = await speedFindings(8, mjs);
   const { known, pending, records } = all;
-  // A283: on a GitHub runner the two cases pipeline-logs.ts names as load-only (STEPS_LOAD_ITEMS) report and do not fail
-  const findings = all.findings.filter((f) => !stepsClockOnly(process.env, f.stage, f.id));
-  for (const f of all.findings.filter((f) => stepsClockOnly(process.env, f.stage, f.id))) console.log(`TIMING (GitHub runner, not gated): steps ${describeFinding(f)}`);
+  // A283: on a GitHub runner the cases pipeline-logs.ts names as load-only (STEPS_LOAD_ITEMS) report and do not fail
+  const stopped = new Set(all.findings.filter((f) => f.what === "display" && isStopText(f.device ?? "")).map((f) => `${f.stage}/${f.id}`));
+  const loadOnly = (f: (typeof all.findings)[number]): boolean => stepsClockOnly(process.env, f.stage, f.id, stopped.has(`${f.stage}/${f.id}`));
+  const findings = all.findings.filter((f) => !loadOnly(f));
+  for (const f of all.findings.filter(loadOnly)) console.log(`TIMING (GitHub runner, not gated): steps ${describeFinding(f)}`);
   for (const f of known) console.log(`  steps known (${SPEED_KNOWN[`${f.stage}/${f.id}`]}): ${describeFinding(f)}`);
   for (const f of pending) console.log(`  steps pending: ${describeFinding(f)}`);
   for (const f of findings) console.log(`  steps ${describeFinding(f)}`);

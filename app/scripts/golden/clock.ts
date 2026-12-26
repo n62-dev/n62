@@ -5,7 +5,7 @@
 // GOLDEN_LIMIT_SCALE=<number> multiplies every limit below (a test knob: 0.001 makes every bar miss).
 // The clock bars: invariants' seconds, units' p95, home's and precision's per-case limit and budgetMs, and the steps and flags
 // sub-tests that pipeline-logs.ts (isTiming) names. No engine import: a pure module.
-import { FLAGS_LOAD_ITEMS, STEPS_LOAD_ITEMS } from "../pipeline-logs.ts";
+import { FLAGS_LOAD_ITEMS, isStepsLoad } from "../pipeline-logs.ts";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -36,5 +36,6 @@ export const ranOutOfTime = (text: string): boolean => /Stopped: it took too lon
 /** A flags sub-test that ran out of its spawn timeout under load (pipeline-logs.ts FLAGS_LOAD_ITEMS: patch-canary.ts, canaries.mjs), on a runner. */
 export const flagsClockOnly = (env: Env, file: string, timedOut: boolean): boolean => onRunner(env) && timedOut && FLAGS_LOAD_ITEMS.test(`${file}: timed out after 120 s`);
 
-/** A steps finding of a case that only differs between the real and the 8× clock under load (pipeline-logs.ts STEPS_LOAD_ITEMS), on a runner. */
-export const stepsClockOnly = (env: Env, stage: string, id: string): boolean => onRunner(env) && STEPS_LOAD_ITEMS.has(`${stage}/${id}`);
+/** A steps finding of a case that only differs between the real and the 8× clock under load (pipeline-logs.ts STEPS_LOAD_ITEMS), on a runner.
+ *  `stopped`: the fast clock stopped the case (A322: some count only then). */
+export const stepsClockOnly = (env: Env, stage: string, id: string, stopped = false): boolean => onRunner(env) && isStepsLoad(`${stage}/${id}`, stopped);

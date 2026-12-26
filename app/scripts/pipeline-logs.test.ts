@@ -54,6 +54,12 @@ describe("timing tests of runs 150 and 152", () => {
     expect(onlyTiming("vitest", lib("restore() of the 200 takes under 50 ms in Node, and a first call at most 10 ms more than after an eager replay (median of 7)"))).toBe(true);
     expect(onlyTiming("vitest", lib("a unit request for 2 m and a root analysis of x^2-2 leave every program pending (G83f1: their keys and JSON load nothing)"))).toBe(false);
   });
+  it("A322: run 2498's Area and library restore tests are timing together; with another failing test they are not", () => {
+    const area = " FAIL  src/engine/analysisArea.test.ts > Area refuses only where Home refuses (G70) > 1/x on 0..1 with the exact integral and the check interrupted (a loaded machine) is refused with Home's words\n";
+    const lib = " FAIL  src/engine/library.test.ts > 200 library programs, defined on first use (G83, real Giac) > restore() of the 200 takes under 50 ms in Node, and a first call at most 10 ms more than after an eager replay (median of 7)\n";
+    expect(onlyTiming("vitest", area + lib + " Test Files  2 failed | 569 passed (571)\n")).toBe(true);
+    expect(onlyTiming("vitest", area + lib + " FAIL  src/engine/analysisArea.test.ts > Area refuses only where Home refuses (G70) > 1/x on [-1, 1] is still refused with Home's reason\n")).toBe(false);
+  });
   it("F106: the G102 interrupted-call test is timing; another flags.test.ts test is not", () => {
     const fl = (t: string) => ` FAIL  src/engine/flags.test.ts > Giac's settings (real Giac) > ${t}\n`;
     expect(onlyTiming("vitest", fl("G102: a Digits set right after an interrupted call is set (ctx_set clears ctrl_c, G75: one call, no retry), and adjacent sets are one"))).toBe(true);
@@ -235,6 +241,35 @@ describe("golden steps and flags under load (A51)", () => {
     expect(onlyTiming("golden", steps(1, finding("prec-G23-sin-1e2000", "display"), "FAIL step-budget-test 1 | the count differs between runs"))).toBe(false);
     expect(onlyTiming("golden", steps(2, finding("prec-G23-sin-1e2000", "display")))).toBe(false);
     expect(onlyTiming("golden", steps(1, ""))).toBe(false);
+  });
+  // A322: run 2510's eight findings (four cases), reproduced with the fast clock: the slow side is the stop, and the mark and
+  // copy text follow from it
+  const STOP = "Stopped: it took too long";
+  const line = (id: string, kind: string, desktop: string, device: string) => `  steps ${id} [${kind}] input x: desktop ${JSON.stringify(desktop)}, device ${JSON.stringify(device)}\n`;
+  const ineq = "home g322-solve-ineq-x3-x-1-lt";
+  const ineq30 = "precision g322-solve-ineq-x3-x-1-lt-30";
+  const asinh = "precision g331-evalf-simplify-asinh-cbrt2-pow-pi-30";
+  const int = "precision g864-int-sqrt-one-minus-x-sq-cubed-neg2-2";
+  const stopped = [
+    line(ineq, "display", "{x<a}", STOP), line(ineq, "mark", "", "≈"), line(ineq, "full", "list[x<a]", STOP),
+    line(ineq30, "display", "{x<a}", `error: ${STOP}`), line(ineq30, "mark", "", "≈"),
+    line(asinh, "display", "1.17886883625", `error: ${STOP}`), line(asinh, "mark", "⚠12", "≈"),
+    line(int, "display", "1.1780972451+3.58579463405*i", `error: ${STOP}`),
+  ];
+  it("A322: run 2510's four cases, stopped by the clock, are timing; with another finding they are not", () => {
+    expect(failedItems("golden", steps(8, stopped.join("")))).toHaveLength(8);
+    expect(onlyTiming("golden", steps(8, stopped.join("")))).toBe(true);
+    expect(onlyTiming("golden", steps(9, stopped.join("") + finding("prec-3-UTPN-30")))).toBe(false);
+  });
+  it("A322: a value or mark mismatch in one of the four cases is not timing", () => {
+    expect(onlyTiming("golden", steps(1, line(asinh, "display", "1.17886883625", "1.17886883626")))).toBe(false);
+    expect(onlyTiming("golden", steps(1, line(int, "display", "1.1780972451", "error: No value found")))).toBe(false);
+    expect(onlyTiming("golden", steps(1, line(asinh, "mark", "⚠12", "≈")))).toBe(false);
+    expect(onlyTiming("golden", steps(1, line(ineq, "full", "list[x<a]", STOP)))).toBe(false);
+    // the stop of one case does not cover another's mismatch
+    expect(onlyTiming("golden", steps(2, stopped[7]! + line(asinh, "display", "1.17886883625", "1.2")))).toBe(false);
+    // nor does a stop on the real clock's side
+    expect(onlyTiming("golden", steps(1, line(int, "display", `error: ${STOP}`, "1.1780972451")))).toBe(false);
   });
   const ok = "PASS: 78 context fields | PASS tanh-test: 4 complex tanh values match mpmath";
   const timedOut = (f: string) => `FAIL ${f}: timed out after 120 s`;
