@@ -94,3 +94,29 @@ describe("controls", () => {
     expect(parseLatex("5--2")).toEqual(["Subtract", { num: "5" }, ["Negate", { num: "2" }]]);
   });
 });
+
+// R1061 (F594): the template's variable box emptied says the same, not "expected … at 'placeholder'"
+describe("an empty variable box", () => {
+  const P = "\\placeholder{}";
+  it.each([
+    [`\\lim_{${P}\\to0}\\left(x\\right)`],
+    [`\\lim_{${P}\\to${P}}\\left(${P}\\right)`],
+    [`\\sum_{${P}=1}^{10}\\left(k\\right)`],
+    [`\\sum_{${P}=${P}}^{${P}}\\left(${P}\\right)`],
+    [`\\prod_{${P}=1}^{10}\\left(k\\right)`],
+    [`\\frac{\\partial x^2}{\\partial${P}}`],
+    [`\\frac{d}{d${P}}x^2`],
+    [`\\frac{\\mathrm{d}}{\\mathrm{d}${P}}x^2`],
+  ])("%s", (latex) => {
+    expect(message(latex)).toBe("fill the empty box");
+  });
+  it.each([
+    ["\\lim_{x\\to0}\\left(x\\right)", "Limit"],
+    ["\\sum_{k=1}^{10}\\left(k\\right)", "Sum"],
+    ["\\prod_{k=1}^{10}\\left(k\\right)", "Product"],
+    ["\\frac{\\partial x^2}{\\partial x}", "D"],
+    ["\\frac{d}{dx}x^2", "D"],
+  ])("control, with a variable: %s", (latex, head) => {
+    expect((parseLatex(latex) as unknown[])[0]).toBe(head);
+  });
+});
