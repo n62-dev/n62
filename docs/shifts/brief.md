@@ -75,7 +75,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B111 | [G913](packages/G913.md) det of a non-square matrix is refused; row × row says the sizes (F593) | gorge, Sonnet | `p1/gorge-detshape` | – |
 | B112 | [G914](packages/G914.md) a CAS number from a measured constant is marked; stored, it stays inexact (F599) | gorge, Sonnet | `p1/gorge-casconstmark` | – |
 | B113 | [G915](packages/G915.md) a negative chip in a signed base is drawn in decimal (F610) | gorge, Sonnet | `p1/gorge-signedchip` | – |
 | B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch, patch written: its file's last part, pass 355) | gorge, Sonnet | `p1/gorge-sqrtquot` | G923 |
