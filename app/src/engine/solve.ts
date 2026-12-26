@@ -4,7 +4,7 @@
 // at work precision and substituted back; the relative residual decides ⚠ (SolveSettings.warnRel).
 // Synchronous, UI-free; runs in the Giac worker and in Node. Giac names here have no underscore.
 import { safePrecision, toExactLiterals, type Giac, type HomeResult, type HomeSettings } from "./homeEval.ts";
-import { confirmedDigits, decimalFromString, decimalToString, formatComplex, formatConfirmed, isZero, type ComplexValue, type DecimalValue } from "./format.ts";
+import { confirmedDigits, decimalFromString, decimalToString, formatComplex, formatConfirmed, isWhole, isZero, type ComplexValue, type DecimalValue } from "./format.ts";
 import { valuePrecision } from "./numeric.ts";
 import { splitList } from "./giacPrint.ts";
 import { asExact, defaultSolveSettings, negZero, num, solve1, type SolveSettings } from "./solve1.ts";
@@ -13,7 +13,7 @@ import { PASDEG } from "./angles.ts";
 import { OUR_BOUND as K } from "./ourNames.ts";
 import { exactAt, hasBoundUnknown, pasxAtHome, rootAtHome } from "./rootAtHome.ts";
 import { hasCode, info as part, only, type Info, type InfoPart } from "./infoCodes.ts";
-import { confirmed } from "./trust.ts";
+import { confirmed, exactFacts } from "./trust.ts";
 
 /** Giac's own interrupt for one call inside Solve and Function analysis: a safety net only; the
  *  solvers keep their own budgets and the user has Cancel. */
@@ -104,12 +104,13 @@ export function numericResult(giac: Giac, expr: string, digits: number, work: nu
 }
 
 /** `name=value` substitutions for the known variables (exact literals). */
-function knownSubst(knowns: KnownValue[] | undefined): { names: string[]; vals: string[]; wrap: (e: string) => string } {
+function knownSubst(knowns: KnownValue[] | undefined): { names: string[]; vals: string[]; exact: boolean; wrap: (e: string) => string } {
   const ks = knowns ?? [];
-  if (!ks.length) return { names: [], vals: [], wrap: (e) => e };
+  const exact = ks.every((k) => !k.facts || (k.facts.exact && !k.facts.inexact && !k.facts.warn));
+  if (!ks.length) return { names: [], vals: [], exact, wrap: (e) => e };
   const names = ks.map((k) => k.name);
   const vals = ks.map((k) => `(${toExactLiterals(k.value)})`);
-  return { names, vals, wrap: (e) => `subst(${e},[${names.join(",")}],[${vals.join(",")}])` };
+  return { names, vals, exact, wrap: (e) => `subst(${e},[${names.join(",")}],[${vals.join(",")}])` };
 }
 
 /** The confirmed digits of a known the check moves (G68f1); undefined: typed or exact, never moved. */
@@ -223,7 +224,10 @@ function one(giac: Giac, eq: string, v: string, guess: string, ks: ReturnType<ty
   }
   // solve1 leaves the root in pasx (work precision) and pasx2 (polished again at work precision + 20).
   // G838: a double-only f confirms at most its own digits (digitsCap).
-  const result = confirmAtMost(numericResult(giac, "pasx", s.digits, s.workDigits, r.ms, { expr: "pasx2", work: s.workDigits + SECOND_POLISH }), r.digitsCap ?? Infinity, s.digits);
+  let result = confirmAtMost(numericResult(giac, "pasx", s.digits, s.workDigits, r.ms, { expr: "pasx2", work: s.workDigits + SECOND_POLISH }), r.digitsCap ?? Infinity, s.digits);
+  // R1070: a root the CAS proved, shown and copied as that very integer, from exact knowns: `=` (R368).
+  if (result.ok && r.exact && !r.warn && ks.exact && isWhole(result.value!, s.digits) && result.full === result.display)
+    result = { ...result, facts: exactFacts(), approximate: false };
   return {
     ok: result.ok,
     roots: [{ name: v, result }],

@@ -20,6 +20,7 @@ import { host, showView } from "../shellOpen.ts";
 import { unitProduct } from "../../units/dims.ts";
 import type { AppHost, AppInstance } from "../types.ts";
 import { SolveApp } from "./app.svelte.ts";
+import { answerIn } from "./withUnits.ts";
 
 const root = (name: string, display: string, facts: ValueFacts = { exact: true, reliableDigits: null }): SolveOutcome["roots"][number] => ({
   name,
@@ -345,5 +346,27 @@ describe("R368f1: a row the check refuses is counted, never silent", () => {
     const taps = await session.taps.load();
     await vi.waitFor(() => expect(taps?.counts.keys["event:solve-row-refused"]).toBe(1));
     expect(session.home).toHaveLength(0);
+  });
+});
+
+// R1070: the engine's exact facts stay with a whole number only, and only while no stored value behind a function is inexact.
+describe("R1070: exact facts of a root", () => {
+  it("an answer re-prefixed to a fraction of itself loses them (5400 m → 5.4 km); to a whole number keeps them", () => {
+    const unit = { name: "s", dimension: "m1", scale: { text: "m", factor: "1" }, shown: { text: "m", factor: "1", prefix: true as const }, factor: "1" };
+    const at = (v: string) => answerIn(unit, root("s", v).result, 12);
+    expect([at("5400").result.display, at("5400").result.facts.exact]).toEqual(["5.4", false]);
+    expect([at("5000").result.display, at("5000").result.facts.exact]).toEqual(["5", true]);
+  });
+  it("a call to a user function while a stored value is inexact: the root is ≈; an exact store keeps =", async () => {
+    for (const [facts, mark] of [[{ exact: false, reliableDigits: 12 }, "≈"], [undefined, "="]] as const) {
+      const { app, rows } = solveApp(() => outcome([root("x", "2")]));
+      (app as unknown as { host: { userNames: unknown[] } }).host.userNames = [{ name: "p", kind: "fn" }, { name: "a", kind: "var", ...(facts ? { facts } : {}) }];
+      app.define(0, "p\\left(x\\right)=3");
+      app.unknowns = ["x"];
+      app.selected = "x";
+      await app.solve();
+      await vi.waitFor(() => expect(rows).toHaveLength(1));
+      expect((rows[0] as Extract<AppRow, { kind: "solve" }>).answers[0]!.mark).toBe(mark);
+    }
   });
 });
