@@ -9,6 +9,10 @@ import { giacAvailable, nodeHost } from "../engine/nodeGiac.ts";
 import { loadForms, Session } from "./session.svelte.ts";
 import { setFmtMode } from "./modeSets.ts";
 import { fakeKv } from "./fakeKv.ts";
+import { wordStore } from "./wordStore.svelte.ts";
+import { ClipActions } from "../clipboard/actions.svelte.ts";
+import type { AppShell } from "../apps/shell.svelte.ts";
+import type { EntryController } from "../entry/controller.ts";
 
 
 /** A Calc on the real Giac in this process: Home through EngineHost, CAS echoes its input. */
@@ -160,6 +164,41 @@ describe.skipIf(!giacAvailable())("Format key (real Giac)", () => {
     await b.submit("-1");
     b.home.at(-1)!.fmt = "bin"; // outside the unsigned word: the number keeps its form
     expect(text(b)).toBe("-1");
+  });
+
+  // G915 (F610): -1 in a signed byte is drawn 0xFF, but a typed 0xFF is 255 (R191), so the value goes on as -1 (derived).
+  it("G915: a negative value in a signed base form goes on a line as its decimal, chip and frozen Ans; a positive one keeps the base", async () => {
+    await loadForms();
+    const before = wordStore.value;
+    wordStore.set({ bits: 8, signed: true });
+    try {
+      const s = new Session(await engineCalc(), fakeKv());
+      const chips: string[] = [];
+      const entry = { insert: (l: string) => void chips.push(l), insertResult: (l: string) => void chips.push(l) } as unknown as EntryController;
+      const clip = new ClipActions(s, { app: null, showsEntry: true } as unknown as AppShell, entry, { insert() {} });
+      for (const [typed, base, row, chip] of [
+        ["-1", "hex", "0xFF", "-1"],
+        ["-128", "bin", "0b10000000", "-128"],
+        ["-1", "oct", "0o377", "-1"],
+        ["127", "hex", "0x7F", "\\mathrm{0x7F}"],
+      ] as const) {
+        await s.submit(typed);
+        const item = s.home.at(-1)!;
+        item.fmt = base;
+        expect(s.display(item).text).toBe(row); // the row itself stays in its base
+        clip.insertResult(item);
+        expect(chips.at(-1)).toBe(chip);
+        expect(s.ansOf(item, s.chipFor(item)!).shown).toBe(chip);
+      }
+      wordStore.set({ bits: 8, signed: false }); // unsigned: 255 is 0xFF, and typed and chipped agree
+      await s.submit("255");
+      const n = s.home.at(-1)!;
+      n.fmt = "hex";
+      clip.insertResult(n);
+      expect(chips.at(-1)).toBe("\\mathrm{0xFF}");
+    } finally {
+      wordStore.set(before ?? { bits: 64, signed: false });
+    }
   });
 });
 

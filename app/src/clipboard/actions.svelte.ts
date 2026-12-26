@@ -11,6 +11,7 @@ import { loadForms, type HistoryItem, type Session } from "../state/session.svel
 import type { TapCounts } from "../state/taps.svelte.ts";
 import { drawnInput, targetRow, type PickPart } from "../state/pickRows.ts";
 import { commaResult, noDigit } from "../state/displayMode.ts";
+import { asChipRow } from "../state/fmtModes.ts";
 import { groupMarked } from "../render/groupText.ts";
 import { groupSepFor } from "../render/home.ts";
 import { tooLongToInsert, tooLongToInsertNote } from "../render/longInsert.ts";
@@ -565,7 +566,7 @@ export class ClipActions {
     // a unit row with no chip (R63f1): Home's number alone, never its σ or unit (Home has no units); its chip shows both
     const { units, ...number } = item;
     const mark = session.mark(item);
-    const shown = noDigit(mark) ? "⚠" : session.display(units && !chip ? number : item).latex;
+    const shown = noDigit(mark) ? "⚠" : session.display(asChipRow(units && !chip ? number : item)).latex;
     if (chip) entry.insertResult(shown, chip, !!chip.exact && !chip.unc && !units && (mark ? mark.mark === "=" : item.view === "cas"));
     else if (tooLongToInsert(shown, false)) this.say(tooLongToInsertNote()); // R135f2: too long to draw, so to insert
     else entry.insert(shown, true); // too long for a chip: as drawn (render/insertable.ts), one term

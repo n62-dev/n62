@@ -144,3 +144,10 @@ export function markText(m: MarkInfo): string {
 
 /** A result with no confirmed digit (a bare ⚠ with n = 0): it is drawn without its number, in the history and as a chip. */
 export const noDigit = (m: MarkInfo | null): boolean => m?.mark === "⚠" && m.n === 0 && !m.warn;
+
+export const isBase = (m: FmtMode | undefined): m is "hex" | "bin" | "oct" => m === "hex" || m === "bin" || m === "oct";
+
+/** G915 (F610): the row as a chip and a frozen Ans draw it. A negative value's base form is the word's two's complement
+ *  (-1 is 0xFF in a signed byte), which typed is another number (255, R191), so such a row goes on in its decimal. */
+export const asChipRow = <T extends { fmt?: FmtMode; rational?: { n: string } }>(item: T): T =>
+  isBase(item.fmt) && item.rational?.n.startsWith("-") ? { ...item, fmt: undefined } : item;
