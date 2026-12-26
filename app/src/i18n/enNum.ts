@@ -4,6 +4,9 @@
 // start chunk does not carry it (R91's pin, docs/04 section 8.3). English only so far.
 export const enNum = {
   "num.notNumber": "Not a number",
+  /** R1073: a Num cell or the trace y whose answer is no number, and under the table the name that gives none, once */
+  "num.cellNotNumber": "not a number",
+  "num.nameNot": "{name}: not a number, {why}",
   "num.zeroStep": "The step cannot be 0",
   /** R367f2: Function's Start or Step from a value Home marks ⚠: its x cells would carry digits nobody confirmed */
   "num.warned": "Not every digit of this value is confirmed (⚠): type the number",

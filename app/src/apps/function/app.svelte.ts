@@ -24,6 +24,7 @@ import { compileDefinition, definitionAt, type Compiled } from "./compile.ts";
 import { EngineJobs } from "./jobs.svelte.ts";
 import { plotHook } from "./plotHook.ts";
 import { retryRefused } from "./slotRetry.ts";
+import { cellText, csvCell, judged, maybeNoNumber } from "./cells.ts";
 import { editLabelKey, fitRange, holding, sampleXs, typedProblem, boxWindow, type PlotEdit } from "./plotWindow.ts";
 import { drawNames, nameRead, noteOf, usesOf, type NameRead } from "./stored.ts";
 import type { AnalysisOutcome, AnalysisRequest, Cell } from "./engineApi.ts";
@@ -91,23 +92,15 @@ export class FunctionApp implements AppInstance {
     return this.host.settings.decimalMark === "comma" ? commaResult(s, false) : s;
   }
   fmt(c: Cell | undefined): string {
-    return this.mark(this.fmtPoint(c));
+    return this.mark(cellText(c, this.host.settings));
   }
   /** R125: a cell, x or readout text as drawn, in digit groups (Copy, the CSV and data-text keep `fmt`'s plain text). */
   drawn(text: string): string {
     return drawnGroups(text, this.host.settings);
   }
-  private fmtPoint(c: Cell | undefined): string {
-    if (!c) return "…";
-    if (!c.ok) return numText("function.undefined");
-    // a pole or an undefined value: NaN, as the reference's Num view and Signed area show it (G2 items 19, 22); G365: from
-    // the engine's kind, never Giac's print
-    if (c.kind) return numText("function.nan");
-    return c.value ? (confirmedText(c, this.host.settings) ?? c.display) : c.display;
-  }
   /** ⚠: the cell shows more digits than the engine confirmed (the Num table and trace show no other mark). */
   warned(c: Cell | undefined): boolean {
-    return c?.ok === true && isWarned(c, this.host.settings);
+    return c?.ok === true && !c.noNumber && isWarned(c, this.host.settings);
   }
   fmtValue(v: ComplexValue): string {
     const s = this.host.settings;
@@ -258,7 +251,7 @@ export class FunctionApp implements AppInstance {
   async readoutFull(l: Readout["lines"][number]): Promise<string | undefined> {
     if (!l.cell) return undefined;
     const { copyFull } = await import("../../clipboard/impl.ts");
-    return this.csvCell(l.cell, copyFull, this.textOptions()) || undefined;
+    return csvCell(l.cell, copyFull, this.textOptions(), (s) => this.mark(s)) || undefined;
   }
   /** Copy a readout line (long press, Menu): full, or as shown. */
   async copyReadout(l: Readout["lines"][number] | undefined, shown = false): Promise<void> {
@@ -276,7 +269,7 @@ export class FunctionApp implements AppInstance {
     if (full === undefined) return;
     // R369f1: a line the analysis marked (its outcome's warn, the cell's facts with none) gives the chip the line's ⚠
     const chip = answerChip(full, l?.warn && !c.facts.warn ? { ...c.facts, warn: "unchecked" } : c.facts);
-    this.host.toHome(answerShown(this.fmtPoint(c), c.facts, this.host.settings.decimalMark === "comma"), chip);
+    this.host.toHome(answerShown(cellText(c, this.host.settings), c.facts, this.host.settings.decimalMark === "comma"), chip);
     // R369: and one Home history row per visit (apps/appRow.ts), its chip the one the line got
     const kept = validChips({ "res:0": chip })?.["res:0"];
     if (!of || !kept) return;
@@ -286,7 +279,7 @@ export class FunctionApp implements AppInstance {
   }
   /** R369: a cell as the row keeps it, the shown value as a plain decimal (a PFX prefix is none: then as STD shows it). */
   private rowDecimal(c: Cell | undefined): string {
-    const shown = this.fmtPoint(c);
+    const shown = cellText(c, this.host.settings);
     const plain = parseDec(shown) || !c?.ok ? shown : (confirmedText(c, { ...this.host.settings, format: "std" }) ?? c.display);
     return plain.toUpperCase();
   }
@@ -298,7 +291,7 @@ export class FunctionApp implements AppInstance {
       return;
     }
     const { copyFull } = await import("../../clipboard/impl.ts"); // not needed to start
-    const text = this.csvCell(this.numCell(row, col), copyFull, this.textOptions());
+    const text = csvCell(this.numCell(row, col), copyFull, this.textOptions(), (s) => this.mark(s));
     if (text) this.host.copy(text);
   }
   private async copyNum(): Promise<void> {
@@ -311,18 +304,13 @@ export class FunctionApp implements AppInstance {
     const { copyFull, tableCsv } = await import("../../clipboard/impl.ts"); // not needed to start
     const header = ["x", ...this.numSlots.map((s) => this.slots.names[s] ?? "")];
     const o = this.textOptions();
-    const rows = this.numXs.map((x, r) => [this.mark(x), ...this.numSlots.map((_, c) => this.csvCell(this.numCell(r, c), copyFull, o))]);
+    const rows = this.numXs.map((x, r) => [this.mark(x), ...this.numSlots.map((_, c) => csvCell(this.numCell(r, c), copyFull, o, (s) => this.mark(s)))]);
     return tableCsv(header, rows, o);
   }
   private textOptions(): TextOptions {
     const s = this.host.settings; // G796f1: a ⚠ cell copies the digits it shows (fmtPoint's format: FIX's decimals never apply)
     const display = { format: s.format, digits: s.digits };
     return s.decimalMark === "comma" ? { decimalComma: true, display } : { display };
-  }
-  private csvCell(c: Cell | undefined, copyFull: (i: CopySource, o?: TextOptions) => string | undefined, o: TextOptions): string {
-    if (!c || !c.ok) return "";
-    if (c.kind) return "NaN";
-    return copyFull(numberSource(c.display, c), o) ?? this.mark(c.display);
   }
 
   // ---- Symb
@@ -496,8 +484,10 @@ export class FunctionApp implements AppInstance {
       const cells = want.map((x) => this.numSlots.map((i) => this.cellAt(i, x)));
       const r = await this.queue.job(() => this.fc.table({ fns: f, xs: want, cells }, this.host.settings));
       if (!r || sigNow !== this.numSig) return;
+      if (r.some((row) => row.some(maybeNoNumber))) await this.readStored(false);
+      if (sigNow !== this.numSig) return;
       const next = new Map(this.numCache.size > 400 ? [] : this.numCache);
-      want.forEach((x, i) => next.set(x, r[i] ?? []));
+      want.forEach((x, i) => next.set(x, (r[i] ?? []).map((c, k) => judged(c, this.compiled[this.numSlots[k] ?? 0]?.uses, this.reads))));
       this.numCache = next;
     });
   }
@@ -658,7 +648,8 @@ export class FunctionApp implements AppInstance {
       if (k.f === "" || !this.active.includes(k.slot) || this.traceY) return;
       const r = await this.queue.job(() => this.fc.table({ fns: [k.f], xs: [k.x], cells: [[this.cellAt(k.slot, k.x)]] }, this.host.settings));
       const y = r?.[0]?.[0];
-      if (y) this.traceAt = { ...k, y };
+      if (maybeNoNumber(y)) await this.readStored(false);
+      if (y) this.traceAt = { ...k, y: judged(y, this.compiled[k.slot]?.uses, this.reads) };
     });
   }
 
