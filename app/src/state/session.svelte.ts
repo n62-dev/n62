@@ -17,7 +17,7 @@ import {
   type Polar,
   type Rational,
   type ResultFacts,
-  drawnByUs, modeOf,
+  modeOf,
 } from "./fmtModes.ts";
 import { loadDraw, onDraw, type DrawCode } from "./drawFront.ts";
 import type { Look } from "../theme/look.ts";
@@ -456,7 +456,6 @@ export class Session {
     let consts: ConstTable | undefined;
     let pairs: NamePair[] | undefined;
     let line: string | undefined;
-    let loose: ChipTable | undefined; // G914: the inexact values a CAS line holds by value
     const items = prefetchItems(); // R155f2: loaded beside the parser, and awaited before the engine is sent anything
     const draw = loadDraw(); // R965: the row's drawing, beside it
     try {
@@ -477,7 +476,6 @@ export class Session {
         if (p.inexact) live.inexactInput = true;
         if (p.unitDropped) live.unitDropped = true; // R63: a chip's unit (Ans's too) dropped; G782: a ratio's never is, its chip is its pure number
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
-        loose = p.loose;
         line = latex;
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them
       }
@@ -501,7 +499,7 @@ export class Session {
       return;
     }
     if (live.status !== "pending") return;
-    await m.runJob(this, live, view, giac, defines, named, consts, pairs, line, loose); // R930: the engine call and the result, in the item chunk (state/jobRun.ts); G507: `line`, the LaTeX `giac` was parsed from
+    await m.runJob(this, live, view, giac, defines, named, consts, pairs, line); // R930: the engine call and the result, in the item chunk (state/jobRun.ts); G507: `line`, the LaTeX `giac` was parsed from
   }
 
   /** Stop the running job. History and variables survive; the engine restarts underneath. */
@@ -523,7 +521,7 @@ export class Session {
    *  the Format key chose for that item; a CAS result changes only when the Format key has chosen a mode. `grouped`: the
    *  screen's row, and Copy as shown's text (R884: under "Rounded to σ" a value with σ drawn rounded to it). */
   display(item: HistoryItem, grouped = false, ctx = this.displayContext()): Drawn {
-    const shown = drawnByUs(item);
+    const shown = item.view === "home" || item.fmt !== undefined || item.form !== undefined || item.facts !== undefined;
     if (item.status === "done" && shown) {
       const r = (formsCode?.drawnIn ?? drawCode?.renderNumeric)?.(item, modeOf(item, this.settings), ctx, grouped); // R192: a base form, lazy
       // R63: a unit row draws ± σ and its unit, set apart, after the number; its text has them too (Copy as shown)
