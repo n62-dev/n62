@@ -188,6 +188,23 @@ describe("b8: a bracket keeps its power (R1059)", () => {
     expect(powerTaken(at("3^2", 1), at("35^2", 2))).toBeUndefined();
     expect(powerTaken(at(PW, 7, 7, PW, "[[0,7]]"), at("7", 1))).toBeUndefined();
   });
+  it("b8 (R1059f1): a matrix, piecewise, a root or a fraction keeps its power too", () => {
+    const taken: [string, string][] = [
+      ["\\begin{pmatrix}1\\end{pmatrix}^2", "\\begin{pmatrix}1\\end{pmatrix}5^2"],
+      ["\\begin{cases}1&\\text{if }x\\end{cases}^{2}", "\\begin{cases}1&\\text{if }x\\end{cases}+1^{2}"],
+      ["\\sqrt2^2", "\\sqrt25^2"],
+      ["\\sqrt[3]{\\sqrt2}^2", "\\sqrt[3]{\\sqrt2}5^2"],
+      ["\\frac12^2", "\\frac125^2"],
+      ["\\tfrac{\\pi}{\\sqrt{2}}_1^2", "\\tfrac{\\pi}{\\sqrt{2}}5_1^2"],
+      ["\\frac\\pi{2}^{\\placeholder{}}", "\\frac\\pi{2}5^{\\placeholder{}}"],
+    ];
+    for (const [b, a] of taken) expect(powerTaken(at(b, 1), at(a, 2)), b).toMatch(/lost its power/);
+    // kept: the key went into the box, or wrapped the box with its power; no power to lose
+    expect(powerTaken(at("\\sqrt2^2", 1), at("\\sqrt{25}^2", 2))).toBeUndefined();
+    expect(powerTaken(at("\\frac12^2", 1), at("\\frac{\\frac12^2}{\\placeholder{}}", 2))).toBeUndefined();
+    expect(powerTaken(at("\\sqrt{x^2}", 1), at("\\sqrt{x^2}5", 2))).toBeUndefined();
+    expect(powerTaken(at("\\frac12", 1), at("\\frac125^2", 2))).toBeUndefined();
+  });
 });
 
 describe("b6g: ⌫ after a key, the G2 way (R957)", () => {

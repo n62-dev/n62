@@ -72,3 +72,37 @@ for (const [start, at, keys, line, result] of HW) {
     await enterGives(page, result);
   });
 }
+
+// R1059f1: the same gap on a matrix, a root and a fraction. Three ◀ from after the power now end inside the box, not before the
+// power: [15]^2 = [[225]]; [1+1]^2 = [[4]]; (√25)^2 = 25; (1/25)^2 = 0.0016.
+const M = "shift d5 d1 right right right right right sq left left left";
+const BOXES: [string, string, string][] = [
+  [`${M} d5`, "\\begin{pmatrix}15\\end{pmatrix}^2", "[[225]]"],
+  [`${M} add d1`, "\\begin{pmatrix}1+1\\end{pmatrix}^2", "[[4]]"],
+];
+
+for (const [keys, line, result] of BOXES) {
+  test(`${keys} gives ${line} = ${result}`, async ({ page }) => {
+    await tap(page, keys.split(" "));
+    expect(await entryValue(page)).toBe(line);
+    await enterGives(page, result);
+  });
+}
+
+// [the set line, the line after ◀ ◀ ◀ 5, the result]
+const SET: [string, string, string][] = [
+  ["\\sqrt2^2", "\\sqrt{25}^2", "25"],
+  ["\\frac12^2", "\\frac{1}{25}^2", "0.0016"],
+];
+
+for (const [start, line, result] of SET) {
+  test(`◀ ◀ ◀ d5 on ${start} types into the box: ${line} = ${result}`, async ({ page }) => {
+    await page.evaluate((l) => {
+      window.n62.entry.set(l);
+      window.n62.entry.field!.focus();
+    }, start);
+    await tap(page, ["left", "left", "left", "d5"]);
+    expect(await entryValue(page)).toBe(line);
+    await enterGives(page, result);
+  });
+}

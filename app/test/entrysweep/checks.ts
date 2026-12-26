@@ -14,7 +14,7 @@
 //       through an orphan and never deleting what stood before the key (g2Walk);
 //   b7  (R958) a ⌫ or Del never leaves a stray the line before it did not have: a half template, a ^ or _ without its base, a □
 //       base beside a filled one (strayLeft);
-//   b8  (R1059) a key that inserts leaves every bracket's power on its bracket (powerTaken).
+//   b8  (R1059, R1059f1) a key that inserts leaves every bracket's, matrix's, root's and fraction's power on it (powerTaken).
 import { validateLatex } from "mathlive/ssr";
 import { ENTRY_MACROS } from "../../src/entry/macroTable.ts";
 
@@ -284,15 +284,40 @@ export function separatorLeft(prev: Snap, now: Snap): string | undefined {
   return a > b ? `a separator left its node (${b} loose before, ${a} after)` : undefined;
 }
 
-// ---- b8: a bracket keeps its power -----------------------------------------------------------------------------------
-/** A script right after a closing bracket: `\right)^`, `\right|^`, evaluate-at's `\right|_`. */
-const BRACKET_SCRIPT = /\\right(?:[)|\]]|\\\})\s*[\^_]/g;
-/** b8 (R1059, F591): a key that inserts, no node selected before it, leaves every bracket's power on its bracket. A key typed
- *  where the caret stood between `)` and its exponent made itself the exponent's base: `(−3)‸²` then + 1 is `(−3)+1²`. */
+// ---- b8: a box keeps its power ---------------------------------------------------------------------------------------
+/** A script right after a closing bracket (`\right)^`, `\right|^`, evaluate-at's `\right|_`), or a power right after a matrix's
+ *  or piecewise's `\end`. */
+const CLOSED_SCRIPT = /\\right(?:[)|\]]|\\\})\s*[\^_]|\\end\{(?:[pbvBV]?matrix|cases)\}\s*\^/g;
+/** The offset after the LaTeX argument at `i`: a group `{…}` (or `[…]`), a command or one character. */
+function argEnd(line: string, i: number): number {
+  while (line[i] === " ") i++;
+  if (line[i] !== "{" && line[i] !== "[") return i + (/^\\(?:[A-Za-z]+|.)/.exec(line.slice(i))?.[0].length ?? 1);
+  let depth = 0;
+  for (const m of line.slice(i).matchAll(/\\.|[{}[\]]/g)) {
+    if (m[0] === "{" || m[0] === "[") depth++;
+    else if (m[0] === "}" || m[0] === "]") depth--;
+    if (depth === 0) return i + m.index + 1;
+  }
+  return line.length;
+}
+/** The roots and fractions of a line that carry a power (their arguments may be nested, so no one pattern finds their end). */
+function rootAndFractionPowers(line: string): number {
+  let n = 0;
+  for (const m of line.matchAll(/\\(sqrt|t?frac)(?![A-Za-z])/g)) {
+    let i = m.index + m[0].length;
+    if (m[1] !== "sqrt") i = argEnd(line, argEnd(line, i));
+    else i = argEnd(line, /^ *\[/.test(line.slice(i)) ? argEnd(line, i) : i);
+    if (/^ *(?:_(?:\{[^{}]*\}|.) *)?\^/.test(line.slice(i))) n++;
+  }
+  return n;
+}
+/** b8 (R1059, F591; R1059f1): a key that inserts, no node selected before it, leaves every bracket's, matrix's, root's and
+ *  fraction's power on it. A key typed where the caret stood between `)` and its exponent made itself the exponent's base:
+ *  `(−3)‸²` then + 1 is `(−3)+1²`. */
 export function powerTaken(prev: Snap, now: Snap): string | undefined {
   if (selectsNode(prev)) return undefined;
-  const [b, a] = [count(prev.value, BRACKET_SCRIPT), count(now.value, BRACKET_SCRIPT)];
-  return a < b ? `a bracket lost its power: ${prev.value} → ${now.value}` : undefined;
+  const powers = (line: string): number => count(line, CLOSED_SCRIPT) + rootAndFractionPowers(line);
+  return powers(now.value) < powers(prev.value) ? `a box lost its power: ${prev.value} → ${now.value}` : undefined;
 }
 
 // ---- b6g: ⌫ after a key, the G2 way (R957) --------------------------------------------------------------------------
