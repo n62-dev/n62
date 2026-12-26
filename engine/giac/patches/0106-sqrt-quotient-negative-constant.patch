@@ -1,8 +1,8 @@
-# Upstream: giac 2.1.0 sym2poly.cc in_normalize_sqrt and sym2rxroot's polynomial branch (after patches 0097, 0099 and 0102; G906, backlog F581). Two rules took sqrt(q*S) = sqrt(q)*sqrt(S) for two negative constants such as e-3 and pi-4: (1) in_normalize_sqrt's two merges of a radicand that divides another one, and (2) sym2rxroot, with no sign step for a polynomial radicand, so that common_EXT (alg_ext.cc), whose joins of two square roots take both radicands as positive, got a negative one. normal(sqrt(e-3)/sqrt(3-e)) was -i (right i), normal(sqrt(e-3)*sqrt(3-e)) was i*e-3*i (right 3*i-i*e), both exact. Now the merges are skipped for two negative constants, and such a root is i*sqrt(-a), as in the branch for any other radicand, both only when the square roots of the expression (numbers aside) have exactly two radicands, one a rational multiple of the other. A lone root (normal(sqrt(pi-4))), a radicand with a free name, three or more radicands and unrelated ones stay as before. The sign is read at 100 digits.
+# Upstream: giac 2.1.0 sym2poly.cc in_normalize_sqrt and sym2rxroot's polynomial branch (after patches 0097, 0099 and 0102; G906, backlog F581). Two rules took sqrt(q*S) = sqrt(q)*sqrt(S) for two negative constants such as e-3 and pi-4: (1) in_normalize_sqrt's two merges of a radicand that divides another one, and (2) sym2rxroot, with no sign step for a polynomial radicand, so that common_EXT (alg_ext.cc), whose joins of two square roots take both radicands as positive, got a negative one. normal(sqrt(e-3)/sqrt(3-e)) was -i (right i), normal(sqrt(e-3)*sqrt(3-e)) was i*e-3*i (right 3*i-i*e), both exact. Now the merges are skipped for two negative constants, and such a root is i*sqrt(-a), as in the branch for any other radicand, both only when the square roots of the expression (numbers aside) have exactly two radicands, one a rational multiple of the other. A radicand with an integer past 1000 bits is not tested and counts as none, and the pair is looked for once per conversion, only when a root or a merge asks (a test ahead of every root made asinh(acos(2)-2^3628800) in CAS DEG run into its time limit). A lone root (normal(sqrt(pi-4))), a radicand with a free name, three or more radicands and unrelated ones stay as before. The sign is read at 100 digits.
 # Changed by Pascaline contributors, 2026-12-24
---- a/src/sym2poly.cc
-+++ b/src/sym2poly.cc
-@@ -1274,6 +1274,80 @@
+--- a/src/sym2poly.cc	2026-12-24 16:05:56.087648941 +0100
++++ b/src/sym2poly.cc	2026-12-24 16:06:06.959890018 +0100
+@@ -1274,6 +1274,120 @@
      }
    }
    
@@ -10,13 +10,6 @@
 +  // (e-3, pi-4) as i*sqrt(-a) only when the expression converted holds another square root in the same constant: the
 +  // joins of two roots (alg_ext.cc common_EXT) take both radicands as positive, so sqrt(e-3)/sqrt(3-e) was -i (right i).
 +  // A lone root stays as typed (normal(sqrt(pi-4))), and so does a free name (right only for x > 3 in sqrt(x-3)/sqrt(3-x)).
-+  static const gen * radicand_converted=0; // the expression sym2r(e,l) or e2r converts, for the whole of its conversion
-+  struct radicand_converting {
-+    const gen * saved;
-+    radicand_converting(const gen & e):saved(radicand_converted){ radicand_converted=&e; }
-+    ~radicand_converting(){ radicand_converted=saved; }
-+  };
-+
 +  static bool is_sqrt_term(const gen & e){
 +    if (e.type!=_SYMB)
 +      return false;
@@ -57,9 +50,34 @@
 +    return q.type==_INT_ || q.type==_ZINT || q.type==_FRAC;
 +  }
 +
++  // an integer past 1000 bits, or a power with such an exponent: ratnormal and evalf on it take seconds
++  static bool is_huge_constant(const gen & e){
++    if (e.type==_ZINT)
++      return mpz_sizeinbase(*e._ZINTptr,2)>1000;
++    if (e.type==_FRAC)
++      return is_huge_constant(e._FRACptr->num) || is_huge_constant(e._FRACptr->den);
++    if (e.type==_VECT){
++      for (const_iterateur it=e._VECTptr->begin();it!=e._VECTptr->end();++it){
++        if (is_huge_constant(*it))
++          return true;
++      }
++      return false;
++    }
++    if (e.type!=_SYMB)
++      return false;
++    const gen & f=e._SYMBptr->feuille;
++    if (e._SYMBptr->sommet==at_pow && f.type==_VECT && f._VECTptr->size()==2){
++      const gen & n=f._VECTptr->back();
++      if (n.type==_ZINT || (n.type==_INT_ && (n.val>1000 || n.val<-1000)))
++        return true;
++    }
++    return is_huge_constant(f);
++  }
++
 +  // Are the square roots of e, numbers aside, of exactly two radicands, one a rational multiple of the other (e-3 with
 +  // 3-e or 6-2*e)? Both rules of patch 0106 act on such an expression only: with more radicands, or unrelated ones,
-+  // common_EXT picks joint roots without a value, and a sign put right for one pair can turn another wrong. a gets one.
++  // common_EXT picks joint roots without a value, and a sign put right for one pair can turn another wrong. Huge
++  // radicands are not tested and count as no pair. a gets one of the two.
 +  static bool sqrt_radicand_pair(const gen & e,gen & a,GIAC_CONTEXT){
 +    vecteur radicands,pair;
 +    collect_sqrt_radicands(e,radicands);
@@ -67,34 +85,56 @@
 +      if (!is_rational_constant(*it))
 +        pair.push_back(*it);
 +    }
-+    if (pair.size()!=2 || !is_rational_constant(ratnormal(rdiv(pair[1],pair[0],contextptr),contextptr)))
++    if (pair.size()!=2 || is_huge_constant(pair) || !is_rational_constant(ratnormal(rdiv(pair[1],pair[0],contextptr),contextptr)))
 +      return false;
 +    a=pair[0];
 +    return true;
 +  }
 +
-+  // Is a, the value of the radicand, a negative real constant in such a pair?
++  // sqrt_radicand_pair(e), looked for at most once, and only when a rule asks
++  struct sqrt_pair_once {
++    const gen & e;
++    int state; // -1 not looked for yet, 0 no pair, 1 a pair
++    gen a;
++    sqrt_pair_once(const gen & e_):e(e_),state(-1){}
++    bool found(GIAC_CONTEXT){
++      if (state<0){
++        state=0;
++        state=sqrt_radicand_pair(e,a,contextptr);
++      }
++      return state==1;
++    }
++  };
++
++  static sqrt_pair_once * converting_pair=0; // of the expression sym2r(e,l) or e2r converts, for its whole conversion
++  struct radicand_converting {
++    sqrt_pair_once pair;
++    sqrt_pair_once * saved;
++    radicand_converting(const gen & e):pair(e),saved(converting_pair){ converting_pair=&pair; }
++    ~radicand_converting(){ converting_pair=saved; }
++  };
++
++  // Is a, the value of the radicand, a negative real constant in the pair found?
 +  static bool negative_joined_radicand(const gen & a,GIAC_CONTEXT){
-+    gen other;
-+    return radicand_converted && sqrt_radicand_pair(*radicand_converted,other,contextptr) && is_negative_constant(a,contextptr)
-+      && is_rational_constant(ratnormal(rdiv(other,a,contextptr),contextptr));
++    return is_negative_constant(a,contextptr) && !is_huge_constant(a)
++      && is_rational_constant(ratnormal(rdiv(converting_pair->a,a,contextptr),contextptr));
 +  }
 +
    static bool sym2rxroot(gen & num,gen & den,int n,int d,const vecteur & l,GIAC_CONTEXT){
      if (is_zero(num))
        return true;
-@@ -1399,6 +1473,10 @@
+@@ -1399,6 +1513,10 @@
        if (!pos) simpl=-simpl;
        num=simpl*S;
        D=doubl*D;
 +      // N62 patch 0106 (G906): the sign step of the branch below, for a polynomial in constants
-+      bool neg=d==2 && negative_joined_radicand(r2e(num,Dl,contextptr),contextptr);
++      bool neg=d==2 && converting_pair && converting_pair->found(contextptr) && negative_joined_radicand(r2e(num,Dl,contextptr),contextptr);
 +      if (neg)
 +        num=-num;
        v.front()=plus_one;
        v.back()=-num;
        sym2rxrootnum(v,vecteur(l.begin()+embeddings,l.end()),num,tmpden,contextptr);
-@@ -1411,6 +1489,8 @@
+@@ -1411,6 +1529,8 @@
  	else
  	  num=D*num;
        }
@@ -103,7 +143,7 @@
      }
      else {
        v.front()=plus_one;
-@@ -2261,6 +2341,7 @@
+@@ -2261,6 +2381,7 @@
    }
  
    fraction sym2r(const gen & e, const vecteur & l,GIAC_CONTEXT){
@@ -111,7 +151,7 @@
      int l_size;
      if (!l.empty() && l.front().type==_VECT)
        l_size=int(l.front()._VECTptr->size());
-@@ -2290,6 +2371,7 @@
+@@ -2290,6 +2411,7 @@
      if (e.type!=_VECT){
        return sym2r(e,l,contextptr);
      }
@@ -119,31 +159,30 @@
      bool totally_converted=true;
      int l_size;
      if (!l.empty() && l.front().type==_VECT)
-@@ -3112,6 +3194,8 @@
+@@ -3112,6 +3234,7 @@
      // vecteur l0=lop(e,at_pow),lin,lout;
      vecteur l0=lop_pow(e),lin,lout,lspow,larg;
      const_iterateur it=l0.begin(),itend=l0.end();
-+    gen radicand_a;
-+    const bool two_radicands=sqrt_radicand_pair(e,radicand_a,contextptr); // N62 patch 0106 (G906)
++    sqrt_pair_once two_radicands(e); // N62 patch 0106 (G906)
      for (;it!=itend;++it){
        vecteur & arg=*it->_SYMBptr->feuille._VECTptr;
        gen g=arg[1],expnum,expden;
-@@ -3225,6 +3309,9 @@
+@@ -3225,6 +3348,9 @@
              if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1){
                // replace lspow by pow(s,nover2)*pow(quo,nover2)
                gen in=lspow[i],expo=in._SYMBptr->feuille[1],quo=g[0];
 +              // N62 patch 0106 (G906): sqrt(q*S) is sqrt(q)*sqrt(S) unless both are negative
-+              if (two_radicands && is_negative_constant(S,contextptr) && is_negative_constant(quo,contextptr))
++              if (two_radicands.found(contextptr) && is_negative_constant(S,contextptr) && is_negative_constant(quo,contextptr))
 +                continue;
                larg[i]=quo;
                lspow[i]=pow(quo,expo,contextptr);
                lout=subst(lout,in,pow(S,expo,contextptr)*lspow[i],false,contextptr);
-@@ -3255,7 +3342,7 @@
+@@ -3255,7 +3381,7 @@
          for (int i=0;i<larg.size();++i){
            if (larg[i]==1) continue;
            gen g=_fxnd(S/larg[i],contextptr);
 -          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1){
-+          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1 && !(two_radicands && is_negative_constant(larg[i],contextptr) && is_negative_constant(g[0],contextptr))){ // N62 patch 0106 (G906)
++          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1 && !(two_radicands.found(contextptr) && is_negative_constant(larg[i],contextptr) && is_negative_constant(g[0],contextptr))){ // N62 patch 0106 (G906)
              prev=prev*pow(larg[i],nover2,contextptr);
              S=g[0];
            }
