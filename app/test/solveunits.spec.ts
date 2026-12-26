@@ -172,7 +172,7 @@ test.describe("Solve solves with the rows' units (R521)", () => {
       await expect(value(page, "K")).toHaveText(`50 ${text}`);
       await tap(page, ["@home"]);
       const answer = page.locator('[data-count="solve-row"] .result');
-      await expect(answer).toHaveAttribute("data-text", `K ≈ 50 ${text}`);
+      await expect(answer).toHaveAttribute("data-text", `K = 50 ${text}`); // R1070: A typed, K = A proved
       const drawn = new RegExp(`^\\\\res\\{\\d+\\}\\{50\\\\htmlStyle\\{[^}]*\\}\\{\\\\,\\\\text\\{${(text === "%" ? "\\%" : text.replace("^", "")).replace(/[\\()%]/g, "\\$&")}\\}\\}\\}$`);
       await answer.tap();
       await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toMatch(drawn);

@@ -17,7 +17,7 @@
 import { toExactLiterals, type Giac } from "./homeEval.ts";
 import { confirmedDigits, decimalFromString, formatReal, roundSignificant, toText } from "./format.ts";
 import { splitList } from "./giacPrint.ts";
-import { DOUBLE_DIGITS } from "./numericRead.ts";
+import { hasFloat, DOUBLE_DIGITS } from "./numericRead.ts";
 import type { HomeCheck } from "./rootAtHome.ts";
 import { hasCode, info as part, only, type Info, type InfoPart } from "./infoCodes.ts";
 import { denominatorOf, exactAt, exactNear, jumpAt } from "./solveCorners.ts";
@@ -71,6 +71,8 @@ export interface SolveResult {
   rejected: number;
   /** G838: the root's confirmed significant digits are at most this many (a double-only f: its own digits). */
   digitsCap?: number;
+  /** R1070: the CAS proved the root is the integer it snapped to, in an equation with no float left. */
+  exact?: boolean;
   /** G844: the exact points where f changed sign and has no value (a pole or a jump there), in search order. */
   breaks?: string[];
   ms: number;
@@ -389,12 +391,13 @@ export function solve1(
   /** Snap to 0 or to the nearest integer when Giac proves it is an exact root of the equation
    *  (decimal literals made exact). Cancellation can't be fixed by more Newton steps: cos(x)-1 is
    *  exactly 0 at 30 digits for every |x| < 1e-15, so the numeric root lands anywhere in there. */
+  let floats = false; // R1070: a float a stored definition put into the equation (the proof then holds to a tolerance)
   const snap = (): boolean => {
     const x = num(ev("pasx"));
     if (x === undefined) return false;
     const n = Math.round(x);
     if (Math.abs(x - n) > 1e-9 * Math.max(1, Math.abs(x)) || !Number.isSafeInteger(n)) return false;
-    ev(`pasqx:=(${toExactLiterals(equation)})`);
+    floats = hasFloat(ev(`pasqx:=(${toExactLiterals(equation)})`));
     const lhsMinusRhs = hasEq ? "left(pasqx)-right(pasqx)" : "pasqx";
     if (ev(`simplify(subst(${lhsMinusRhs},${v}=${n}))==0`) !== "true") return false;
     ev(`pasx:=${n}`);
@@ -418,7 +421,7 @@ export function solve1(
       ev(`pasx2:=evalf(${asExact(alone.second)},${s.workDigits + 20})`);
     } else polishAgain();
     const digitsCap = alone && !exact ? alone.cap : undefined;
-    return done({ ok: true, display: show(), method, info: exact && !hasCode(info, "exactRoot") ? [...info, part("exactRoot")] : info, bracket, residualRel: rr, warn: rr > s.warnRel, digitsCap });
+    return done({ ok: true, display: show(), method, info: exact && !hasCode(info, "exactRoot") ? [...info, part("exactRoot")] : info, bracket, residualRel: rr, warn: rr > s.warnRel, digitsCap, exact: exact && !floats });
   };
 
   /** Bisection on [a, b] with the sign tests of f (workDigits); returns the midpoint of the last interval. */

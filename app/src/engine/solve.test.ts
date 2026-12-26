@@ -238,3 +238,34 @@ describe.skipIf(!giacAvailable())("Solve and analysis plumbing (real Giac)", () 
     expect(r.roots[0]!.result.display).toBe("3141.59265359"); // oracle 1000*mp.pi: solve.yaml g524-tan-div-root
   });
 });
+
+// R1070 (F604): only a root the CAS proved, written whole, is exact. Expected values derived.
+describe.skipIf(!giacAvailable())("R1070: exact facts of a CAS-checked root (real Giac)", () => {
+  let host: EngineHost;
+  const s = defaultHomeSettings;
+  beforeAll(async () => {
+    host = await nodeHost();
+  });
+  const solved = (equation: string, guess: string, knowns: { name: string; value: string; facts?: { exact: boolean; reliableDigits: number | null; warn?: "unchecked" } }[] = []) =>
+    host.solve({ kind: "equations", equations: [equation], unknowns: ["x"], guesses: [guess], knowns }, s).roots[0]!.result;
+  const mark = (r: ReturnType<typeof solved>) => markOf(precisionFacts(r), { format: "STD", digits: 12 })?.mark;
+
+  it("an integer root the CAS proved is =: a double root, a linear one, 0", () => {
+    for (const [eq, guess, root] of [["(x-1)^2=0", "3", "1"], ["x-25=0", "1", "25"], ["3*x^2=0", "1", "0"], ["x+4=0", "1", "-4"]] as const) {
+      const r = solved(eq, guess);
+      expect([eq, r.display, r.facts.exact, mark(r)]).toEqual([eq, root, true, "="]);
+    }
+    expect(solved("x-I*R=0", "1", [{ name: "I", value: "2" }, { name: "R", value: "4700" }]).facts).toEqual({ exact: true, reliableDigits: null });
+  });
+
+  it("any other root stays ≈ or ⚠: irrational, a fraction, next to an integer, an inexact or ⚠ known", () => {
+    expect(mark(solved("x^2=2", "1"))).toBe("≈");
+    expect(mark(solved("2*x=1", "1"))).toBe("≈"); // the CAS check is of integers only
+    expect(mark(solved("x=1+10^(-20)", "1"))).toBe("≈"); // shown "1", not the value
+    expect(mark(solved("x-a=0", "1", [{ name: "a", value: "2", facts: { exact: false, reliableDigits: 15 } }]))).toBe("≈");
+    expect(mark(solved("x-a=0", "1", [{ name: "a", value: "2", facts: { exact: false, reliableDigits: null } }]))).toBe("≈");
+    expect(mark(solved("x-a=0", "1", [{ name: "a", value: "2", facts: { exact: true, reliableDigits: null, warn: "unchecked" } }]))).not.toBe("=");
+    host.home("p(x):=x+evalf(1)", s);
+    expect(mark(solved("p(x)=3", "1"))).toBe("≈"); // a float in the function's body
+  });
+});
