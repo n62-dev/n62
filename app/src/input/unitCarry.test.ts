@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { unitLatex } from "./chipUnit.ts";
 import { ANS_KEY, resKey } from "./chips.ts";
 import { parseLatex } from "./parse.ts";
-import { appShown, chipForAns } from "./unitCarry.ts";
+import { appShown, bareChips, chipForAns } from "./unitCarry.ts";
 
 const chip = (value: string, reliableDigits: number | null = null) => ({ value, exact: false, reliableDigits });
 
@@ -25,6 +25,18 @@ describe("chipForAns", () => {
       expect(bare(parseLatex(carried, { chips: { [resKey(9)]: ans, [resKey(1)]: five } }))).toEqual(was);
     });
   }
+});
+
+// R1060 (F592): a Units line's chip is its number (and σ); the unit is in its box only
+describe("bareChips", () => {
+  it("takes every chip's drawn unit off, keeps the number, σ and the rest of the line", () => {
+    const line = `\\frac{\\res{1}{9.810\\pm0.010${unitLatex("m/s²")}}}{\\res{2}{3${unitLatex("gal_US")}}}+2`;
+    expect(bareChips(line)).toBe("\\frac{\\res{1}{9.810\\pm0.010}}{\\res{2}{3}}+2");
+    expect(bareChips(`\\res{1}{⚠${unitLatex("m")}}`)).toBe("\\res{1}{⚠}");
+  });
+  it("leaves a line with no unit drawn as it is", () => {
+    for (const line of ["", "\\res{1}{5}\\times\\const{c}{c}", "\\htmlStyle{color:red}{x}+1"]) expect(bareChips(line)).toBe(line);
+  });
 });
 
 describe("appShown (R368)", () => {

@@ -127,3 +127,43 @@ describe("R1059: no stop between a bracket and its power", () => {
     expect(scriptsEnd(field(PLAIN), 3)).toBe(3);
   });
 });
+
+// R1059f1: a matrix, a root and a fraction keep their power in an atom of its own too (atoms as MathLive 0.111.1 numbers them).
+// [1]^2: 1 (cell), 2 `1`, 3 the matrix, 4 (exponent), 5 `2`, 6 `^2`; √2^2 and piecewise likewise
+const boxed = (atom: string): Atom[] => [["", 0], ["", 1], ["1", 1], [atom, 0], ["", 1], ["2", 1], ["^2", 0]];
+// (1/2)^2: 1 (numerator), 2 `1`, 3 (denominator), 4 `2`, 5 the fraction, 6 (exponent), 7 `2`, 8 `^2`
+const halves = (atom: string): Atom[] => [["", 0], ["", 1], ["1", 1], ["", 1], ["2", 1], [atom, 0], ["", 1], ["2", 1], ["^2", 0]];
+const BOXES: [string, Atom[], number][] = [
+  ["a matrix", boxed("\\begin{pmatrix}1\\end{pmatrix}"), 3],
+  ["a bracketed matrix", boxed("\\begin{bmatrix}1\\end{bmatrix}"), 3],
+  ["piecewise", boxed("\\begin{cases}1 & \\text{if }x\\end{cases}"), 3],
+  ["a square root", boxed("\\sqrt2"), 3],
+  ["an indexed root", boxed("\\sqrt[3]{2}"), 3],
+  ["a fraction", halves("\\frac12"), 5],
+  ["a mixed number's fraction", halves("\\tfrac12"), 5],
+];
+
+describe("R1059f1: no stop between a matrix, a root or a fraction and its power", () => {
+  test.each(BOXES)("%s with a power: the offset after it is no stop, and ▶ ◀ step over it", (_, atoms, gap) => {
+    const f = reads(atoms);
+    expect(isStop(f, gap)).toBe(false);
+    expect(isStop(f, gap - 1)).toBe(true);
+    expect(isStop(f, gap + 1)).toBe(true);
+    const right = walker(atoms, gap);
+    settle(right, "moveToNextChar");
+    expect(right.position).toBe(gap + 1);
+    const left = walker(atoms, gap);
+    settle(left, "moveToPreviousChar");
+    expect(left.position).toBe(gap - 1);
+  });
+  test("without a power they keep the stop after them", () => {
+    expect(isStop(reads([["", 0], ["", 1], ["2", 1], ["\\sqrt2", 0], ["+", 0]]), 3)).toBe(true);
+  });
+  test("the limits of an integral and a sum keep their stops", () => {
+    // ∫₀¹: 1 (lower), 2 `0`, 3 (upper), 4 `1`, 5 the operator with its limits in its own latex
+    for (const op of ["\\int_0^1", "\\sum_{n=1}^5"]) {
+      const f = reads([["", 0], ["", 1], ["0", 1], ["", 1], ["1", 1], [op, 0], ["x", 0]]);
+      for (const c of [1, 2, 3, 4, 5]) expect(isStop(f, c)).toBe(true);
+    }
+  });
+});
