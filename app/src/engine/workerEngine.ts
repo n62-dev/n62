@@ -253,16 +253,19 @@ export class WorkerEngine implements MathEngine {
     }
   }
 
-  async home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): Promise<HomeResult> {
-    const r = await this.ask({ type: "home", input, settings, valueOnly, ...(consts ? { consts } : {}), ...(chips ? { chips } : {}), src }, timedOut());
-    this.keep(r.defs);
-    return r.result;
+  home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): Promise<HomeResult> {
+    return this.enter<HomeResult>({ type: "home", input, settings, valueOnly, consts, chips, src }, timedOut());
   }
 
-  async cas(input: string, settings: CasSettings, src?: string): Promise<CasResult> {
-    const r = await this.ask({ type: "cas", input, settings, src });
+  cas(input: string, settings: CasSettings, src?: string, lent?: ChipFactsTable): Promise<CasResult> {
+    return this.enter<CasResult>({ type: "cas", input, settings, src, lent });
+  }
+
+  /** An entered line, Home's or CAS's: what it defined goes to the log, its result to the caller. */
+  private async enter<R>(body: Extract<RequestBody, { type: "home" | "cas" }>, late?: HomeResult): Promise<R> {
+    const r = await this.ask(body, late);
     this.keep(r.defs);
-    return r.result;
+    return r.result as R;
   }
 
   async solve(req: SolveRequest, settings: HomeSettings): Promise<SolveOutcome> {
@@ -387,7 +390,7 @@ export class WorkerEngine implements MathEngine {
         this.held = null;
         waited = performance.now() - t0;
         const [init, ...rest] = held;
-        w.postMessage({ ...init!, ...(module && { module }) } as Request);
+        w.postMessage({ ...init!, module } as Request);
         for (const m of rest) w.postMessage(m);
       });
     this.readyPromise = this.post({ type: "init", baseUrl: this.baseUrl, replay: [...this.log] }).then((r) => {

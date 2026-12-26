@@ -281,8 +281,9 @@ export interface MathEngine {
    *  `chips` (G49): the chips it holds by name (`pasr_<k>`), with value and facts; a result from one that is not exact
    *  inherits its facts (chipFacts.ts). `src` (G507): the LaTeX of the line `input` came from; a function it defines keeps it. */
   home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): Promise<HomeResult>;
-  /** Exact CAS evaluation plus `latex()` of the result. `src` (G507): as Home's. */
-  cas(input: string, settings: CasSettings, src?: string): Promise<CasResult>;
+  /** Exact CAS evaluation plus `latex()` of the result. `src` (G507): as Home's. `lent` (G914): the inexact chips and
+   *  constants the line holds by value, keyed `pasr_<k>` / `pasc_<id>` (casLent.ts). */
+  cas(input: string, settings: CasSettings, src?: string, lent?: ChipFactsTable): Promise<CasResult>;
   /** Solve app: equations from guesses, or all roots of a polynomial. Residual-checked. */
   solve(req: SolveRequest, settings: HomeSettings): Promise<SolveOutcome>;
   /** The variables in the equations (Giac `lname`, constants excluded), in order of appearance. */

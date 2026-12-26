@@ -14,6 +14,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **R706, the notes' length:** the package asked for notes of one or two lines at 360 px; the cards' words (kept, as the package says) take 2–4 lines at 360 × 740 and font scale 2.0 (rows 3, fold 2, line 3, units 4; the font capped at 17 px as the tips' cards), and with the unit view open the history's room is 90 px, so the units note shows 87 of its 100 px (it scrolls). Recommended: shorter words for the five notes (one line each, the cards keep theirs), as a small package after the owner's look on the phone.
 - **R779, the drag after the arrow keys, on the Fairphone:** not reproduced in Chromium touch emulation (linetouch.spec.ts R779 cases); lineTouch.ts now ends a stale touch. Does the drag work on the Fairphone 6? If not, record `adb` pointer events for the sequence.
 - **A317, `/dev/kvm` and who starts the emulator:** the mode 666 is lost at each distro restart, and no lane starts the emulator (`tools/emulator.sh start` by hand, before them). Recommended: add `command = chmod 666 /dev/kvm` under `[boot]` in win99's `/etc/wsl.conf` (needs root; check it after the next restart), and start by hand until a restart has shown it holds.
+- **G914, a σ name read in CAS:** `w`, `w×2` and `approx(w)` of a name stored in Home with σ still read `≈` (σ dropped without a word; G914's control pinned `approx(w)`), while docs/04 2.4 gives `⚠` for a σ not carried, and a CAS row of a constant now has it. Recommended: a gorge package that gives such a CAS read `⚠` `sigmaLost` too.
 
 ## Decided proposals
 
@@ -45,6 +46,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 The defaults that bind code and tests, one line each. A default changes when its "would change if" happens or the owner says so.
 
 **Entry and keys**
+- **R1068, a line set from outside:** a recalled row and the line kept over a restart carry no mark of which exponent a key wrote, so there x²'s 2 has a typed one's stops. Would change if: the owner meets it (the mark would be stored with the row).
 - **R1090's ask (pass 356; the owner asked for an ask, Q38):** a level under Delete with Delete and Cancel and the question under them, as Library's clash; Cancel closes the sheet. Would change if: the owner wants Clear U1's form (a second pick of the same row deletes).
 - **R1078's text sheets (pass 356):** under a filter or a name field a hardware character that is no letter or digit is text, in Memory too. So a typed operator over Store in is refused there; it no longer closes the sheet and goes to the line (R281; a tap still does). Would change if: the owner types on from Store in by keyboard.
 - **R1059 (run 2475):** a hardware `)` or `|` leaves a bracket past its power (`(1+1)²`, `)`, `+1` is (1+1)²+1); an empty exponent takes the caret. ▶ goes into the exponent (the package). Would change if: the owner wants `)` to go into the exponent as ▶ does.

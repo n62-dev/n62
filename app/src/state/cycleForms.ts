@@ -136,7 +136,7 @@ async function computePolar(s: Session, calc: Calc, item: HistoryItem, v: Comple
  *  notation of its own draws its text: a fraction there still toggles with its decimal. */
 function formFacts(item: HistoryItem): Facts {
   const f = factsOf(item);
-  if (item.view !== "cas" || item.facts !== undefined || item.fmt !== undefined) return f;
+  if (item.view !== "cas" || (item.facts !== undefined && !item.asWritten) || item.fmt !== undefined) return f;
   const q = rationalOf(item.text);
   return q && q.d !== "1" ? { ...f, properFraction: true } : f;
 }
