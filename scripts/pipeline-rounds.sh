@@ -102,6 +102,7 @@ cheap_check() {  # <docs|trust|typecheck|size> <log>
                own_sh 'cd "$1" && timeout 120 npm run -s trust:check' "$wt/app" > "$2" 2>&1 < /dev/null || {
                  echo 'trust: run `npm run trust:refresh` from app/ (needs the oracle venv) and commit what it rewrites: tests/golden/README.md' >> "$2"; return 1; };;
     typecheck) own_sh 'cd "$1" && timeout 900 npm run -s typecheck' "$wt/app" > "$2" 2>&1 < /dev/null;;
+    textrules) own_sh 'cd "$1" && FORCE_COLOR=0 NO_COLOR=1 timeout 300 npx vitest run scripts/text-rules.test.ts' "$wt/app" > "$2" 2>&1 < /dev/null;;  # A320
     size)      own_sh 'cd "$1" && timeout 1800 npm run -s index && timeout 1800 npm run -s build && timeout 300 npm run -s size' "$wt/app" > "$2" 2>&1 < /dev/null;;
   esac
 }
@@ -111,14 +112,19 @@ machine_end() {  # <check> <log>: a machine failure ends the run, no fix round (
   echo "RESULT #$n $id: NOT MERGED (machine: $1: $mline; worktree $wt kept; see $2)"; exit 1
 }
 # A83: the pre-flight, after the worker and after each fix round, before queue_enter (--checks auto only): in the run's worktree,
-# without integ, the lint rules (preflight_lint), the Docs step's files (docs_step_lint, A275; docsstep, free as docs is), docs, trust (A279; when the list has it, free as docs is), typecheck and, when the list has it, size (under host-cpu). It stops at the
+# without integ, the lint rules (preflight_lint), the Docs step's files (docs_step_lint, A275; docsstep, free as docs is), docs, trust (A279; when the list has it, free as docs is), typecheck, the text-rules baseline test (A320;
+# textrules, when the branch changed app/src/ or app/scripts/; seconds, no lock) and, when the list has it, size (under host-cpu). It stops at the
 # first failure, writes preflight-<round>.txt and returns 1: a fix round, counted with the queue's. Every queue round runs the full list.
 preflight() {  # <round>
   local round="$1" name out rc=0 list t0=$SECONDS
   [[ "$checks" == auto ]] || return 0
   list="$(want_checks)"; : > "$run/preflight-$round.txt"
-  for name in lint docsstep docs trust typecheck size; do
-    [[ $name == lint || $name == docsstep || ",$list," == *",$name,"* ]] || continue
+  for name in lint docsstep docs trust typecheck textrules size; do
+    case "$name" in
+      lint|docsstep) ;;
+      textrules) [[ -f "$wt/app/scripts/text-rules.test.ts" ]] && grep -qE '^app/(src|scripts)/' <<<"$(changed)" || continue;;  # A320
+      *) [[ ",$list," == *",$name,"* ]] || continue;;
+    esac
     out="$run/preflight-$round-$name.log"
     case "$name" in
       lint) preflight_lint "$wt" > "$out" 2>&1 || rc=1;;  docsstep) docs_step_lint "$wt" "$bundle" > "$out" 2>&1 || rc=1;;
@@ -128,7 +134,9 @@ preflight() {  # <round>
     esac
     if [[ $rc -eq 1 ]]; then
       [[ "$name" == lint || "$name" == docsstep ]] || ! machine_failure "$out" || machine_end "$name" "$out"
-      { echo "## $name failed (full log: $out)"; excerpt "$out"; echo; } > "$run/preflight-$round.txt"
+      { echo "## $name failed (full log: $out)"
+        [[ $name != textrules ]] || grep -E 'lines, baseline [0-9]' "$out" | head -n 20 || true  # A320: the counts first, for the log line
+        excerpt "$out"; echo; } > "$run/preflight-$round.txt"
       runlog "pre-flight $name: FAILED ($((SECONDS - t0)) s)"; return 1
     fi
     runlog "pre-flight $name: ok"

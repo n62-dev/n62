@@ -9,6 +9,16 @@
 
 declare -A owned_tag=()
 own_seq=0
+# wait_through <pid> (A320): `wait` that a trap which returns does not cut short: the work cap's, in an approved round; it sets
+# trap_returned, and the wait it interrupted (128 + USR1) is taken up again.
+trap_returned=0
+wait_through() {
+  local rc
+  while :; do
+    trap_returned=0; rc=0; wait "$1" || rc=$?
+    [[ $trap_returned -eq 1 && $rc -eq $((128 + $(kill -l USR1))) ]] || return $rc
+  done
+}
 # own_spawn <script> [args...]: the session of own_sh and own_bg (`bash -c <script> _ args...`, stdin the caller's), tagged and registered;
 # its pid in own_spawn_pid. own_tag_end <pid>: stops what still carries the session's tag and forgets it.
 own_spawn_pid=""

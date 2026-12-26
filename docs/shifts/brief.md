@@ -89,7 +89,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C103 | [A320](packages/A320.md) an approved run finishes its checks past the work cap; the pre-flight runs the text-rules baseline (F639) | annabell, Sonnet | `p1/annabell-capafterapproved` | – |
 | C90 | [R1063](packages/R1063.md) line-entry ⌫ that empties a power's base takes the ^ (F596) | ron, Sonnet | `p1/ron-linebaseback` | R1059 |
 | C88 | [R1061](packages/R1061.md) an empty variable box in lim, Σ, ∂ says fill the empty box (F594) | ron, Sonnet | `p1/ron-calcemptyvar` | – |
 | C91 | [R1064](packages/R1064.md) Plot's Window rows read π and 1/2 (F597) | ron, Sonnet | `p1/ron-windowlinedec` | – |

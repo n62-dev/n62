@@ -9,8 +9,12 @@
 # line `NOT MERGED (work cap ...)` and exits (its EXIT trap kills the child sessions, drops the locks and stops the alarm). night.sh's
 # outer timeout is only a hang guard (N62_STEP_CAP, 10 h).
 #
+# A320: an approved round finishes. While a round's checks run (round_checks=1) and its audit has said APPROVED, the cap does not cut: it
+# moves once to its hard ceiling (the cap plus N62_WORK_CAP_GRACE, 7200 s), and work_cap_due stops the run before its next fix round.
+#
 # The queue's tries (A301): a try never waits (`devlock.sh acquire <res> <owner> 0`; A257: it takes only a lock nobody waits for).
 work_cap=0; work_alarm=""
+round_checks=0; work_cap_passed=0  # A320: work_cap_passed: the cap that passed in an approved round (0: none did)
 # work_done: the job's seconds of work so far (SECONDS counts from the job's start; the lock waits taken out).
 work_done() { echo $(( SECONDS - lock_waits_total )); }
 # work_cap_start <cap s> <handler>: the budget and the USR1 handler; the alarm starts. A cap that is not a positive number means none.
@@ -26,8 +30,30 @@ work_cap_resume() {
   local left=$(( work_cap - $(work_done) ))
   (( left > 0 )) || left=0
   setsid bash -c 'for f in /proc/$$/fd/*; do d="${f##*/}"; [ "$d" -gt 2 ] 2>/dev/null && eval "exec $d>&-"; done
-    sleep "$1"; [ "$(ps -o ppid= -p $$ | tr -d " ")" = "$2" ] && kill -USR1 "$2"' _ "$left" "$$" </dev/null >/dev/null 2>&1 &
+    for s in "$1" "$3"; do sleep "$s"; [ "$(ps -o ppid= -p $$ | tr -d " ")" = "$2" ] || break; kill -USR1 "$2"; done' _ "$left" "$$" "$(work_cap_grace)" </dev/null >/dev/null 2>&1 &
   work_alarm=$!
+}
+work_cap_grace() { [[ "${N62_WORK_CAP_GRACE:-7200}" =~ ^[0-9]+$ ]] && echo "${N62_WORK_CAP_GRACE:-7200}" || echo 7200; }
+# round_approved (A320): the current round's audit said APPROVED: audit_finish's verdict, or the reply of an audit that has ended and
+# is not read yet (a check that no tick watches runs: a timing rerun).
+round_approved() {
+  [[ "$verdict" == APPROVED ]] && return 0
+  [[ -n "$audit_pid" ]] && ! pid_running "$audit_pid" || return 1
+  local f="$run/audit-$rounds.log"
+  [[ "$({ jq -r '.result // empty' "$f" || cat "$f"; } 2>/dev/null | grep -m1 -oE '^(APPROVED|FIX)')" == APPROVED ]]
+}
+# work_cap_extend (A320), from the cap's handler: succeeds when the cap moved to its ceiling instead of cutting (the alarm's second
+# signal comes then). Once a run, only while an approved round's checks run.
+work_cap_extend() {
+  local grace; grace="$(work_cap_grace)"
+  [[ $round_checks -eq 1 && $work_cap_passed -eq 0 && $grace -gt 0 ]] && round_approved || return 1
+  work_cap_passed=$work_cap; work_cap=$((work_cap + grace))
+  log "pipeline #$n $id: work cap $work_cap_passed s passed after audit APPROVED (round $rounds): the round's checks finish; hard ceiling $work_cap s"
+}
+# work_cap_due (A320) <handler>: before a fix round: a cap that passed in the approved round stops the run now.
+work_cap_due() {
+  [[ $work_cap_passed -gt 0 ]] || return 0
+  work_cap=$work_cap_passed; "$1"
 }
 # work_cap_pause: the alarm ends (its whole session: the shell and its sleep); the budget stays.
 work_cap_pause() {
