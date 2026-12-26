@@ -137,3 +137,9 @@
 
 - **F642, no package (G922's report, after the tag).** The capture check does not see a function that a running program defines or keeps in a variable, one that another call or an operation gives (`f+1`, `f@@2`, an `unapply(…)` written as an argument), or an expression typed in Solve or Units: there a bound name may still be captured, exact and unmarked. Families 5, 9.
 - **F643, no package (G913's report).** Home answers any `DET(…)` with a syntax error, a square matrix too, where CAS computes it (the lowercase `det` is right in both); `map([M],det)` and `apply(det,[M])` of a non-square M still pad (`map([[[1,2,3],[4,5,6]]],det)` is `[-3]`, unmarked). Family 5.
+
+## Moved by Opus pass 360 (from the backlog, word for word)
+
+- **F578 (G522's sweep, `SWEEP_KNOWN`; no package):** a removable singularity comes back as a root at scale 1000: `sin(V/L)/(V/L)=1` with V in m (guess 2000, or `sin(V/L-sqrt(2))/(V/L-sqrt(2))=1` from 1000) and L = 1 km gives a root, the plain case (rows `g823-sinc-hole-2`, `g823-sinc-hole-sqrt2`) "no root found"; G823's check does not hold at scale. The sweep lists both rows; fixing the solver cuts the list.
+- **F579 (G522's sweep, `SWEEP_KNOWN`; no package):** `10^(x/1000)=10^250` and `2^(x/1000)=10^200` from 1000 give "no root found", the root (250000) exists; the search does not reach it before double overflow (rows `g842-pow10-overflow`, `g842-pow2-overflow` at scale). The sweep lists both rows; fixing the solver cuts the list.
+- **F567 (G533's `pending` row, pass 335; no package):** `floor(asin(1)*2/pi)` is refused as undecided (the value is 1; raw Giac says 0).
