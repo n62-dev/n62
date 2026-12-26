@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1060 (F592): on a Units line a result chip is drawn as its number (and σ); its unit is in its box alone, so what is
 // drawn is what computes. Store ▶ of a Units result keeps the unit and says no "unit dropped". The real engine.
-// Values derived: 3 m emptied is 3; 3 km's box changed to s, × 2, is 6 s; (3 km)² = 9 000 000 m²; 3 km / 2 = 1.5 km;
+// Values derived: 3 m emptied is 3; 3 km's box changed to s, × 2, is 6 s; (3 km)² = 9 km² (G916); 3 km / 2 = 1.5 km;
 // 2·(9.81 ± 0.01) = 19.62 ± 0.02; 5 km in A, × 2 = 10 km.
 import { expect, test, type Page } from "@playwright/test";
 import { open, tap, unitsKey } from "./helpers.ts";
@@ -56,14 +56,14 @@ test("the box changed to s: 3 km's chip × 2 is 6 s, with s alone on the row", a
   expect(await input(page)).not.toContain("km");
 });
 
-test("Ans² of 3 km is 9 000 000 m², the unit drawn once", async ({ page }) => {
+test("Ans² of 3 km is 9 km², the unit drawn once", async ({ page }) => {
   await firstResult(page, ["d3"], ["d4", "d9"]);
   await tap(page, ["shift", "add", "sq", "enter"]);
   await drawnOnce(page, /\\res\{\d+\}\{3\}/);
   await tap(page, ["shift", "enter"]);
-  await expect(result(page).locator(".value")).toHaveText("9 000 000"); // (an area is shown in m²)
-  await expect(page.getByTestId("unit-unit")).toHaveText("m²");
-  await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "9000000 m²");
+  await expect(result(page).locator(".value")).toHaveText("9"); // (G916: a power keeps the typed unit)
+  await expect(page.getByTestId("unit-unit")).toHaveText("km²");
+  await expect(lastRow(page).locator(".result")).toHaveAttribute("data-text", "9 km²");
   expect(await input(page)).not.toContain(UNIT_DRAWN);
 });
 
