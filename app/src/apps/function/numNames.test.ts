@@ -23,7 +23,8 @@ const make = (): { app: FunctionApp; store: (v: number, time: number) => void; a
     ready: async () => undefined,
     table: async (r: { fns: string[]; xs: string[] }) => {
       asked.push(r.xs.join(","));
-      return r.xs.map((x) => r.fns.map(() => ({ ok: true, display: String(a * Number(x)), facts: { exact: true } })));
+      // a number has a `value` (R1073: a cell without one is read as no number, after the names are asked)
+      return r.xs.map((x) => r.fns.map(() => ({ ok: true, display: String(a * Number(x)), value: {}, facts: { exact: true } })));
     },
   };
   const h = {

@@ -58,8 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N95 | [R1073](packages/R1073.md) Function Num says not a number for an unset name (F607) | ron, Sonnet | `p1/ron-numunset` | – |
-| N96 | [R1071](packages/R1071.md) Function keeps a half-typed definition (F605) | ron, Sonnet | `p1/ron-fnkeeptyped` | – |
 | N97 | [R1072](packages/R1072.md) an app reopens in the view it was left in (F606) | ron, Sonnet | `p1/ron-appviewback` | – |
 | N99 | [R1069](packages/R1069.md) line-entry x² on an empty line gives (□)^2 (F603) | ron, Sonnet | `p1/ron-linesqempty` | R1063 |
 | N100 | [R1076](packages/R1076.md) a share sheet closed without sharing does not say Shared (F615) | ron, Sonnet | `p1/ron-sharecancel` | – |
@@ -85,8 +83,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C105 | [A322](packages/A322.md) two more load-timing reds count as timing and rerun once (F648) | annabell, Sonnet | `p1/annabell-moretiming` | – |
-| C93 | [R1066](packages/R1066.md) Vars, Memory and Store in draw the decimal comma (F600) | ron, Sonnet | `p1/ron-sheetcomma` | – |
 | C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
 | C95 | [A318](packages/A318.md) a system font-size change keeps the half-typed line (emulator; F614) | annabell, Sonnet | `p1/annabell-fontscalekeep` | – |
 | C102 | [A319](packages/A319.md) Settings › Data on Android says kept on this device (emulator; F634) | annabell, Sonnet | `p1/annabell-datakept` | – |
