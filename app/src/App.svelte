@@ -416,7 +416,7 @@
     waiting: [],
     get casKeys() { return casKeys; },
     enter,
-    insertResult: (item) => onLine(item, false),
+    insertResult: (item, whole) => onLine(item, false, true, whole),
     recallRow: (item) => onLine(item, true),
     goTo,
     clearKey,
