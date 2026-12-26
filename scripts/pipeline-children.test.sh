@@ -606,7 +606,7 @@ round_free "$tmp/ds.fail" 1 0 && fail "A275: a Docs step round with an audit FIX
 round_free "$tmp/ds.fail" 0 2 && fail "A275: a third free round is free"
 printf '## docsstep failed (x)\n## typecheck failed (x)\n' > "$tmp/ds2.fail"; round_free "$tmp/ds2.fail" 0 0 && fail "A275: docsstep with typecheck is free"
 printf '## lint failed (x)\n' > "$tmp/ds3.fail"; round_free "$tmp/ds3.fail" 0 0 && fail "A275: the report/patch lint became free"
-grep -qF 'docsstep) docs_step_lint "$wt" "$bundle"' "$pipeline_src" && grep -qF 'for name in lint docsstep docs trust typecheck size' "$pipeline_src" || fail "A275: pipeline.sh does not run docs_step_lint in the pre-flight"
+grep -qF 'docsstep) docs_step_lint "$wt" "$bundle"' "$pipeline_src" && grep -qF 'for name in lint docsstep docs trust typecheck textrules size' "$pipeline_src" || fail "A275: pipeline.sh does not run docs_step_lint in the pre-flight"
 grep -qF 'the Docs step' "$pipeline_src" || fail "A275: the dry run's pre-flight line does not name the Docs step"
 # (c) the log line names the excerpt's first failing line (120 characters); the excerpt finds docs-check's and the lint's lines
 eval "$(sed -n '/^excerpt() {/,/^}/p' "$pipeline_src")"
@@ -652,17 +652,32 @@ pf="$tmp/pf"; mkdir -p "$pf/bin" "$pf/tools" "$pf/docs/shifts" "$pf/app" "$pf/en
 printf '#!/bin/sh\necho "$*" >> "%s/locks"\nexit 0\n' "$pf" > "$pf/tools/devlock.sh"
 echo 'process.exit(0);' > "$pf/tools/docs-check.mjs"; cp "$pf/tools/docs-check.mjs" "$pf/tools/docs-check.test.mjs"
 printf '| Patch | Why |\n|---|---|\n' > "$pf/engine/giac/patches/README.md"; : > "$pf/docs/shifts/brief.md"; echo t > "$pf/app/keep"; echo node_modules/ > "$pf/.gitignore"
-printf '#!/bin/sh\ncase "$*" in\n  ci*) mkdir -p node_modules/x;;\n  *"run -s build"*) echo "FAIL start chunk 99.00 kB gzip, over its pin 61.00 kB"; exit 1;;\nesac\nexit 0\n' > "$pf/bin/npm"
+printf '#!/bin/sh\ncase "$*" in\n  ci*) mkdir -p node_modules/x;;\n  *"run -s build"*) [ "$PF_WORK" != size ] || { echo "FAIL start chunk 99.00 kB gzip, over its pin 61.00 kB"; exit 1; };;\nesac\nexit 0\n' > "$pf/bin/npm"
 cat > "$pf/bin/claude" <<STUB
 #!/bin/sh
 c() { git add -A; git -c user.name=t -c user.email=t@t commit -q "\$@"; }
 case "\$*" in
+  *"--agent sofia"*) echo APPROVED;;
   *"fix round"*) echo fix >> "$pf/fixes-\$PF_WORK"; echo f >> fix.txt; c -m fix; echo fixed;;
   *) : > "$pf/locks"
+     case "\$PF_WORK" in raise|within) mkdir -p app/src; echo "\$PF_WORK" > "app/src/\$PF_WORK.ts"; c -m "report: t" -m "Done: t.
+Tests: none."; echo done; exit 0;; esac
      if [ "\$PF_WORK" = patch ]; then echo p > engine/giac/patches/0099-x.patch; c -m "fix: a patch"
      else echo w > app/w.txt; c -m "report: w" -m "Done: w.
 Tests: none."; fi; echo done;;
 esac
+STUB
+# A320: the text-rules baseline test alone; the stand-in fails as vitest does while a file under src/ says "raise"
+mkdir -p "$pf/app/scripts"; echo '// stand-in' > "$pf/app/scripts/text-rules.test.ts"
+cat > "$pf/bin/npx" <<STUB
+#!/bin/sh
+case "\$*" in *"vitest run scripts/text-rules.test.ts"*)
+  echo "\$*" >> "$pf/textruns"
+  grep -rqs raise src || exit 0
+  echo " FAIL  scripts/text-rules.test.ts > the baseline holds (G88f1) > the real counts pass the real baseline"
+  echo "AssertionError: src/input/unitCarry.ts: 3 text lines, baseline 2 (lines 1,2,3): expected false to be true"; exit 1;;
+esac
+exit 0
 STUB
 chmod +x "$pf/bin/"* "$pf/tools/devlock.sh"; git -C "$pf" add -A; gc "$pf" init; git -C "$pf" branch phase-1
 pfrun() { (cd "$pf" && unset N62_COORD PW_PORT N62_LOCK_PID && PATH="$pf/bin:$PATH" GIAC_OUT="$pf/engine" "$@"); }
@@ -681,4 +696,13 @@ grep -qE '^acquire integ' "$pf/locks" && fail "A83: a failing size pre-flight to
 grep -q 'F2: in the queue' "$pf/.coord/log.md" && fail "A83: a branch failing the size pre-flight entered the queue"
 # A124: the size failures are free for two rounds (see the FR cases below), so F2 ended after four fix rounds, not two
 [[ "$(wc -l < "$pf/fixes-size" 2>/dev/null)" -eq 4 ]] || fail "A124: a size failure in every round: expected 2 free and 2 counted fix rounds, got $(wc -l < "$pf/fixes-size" 2>/dev/null)"
+# A320 (F639): the pre-flight runs the text-rules baseline test alone when a file under app/src/ or app/scripts/ changed
+out="$(PF_WORK=raise pfrun "$script" annabell "pf task" --id F3 --branch p1/f3 2>&1)"
+grep -q '^RESULT #[0-9]* F3: NOT MERGED (the pre-flight failed twice' <<<"$out" || fail "A320: a raised text-rule count does not fail the pre-flight: $out"
+grep -q 'F3: pre-flight failed (round 0): ## textrules failed (full log: [^)]*): .*src/input/unitCarry.ts: 3 text lines, baseline 2' "$pf/.coord/log.md" || fail "A320: the pre-flight's line does not name the count: $(grep F3 "$pf/.coord/log.md")"
+grep -qE '^acquire (integ|host-cpu)' "$pf/locks" && fail "A320: a failing text-rules pre-flight took integ or host-cpu: $(cat "$pf/locks")"
+grep -q 'F3: in the queue' "$pf/.coord/log.md" && fail "A320: a branch failing the text-rules pre-flight entered the queue"
+out="$(PF_WORK=within pfrun "$script" annabell "pf task" --id F4 --branch p1/f4 2>&1)"
+grep -q '^RESULT #[0-9]* F4: MERGED' <<<"$out" || fail "A320: a branch within the baseline does not merge: $out"
+grep -qs 'pre-flight textrules: ok' "$pf"/.tasks/*-f4/run.log || fail "A320: the passing pre-flight does not run the text-rules test: $(cat "$pf"/.tasks/*-f4/run.log)"
 

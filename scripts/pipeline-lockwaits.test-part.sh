@@ -12,6 +12,7 @@ cat > "$lw/bin/npm" <<STUB
 #!/bin/sh
 case "\$*" in
   ci*) mkdir -p node_modules; printf '{"packages":{}}' > node_modules/.package-lock.json;;
+  *test:pwa*) sleep "\${LW_CHECK:-0}"; exit "\${LW_CHECK_RC:-0}";;   # A320: a long check of LW_CHECK seconds
   *typecheck*) echo "\$(git rev-parse --abbrev-ref HEAD) integ=\$(cat "$lw/.coord/locks/integ/owner" 2>/dev/null || echo free) host-cpu=\$(cat "$lw/.coord/locks/host-cpu/owner" 2>/dev/null || echo free)" >> "$lw/checks";;
 esac
 exit 0
@@ -21,7 +22,7 @@ cat > "$lw/bin/claude" <<STUB
 . "\$JOUT"
 br=\$(git rev-parse --abbrev-ref HEAD 2>/dev/null | tr / -)
 case "\$*" in
-  *"--agent sofia"*) jout "\$*" APPROVED;;
+  *"--agent sofia"*) sleep "\${LW_AUDIT:-0}"; jout "\$*" APPROVED;;
   *" -n resolve-"*) echo "\$br host-cpu=\$(cat "$lw/.coord/locks/host-cpu/owner" 2>/dev/null || echo free)" >> "$lw/resolves"   # W5: the locks a resolve round runs under
      git checkout -q --ours . && git add -A && git -c user.name=t -c user.email=t@t commit -q --no-edit; jout "\$*" resolved;;
   *) touch "$lw/started-\$br"; i=0; while [ \$i -lt "\${LW_WORK:-0}" ]; do sleep 1; i=\$((i + 1)); done   # LW_WORK seconds of work
@@ -103,3 +104,26 @@ grep -qF 'nobody waits for host-cpu while holding integ' "$here/../tools/README.
 # work_cap_stop ignores USR1: an alarm that fires between it and the alarm's end (before the merge, in cleanup) must not end the run
 out="$(bash -c 'source "$1"; lock_waits_total=0; work_cap_start 3600 "echo cut; exit 9"; work_cap_stop; kill -USR1 $$; sleep 0.3; echo alive' _ "$here/pipeline-lockwaits.sh" 2>&1)"; rc=$?
 [[ $rc -eq 0 && "$out" == alive ]] || fail "A301: a USR1 after work_cap_stop ended the run (rc $rc): $out"
+
+# A320 (F639): between audit APPROVED and the end of that round's checks the work cap does not cut; the round ends as its checks decide.
+# The checks here are `pwa` (a long one: the audit runs beside it), LW_CHECK seconds; the audit says APPROVED after LW_AUDIT seconds.
+# V1: the checks pass after the cap: merged, with one log line that names the cap and the hard ceiling
+out="$(N62_WORK_CAP=15 LW_CHECK=22 lwrun pwa --id V1 --branch p1/v1)"; rc=$?
+[[ $rc -eq 0 ]] && grep -q '^RESULT #[0-9]* V1: MERGED' <<<"$out" || fail "A320: an approved run whose checks pass the work cap did not merge (rc $rc): $out"
+grep -qE 'V1: work cap 15 s passed after audit APPROVED \(round 0\): the round.s checks finish; hard ceiling 7215 s' "$lwlog" || fail "A320: V1 does not log the cap and its ceiling: $(grep ' V1: ' "$lwlog" | tail -n 5)"
+# V2: the checks fail after the cap: a normal end of the round, and the cap then stops the run before its fix round
+out="$(N62_WORK_CAP=15 LW_CHECK=22 LW_CHECK_RC=1 lwrun pwa --id V2 --branch p1/v2)"; rc=$?
+[[ $rc -eq 1 ]] && grep -qE '^RESULT #[0-9]+ V2: NOT MERGED \(work cap 15 s: ' <<<"$out" || fail "A320: an approved round with a failed check is not stopped by the cap before its fix round (rc $rc): $out"
+grep -q 'V2: checks failed (round 0)' "$lwlog" && ! grep -q 'V2: fix round' "$lwlog" || fail "A320: V2's checks did not end as their own failure before the cap, or a fix round ran: $(grep ' V2: ' "$lwlog" | tail -n 6)"
+# V3: the audit has not answered when the cap passes: cut as before
+t0=$SECONDS; out="$(N62_WORK_CAP=15 LW_AUDIT=60 LW_CHECK=60 lwrun pwa --id V3 --branch p1/v3)"; rc=$?
+[[ $rc -eq 1 ]] && grep -qE '^RESULT #[0-9]+ V3: NOT MERGED \(work cap 15 s: ' <<<"$out" || fail "A320: a run not yet approved is not cut at the cap (rc $rc): $out"
+(( SECONDS - t0 < 50 )) && ! grep -q 'V3: work cap 15 s passed after audit APPROVED' "$lwlog" || fail "A320: V3 was not cut at the cap ($((SECONDS - t0)) s): $(grep ' V3: ' "$lwlog" | tail -n 4)"
+# V4: the hard ceiling (the cap plus N62_WORK_CAP_GRACE) cuts an approved round whose checks do not end
+t0=$SECONDS; out="$(N62_WORK_CAP=15 N62_WORK_CAP_GRACE=8 LW_CHECK=90 lwrun pwa --id V4 --branch p1/v4)"; rc=$?
+[[ $rc -eq 1 ]] && grep -qE '^RESULT #[0-9]+ V4: NOT MERGED \(work cap 23 s, the hard ceiling over 15 s: ' <<<"$out" || fail "A320: the hard ceiling does not cut an approved round (rc $rc): $out"
+(( SECONDS - t0 < 70 )) || fail "A320: V4 was not cut at the ceiling: $((SECONDS - t0)) s"
+[[ ! -d "$lw/.coord/locks/host-cpu" && ! -d "$lw/.coord/locks/integ" ]] || fail "A320: a lock is left: $(ls "$lw/.coord/locks")"
+# a plain wait of own_sh (a timing rerun, a short check) is not cut short by a trap that returns: the child ends with its own code
+out="$(bash -c 'source "$1"; trap "trap_returned=1" USR1; (sleep 1; kill -USR1 $$) & own_sh "sleep 3; exit 7"; echo "rc=$?"' _ "$here/pipeline-lib.sh" 2>&1)"
+[[ "$out" == rc=7 ]] || fail "A320: a returning USR1 trap cut own_sh's wait short: $out"
