@@ -4,7 +4,7 @@ import { parseError } from "../i18n/enParser.ts";
 import { SerializeError } from "./errors.ts";
 import { assertLogArity } from "./logArity.ts";
 import { CALL_NAME, equalityBlock, TEST_REL } from "../engine/ourNames.ts";
-import { DEGREE, PASDEG, POLAR, POLAR_OUT, RECT, RECT_IN, angleInSpec, angleName, numericLiteral, rectArg, returnsAngle, withFactor } from "../engine/angles.ts";
+import { DEGREE, PASDEG, POLAR, POLAR_OUT, RECT, angleInSpec, angleName, numericLiteral, rectArg, returnsAngle, withFactor } from "../engine/angles.ts";
 import { gcd } from "../engine/intMath.ts";
 
 export { SerializeError };
@@ -102,10 +102,7 @@ export function equalityTest(a: Out, b: Out, negate: boolean, shown: { a: Out; b
   // (G927); G377: the block's text is engine/ourNames.ts equalityBlock, which the library import writes and the export
   // reads back too
   const kept = (x: Out, y: Out): string => `${wrap(x, 1)}${negate ? TEST_REL.ne : TEST_REL.eq}${wrap(y, 1)}`;
-  const [typed, factored] = [kept(shown.a, shown.b), kept(a, b)];
-  // a wrapper's lambda is not applied in a quoted text and would be drawn whole: those keep the typed sides (G927)
-  const wrapped = factored.includes(POLAR_OUT) || factored.includes(RECT_IN);
-  return { s: equalityBlock(a.s, b.s, negate, typed, wrapped ? typed : factored), p: 5 };
+  return { s: equalityBlock(a.s, b.s, negate, kept(shown.a, shown.b), kept(a, b)), p: 5 };
 }
 
 const LOGIC: Record<string, string> = { And: "and", Or: "or" };

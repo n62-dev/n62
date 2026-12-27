@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { backInDegrees, needsDegrees, withoutDegreeQuotient } from "./degrees.ts";
 import type { Giac } from "./numeric.ts";
+import { engineGiac, giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
 
 /** A Giac that answers from `answers` by the text's command, and records what it was asked. */
 function fake(answers: { lname?: string; normal?: string }): { giac: Giac; asked: string[] } {
@@ -113,5 +114,13 @@ describe("an == or ≠ test in DEG (G927)", () => {
     };
     expect(backInDegrees(giac, "(sin(pi/180*x))<>(1/2)")).toBe("(sin(x))<>(1/2)");
     expect(asked).toEqual(["pasdg_sin(normal(180/pi*(pi/180*pasdv_0_)))"]);
+  });
+});
+
+describe.skipIf(!giacAvailable())("a bare piecewise condition in a DEG result (G927, real Giac)", () => {
+  it("is never evaluated: != stays, its branch is drawn in degrees (derived: the text's own condition)", async () => {
+    const giac = engineGiac(await loadNodeGiac());
+    expect(backInDegrees(giac, "piecewise(x<>2,sin(pi/180*x),0)")).toBe("piecewise(x<>2,sin(x),0)");
+    expect(backInDegrees(giac, "piecewise(x<>2 and x>0,sin(pi/180*x),0)")).toBe("piecewise((x<>2 and (x>0)),sin(x),0)");
   });
 });

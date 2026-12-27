@@ -8,7 +8,7 @@ import { applyDefChanges, userNamesOf, type DefEntry } from "./defs.ts";
 import { validDefs } from "./defsCheck.ts";
 import { defaultCasSettings } from "./types.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
-import { renameOurCalls, writeUserNames } from "./ourNames.ts";
+import { readTests, renameOurCalls, writeTests, writeUserNames } from "./ourNames.ts";
 import type { GiacParse } from "./bridge.ts";
 import { asGiac, bodyAsGiac, exportLibrary, importLibrary, importText, LibError, parseLibrary, type ImportResult } from "./library.ts";
 import { dropAngleFactor } from "./angles.ts";
@@ -667,6 +667,15 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
     expect(again.ok && again.plan.same).toEqual(["f", "g", "h"]);
   });
 
+  it("a side with a polar_coordinates or rectangular_coordinates wrapper keeps the typed text alone (G927)", () => {
+    for (const t of ["p(z):=polar_coordinates(z)==[1,30]", "q(u):=[1,1]!=rectangular_coordinates(u)"]) {
+      const read = readTests(t, asGiac);
+      expect(read, t).not.toContain("when(pasdeg==1,");
+      expect(read, t).toContain(`'${t.slice(t.indexOf(":=") + 2)}'`);
+      expect(writeTests(read), t).toBe(t);
+    }
+  });
+
   it("a hand-written file: == and != in an expression body are the value test, a test line and a program keep Giac's ==", async () => {
     const lib = [
       "// n62 library 4", "// d", "p(x):=x!=0.5", "// test: p(1/2) == false", "// d", "q(x):=x<>2", "// test: q(2) == false",
@@ -685,6 +694,22 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
     // a body without a test reads as before (beams.txt; the controls' piecewise keeps Giac's ==)
     for (const d of parseLibrary(file("beams.txt"), parse, LIBRARY_FORMAT).defs) expect(bodyAsGiac(d.text)).toBe(asGiac(d.text));
     expect(bodyAsGiac("sq(x):=piecewise(x==0,1,x^2)")).toBe(asGiac("sq(x):=piecewise(x==0,1,x^2)"));
+  });
+
+  it("in DEG a test beside polar_ or rectangular_coordinates loads as typed: w free gives the same test (derived: the test as typed)", async () => {
+    const h = await nodeHost();
+    const words = { userFunctions: new Set(["p", "q"]) };
+    let log: DefEntry[] = [];
+    for (const l of ["p(z):=\\operatorname{polar\\_coordinates}(z)==\\left[1,30\\right]", "q(u):=\\operatorname{rectangular\\_coordinates}(u)==\\left[1,1\\right]"]) {
+      log = applyDefChanges(log, h.home(latexToGiac(l, words), deg).defs);
+    }
+    const shown = (e: EngineHost): string[] => ["p(w)", "q(w)"].map((c) => e.home(c, deg).result.display);
+    const before = shown(h);
+    expect(before.join(" ")).not.toContain("pas");
+    const fresh = await nodeHost();
+    const back = importLibrary(fresh, parseLibrary(exportLibrary(log, LIBRARY_FORMAT).text, parse, LIBRARY_FORMAT), []);
+    expect(back).toMatchObject({ ok: true, plan: { added: ["p", "q"] } });
+    expect(shown(fresh)).toEqual(before);
   });
 
   it("controls: a body with no test exports and imports as before; a file that names pasdiff is still refused (G341)", async () => {

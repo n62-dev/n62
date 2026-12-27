@@ -4,6 +4,7 @@
 // No UI imports; only erasable TypeScript syntax.
 import { closing, isName, isProgramWord, leadingName, mapNames, names, outerGroups, topLevelArgs, topLevelOps, trailingName, walk, withoutStrings, type Quoting } from "./giacPrint.ts";
 import { isStandIn } from "./nameRegistry.ts";
+import { POLAR_OUT, RECT_IN } from "./angles.ts";
 import { PASDEG } from "./pasdeg.ts";
 
 /** Giac's own `mod` is the modular-number constructor (an error as a call); Find's `mod` is irem (Euclidean,
@@ -51,14 +52,16 @@ const KEPT_IN_MODE = `when(${PASDEG}==1,`;
  * R18f1: the value test `a == b` (`negate`: `a ≠ b`) as Giac text; `kept` (`A==B`, the sides as typed) is what it
  * stays when undecided, in RAD. G927: in DEG it stays `factored`, the sides with their angle factor, which Giac's
  * evaluation turns into radian text, so what is kept means the same in every mode (the factor kept in RAD too would be
- * drawn as `1*x`). Written by the parser (input/emit.ts equalityTest) and by the library import (readTests); read back
+ * drawn as `1*x`). A side with a POLAR_OUT or RECT_IN wrapper keeps `kept` in DEG too: the wrapper's lambda is not
+ * applied in a quoted text and would be drawn whole. Written by the parser (input/emit.ts equalityTest) and by the library import (readTests); read back
  * by the export (writeTests), so this text is the one shape of the block. The rules: emit.ts equalityTest.
  */
 /** G377: how every block starts (its two sides' parameters); writeTests finds a block by it. */
 const BLOCK_OPENER = "((a_,b_)->";
 
 export function equalityBlock(a: string, b: string, negate: boolean, kept: string, factored: string = kept): string {
-  return blockOf(a, b, negate, factored === kept ? `'${kept}'` : `${KEPT_IN_MODE}'${kept}','${factored}')`);
+  const typed = factored === kept || factored.includes(POLAR_OUT) || factored.includes(RECT_IN);
+  return blockOf(a, b, negate, typed ? `'${kept}'` : `${KEPT_IN_MODE}'${kept}','${factored}')`);
 }
 
 /** equalityBlock's text, `k` being what an undecided test stays. */
@@ -149,8 +152,9 @@ const LOGIC_WORDS: ReadonlySet<string> = new Set(["and", "or", "xor"]);
 const TESTS: Readonly<Record<string, boolean>> = { "==": false, "!=": true, "<>": true };
 
 /** Each test that stands alone between two separators of `s` (and not as a piecewise condition, `keep`) as `make` of its
- *  sides; the rest of `s` as written, its brackets read the same way. G927: the DEG display reads Giac's print by it too. */
-export function markTests(s: string, make: (a: string, b: string, negate: boolean) => string, keep = false): string {
+ *  sides; the rest of `s` as written, its brackets read the same way. G927: the DEG display reads Giac's print by it too,
+ *  with `printed`: there a piecewise condition is a test like any other, since evaluating it again would decide it. */
+export function markTests(s: string, make: (a: string, b: string, negate: boolean) => string, printed = false, keep = false): string {
   const ops = topLevelOps(s, [...TEST_SEPARATORS, ...RELATIONS], LOGIC_WORDS);
   let out = "";
   let from = 0;
@@ -161,22 +165,22 @@ export function markTests(s: string, make: (a: string, b: string, negate: boolea
     const [a, b] = r ? [s.slice(from, r.at), s.slice(r.at + r.op.length, sep.at)] : ["", ""];
     if (r && Object.hasOwn(TESTS, r.op) && a.trim() && b.trim()) {
       out += a.slice(0, a.length - a.trimStart().length) + make(a.trim(), b.trim(), TESTS[r.op]!) + b.slice(b.trimEnd().length);
-    } else out += groupsIn(seg, make);
+    } else out += groupsIn(seg, make, printed);
     out += sep.op;
     from = sep.at + sep.op.length;
   }
   return out;
 }
 
-/** `seg` with the tests in each of its outer brackets made (markTests); a piecewise condition keeps Giac's own ==, as
- *  the parser writes one (input/emit.ts Piecewise). */
-function groupsIn(seg: string, make: (a: string, b: string, negate: boolean) => string): string {
+/** `seg` with the tests in each of its outer brackets made (markTests); unless `printed`, a piecewise condition keeps
+ *  Giac's own ==, as the parser writes one (input/emit.ts Piecewise). */
+function groupsIn(seg: string, make: (a: string, b: string, negate: boolean) => string, printed: boolean): string {
   let out = "";
   let i = 0;
   for (const { open, close, caller } of outerGroups(seg, "typed")) {
     const inner = seg.slice(open + 1, close);
-    const args = caller === "piecewise" ? topLevelArgs(inner, "typed") : null;
-    const done = args ? args.map((x, n) => markTests(x, make, n % 2 === 0 && n < args.length - 1)).join(",") : markTests(inner, make);
+    const args = caller === "piecewise" && !printed ? topLevelArgs(inner, "typed") : null;
+    const done = args ? args.map((x, n) => markTests(x, make, false, n % 2 === 0 && n < args.length - 1)).join(",") : markTests(inner, make, printed);
     out += seg.slice(i, open + 1) + done + seg.charAt(close);
     i = close + 1;
   }

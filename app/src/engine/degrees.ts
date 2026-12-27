@@ -27,13 +27,14 @@ const testName = (n: number): string => `${INERT}test${n}_`;
 interface Test { a: string; b: string; negate: boolean }
 
 /**
- * G927: the == and ≠ tests of an answer, each under an inert name in `rest`. The display step never evaluates one
- * (Giac's == of two unlike texts is false, its != true); each side is converted alone. A program's (`->`) stay in it.
+ * G927: the == and ≠ tests of an answer, piecewise conditions too, each under an inert name in `rest`. The display step
+ * never evaluates one (Giac's == of two unlike texts is false, its != true); each side is converted alone. A program's
+ * (`->`) stay in it.
  */
 function testsAside(text: string): { rest: string; tests: Test[] } {
   const tests: Test[] = [];
   if (text.includes("->")) return { rest: text, tests };
-  const rest = markTests(text, (a, b, negate) => testName(tests.push({ a, b, negate }) - 1));
+  const rest = markTests(text, (a, b, negate) => testName(tests.push({ a, b, negate }) - 1), true);
   return { rest, tests };
 }
 
