@@ -953,6 +953,10 @@ Digits:=40:; pc("g906-keep-quot-sqrt-2-over-8",'(sqrt(2)/sqrt(8))',(5/10^1),5/10
 Digits:=40:; pc("g906-keep-quot-sqrt-neg4-over-4",'(sqrt(-4)/sqrt(4))',i,5/10^12);
 // g906-normal-prod-sqrt-e-minus-3-sqrt-3-minus-e (home.yaml, oracle)
 Digits:=40:; pc("g906-normal-prod-sqrt-e-minus-3-sqrt-3-minus-e",'(normal(sqrt(e-3)*sqrt(3-e)))',(281718171541/10^12)*i,5/10^13);
+// g906-keep-guard-root34-product (home.yaml, oracle)
+Digits:=40:; pc("g906-keep-guard-root34-product",'((pi-4)^(3/4)*(pi-4)^(3/4)*(e-3)^(3/4)*(e-3)^(3/4)/(4-pi)^(3/4)/(4-pi)^(3/4)/(3-e)^(3/4)/(3-e)^(3/4))',-1,5/10^12);
+// g906-keep-guard-root34-product-times-3 (home.yaml, oracle)
+Digits:=40:; pc("g906-keep-guard-root34-product-times-3",'(3*(pi-4)^(3/4)*(pi-4)^(3/4)*(e-3)^(3/4)*(e-3)^(3/4)/(4-pi)^(3/4)/(4-pi)^(3/4)/(3-e)^(3/4)/(3-e)^(3/4))',-3,5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
