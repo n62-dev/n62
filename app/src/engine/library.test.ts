@@ -721,6 +721,14 @@ describe.skipIf(!giacAvailable())("a line that stores into a built-in name (G921
       expect(said(line!), line).toBe(`line 3: ${name} is a built-in function`);
     }
   });
+  it("a command that takes or returns an angle is one too: our factor went round the head (source: the task)", () => {
+    for (const [line, name] of [
+      ["asin(x):=x", "asin"], ["acos(x):=x", "acos"], ["atan(x):=x", "atan"], ["arcsin(x):=x", "arcsin"], ["arg(x):=x", "arg"], ["atan2(y,x):=x", "atan2"],
+      ["ACOS(x):=x", "ACOS"], ["ATAN:=3", "ATAN"], ["SIN(x):=x", "SIN"], ["sin(x):={return x;}", "sin"], ["polar_coordinates(x):=x", "polar_coordinates"],
+    ]) {
+      expect(said(line!), line).toBe(`line 3: ${name} is a built-in function`);
+    }
+  });
   it("a constant, or a name Giac reads as one, is a built-in name, in the parser's words (source: parse.builtInName)", () => {
     for (const [line, name] of [
       ["pi:=3", "pi"], ["Pi:=3", "Pi"], ["i:=2", "i"], ["e:=3", "e"], ["euler_gamma:=1", "euler_gamma"], ["infinity:=1", "infinity"], ["inf:=1", "inf"],

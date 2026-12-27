@@ -11,7 +11,7 @@ import { assignmentIn, functionTarget, stateHeads, valueTargets } from "./stores
 import { defaultCasSettings, type CasResult } from "./types.ts";
 import { CAS_ANS, isOurName, isOwnName, readTests, renameOurCalls, writeTests, writeUserNames } from "./ourNames.ts";
 import { parseText } from "../i18n/enParser.ts";
-import { dropAngleFactor, PASDEG, rewriteAngles } from "./angles.ts";
+import { angleInSpec, dropAngleFactor, PASDEG, POLAR, returnsAngle, rewriteAngles } from "./angles.ts";
 import { isFlagName } from "./flags.ts";
 import { typedName } from "./nameRegistry.ts";
 import { afterStore, callsOf, isName, leadingName, mapNames, names, noneOpen, typedFromPrinted, walk, wordsOf } from "./giacPrint.ts";
@@ -105,7 +105,9 @@ function readable(tree: GiacParse): GiacParse {
 /** G921 (F623): why a line that stores into a built-in name is refused, from Giac's tree (the text gives only the name as
  *  written): one of Giac's functions is the target (`sin:=3`), or a name of ours was renamed to (`median(x):=x`); a
  *  constant is (`pi`, `i`; Giac reads `Pi` as pi); or Giac reads the name itself as a call (`e:=3`, `inf:=1`, `Ans:=1`,
- *  `pi(x):=x`). Undefined for any other line: `ln(x):=3` is refused by the import's own built-in check. */
+ *  `pi(x):=x`). A command that takes or returns an angle (angles.ts) is told by its name: asGiac puts the factor round the
+ *  head (`(asin(x)/pasdeg):=x`, `sin(pasdeg*x):=x`), so the tree names no target. Undefined for any other line:
+ *  `ln(x):=3` is refused by the import's own built-in check. */
 function builtInStore(block: string, tree: GiacParse): string | undefined {
   const name = leadingName(block);
   if (name === null) return undefined;
@@ -114,6 +116,7 @@ function builtInStore(block: string, tree: GiacParse): string | undefined {
   const fn = head !== null && afterStore(block, head) !== null; // `name(…):=…`
   if (!value && !fn) return undefined;
   const top = tree.top[0] ?? "";
+  if (returnsAngle(name) || angleInSpec(name) || name === POLAR) return `${name} is a built-in function`;
   if (functionTarget(block, tree) !== null || (fn && tree.form === "name" && top !== name && isOurName(top))) {
     return `${name} is a built-in function`;
   }
