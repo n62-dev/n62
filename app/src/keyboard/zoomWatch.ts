@@ -7,10 +7,11 @@ import { fitLegends, textZoom } from "./fit.ts";
 /** Refit on each new text zoom. Another fitted element asks for it with `data-textfit` and an `n62textzoom` listener. */
 export function watchTextZoom(doc: Document = document): void {
   if (typeof ResizeObserver === "undefined") return;
-  // a box of 1 em: its size follows the text zoom
+  // a box as wide as its text: it follows the text zoom (a box of 1 em does not, the WebView zooms the text alone)
   const probe = doc.createElement("span");
   probe.setAttribute("aria-hidden", "true");
-  probe.style.cssText = "position:fixed;visibility:hidden;width:1em;height:1em";
+  probe.style.cssText = "position:fixed;visibility:hidden;white-space:nowrap";
+  probe.textContent = "mmmmmmmm";
   doc.body.append(probe);
   let zoom = textZoom(doc);
   new ResizeObserver(() => {
