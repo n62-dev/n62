@@ -313,6 +313,8 @@ export type UnitError =
   | { error: "level" | "belowzero" }
   /** A function of a quantity with units (sin, cos and tan take an angle or a pure number). */
   | { error: "function" }
+  /** R1086: the value is a list, vector or matrix. */
+  | { error: "list" }
   /** G35: a division by 0 (Giac's infinity or undef). */
   | { error: "divzero" }
   /** G35: a ± in the power of a unit (m^(2 ± 0.1)): σ would need ln of a unit. */
