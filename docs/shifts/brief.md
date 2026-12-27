@@ -79,7 +79,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C102 | [A319](packages/A319.md) Settings › Data on Android says kept on this device (emulator; F634) | annabell, Sonnet | `p1/annabell-datakept` | – |
-| C97 | [R1086](packages/R1086.md) a list on the Units line is refused in plain words (F628) | ron, Sonnet | `p1/ron-unitlistrefuse` | – |
 | C98 | [R1084](packages/R1084.md) an own unit in More…, a cell's Find and Help (F626) | ron, Sonnet | `p1/ron-ownunitlists` | – |
 | C99 | [R1085](packages/R1085.md) the Your units form reads keypad entry and keeps its draft (F627) | ron, Sonnet | `p1/ron-ownunitform` | R1084 |
 
