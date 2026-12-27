@@ -12,7 +12,7 @@ import type { FindItem } from "../find/types.ts";
 import { helpText as t } from "../i18n/enHelp.ts";
 import { gcd } from "../engine/intMath.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { approx, exactDecimal, exactText, itemSymbol, one, prefixValue, unitValue, withPi } from "../views/helpCard.ts";
+import { approx, drawnUnit, exactDecimal, exactText, itemSymbol, one, otherNames, prefixValue, unitValue, withPi } from "../views/helpCard.ts";
 import { slotDim, slotText } from "./build.ts";
 import { siUnit } from "./dims.ts";
 import type { FactorTable } from "./factors.ts";
@@ -101,7 +101,7 @@ function tokenFactor(t: UnitToken, below: boolean, table: FactorTable): Exact | 
 /** The symbol and the first other name, as R869's names line starts ("km · kilometre"); no other name: the slot's words ("kg · kilogram"). */
 function names(it: FindItem, words: string | undefined): string {
   const sym = itemSymbol(it);
-  const other = it.names.find((n) => n !== sym && !n.includes("_")) ?? (words !== sym ? words : undefined);
+  const other = otherNames(sym, it)[0] ?? (words !== sym ? words : undefined);
   return other ? `${sym} · ${other}` : sym;
 }
 
@@ -124,7 +124,7 @@ function total(slot: UnitSlot, title: string, src: HelpSource): MenuItem | undef
   if (!x) return undefined;
   const v: Exact = x;
   const si = siUnit(slotDim(slot, src.table)).text;
-  const lhs = `${one(title)} = `;
+  const lhs = `${one(drawnUnit(title))} = `;
   const out = (label: string, hint: string): MenuItem => ({ id: "total", label: label.trim(), hint: hint.trim(), keep: true });
   if (v.pi === 0) {
     const exact = exactDecimal(v.n, v.d);
@@ -163,7 +163,7 @@ export function slotHelp(m: SlotState, end: boolean, src: HelpSource): SlotHelp 
   const offset = only && only.prefix === undefined && only.power === undefined && table.units.get(only.unit)?.si?.includes("+");
   const whole = offset ? offsetLine(byId.get(`unit:${only.unit}`)) : total(slot, title, src);
   if (whole) items.push(whole);
-  return { title: t("title", { name: title }), items };
+  return { title: t("title", { name: drawnUnit(title) }), items };
 }
 
 /** R869's offset line of °C or °F as the slot's last row. */

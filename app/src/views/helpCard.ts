@@ -17,6 +17,7 @@ import { helpText as t } from "../i18n/enHelp.ts";
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import { siUnit, unitProduct } from "../units/dims.ts";
 import { exactFactor, type Exact } from "../units/slot.ts";
+import { unitRuns } from "../units/symbol.ts";
 
 const categories = (raw as unknown as { categories: { name: string; dims: string[] }[] }).categories;
 
@@ -128,17 +129,42 @@ function exactConstant(value: string, u: string): MenuItem[] | undefined {
   return [info("value", `${exactText(x)}${u}`, t("card.definition")), info("approx", `≈ ${approx(v.n, v.d)}${u}`)];
 }
 
+/** A unit's text as the screen draws it (units/symbol.ts), where only plain text fits: a power raised, the lowered variant in
+ *  brackets ("gal_US" → "gal (US)"). */
+export const drawnUnit = (text: string): string =>
+  unitRuns(text.replace(/\^(?:\((-?\d+)\)|(-?\d+))/g, (_, a?: string, b?: string) => sup(a ?? b ?? "")).replace(/· /g, "·")).map((r) => (r.sub ? ` (${r.t})` : r.t)).join("");
+
+/** A unit of your own (id `unit:@name`, units/factors.ts OWN_PREFIX): its name is shown as typed. */
+const isOwn = (it: FindItem): boolean => it.id.startsWith("unit:@");
+
 /** An item's symbol as plain text: its insert's chip (`\unit`, `\pfx`, `\const`) by the rule Copy and export use (clipboard/plaintext.ts
- *  entryText: `\%` → %, `\hbar` → ħ, `\mu_{0}` → μ_0, `N\cdot\,m` → N· m), a unit's leading 1 dropped (the degree's `1°`); no insert:
- *  its first name. */
+ *  entryText: `\%` → %, `\hbar` → ħ, `\mu_{0}` → μ_0), a unit's leading 1 dropped (the degree's `1°`) and the rest as the screen
+ *  draws it (drawnUnit); no insert: its first name. */
 export function itemSymbol(it: FindItem): string {
   const s = entryText(it.insert);
-  return (it.kind === "unit" ? s.replace(/^1(?=\D)/, "") : s) || (it.names[0] ?? it.id.slice(it.id.indexOf(":") + 1));
+  const fallback = it.names[0] ?? it.id.slice(it.id.indexOf(":") + 1);
+  if (it.kind !== "unit") return s || fallback;
+  const sym = s.replace(/^1(?=\D)/, "") || fallback;
+  return isOwn(it) ? sym : drawnUnit(sym);
 }
 
-/** The symbol, then the other names a user may type (not the identifier forms with `_`): "ft · foot, feet". */
-function namesLine(symbol: string, it: FindItem): string {
+/** A word or phrase in lower case. */
+const WORDS = /^\p{Ll}+(?:[ -]\p{Ll}+)*$/u;
+
+/** The names written beside the symbol. A unit of the tables (R1087): its words only, so no table id (oC, Wh), look-alike
+ *  (℔, the Kelvin sign), ASCII spelling (W*h) or short form (lbm; gal beside gallon). Anything else: the names a user may type
+ *  (not the identifier forms with `_`). */
+export function otherNames(symbol: string, it: FindItem): string[] {
   const rest = it.names.filter((n) => n !== symbol && !n.includes("_"));
+  if (it.kind !== "unit" || isOwn(it)) return rest;
+  const words = rest.filter((n) => n.length > 2 && WORDS.test(n) && /[aeiouäöü]/.test(n) && n !== symbol.toLowerCase());
+  const id = it.id.slice(it.id.indexOf(":") + 1).replace(/_.*/, "");
+  return words.filter((n) => n !== id || !words.some((w) => w.split(/[ -]/).some((p) => p !== n && p.startsWith(n))));
+}
+
+/** The symbol, then the other names: "ft · foot, feet". */
+function namesLine(symbol: string, it: FindItem): string {
+  const rest = otherNames(symbol, it);
   return rest.length ? `${symbol} · ${rest.join(", ")}` : symbol;
 }
 
