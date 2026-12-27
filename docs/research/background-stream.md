@@ -172,3 +172,8 @@
 - Moved from the backlog word for word:
   - **F654 (R1069's rest, pass 362; no package, after the tag):** line-entry x² or xʸ after an operator (`2+`, a sign) still writes a bare `^`, where textbook shows □; Enter refuses it. Family 7.
   - **F644 (pass 359, R1063's rest; no package):** line entry ⌫ on a DMS before a `^` still leaves it bare: `1°2′3″`, x², ◀ ◀, ⌫ ⌫ ⌫ gives `^2`; x² on ∫'s empty dx box, then ⌫, leaves `2`. Both as before R1063. Family 7.
+
+## Opus pass 365: moved from the backlog word for word (F581, F637, F587)
+- **F581 (G906's rest; no package):** Giac's `normal` still picks the joint root of square roots of negative constants without their values where there are three or more radicands or unrelated ones (`normal(sqrt(pi-4)+sqrt(pi))` loses its imaginary part; two pairs in one expression stay wrong too), and some pairs beside a third root (`normal(sqrt(2*(4-pi))/sqrt(pi-4)*sqrt(-2))`). CAS `simplify` gives 1 for a product of two quotients of 3/4 powers of opposite constants (right -1; Home guards it, golden `g906-keep-guard-*`). Patch 0107 can leave a long CAS form (`normal(sqrt((-1/3)*(4-pi))*sqrt((1/2)*(4-pi)))`; `evalf` of it takes 28 s, 7 digits, marked).
+- **F637 (R1077's report, pass 356; no package):** typed `dbpinv(3)+1` is 10^((3+1)/10), and `dbvinv(` alike: `)` does not leave their exponent box (it needs a mark). Family 7.
+- **F587 (R348's report, pass 352; no package):** an equation with no number or name (`π = e`) opens Units with the end slot, which is then refused; a long verdict in a history row scrolls sideways.
