@@ -200,11 +200,13 @@ export function tempDifference(req: UnitRequest, table: FactorTable): { kelvin: 
  *  term's minus is its number's) and every other term an interval: K alone, or a bracketed T1 − T2 of one scale (G385).
  *  It is the absolute temperature A + ΣD: A's slot an interval (`slots`, with the groups' slots) plus the offset of A's
  *  scale in K (`offset`); `kelvin` holds A and the groups' temperatures in K, each checked against 0 K. Null otherwise
- *  (a group of two scales: tempDifference names them). */
-export function tempSum(req: UnitRequest, table: FactorTable): { offset: string; kelvin: string[]; slots: Set<number> } | null {
+ *  (a group of two scales: tempDifference names them). G917 (owner, 2026-12-24): `shown`, A's unit, in which the sum is
+ *  shown without an end slot; none when the sum starts with a K term (5 K + 20 °C stays in K). */
+export function tempSum(req: UnitRequest, table: FactorTable): { offset: string; kelvin: string[]; slots: Set<number>; shown?: UnitSlot } | null {
   const terms = splitTop(unbracket(req.formula, "typed"), "terms");
   if (terms.length < 2 || terms.some((t) => t.startsWith(","))) return null;
-  let abs: { slot: number; offset: string; kelvin: string } | null = null;
+  let abs: { slot: number; offset: string; kelvin: string; unit: string } | null = null;
+  let kFirst = false;
   const kelvin: string[] = [];
   const slots = new Set<number>();
   for (const [i, raw] of terms.entries()) {
@@ -222,11 +224,14 @@ export function tempSum(req: UnitRequest, table: FactorTable): { offset: string;
     const side = tempSide(i > 0 || term.startsWith("+") ? group : term);
     const t = side ? bareTemperature(req.slots[side.slot], table) : null;
     if (!side || !t) return null;
-    if (t.id === "K") continue;
+    if (t.id === "K") {
+      kFirst ||= i === 0;
+      continue;
+    }
     if (!isAffine(t.u) || abs || (i > 0 && term.startsWith("-"))) return null;
-    abs = { slot: side.slot, offset: t.u.si!.split("+")[1]!, kelvin: specialSource(t.id, t.u, side.num, numberDims) };
+    abs = { slot: side.slot, offset: t.u.si!.split("+")[1]!, kelvin: specialSource(t.id, t.u, side.num, numberDims), unit: t.id };
   }
-  return abs ? { offset: abs.offset, kelvin: [abs.kelvin, ...kelvin], slots: slots.add(abs.slot) } : null;
+  return abs ? { offset: abs.offset, kelvin: [abs.kelvin, ...kelvin], slots: slots.add(abs.slot), ...(kFirst ? {} : { shown: { tokens: [{ unit: abs.unit }] } }) } : null;
 }
 
 /** G385: an unbracketed T1 − T2 of one scale among more terms (80 °C − 20 °C + 5 K), in the formula or a bracket: the
@@ -650,12 +655,12 @@ export function sumMixesPowers(text: string, kindsOf: (n: number) => readonly st
 
 /** The UnitJob for a request, or why it is refused before Giac sees it. G161: a job that converts one kind of power
  *  (W, VA, var) into another, by its end slot or as terms of one sum, carries the kinds its units name, for the
- *  evaluator's refusal; a product or quotient of kinds (P/S, Q/P) is let through. */
-export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
+ *  evaluator's refusal; a product or quotient of kinds (P/S, Q/P) is let through. `side`: a side of an equation. */
+export function buildJob(req: UnitRequest, table: FactorTable, side = false): UnitJob | UnitError {
   const eq = equationSides(req.formula); // G388: an equation, each side a job of its own (equationJob.ts)
   if (eq === "many") return { error: "equationMany" };
-  if (eq) return equationJob(req, eq, (side) => buildJob(side, table));
-  const job = jobOf(req, table);
+  if (eq) return equationJob(req, eq, (r) => buildJob(r, table, true));
+  const job = jobOf(req, table, side);
   if ("error" in job) return job;
   job.names = req.names; // R315f2: the names read as chips, for R121's note
   // G387: the names that took a slot (R121's note leaves them out too); a formula result asked for
@@ -667,7 +672,7 @@ export function buildJob(req: UnitRequest, table: FactorTable): UnitJob | UnitEr
   return mixed ? { ...job, powers } : job;
 }
 
-function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
+function jobOf(req: UnitRequest, table: FactorTable, side: boolean): UnitJob | UnitError {
   try {
     // G370, G385: T1 − T2 of one scale, the whole formula or a bracket, is a difference (its slots intervals, and an end
     // slot no absolute temperature); of two scales it is refused, naming them.
@@ -762,7 +767,8 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
       expr,
       number,
       ...(check !== null ? { check, ...(count.sum ? { checkSum: true as const } : {}) } : {}),
-      ...endJob(req, table),
+      // G917: T + ΔT with no end slot is shown in T's unit; the two sides of an equation stay in one unit, K
+      ...endJob(plus?.shown && !req.end && !side ? { ...req, end: plus.shown } : req, table),
       ...(shows.length ? { shows } : {}),
       ...(own.length ? { constUnits: own } : {}),
       ...(cycle ? { cycle } : {}),
