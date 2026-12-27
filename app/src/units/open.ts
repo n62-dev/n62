@@ -335,7 +335,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     /** R92: the Tools rows as the view stands, for Find on units and ☰ (R862). */
     const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), endRefused: () => view.endRefused, alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
     /** A result, a formula's or a verdict is shown. */
-    const answered = (): boolean => /^(result|formula|verdict)$/.test(view.shown.kind);
+    const answered = (): boolean => ["result", "formula", "verdict"].includes(view.shown.kind);
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
     const resultRow = (): HistoryItem | undefined => (answered() ? session.units.find((r) => r.id === rowId && r.status === "done") : undefined);
     const storeRefused = (): string | undefined => {
