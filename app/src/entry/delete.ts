@@ -48,6 +48,7 @@ import {
   isPair,
   isScript,
   isOperator,
+  isInfixWord,
 } from "./boxes.ts";
 import { eNumberStart, numberRunStart } from "./numberRun.ts";
 import { level } from "./term.ts";
@@ -77,6 +78,8 @@ export function press(mf: Field, dir: -1 | 1): true {
     if (s !== undefined) mf.position = s;
   }
   const c = cursor(mf, dir);
+  const [a, b] = mf.selection.ranges[0] ?? [0, 0];
+  if (c === undefined && lineBase(mf, Math.min(a, b), Math.max(a, b))) return true;
   if (c === undefined) remove(mf, dir); // rule 4: a selection
   else act(mf, c, dir);
   return true;
@@ -123,6 +126,7 @@ function act(mf: Field, c: number, dir: -1 | 1): void {
     if (isPowerNode(p)) return atBoxEdge(mf, p, p.boxes.findIndex((b) => b.from === c + 1), dir);
   }
   if (!sel && dir < 0 && emptySubscript(mf, c)) return;
+  if (sel && lineBase(mf, dir < 0 ? c : c - 1, dir < 0 ? c + 1 : c)) return;
   // (R958, F508: a selected □ that is a power's empty base is that power's, the innermost node, before the start of the box around
   // it: `(□^{□})^{□}` ⌫ there removes the inner power, typed last)
   const inner = sel && dir < 0 ? powerAfter(mf, c + 1) : undefined;
@@ -278,7 +282,7 @@ function leaf(mf: Field, c: number, dir: -1 | 1, at: Where | undefined): void {
   const base = p?.baseKind === "typed" && !(isNumberPart(latexAt(mf, r1)) && numberRunStart(mf, r0, d) < r0) && !closes;
   mf.selection = { ranges: [[r0, r1]] };
   // (R958, F510: a big operator cut from its template, its bounds filled, `\int_{69}^{□}`, is selected first, as a filled node is)
-  if (filledOp(mf, r0, r1)) return;
+  if (filledOp(mf, r0, r1) || lineBase(mf, r0, r1)) return;
   if (sole || base || (latexAt(mf, r1) !== PLACEHOLDER && edgeHole(mf, r0, r1))) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
 }
@@ -339,39 +343,86 @@ function cutTemplate(mf: Pick<Field, "getElementInfo" | "lastOffset">, lo: numbe
 
 // ---- R958: a ^ or _ never stands without a base ----------------------------------------------------------------------
 
-/** The one-line mode's caret `^` (a typed character, not a script). */
-const LINE_CARET = /^\\char"5E/;
+/** The atom at `o` is the one-line mode's caret `^` (a typed character, not a script). */
+const isCaret = (mf: Field, o: number): boolean => /^\\char"5E/.test(latexAt(mf, o));
+
+/** A sign that opens a one-line exponent. */
+const isSign = (l: string): boolean => /^(?:-|\+|\\pm)$/.test(l);
+
+/** A mark of a template on the atom's own level: DMS's ° ′ ″, ∫'s d, a box mark (no value, neither a base nor an exponent). */
+const isTemplateMark = (mf: Field, o: number): boolean =>
+  /^\\(?:degree|prime|doubleprime|,)$/.test(latexAt(mf, o)) || isIntMark(mf, o) || boxMark(mf, o) || dmsMark(mf, o) !== undefined;
 
 /** True if the atom at `o`, on level `d`, can be a power's base: a value, not a box's start, an operator, a script or a mark. */
 function valueAt(mf: Field, o: number, d: number): boolean {
   if (o < 1 || depthAt(mf, o) !== d) return false;
   const l = latexAt(mf, o);
-  if (l === "" || isOperator(l) || isName(l) || /^(?:[_^]|\\char"5E|\\(?:degree|prime|doubleprime|,)$)/.test(l)) return false;
-  return !isIntMark(mf, o) && !boxMark(mf, o) && dmsMark(mf, o) === undefined;
+  if (l === "" || isOperator(l) || isInfixWord(l) || isName(l) || /^(?:[_^]|\\char"5E|\\mathbin\{\\measuredangle)/.test(l)) return false;
+  return !isTemplateMark(mf, o);
 }
 
 /** F502: the one-line caret right after node `n` on its level (`(□)^`, as xʸ makes it on an empty box in line entry), or undefined. */
 function caretAfter(mf: Field, n: BoxNode): number | undefined {
   const o = n.reach + 1;
-  return o <= mf.lastOffset && depthAt(mf, o) === depthAt(mf, n.end) && LINE_CARET.test(latexAt(mf, o)) ? o : undefined;
+  return o <= mf.lastOffset && depthAt(mf, o) === depthAt(mf, n.end) && isCaret(mf, o) ? o : undefined;
 }
 
 /**
  * F502: rule 3 at the empty base `start`‥ of a one-line caret at `caret`: the `^` never stands without its base. An exponent after
- * it (a sign and a number: the key's 2, −1) makes it a node with a value, selected, the next press deleting it (as a textbook
+ * it (the key's 2, −1, or a typed one) makes it a node with a value, selected, the next press deleting it (as a textbook
  * power with an empty base); else the base goes with its `^` in this press, and a box it filled shows □ again.
  */
 function caretBase(mf: Field, start: number, caret: number): void {
-  const d = depthAt(mf, caret);
-  const at = (o: number): string => (o <= mf.lastOffset && depthAt(mf, o) === d ? latexAt(mf, o) : "");
-  let e = caret;
-  if (/^(?:-|\+|\\pm)$/.test(at(e + 1))) e++;
-  let digits = false;
-  while (isNumberPart(at(e + 1))) [e, digits] = [e + 1, true];
+  const e = lineExponentEnd(mf, caret);
   mf.selection = { ranges: [[start, e]] };
-  if (digits) return;
+  if (e > caret) return;
   if (holeAt(mf, start, e)) mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
   else mf.executeCommand("deleteBackward");
+}
+
+/** The last atom of the one-line exponent after `caret` (a sign, then a number or one term; a further `^` of a chain), or `caret`. */
+function lineExponentEnd(mf: Field, caret: number): number {
+  const d = depthAt(mf, caret);
+  /** The next atom of the caret's level after `o` (its boxes skipped), or 0. */
+  const next = (o: number): number => {
+    let q = o + 1;
+    while (q <= mf.lastOffset && depthAt(mf, q) > d) q++;
+    return q <= mf.lastOffset && depthAt(mf, q) === d && latexAt(mf, q) !== "" ? q : 0;
+  };
+  const numeric = (q: number): boolean => q > 0 && (isNumberPart(latexAt(mf, q)) || latexAt(mf, q) === "{,}");
+  let e = caret;
+  if (next(e) && isSign(latexAt(mf, next(e)))) e = next(e);
+  let q = next(e);
+  if (numeric(q)) while (numeric(next(e))) e = next(e);
+  else if (q && !isOperator(latexAt(mf, q)) && !isTemplateMark(mf, q)) {
+    e = q;
+    q = next(e);
+    if (isName(latexAt(mf, e)) && q) e = q; // (a function's name and its pair)
+  }
+  while (next(e) && latexAt(mf, next(e)).startsWith("^")) e = next(e); // (a script on the term, `(2)^{-1}`)
+  return next(e) && isCaret(mf, next(e)) ? lineExponentEnd(mf, next(e)) : e;
+}
+
+/**
+ * F596 (R958): ⌫ or Del that takes all of a one-line power's base, the atoms `a`‥`b` right before the caret: no `^` stands without
+ * one. Before an exponent the base shows □, as textbook's does (a □ there already: the whole power is selected, caretBase); an empty
+ * `^` goes with its base. Not where the atoms are themselves an earlier `^`'s exponent (`5^2^3`): that is no plain base. True: handled.
+ */
+function lineBase(mf: Field, a: number, b: number): boolean {
+  const d = depthAt(mf, b);
+  const caret = b + 1;
+  if (caret > mf.lastOffset || depthAt(mf, caret) !== d || !isCaret(mf, caret)) return false;
+  if (isTemplateMark(mf, b) || isCaret(mf, b)) return false;
+  // (what stands before them is the base then, a script too, `(2)^{-1}x^2`; after a `^`, its sign with it, they are its exponent)
+  const before = depthAt(mf, a) === d ? latexAt(mf, a) : "";
+  const exponentOf = isSign(before) ? atomStart(mf, a) : a;
+  if (valueAt(mf, a, d) || before.startsWith("^") || (before !== "" && isCaret(mf, exponentOf))) return false;
+  if (lineExponentEnd(mf, caret) === caret || (b === a + 1 && latexAt(mf, b) === PLACEHOLDER)) caretBase(mf, a, caret);
+  else {
+    mf.selection = { ranges: [[a, b]] };
+    mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+  }
+  return true;
 }
 
 /**
@@ -431,8 +482,8 @@ function soleOfScript(mf: Field, r0: number, r1: number): boolean {
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
 /** What ⌫ takes back right after a key (keyDone): DMS on a pair or before a script, a template in a power's □ base from `base`, a sign typed before it
- *  at `sign`, an empty template from `before` put before a one-line caret. */
-export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number };
+ *  at `sign`, an empty template from `before` put before a one-line caret, anything a key put from `hole` to `end` into a one-line base's □. */
+export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number } | { hole: number; end: number };
 /** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
 const afterKey = new WeakMap<object, { state: string; back: KeyBack }>();
 const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
@@ -445,6 +496,7 @@ const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.se
  * ( ), the key typed last (b6g).
  * R1056 (b6g): and DMS put before a power or a subscript: the script, typed before the key, is the DMS's from then on, so rule 3
  * selected the base and the power with it; ⌫ right after takes °□′□″ only.
+ * F596: and what a key put into a one-line base's selected □ (x² there puts `(□)^2`): ⌫ swaps all of it for the □ again.
  * R1020 (F542): and an empty template the key put right before a one-line caret that stood there (xʸ, ◀, then asin): rule 3 took
  * that `^` as the template's own (F502: the line `(□)^` that xʸ makes of an empty box), so ⌫ right after takes the key only.
  */
@@ -455,9 +507,11 @@ export function keyDone(mf: Field, key?: KeyBack): void {
       ? dmsPair(mf) !== undefined || dmsBeforeScript(mf) !== undefined
       : "base" in key
         ? baseTemplate(mf, key.base) !== undefined
-        : "sign" in key
-          ? signAt(mf, key.sign)
-          : beforeCaret(mf, key.before) !== undefined);
+        : "hole" in key
+          ? key.end > key.hole
+          : "sign" in key
+            ? signAt(mf, key.sign)
+            : beforeCaret(mf, key.before) !== undefined);
   if (ok) afterKey.set(mf, { state: stateOf(mf), back: key });
   else afterKey.delete(mf);
 }
@@ -553,6 +607,12 @@ function keyBack(mf: Field): boolean {
     mf.executeCommand("deleteBackward");
     return true;
   }
+  if ("hole" in k.back) {
+    // (F596: all the key put in a one-line base's □ goes, its own `^2` too, and the □ shows again, selected)
+    mf.selection = { ranges: [[k.back.hole, k.back.end]] };
+    mf.insert(PLACEHOLDER, { format: "latex", selectionMode: "placeholder" });
+    return true;
+  }
   if ("sign" in k.back) {
     // (R989: the sign goes, the base's □ stays selected)
     const o = k.back.sign;
@@ -569,11 +629,20 @@ function keyBack(mf: Field): boolean {
   return true;
 }
 
+/** F596: the offset before the selected □ that is a one-line power's base, or undefined (a key typed now goes into it). */
+export function lineHole(mf: Field): number | undefined {
+  const r = mf.selection.ranges;
+  if (mf.selectionIsCollapsed || r.length !== 1 || !r[0]) return undefined;
+  const [a, b] = [Math.min(...r[0]), Math.max(...r[0])];
+  const caret = b + 1;
+  return b === a + 1 && latexAt(mf, b) === PLACEHOLDER && caret <= mf.lastOffset && isCaret(mf, caret) ? a : undefined;
+}
+
 /** R1020: the node from `s`, no value in any of its boxes, that stands right before a one-line caret on its level, or undefined. */
 function beforeCaret(mf: Field, s: number): BoxNode | undefined {
   const d = depthAt(mf, s);
   let q = s + 1;
-  while (q <= mf.lastOffset && (depthAt(mf, q) > d || (depthAt(mf, q) === d && !LINE_CARET.test(latexAt(mf, q))))) q++;
+  while (q <= mf.lastOffset && (depthAt(mf, q) > d || (depthAt(mf, q) === d && !isCaret(mf, q)))) q++;
   if (q > mf.lastOffset || depthAt(mf, q) !== d) return undefined;
   const n = nodeAt(mf, q - 1);
   return n && n.start === s && n.reach === q - 1 && n.boxes.every((b) => !holdsValue(mf, b)) ? n : undefined;

@@ -6,11 +6,12 @@
 import { valueFactsOf, type StoredRead, type StoredUse, type UncTerm, type ValueFacts } from "./types.ts";
 import type { GiacValue, NoValueKind } from "./bridge.ts";
 import type { Refusal } from "./converge.ts";
-import { formatConfirmed, isZero, ZERO_VALUE, type ComplexValue, type DecimalValue, type PrecisionWhy } from "./format.ts";
+import { confirmedDigits, formatConfirmed, isZero, ZERO_VALUE, type ComplexValue, type DecimalValue, type PrecisionWhy } from "./format.ts";
 import { decimalFromRational } from "./rational.ts";
 import { endsEarly, holdsRootof, valuePrecision, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 import { LIST_TYPE } from "./giacPrint.ts";
 import type { StoreRefusal } from "./stores.ts";
+import type { CaptureRefusal } from "./capture.ts";
 
 /** `numeric`: a value from a numeric method (Solve, Function analysis) at work precision, rounded for display. */
 export type HomePath = "exact" | "exact-big" | "float-big" | "float-timeout" | "float-error" | "numeric";
@@ -34,7 +35,7 @@ export interface HomeResult {
   /** Set when !ok: "syntax" (Giac could not parse the input), "engine", or a refusal of a number for something that does
    *  not exist (G39, converge.ts: a divergent integral or series, no limit), or "timeout" when Home's own steps ran past
    *  HOME_DEADLINE_MS (G58); the UI shows `error.<code>`. */
-  error?: "syntax" | "engine" | "timeout" | Refusal | StoreRefusal;
+  error?: "syntax" | "engine" | "timeout" | Refusal | StoreRefusal | CaptureRefusal;
   /** How far the value can be trusted (G76): `exact` with the format decides "=" (docs/04 section 2.4, 8.2). */
   facts: ValueFacts;
   /** G274: two or more uncertain inputs: each one's share of σ² (not in `facts`, which the start reads). */
@@ -143,7 +144,8 @@ export function build(facts: ElementFacts[], shape: Shape, digits: number, path:
 /**
  * An exact non-rational scalar whose value printed as a short decimal (`8^(1/3)` → 2.000…): Giac may prove it rational
  * with `simplify`. Then it is exact (and Ans becomes the rational). Only tried when the digits look like it, so it
- * costs nothing for ordinary irrational results.
+ * costs nothing for ordinary irrational results. G923 (F632): simplify's value is taken only when it agrees with the
+ * digits already confirmed (agreesWithDigits); null otherwise, so the numeric value and Giac's unsimplified text stay.
  */
 export function provedRational(giac: Giac, name: string, f: ElementFacts, digits: number): { facts: ElementFacts; text: string } | null {
   if (f.exact) return null;
@@ -173,17 +175,36 @@ export function provedRational(giac: Giac, name: string, f: ElementFacts, digits
       if (re && im) parts = { re, im };
     }
   }
-  if (!parts) return null;
+  if (!parts || !agreesWithDigits(f, parts, digits)) return null;
   // the stored value's print is the exact text (Ans is now the rational)
   const text = giac.eval(`${name}:=simplify(${name})`);
   return { facts: { value: parts, exact: true, reliableDigits: null, big: false }, text };
 }
 
 /**
+ * G923: whether re and im of `parts` each agree with `f.value` to the digits confirmed, at most `digits`; a part that
+ * reads 0 agrees only with 0. Giac's simplify picks a wrong sign for square roots of negative constants. One digit of
+ * slack, as numericDisagrees has. With no digit confirmed (no count, or 0) there is nothing to compare; a value that
+ * reads 0 at every level is compared, so a noise 0 is exact only when simplify's value is 0 too.
+ */
+function agreesWithDigits(f: ElementFacts, parts: { re: DecimalValue; im: DecimalValue }, digits: number): boolean {
+  const r = f.reliableDigits;
+  if (r === null || r <= 0) return true;
+  const n = Math.min(r, digits);
+  return (["re", "im"] as const).every((k) => {
+    const x = f.value[k];
+    const y = parts[k];
+    if (isZero(x) || isZero(y)) return isZero(x) && isZero(y);
+    return confirmedDigits(x, y, n + 2, n) >= Math.max(1, n - 1);
+  });
+}
+
+/**
  * G616 (F425): an exact scalar whose text holds a rootof and whose check confirmed nothing (no digit, or a 0 no level
  * proves): Giac's `normal` may prove it rational (r[0]+r[1]+r[2] of a cubic's three roots is 0, its levels noise up to
  * the 307 digits Giac gives a rootof, numeric.ts ROOTOF_DIGITS). One Giac call for such a text; then it is exact, and Ans
- * becomes the rational.
+ * becomes the rational. It runs only with no digit confirmed (or a 0 no level proves), so normal's value has no digits to
+ * be compared with (G923: provedRational's comparison has nothing like it here).
  */
 export function provedByNormal(giac: Giac, name: string, f: ElementFacts, text: string): { facts: ElementFacts; text: string } | null {
   const r = f.reliableDigits;

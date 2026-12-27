@@ -43,7 +43,7 @@ test("a hold on CAS fsolve(cos(x)=x,x), ⚠ not checked, copies the 12 digits sh
   expect(await holdCopy(page)).toBe("[0.739085133215]");
 });
 
-test("control: a hold on Home's 1/3 (≈, every digit confirmed) still copies 40 digits", async ({ page }) => {
+test("control: a hold on Home's 1/3 (≈, every digit confirmed) copies the fraction (R1075)", async ({ page }) => {
   await run(page, "home", "\\frac{1}{3}", 1);
-  expect(await holdCopy(page)).toBe("0." + "3".repeat(40));
+  expect(await holdCopy(page)).toBe("1/3");
 });

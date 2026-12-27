@@ -74,6 +74,8 @@ export interface ItemResult {
   value?: ComplexValue;
   facts?: ResultFacts;
   rational?: Rational;
+  /** G914: a CAS row whose facts come from an inexact input alone: it keeps the engine's own text, and is marked. */
+  asWritten?: true;
   /** The chip value (docs/04 2.8): the exact text, or the confirmed decimal (R65). */
   full?: string;
   fullExact?: boolean;

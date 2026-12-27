@@ -8,6 +8,7 @@ import type { PrecisionWarn, PrecisionWhy } from "./format.ts";
 import type { Refusal } from "./converge.ts";
 import type { Info } from "./infoCodes.ts";
 import type { StoreRefusal } from "./stores.ts";
+import type { CaptureRefusal } from "./capture.ts";
 import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
 
 export type { ChipEntry, ChipFactsTable, ConstEntry, ConstTable, HomeResult, HomeSettings };
@@ -115,7 +116,7 @@ export interface CasResult {
   /** Giac stopped itself at hardTimeoutS. */
   timedOut: boolean;
   /** Why !ok, for the UI's own (translated) message: Giac's text stays in `text`. */
-  error?: "syntax" | "timeout" | "engine" | Refusal | StoreRefusal;
+  error?: "syntax" | "timeout" | "engine" | Refusal | StoreRefusal | CaptureRefusal;
   engineMs: number;
   /** The stored variables (definitions log, kind var) whose names appear in the input, with the preview they hold and
    *  the view they were stored in (F28: a value stored in Home changes a CAS result). Absent when there is none; a
@@ -280,8 +281,9 @@ export interface MathEngine {
    *  `chips` (G49): the chips it holds by name (`pasr_<k>`), with value and facts; a result from one that is not exact
    *  inherits its facts (chipFacts.ts). `src` (G507): the LaTeX of the line `input` came from; a function it defines keeps it. */
   home(input: string, settings: HomeSettings, consts?: ConstTable, chips?: ChipFactsTable, valueOnly?: boolean, src?: string): Promise<HomeResult>;
-  /** Exact CAS evaluation plus `latex()` of the result. `src` (G507): as Home's. */
-  cas(input: string, settings: CasSettings, src?: string): Promise<CasResult>;
+  /** Exact CAS evaluation plus `latex()` of the result. `src` (G507): as Home's. `lent` (G914): the inexact chips and
+   *  constants the line holds by value, keyed `pasr_<k>` / `pasc_<id>` (casLent.ts). */
+  cas(input: string, settings: CasSettings, src?: string, lent?: ChipFactsTable): Promise<CasResult>;
   /** Solve app: equations from guesses, or all roots of a polynomial. Residual-checked. */
   solve(req: SolveRequest, settings: HomeSettings): Promise<SolveOutcome>;
   /** The variables in the equations (Giac `lname`, constants excluded), in order of appearance. */

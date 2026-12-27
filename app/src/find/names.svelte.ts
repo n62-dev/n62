@@ -12,7 +12,7 @@ import { findText as t } from "../i18n/enFind.ts";
 import { memoryText } from "../i18n/enMemory.ts";
 import { decimalFromString, ZERO_VALUE } from "../engine/format.ts";
 import { typedName } from "../render/home.ts";
-import { markFor, markText, type DisplayContext, type NumericResult } from "../state/displayMode.ts";
+import { commaResult, markFor, markText, type DisplayContext, type NumericResult } from "../state/displayMode.ts";
 import type { Session } from "../state/session.svelte.ts";
 import { symbol } from "../units/padCells.ts";
 import { OWN_PREFIX } from "../units/factors.ts";
@@ -154,10 +154,12 @@ function markOfName(n: UserName, ctx: DisplayContext): string {
   return m ? markText(m) : "";
 }
 
-/** The value of a variable with its mark, as the history draws a result (`≈ 0.333333333333`). */
+/** The value of a variable with its mark, as the history draws a result (`≈ 0.333333333333`), in the setting's decimal
+ *  mark (R1066; the preview itself stays as stored: markOfName and the parser read it). */
 export function valueOf(n: UserName, ctx: DisplayContext): string {
   const mark = markOfName(n, ctx);
-  return mark ? `${mark} ${n.preview}` : n.preview;
+  const shown = ctx.decimalComma ? commaResult(n.preview, false) : n.preview;
+  return mark ? `${mark} ${shown}` : shown;
 }
 
 /** Details under the list: `A = 5`, `A ≈ 0.333333333333`, or a function with its comment. */

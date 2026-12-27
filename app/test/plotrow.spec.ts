@@ -51,7 +51,9 @@ test("Plot ☰ Root, To Home: one Home row x ≈ 1.41421356237; again replaces i
   expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{1\.41421356237\}$/); // the line as before
   const row = rows(page);
   await expect(row).toHaveCount(1);
-  await expect(row.locator(".in .math")).toHaveAttribute("data-latex", "F1(x)=x^2-2\\quad\\text{Root}");
+  await expect(row.locator(".in .math")).toContainText("Root"); // drawn
+  await expect(row.locator(".in .math .impprod")).toHaveCount(0); // R1065: the slot's name, not F·1
+  await expect(row.locator(".in .math")).toHaveAttribute("data-latex", "\\operatorname{F1}(x)=x^2-2\\quad\\text{Root}");
   await expect(row.locator(".result")).toHaveAttribute("data-text", "x ≈ 1.41421356237");
   await expect(row.locator(".result .math")).toHaveAttribute("data-latex", "x\\approx 1.41421356237");
   await expect.poll(async () => (await counts(page))["screen:plot-tohome"]).toBe(1);
@@ -88,8 +90,10 @@ test("Plot ☰ Slope and Signed area, To Home: the row names the readout, its x 
   await tap(page, ["@menu", "d4"]); // Slope at x = 1
   await expect(page.getByTestId("readout-Slope")).toHaveText("2");
   await toHome(page);
-  await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "F1(x)=x^2-2\\quad\\text{Slope}");
+  await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "\\operatorname{F1}(x)=x^2-2\\quad\\text{Slope}");
   await expect(rows(page).locator(".result")).toHaveAttribute("data-text", "F1′(1) = 2");
+  await expect(rows(page).locator(".result .math")).toHaveAttribute("data-latex", "\\operatorname{F1}^{\\prime}(1)=2");
+  await expect(rows(page).locator(".impprod")).toHaveCount(0);
 
   // Signed area from 0 to 1 of x²−2 = 1/3 − 2 = −5/3 (derived)
   await backToPlot(page);
@@ -98,10 +102,10 @@ test("Plot ☰ Slope and Signed area, To Home: the row names the readout, its x 
   await tap(page, ["@menu", "d5"]); // Signed area
   await tap(page, Array<string>(10).fill("right"));
   await tap(page, ["enter"]);
-  await expect(page.getByTestId("readout-Signed area")).toHaveText("-1.66666666667");
+  await expect(page.getByTestId("readout-Signed area")).toHaveText("\u22121.66666666667");
   await toHome(page);
   await expect(rows(page)).toHaveCount(1); // the same Plot visit
-  await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "F1(x)=x^2-2\\quad\\text{Signed area 0 … 1}");
+  await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "\\operatorname{F1}(x)=x^2-2\\quad\\text{Signed area 0 … 1}");
   await expect(rows(page).locator(".result")).toHaveAttribute("data-text", "Signed area ≈ -1.66666666667");
 });
 
@@ -132,7 +136,7 @@ test("a readout row is replaced only while it is Home's last row; after Home row
   await tap(page, ["@menu", "d5"]); // Signed area 0 … 1 = −5/3
   await tap(page, Array<string>(10).fill("right"));
   await tap(page, ["enter"]);
-  await expect(page.getByTestId("readout-Signed area")).toHaveText("-1.66666666667");
+  await expect(page.getByTestId("readout-Signed area")).toHaveText("\u22121.66666666667");
   await toHome(page);
   await expect(rows(page)).toHaveCount(2); // the Slope row stays, the area has its own
   await expect(rows(page).first().locator(".result")).toHaveAttribute("data-text", "F1′(1) = 2");
@@ -148,10 +152,10 @@ test("Signed area between two irrational roots at 30 digits still leaves its row
   await tap(page, ["@menu", "d5"]); // Signed area from √2
   await tap(page, Array<string>(25).fill("left"));
   await tap(page, ["@menu", "d1"]); // Root: −√2
-  await expect(page.getByTestId("readout-x")).toContainText("-1.414213562373095");
+  await expect(page.getByTestId("readout-x")).toContainText("\u22121.414213562373095");
   await tap(page, ["enter"]);
   await expect(page.getByTestId("readout-Signed area")).toBeVisible();
   await toHome(page);
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "F1(x)=x^2-2\\quad\\text{Signed area 1.41421356237 … -1.41421356237}");
+  await expect(rows(page).locator(".in .math")).toHaveAttribute("data-latex", "\\operatorname{F1}(x)=x^2-2\\quad\\text{Signed area 1.41421356237 … -1.41421356237}");
 });

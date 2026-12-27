@@ -14,7 +14,10 @@ export interface Where {
   readonly clip?: { say(note: string): void } | undefined;
   /** R922: the open sheet, if any: under it the line takes nothing that follows the focus (entry/hwkeys.ts, entry/field.ts).
    *  R1014 (keyboard/keysMode.ts): whether its level takes letters; the name prompt that does; and F5's way to Units. */
-  readonly sheet?: { readonly level?: { readonly filterable: boolean; readonly nameField?: unknown } } | null;
+  readonly sheet?: {
+    readonly id?: string;
+    readonly level?: { readonly filterable: boolean; readonly nameField?: unknown; readonly grid?: unknown; readonly filter?: string; readonly numbered?: number };
+  } | null;
   readonly prompt?: unknown;
   closeSheet?(): void;
   readonly goTo?: ((view: "units") => void) | undefined;

@@ -16,7 +16,7 @@
 import { noValueOf, type GiacValue } from "./bridge.ts";
 import { errorRefusal, floatBounds, invertRefusal, listForScalar, refusalOf, giacPair, hasDefiniteIntegral, hasNestedIntegral, integratedNumerically, singularCheck, unplacedSingularities, type Refusal } from "./converge.ts";
 import { enEngine } from "../i18n/enEngine.ts";
-import { approxRange, elementAt, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
+import { approxRange, elementAt, floatNoValue, lostFloat, lostNumber, mayBeNumbers, powerPastRange, throughInfinity, underflow, zeroElements } from "./novalue.ts";
 import { climbedFacts, doubleElements } from "./doubleElements.ts";
 import { giacCutsOurs, giacRefusesOurs, icdfAnswer, icdfCalls } from "./icdf.ts";
 import { icdfDecides, icdfTestVerdict, polishedTest } from "./icdfDecide.ts";
@@ -37,7 +37,7 @@ import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matr
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
 import { complexSafe, readsReplaced } from "./complex.ts";
 import { floatPivotsHold } from "./floatPivots.ts";
-import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision } from "./decisions.ts";
+import { decidedAtDouble, decideTwice, type Decision, decidingStored, contradictedFloats, floatsBesideName, nonRealArg, pastCapFloats, restsOnDecision, unprovedRefuses } from "./decisions.ts";
 import { PLAIN_FORM, type InputForm } from "./stores.ts";
 import { ESERIES_CUT } from "./eseries.ts";
 import { STATS_DEFINITIONS } from "./stats.ts";
@@ -338,6 +338,7 @@ export function homeEval(
   // Digits reset after it is an eval of its own).
   let ambiguous: boolean | undefined;
   let rounded = false; // G806: the run's rank or det decided a pivot within the rounding (patch 0071's warning), read at once too
+  let unproved = false; // G905: a run answered an a==b of two constants with a false nothing proves (patch 0106's warning)
   // G103: through bridge-3: the value's kind, num/den and elements come with the print (a print cut at 2 kB is read
   // whole for the text; the value keeps num/den, the elements and at[]).
   let value: GiacValue = { kind: "error", text: "GIAC_ERROR: not run" };
@@ -356,13 +357,15 @@ export function homeEval(
       const first = giac.value(`${ans}:=(${e})`, at, true); // G187: with its tree (powerPastRange)
       ambiguous = giac.ambiguousPower?.();
       rounded = giac.roundedPivot?.() ?? false;
+      unproved ||= giac.unprovedEquality?.() ?? false;
       const v = plainRows(giac, ans, first, at);
       value = v;
       return v.cut ? giac.eval(ans) : v.text;
     });
   // G814: a decision Giac would take on it inside its exact run (floor(cos(e^(10!))*10): 8 s) is not run, refused below
   const hugeDecides = huge && decidesOnHugeAngle(giac, exactBody, "", P, userFn);
-  let exactOut = hugeDecides ? value.text : exactRun(huge ? withoutHugeFloats(giac, exactBody, P, userFn) : exactBody); // G814f1: no float of it
+  const ranBody = huge && !hugeDecides ? withoutHugeFloats(giac, exactBody, P, userFn) : exactBody; // G814f1: no float of it
+  let exactOut = hugeDecides ? value.text : exactRun(ranBody);
   // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate, and
   // decided by its own digits (R18f2): run once more with the verdict set. G846: one over a polished inverse function is
   // decided on its polished values (icdfDecide.ts), run polished with that verdict; a tie is refused below.
@@ -380,12 +383,13 @@ export function homeEval(
   // an input that cannot run twice, a test with a float side (decideFloatTest decided it, and its verdict is gone), or a
   // float result, whose value check runs it at two precisions anyway. An exact == or ≠ test is a decision too.
   // G48: an input that runs once and rests on a decision is ⚠ (it cannot be decided again).
-  let undecided = once && !inexactTest && onceUndecided(giac, form, exactBody, exactOut);
+  const unsure = unprovedRefuses(unproved, exactOut); // G905 (F554)
+  let undecided = once && (unsure || (!inexactTest && onceUndecided(giac, form, exactBody, exactOut)));
   if (rounded && hasFloat(exactOut)) undecided = true; // G806: det(exp(approx(M))) is 0 for e^19.31: no digit to confirm
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused (any value would be a guess).
   // G847f1: a test over a user function that hides a polished call (icdfHidden) compares Giac's cut, which no run at any
   // precision separates (its 0 for 1.49E-7 showed true): refused as G846's tie, unless icdfTestVerdict decided it
-  let refusedCut: boolean | "branch" = icdfTest === "tie" || (test && icdfHidden && icdfTest === null);
+  let refusedCut: boolean | "branch" = (unsure && !once) || icdfTest === "tie" || (test && icdfHidden && icdfTest === null);
   let decidedBelow = false; // G358: decided with the value not asked at P (`at`), so not from its climb: ⚠ when it climbs
   // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), float result too
   const icdfDecided = once || inexactTest || isError(exactOut) ? null : icdfDecides(giac, exactBody, s.digits);
@@ -452,6 +456,9 @@ export function homeEval(
   const badIndex = indexRefusal(giac, exactBody, fnBody.isList ?? (() => false));
   if (badIndex) return { ...failed(badIndex.text, "exact"), error: badIndex.code, approximate: false };
 
+  // G911 (F588): a finite value the exact path did not check goes through an infinity, asked at the float path's own digits
+  const viaInfinity = (output: string): boolean => !once && withDigits(giac, W + 20, s.digits, () => floatNoValue(giac, ranBody, output, userFn));
+
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
     // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count
     const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits), body);
@@ -461,6 +468,7 @@ export function homeEval(
     const lost = "error" in f && !once ? lostFloat(giac, exactBody, f.error) : null;
     if ("error" in f && lost) return refuse(lost, path);
     if ("error" in f) return once ? failed(f.error, path, exact) : atDouble(path, f.error, exact);
+    if (viaInfinity(giac.eval(ans))) return refuse("divisionByZero", path);
     // G39: the float of a divergent integral or series (the principal value 0 of ∫₋₁¹ 1/x) is refused as on the exact path.
     const refused = once ? null : refusalOf(giac, exactBody, giac.eval(ans), Math.trunc(s.digits));
     if (refused === "unchecked") unverified = true;
@@ -477,6 +485,7 @@ export function homeEval(
   const atDouble = (path: HomePath, error: string, exact?: string): HomeResult => {
     const d = decidedAtDouble(giac, ans, asg ? asg.rhs : input, s.digits);
     if (d === null) return failed(error, path, exact);
+    if (viaInfinity("text" in d ? d.text : "")) return refuse("divisionByZero", path);
     store();
     const why = { unaudited: unauditedIn(asg ? asg.rhs : input, "typed") };
     if ("text" in d) return done({ ok: true, display: d.text, exact: d.text, path, approximate: true, facts: unaudited(why.unaudited) });
@@ -550,6 +559,7 @@ export function homeEval(
   if (hugeOut === "text") return symbolic(undefined, false);
   const kept = isError(exactOut) || exactOut.length > FULL_EXACT_MAX ? body : exactOut;
   if (hugeOut) {
+    if (viaInfinity(isError(exactOut) ? "" : exactOut)) return refuse("divisionByZero", "exact");
     undecided = false; // no digit is the whole answer, never G48's wrap (abs(-2)+cos(e^(10!))=>g drew NO_DIGIT's 0 as a value)
     store();
     return fromBuilt(build([NO_DIGIT], { kind: "scalar" }, s.digits, "exact", true), "exact", true, isError(exactOut) ? undefined : exactOut, kept);

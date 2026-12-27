@@ -123,6 +123,17 @@ describe("chips in the parser", () => {
       expect(latexToGiacInfo("\\res{1}{0.42}", { chips: chip("0.42", u("m", { unit: "m" })), chipNames: true }).named?.["1"]?.unit?.text).toBe("m");
       expect(latexToGiacInfo("\\res{1}{0.42}", { chips: chip("0.42", { text: "%", dim: "", slot: { tokens: [{ unit: "percent" }], per: 0 } as never }) }).unitDropped).toBe(true);
     });
+    // R1060 (F592): a store of a unit chip alone keeps its unit (G371), and the parse says so
+    it("a store of a unit chip alone is unitStored; a product stored, or a bare line, is not", () => {
+      const c = chip("5", u("m", { unit: "m" }));
+      const stored = (line: string) => latexToGiacInfo(line, { chips: c, chipNames: true }).unitStored;
+      for (const line of ["\\res{1}{5}\\blacktriangleright A", "A:=\\res{1}{5}"]) expect(stored(line), line).toBe(true);
+      for (const line of ["\\res{1}{5}\\times2\\blacktriangleright A", "\\res{1}{5}"]) expect(stored(line), line).toBeUndefined();
+      // a unit with no dimension (rev) is not one a name keeps: its store still says it was dropped
+      const rev = chip("5", u("rev", { unit: "rev" }));
+      const r = latexToGiacInfo("\\res{1}{5}\\blacktriangleright A", { chips: { ...rev, "res:1": { ...rev["res:1"]!, unit: { ...rev["res:1"]!.unit!, dim: "" } } }, chipNames: true });
+      expect([r.unitDropped, r.unitStored]).toEqual([true, undefined]);
+    });
     it("the unit view keeps the chip as it is (its slot holds the unit, R63)", () => {
       expect(latexToGiac("\\res{1}{0.42}", { chips: chip("0.42", u("%", { unit: "percent" })), units: true })).toBe("(42/10^2)");
     });
@@ -211,6 +222,11 @@ describe("chip table", () => {
       expect(back["res:3"]).toStrictEqual(KMH);
       expect(chipUnit(back["res:3"])).toStrictEqual(KMH.unit);
     }
+    // R521f1: a dimension with a fraction is one (√m): refused, the chip's box in Units was empty and 50 m^(1/2) read as 50
+    const root = { text: "m^(1/2)", dim: "m1/2", slot: { tokens: [{ unit: "m", power: "1/2" }] } };
+    expect(chipUnit({ ...KMH, unit: root })).toStrictEqual(root);
+    expect(chipSlot({ ...KMH, unit: root })).toStrictEqual(root.slot);
+    for (const dim of ["m1/", "m/2", "m1/2/3"]) expect(chipUnit({ ...KMH, unit: { ...root, dim } }), dim).toBeUndefined();
     // a unit that is no object is not kept; a constant chip has none
     for (const unit of ["km/h", null, 3]) expect(validChips({ "res:2": { ...KMH, unit } })).toStrictEqual({ "res:2": { value: "72", exact: true } });
     expect(validChips({ "const:G": { value: "1", exact: true, unit: KMH.unit } })).toStrictEqual({ "const:G": { value: "1", exact: true } });

@@ -619,6 +619,8 @@ Digits:=40:; pc("g854-keep-int-sin-x2",'(int(2*x*sin(x^2)+1/(x+1)^2,x,0,8))',(14
 Digits:=40:; pc("g854-keep-int-cos-exp",'(int(exp(x)*cos(exp(x))+1/(x+1)^2,x,0,5))',-(695829063169/10^12),5/10^13);
 // g97-keep-flat-pow-2 (home.yaml, derived)
 Digits:=40:; pc("g97-keep-flat-pow-2",'([1,2]^2)',5,5/10^12);
+// g913-keep-det-3x3 (home.yaml, derived)
+Digits:=40:; pc("g913-keep-det-3x3",'(det([[1,2,3],[4,5,6],[7,8,10]]))',-3,5/10^12);
 // g169-normald-cdf-scalar (home.yaml, oracle)
 Digits:=40:; pc("g169-normald-cdf-scalar",'(normald_cdf(0,1,1/2))',(691462461274/10^12),5/10^13);
 // g169-student-cdf-scalar (home.yaml, oracle)
@@ -903,6 +905,34 @@ Digits:=40:; pc("g903-asinh-acos2-minus-2pow1000-12",'(asinh(acos(2)-2^1000))',-
 Digits:=40:; pc("g903f1-pi-over-2pow3628800-12",'(pi/2^3628800)',(70612960133/10^1092388),5/10^1092390);
 // g903f1-pi-times-2pow-neg-fact10-12 (home.yaml, oracle)
 Digits:=40:; pc("g903f1-pi-times-2pow-neg-fact10-12",'(pi*2^(-(10!)))',(70612960133/10^1092388),5/10^1092390);
+// g923-three-roots-quotient (home.yaml, oracle)
+Digits:=40:; pc("g923-three-roots-quotient",'(sqrt((pi-4)*(e-3))/sqrt(pi-4)/sqrt(e-3))',-1,5/10^12);
+// g923-three-roots-quotient-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g923-three-roots-quotient-plus-1",'(sqrt((pi-4)*(e-3))/sqrt(pi-4)/sqrt(e-3)+1)',0,1/10^30);
+// g923-two-root-quotients-sum (home.yaml, oracle)
+Digits:=40:; pc("g923-two-root-quotients-sum",'(sqrt(e-3)/sqrt(3-e)+sqrt(pi-4)/sqrt(4-pi))',2*i,5/10^12);
+// g923-root-quotient-pi (home.yaml, oracle)
+Digits:=40:; pc("g923-root-quotient-pi",'(sqrt(pi-4)/sqrt(4-pi))',i,5/10^12);
+// g923-root-quotient-e (home.yaml, oracle)
+Digits:=40:; pc("g923-root-quotient-e",'(sqrt(e-3)/sqrt(3-e))',i,5/10^12);
+// g923-root-quotient-ln (home.yaml, oracle)
+Digits:=40:; pc("g923-root-quotient-ln",'(sqrt(ln(2)-1)/sqrt(1-ln(2)))',i,5/10^12);
+// g923-root-quotient-e-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g923-root-quotient-e-plus-1",'(sqrt(e-3)/sqrt(3-e)+1)',1+i,5/10^12+5/10^12);
+// g923-keep-cbrt-8 (home.yaml, derived)
+Digits:=40:; pc("g923-keep-cbrt-8",'(8^(1/3))',2,5/10^12);
+// g923-keep-nested-root (home.yaml, derived)
+Digits:=40:; pc("g923-keep-nested-root",'(sqrt(3+2*sqrt(2))-sqrt(2))',1,5/10^12);
+// g923-keep-cos-pi-5 (home.yaml, derived)
+Digits:=40:; pc("g923-keep-cos-pi-5",'(cos(pi/5)-cos(2*pi/5))',(5/10^1),5/10^13);
+// g923-keep-root-quotient-i (home.yaml, derived)
+Digits:=40:; pc("g923-keep-root-quotient-i",'((sqrt(2)-2)^(1/2)/(2-sqrt(2))^(1/2))',i,5/10^12);
+// g923-keep-proved-zero (home.yaml, derived)
+Digits:=40:; pc("g923-keep-proved-zero",'(sqrt(3+2*sqrt(2))-sqrt(2)-1)',0,1/10^30);
+// g905-keep-guard-root4-quotient (home.yaml, oracle)
+Digits:=40:; pc("g905-keep-guard-root4-quotient",'((pi-4)^(1/4)*(pi-4)^(1/4)/(4-pi)^(1/4)/(4-pi)^(1/4))',i,5/10^12);
+// g905-keep-guard-root4-quotient-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g905-keep-guard-root4-quotient-plus-1",'((pi-4)^(1/4)*(pi-4)^(1/4)/(4-pi)^(1/4)/(4-pi)^(1/4)+1)',1+i,5/10^12+5/10^12);
 // g906-quot-sqrt-pi-minus-4-over-4-minus-pi (home.yaml, oracle)
 Digits:=40:; pc("g906-quot-sqrt-pi-minus-4-over-4-minus-pi",'(sqrt(pi-4)/sqrt(4-pi))',i,5/10^12);
 // g906-quot-sqrt-e-minus-3-over-3-minus-e (home.yaml, oracle)

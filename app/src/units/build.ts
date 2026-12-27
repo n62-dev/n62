@@ -2,7 +2,7 @@
 // The builder of the unit view (P15, docs/04 4.2): a UnitRequest (the formula with a placeholder per slot and per
 // constant, the slots as tokens) becomes a UnitJob, Giac text in which every unit is its exact SI factor from the
 // Find index times the dimension symbols of dims.ts. Main thread, plain TS, no engine.
-import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, siSlot, unitProduct } from "./dims.ts";
+import { BASES, dimKeyOf, dimSymbols, isExponent, namedOfBases, parseDimKey, powerSlot, siSlot, unitProduct } from "./dims.ts";
 import { isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
 import { balanced, callsOf, closing, isName, isNameChar, mapNames, names, outerGroups, topLevelArgs, unbracket, walk } from "../engine/giacPrint.ts";
 import { basisGiac, basisOf, correlated, LEAF_PREFIX } from "../engine/constBasis.ts";
@@ -10,6 +10,7 @@ import { isChipName } from "../engine/ourNames.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { equationJob, equationSides } from "./equationJob.ts";
 import { holdsPlaceholder, withPlaceholders } from "./placeholders.ts";
+import { powerOf, splitTop } from "./formulaText.ts";
 
 const letters = (s: string): boolean => s !== "" && [...s].every((c) => (c >= "a" && c <= "z") || (c >= "A" && c <= "Z"));
 const digits = (s: string): boolean => s !== "" && [...s].every((c) => c >= "0" && c <= "9");
@@ -486,8 +487,9 @@ export function rationalTimes(rat: { p: bigint; q: bigint } | null, si: string |
 const FIND_M_POWERS: ReadonlyMap<string, bigint> = new Map([["m^2", 2n], ["m^3", 3n]]);
 
 /** The units of some slots as one ShownUnit, or null: a fractional power, a unit with no exact factor or dimension, or
- *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. */
-function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean): ShownUnit | null {
+ *  nothing left. `accept` decides from the merged factors and whether the factor to SI is exactly 1. G916: `to` raises
+ *  every token to p/q (Find's m² and m³ count as m then), null when a power is not whole. */
+function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: number, one: boolean, prefixed: number) => boolean, to?: { p: bigint; q: bigint }): ShownUnit | null {
   const merged = new Map<string, Factor>();
   // G389f1: Find's m² and m³ ids (the index's symbols m^2, m^3) among other tokens are m to the power 2 or 3, so a product
   // merges them with m and draws m with its superscript (m·m² is m³; kg·m²/s², not kg·m^2/s²); a lone one as before
@@ -496,11 +498,13 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
     for (const [i, t] of slot.tokens.entries()) {
       const p = signed(t.power ?? "1", i >= per);
       if (!/^-?\d+$/.test(p)) return null;
-      const area = t.prefix === undefined && (slots[1] ?? slot.tokens[1]) !== undefined ? FIND_M_POWERS.get(t.unit) : undefined;
+      const area = t.prefix === undefined && (to ?? slots[1] ?? slot.tokens[1]) !== undefined ? FIND_M_POWERS.get(t.unit) : undefined;
       const unit = area === undefined ? t.unit : "m";
       const key = `${t.prefix ?? ""}:${unit}`;
       const f = merged.get(key) ?? { token: { ...(t.prefix !== undefined ? { prefix: t.prefix } : {}), unit }, power: 0n };
-      f.power += BigInt(p) * (area ?? 1n);
+      const n = BigInt(p) * (area ?? 1n) * (to?.p ?? 1n);
+      if (to && n % to.q) return null;
+      f.power += n / (to?.q ?? 1n);
       merged.set(key, f);
     }
   }
@@ -532,10 +536,7 @@ function shownOf(slots: readonly UnitSlot[], table: FactorTable, accept: (n: num
   const factor = rat ? (rat.q === 1n ? `${rat.p}` : `${rat.p}/${rat.q}`) : giac.join("*");
   const text = unitProduct(factors.map((f) => [tokenSymbol(f.token, table), `${f.power}`] as const));
   // R60: the same factors as tokens, in the order `text` has them
-  const tok = (f: Factor, p: bigint): UnitToken => ({ ...f.token, ...(p === 1n ? {} : { power: `${p}` }) });
-  const up = factors.filter((f) => f.power > 0n).map((f) => tok(f, f.power));
-  const down = factors.filter((f) => f.power < 0n).map((f) => tok(f, -f.power));
-  return { text, dim, factor, slot: down.length ? { tokens: [...up, ...down], per: up.length } : { tokens: up } };
+  return { text, dim, factor, slot: powerSlot(factors.map((f) => [f.token, `${f.power}`] as const)) };
 }
 
 /** The typed units a result without an end slot may be shown in, best first (G25): all slots together when they come
@@ -553,6 +554,15 @@ export function shownUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   return out;
 }
 
+/** G916 (F611): shownUnits, and before them, for a formula that is a power or a root (powerOf), the same units raised:
+ *  (3 km)² is 9 km², √(9 km²) is 3 km. A unit whose raised power is not whole is left out. */
+export function typedUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
+  const base = shownUnits(req, table);
+  const e = powerOf(req.formula);
+  if (!e) return base;
+  return [...base.flatMap((u) => shownOf([u.slot], table, () => true, e) ?? []), ...base];
+}
+
 /** G801: the units of the request's constants a result without an end slot may be shown in, best first: their product
  *  (h·c in J·m), each constant's own unit (find/units.yaml constants.ownUnit) or base form standing for it, then each
  *  alone (h·c/c in J·s; a repeat is harmless, the first that fits is taken). All have factor exactly 1. The product of several is taken only when it has fewer symbols than
@@ -562,28 +572,6 @@ export function constUnits(req: UnitRequest, table: FactorTable): ShownUnit[] {
   const all = shownOf(slots, table, () => true);
   const one = slots.flatMap((s) => shownOf([s], table, () => true) ?? []);
   return all && (slots.length < 2 || all.slot.tokens.length < parseDimKey(all.dim).size) ? [all, ...one] : one;
-}
-
-/** The places in `text` where it splits at depth 0: `+`, `-` (binary, not E notation) and `,` for terms; `*` and `/`
- *  for factors. Each piece keeps the operator before it. */
-function splitTop(text: string, ops: "terms" | "factors"): string[] {
-  const out: string[] = [];
-  let start = 0;
-  walk(text, 0, (i, depth, c) => {
-    if (depth === 0 && !"()[]{}".includes(c)) {
-      const before = text.slice(0, i);
-      const split =
-        ops === "factors"
-          ? c === "*" || c === "/"
-          : c === "," || ((c === "+" || c === "-") && before.trim() !== "" && !/[*/^(,[+-]\s*$/.test(before) && !/(^|[^A-Za-z_\d.])[\d.]+[eE]$/.test(before));
-      if (split) {
-        out.push(text.slice(start, i));
-        start = i;
-      }
-    }
-  }, "typed");
-  out.push(text.slice(start));
-  return out;
 }
 
 /** G35: the formula for the dimension check. In every term with a slot or a constant, the factors beside it that hold
@@ -766,7 +754,7 @@ function jobOf(req: UnitRequest, table: FactorTable): UnitJob | UnitError {
     const form = dimensionForm(formula, count);
     const check = count.k ? values(withPlaceholders(form, (kind, n) => (kind === "u" ? slots[n - 1]! : consts[n - 1]!.giac))) : null;
     // G391: with an end slot too, for the unit a mismatch names (the one the result is shown in without it)
-    const shows = shownUnits(req, table);
+    const shows = typedUnits(req, table);
     const own = constUnits(req, table);
     const chip = sigmaFacts(req);
     const cycle = cycleUnit([...req.slots, ...(req.end ? [req.end] : [])]);

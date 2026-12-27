@@ -4,6 +4,9 @@
 // start chunk does not carry it (R91's pin, docs/04 section 8.3). English only so far.
 export const enNum = {
   "num.notNumber": "Not a number",
+  /** R1073: a Num cell or the trace y whose answer is no number, and under the table the name that gives none, once */
+  "num.cellNotNumber": "not a number",
+  "num.nameNot": "{name}: not a number, {why}",
   "num.zeroStep": "The step cannot be 0",
   /** R367f2: Function's Start or Step from a value Home marks ⚠: its x cells would carry digits nobody confirmed */
   "num.warned": "Not every digit of this value is confirmed (⚠): type the number",
@@ -19,10 +22,18 @@ export const enNum = {
   "plot.label": "Graph",
   /** R361: a slot on that reads a stored name, under the board: drawn at the engine's value (σ and unit named), or not */
   "plot.storedNot": "{slot} uses {name}: not drawn, {why}",
+  "plot.slotRefused": "{slot} is not drawn: {why}", // R1088: why is the engine's refusal (G912)
   /** R948: a literal ≥ 2^53 next to x: JS doubles would draw a false curve, so none is drawn (Num and Trace use the engine) */
   "plot.huge": "⚠ {slot}: x is lost next to a number this large",
   "plot.whyNotReal": "its value is not a real number",
   "plot.whyNoValue": "it holds no value",
+  "plot.fnImported": "{slot}: {name} was imported; define it on a line to draw it",
+  "plot.fnRecursive": "{slot}: {name} calls itself: not drawn",
+  "plot.fnDeep": "{slot}: {name} calls functions more than 4 deep: not drawn",
+  "plot.fnProgram": "{slot}: {name} is a program or a list: not drawn",
+  "plot.fnUnread": "{slot}: the definition of {name} cannot be read: not drawn",
+  "plot.fnOneArg": "{slot}: {name} takes 1 argument, not {got}: not drawn",
+  "plot.fnArgs": "{slot}: {name} takes {want} arguments, not {got}: not drawn",
   "plot.storedSigma": "{slot} uses {name} = {shown}: drawn at {value}",
   "plot.storedUnit": "{slot} uses {name} in {unit}: unit dropped, drawn at {value}",
   "plot.storedSigmaUnit": "{slot} uses {name} = {shown} {unit}: unit dropped, drawn at {value}",

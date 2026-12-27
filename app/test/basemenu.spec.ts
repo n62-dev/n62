@@ -2,7 +2,7 @@
 // R193 (docs/04 5.4): Shift + − opens the Base menu for the last result: HEX, BIN, OCT, DEC. A pick sets that result's
 // display form (R192). With text on the line the key is dead (the double pulse). Uses the real engine (GIAC_OUT).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, open, recordVibrations, sheet, sheetKey, tap, vibrations } from "./helpers.ts";
+import { entryValue, open, recordVibrations, sheet, sheetKey, tap, unitsKey, vibrations } from "./helpers.ts";
 
 const last = (page: Page) => page.locator('[data-testid="result"] .result').last();
 const ready = (page: Page) => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
@@ -82,4 +82,92 @@ test("the tap on − still types a minus (R193 changes only its Shift layer)", a
   await ready(page);
   await tap(page, ["sub"]);
   expect(await entryValue(page)).toBe("-");
+});
+
+// G915 (F610): in a signed byte -1 is drawn 0xFF, but a typed 0xFF is 255 (R191): the chip of that row reads -1, so the
+// next row is drawn true (-1+255 = 254, derived).
+const signedByte = async (page: Page): Promise<void> => {
+  await open(page, "");
+  await ready(page);
+  await tap(page, ["help", "d3", "d7"]); // Settings › Numbers › Word
+  await row(page, "bits").locator('[data-option="8"]').tap();
+  await row(page, "signed").tap();
+  await tap(page, ["esc", "esc", "esc"]);
+  await expect(sheet(page)).toBeHidden();
+};
+const hexRow = async (page: Page, keys: string[], dec: string, hex: string): Promise<void> => {
+  await tap(page, [...keys, "enter"]);
+  await expect(last(page)).toHaveAttribute("data-text", dec);
+  await tap(page, ["shift", "sub"]);
+  await row(page, "hex").tap();
+  await expect(last(page)).toHaveAttribute("data-text", hex);
+};
+const newest = (page: Page) => page.evaluate(() => window.n62.session.home.at(-1)!.latex);
+const TYPED_FF = ["d0", "x", "alpha", "pow", "alpha", "pow"];
+
+test("G915: in a signed byte the chip of −1 shown as 0xFF reads −1, and the sum with a typed 0xFF is 254", async ({ page }) => {
+  await signedByte(page);
+  await hexRow(page, ["neg", "d1"], "-1", "0xFF");
+  await tap(page, ["up", "enter"]); // the row's result goes on the line
+  expect(await entryValue(page)).toBe("\\res{1}{-1}");
+  await tap(page, ["add", ...TYPED_FF, "enter"]);
+  await expect(last(page)).toHaveAttribute("data-text", "254");
+  expect(await newest(page)).toBe("\\res{1}{-1}+0xFF");
+  await expect(page.locator('[data-testid="result"] .result').first()).toHaveAttribute("data-text", "0xFF"); // the row itself stays in HEX
+});
+
+test("G915: a long negative value goes on as a chip of its exact integer, not as the rounded drawing", async ({ page }) => {
+  await open(page, "");
+  await ready(page);
+  await tap(page, ["help", "d3", "d7"]); // Settings › Numbers › Word: 64 bits (the default), signed
+  await row(page, "signed").tap();
+  await tap(page, ["esc", "esc", "esc"]);
+  await expect(sheet(page)).toBeHidden();
+  const digits = [..."1234567890123"].map((d) => `d${d}`);
+  await tap(page, ["neg", ...digits, "enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1); // with no result yet, Shift + − is a dead press
+  await tap(page, ["shift", "sub"]);
+  await row(page, "hex").tap();
+  await expect(last(page)).toHaveAttribute("data-text", "0xFFFFFEE08E04FB35"); // 2^64 − 1234567890123 (derived)
+  await tap(page, ["up", "enter"]);
+  await expect.poll(() => entryValue(page)).toMatch(/^\\res\{1\}\{/);
+  await tap(page, ["add", ...digits, "enter"]);
+  await expect(last(page)).toHaveAttribute("data-text", "0"); // exact chip: −1234567890123 + 1234567890123
+});
+
+test("G915: the frozen Ans of that row is drawn −1 too", async ({ page }) => {
+  await signedByte(page);
+  await hexRow(page, ["neg", "d1"], "-1", "0xFF");
+  await tap(page, ["add", ...TYPED_FF, "enter"]); // Ans first (R44)
+  await expect(last(page)).toHaveAttribute("data-text", "254");
+  expect(await page.evaluate(() => window.n62.session.home.at(-1)!.ans?.shown)).toBe("-1");
+});
+
+test("G915: a positive value's chip stays in HEX (typed and chipped 0xFF agree)", async ({ page }) => {
+  await open(page, "");
+  await ready(page);
+  await hexRow(page, ["d2", "d5", "d5"], "255", "0xFF");
+  await tap(page, ["up", "enter"]);
+  expect(await entryValue(page)).toBe("\\res{1}{\\mathrm{0xFF}}");
+  await tap(page, ["add", ...TYPED_FF, "enter"]);
+  await expect(last(page)).toHaveAttribute("data-text", "510");
+});
+
+// The units key carries a result onto Units' line by its own writer (units/open.ts), which draws the chip by the same rule.
+const unitsLine = (page: Page): Promise<string> => page.evaluate(() => window.n62.unitView?.field.value ?? "");
+
+test("G915: the units key carries that row to Units as −1 too", async ({ page }) => {
+  await signedByte(page);
+  await hexRow(page, ["neg", "d1"], "-1", "0xFF");
+  await unitsKey(page);
+  await expect.poll(() => unitsLine(page)).toContain("\\res{1}{-1}");
+  expect(await unitsLine(page)).not.toContain("0xFF");
+});
+
+test("G915: a positive value carried to Units stays in HEX (unsigned word)", async ({ page }) => {
+  await open(page, "");
+  await ready(page);
+  await hexRow(page, ["d2", "d5", "d5"], "255", "0xFF");
+  await unitsKey(page);
+  await expect.poll(() => unitsLine(page)).toContain("\\res{1}{\\mathrm{0xFF}}");
 });

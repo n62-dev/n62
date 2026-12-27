@@ -6,7 +6,7 @@
      }
    }
    
-+  // N62 patch 0106 (G906): the step below takes the square root of a constant polynomial radicand with a negative value
++  // N62 patch 0107 (G906): the step below takes the square root of a constant polynomial radicand with a negative value
 +  // (e-3, pi-4) as i*sqrt(-a) only when the expression converted holds another square root in the same constant: the
 +  // joins of two roots (alg_ext.cc common_EXT) take both radicands as positive, so sqrt(e-3)/sqrt(3-e) was -i (right i).
 +  // A lone root stays as typed (normal(sqrt(pi-4))), and so does a free name (right only for x > 3 in sqrt(x-3)/sqrt(3-x)).
@@ -75,7 +75,7 @@
 +  }
 +
 +  // Are the square roots of e, numbers aside, of exactly two radicands, one a rational multiple of the other (e-3 with
-+  // 3-e or 6-2*e)? Both rules of patch 0106 act on such an expression only: with more radicands, or unrelated ones,
++  // 3-e or 6-2*e)? Both rules of patch 0107 act on such an expression only: with more radicands, or unrelated ones,
 +  // common_EXT picks joint roots without a value, and a sign put right for one pair can turn another wrong. Huge
 +  // radicands are not tested and count as no pair. a gets one of the two.
 +  static bool sqrt_radicand_pair(const gen & e,gen & a,GIAC_CONTEXT){
@@ -127,7 +127,7 @@
        if (!pos) simpl=-simpl;
        num=simpl*S;
        D=doubl*D;
-+      // N62 patch 0106 (G906): the sign step of the branch below, for a polynomial in constants
++      // N62 patch 0107 (G906): the sign step of the branch below, for a polynomial in constants
 +      bool neg=d==2 && converting_pair && converting_pair->found(contextptr) && negative_joined_radicand(r2e(num,Dl,contextptr),contextptr);
 +      if (neg)
 +        num=-num;
@@ -147,7 +147,7 @@
    }
  
    fraction sym2r(const gen & e, const vecteur & l,GIAC_CONTEXT){
-+    radicand_converting converting(e); // N62 patch 0106 (G906)
++    radicand_converting converting(e); // N62 patch 0107 (G906)
      int l_size;
      if (!l.empty() && l.front().type==_VECT)
        l_size=int(l.front()._VECTptr->size());
@@ -155,7 +155,7 @@
      if (e.type!=_VECT){
        return sym2r(e,l,contextptr);
      }
-+    radicand_converting converting(e); // N62 patch 0106 (G906)
++    radicand_converting converting(e); // N62 patch 0107 (G906)
      bool totally_converted=true;
      int l_size;
      if (!l.empty() && l.front().type==_VECT)
@@ -163,7 +163,7 @@
      // vecteur l0=lop(e,at_pow),lin,lout;
      vecteur l0=lop_pow(e),lin,lout,lspow,larg;
      const_iterateur it=l0.begin(),itend=l0.end();
-+    sqrt_pair_once two_radicands(e); // N62 patch 0106 (G906)
++    sqrt_pair_once two_radicands(e); // N62 patch 0107 (G906)
      for (;it!=itend;++it){
        vecteur & arg=*it->_SYMBptr->feuille._VECTptr;
        gen g=arg[1],expnum,expden;
@@ -171,7 +171,7 @@
              if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1){
                // replace lspow by pow(s,nover2)*pow(quo,nover2)
                gen in=lspow[i],expo=in._SYMBptr->feuille[1],quo=g[0];
-+              // N62 patch 0106 (G906): sqrt(q*S) is sqrt(q)*sqrt(S) unless both are negative
++              // N62 patch 0107 (G906): sqrt(q*S) is sqrt(q)*sqrt(S) unless both are negative
 +              if (two_radicands.found(contextptr) && is_negative_constant(S,contextptr) && is_negative_constant(quo,contextptr))
 +                continue;
                larg[i]=quo;
@@ -182,7 +182,7 @@
            if (larg[i]==1) continue;
            gen g=_fxnd(S/larg[i],contextptr);
 -          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1){
-+          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1 && !(two_radicands.found(contextptr) && is_negative_constant(larg[i],contextptr) && is_negative_constant(g[0],contextptr))){ // N62 patch 0106 (G906)
++          if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1 && !(two_radicands.found(contextptr) && is_negative_constant(larg[i],contextptr) && is_negative_constant(g[0],contextptr))){ // N62 patch 0107 (G906)
              prev=prev*pow(larg[i],nover2,contextptr);
              S=g[0];
            }

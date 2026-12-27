@@ -102,6 +102,7 @@ cheap_check() {  # <docs|trust|typecheck|size> <log>
                own_sh 'cd "$1" && timeout 120 npm run -s trust:check' "$wt/app" > "$2" 2>&1 < /dev/null || {
                  echo 'trust: run `npm run trust:refresh` from app/ (needs the oracle venv) and commit what it rewrites: tests/golden/README.md' >> "$2"; return 1; };;
     typecheck) own_sh 'cd "$1" && timeout 900 npm run -s typecheck' "$wt/app" > "$2" 2>&1 < /dev/null;;
+    textrules) own_sh 'cd "$1" && FORCE_COLOR=0 NO_COLOR=1 timeout 300 npx vitest run scripts/text-rules.test.ts' "$wt/app" > "$2" 2>&1 < /dev/null;;  # A320
     size)      own_sh 'cd "$1" && timeout 1800 npm run -s index && timeout 1800 npm run -s build && timeout 300 npm run -s size' "$wt/app" > "$2" 2>&1 < /dev/null;;
   esac
 }
@@ -111,14 +112,19 @@ machine_end() {  # <check> <log>: a machine failure ends the run, no fix round (
   echo "RESULT #$n $id: NOT MERGED (machine: $1: $mline; worktree $wt kept; see $2)"; exit 1
 }
 # A83: the pre-flight, after the worker and after each fix round, before queue_enter (--checks auto only): in the run's worktree,
-# without integ, the lint rules (preflight_lint), the Docs step's files (docs_step_lint, A275; docsstep, free as docs is), docs, trust (A279; when the list has it, free as docs is), typecheck and, when the list has it, size (under host-cpu). It stops at the
+# without integ, the lint rules (preflight_lint), the Docs step's files (docs_step_lint, A275; docsstep, free as docs is), docs, trust (A279; when the list has it, free as docs is), typecheck, the text-rules baseline test (A320;
+# textrules, when the branch changed app/src/ or app/scripts/; seconds, no lock) and, when the list has it, size (under host-cpu). It stops at the
 # first failure, writes preflight-<round>.txt and returns 1: a fix round, counted with the queue's. Every queue round runs the full list.
 preflight() {  # <round>
   local round="$1" name out rc=0 list t0=$SECONDS
   [[ "$checks" == auto ]] || return 0
   list="$(want_checks)"; : > "$run/preflight-$round.txt"
-  for name in lint docsstep docs trust typecheck size; do
-    [[ $name == lint || $name == docsstep || ",$list," == *",$name,"* ]] || continue
+  for name in lint docsstep docs trust typecheck textrules size; do
+    case "$name" in
+      lint|docsstep) ;;
+      textrules) [[ -f "$wt/app/scripts/text-rules.test.ts" ]] && grep -qE '^app/(src|scripts)/' <<<"$(changed)" || continue;;  # A320
+      *) [[ ",$list," == *",$name,"* ]] || continue;;
+    esac
     out="$run/preflight-$round-$name.log"
     case "$name" in
       lint) preflight_lint "$wt" > "$out" 2>&1 || rc=1;;  docsstep) docs_step_lint "$wt" "$bundle" > "$out" 2>&1 || rc=1;;
@@ -128,7 +134,9 @@ preflight() {  # <round>
     esac
     if [[ $rc -eq 1 ]]; then
       [[ "$name" == lint || "$name" == docsstep ]] || ! machine_failure "$out" || machine_end "$name" "$out"
-      { echo "## $name failed (full log: $out)"; excerpt "$out"; echo; } > "$run/preflight-$round.txt"
+      { echo "## $name failed (full log: $out)"
+        [[ $name != textrules ]] || grep -E 'lines, baseline [0-9]' "$out" | head -n 20 || true  # A320: the counts first, for the log line
+        excerpt "$out"; echo; } > "$run/preflight-$round.txt"
       runlog "pre-flight $name: FAILED ($((SECONDS - t0)) s)"; return 1
     fi
     runlog "pre-flight $name: ok"
@@ -261,6 +269,29 @@ dead_links_drop() {
   fi
   log "pipeline #$n $id: dropped $total link(s) to deleted package files in ${#files[@]} file(s) on $branch ($(git -C "$wt" log -1 --format=%h)) (A140)"
 }
+# A321 (F646): a run cut inside a worker or fix round (usage limit, work cap, a kill) leaves the round's edits uncommitted in the kept
+# worktree, and git then refuses the merge of phase-1. At the next run's start (the branch lock held) they become one WIP commit, which
+# the checks and the audit judge with the rest: tracked changes and untracked files outside ignored paths, never a half-made
+# node_modules copy. Only in a worktree the pipeline made (pl-*), never someone's own checkout. With unmerged files (a resolve round
+# cut mid-merge) nothing is committed: merge_phase1 starts that round again. A commit that fails ends the run, the files named.
+kept_wip_commit() {
+  [[ "$wt" == */.claude/worktrees/pl-* && -z "$(git -C "$wt" diff --name-only --diff-filter=U)" ]] || return 0
+  local pick=(-- . ':(exclude)app/node_modules.tmp.*' ':(exclude)app/node_modules.old.*') st files cut trailer out="$run/kept-wip.log"
+  st="$(git -C "$wt" status --porcelain --untracked-files=all "${pick[@]}")"
+  [[ -n "$st" ]] || git -C "$wt" rev-parse -q --verify MERGE_HEAD >/dev/null || return 0  # a resolved, uncommitted merge is concluded too
+  files="$(cut -c4- <<<"$st" | tr '\n' ' ')"
+  # the cut run: the last one before this that started on the branch (else the worktree's number); its trailer: the branch's last one
+  cut="$({ grep -F " on $branch: started;" "$coord/log.md" 2>/dev/null || true; } | sed -nE 's/.*pipeline #([0-9]+) .*/\1/p' | awk -v n="$n" '$0 != n { last = $0 } END { print last }')"
+  [[ -n "$cut" ]] || { cut="${wt##*/pl-}"; cut="${cut%%-*}"; }
+  trailer="$(git -C "$wt" log --format='%(trailers:key=Co-Authored-By)' phase-1..HEAD | awk 'NF && !seen { print; seen = 1 }')"
+  [[ -n "$trailer" ]] || trailer="Co-Authored-By: Claude <noreply@anthropic.com>"
+  if ! { git -C "$wt" add -A "${pick[@]}" && git -C "$wt" commit -q -s -m "wip($id): uncommitted edits of run $cut, cut before its commit" -m "$trailer"; } > "$out" 2>&1; then
+    die "could not commit the uncommitted edits of an earlier cut round in $wt: $(cut -c1-600 <<<"$files")($(git_error_line "$out"))"
+  fi
+  log "pipeline #$n $id: committed the uncommitted edits of an earlier cut round ($(git -C "$wt" log -1 --format=%h))"
+}
+# git_error_line <log of a failed git command>: its first `error:` or `fatal:` line, else its first line.
+git_error_line() { { grep -m1 -E '^(error|fatal):' "$1" || head -n 1 "$1"; } | cut -c1-200; }
 # A38: bring phase-1 into the branch (a branch that already contains it is left alone); a conflict is a resolve round for the agent.
 # Sets merge_conflicts=1 when a resolve round ran; ends the run when it fails. A140: a merge that happened is followed by dead_links_drop.
 merge_phase1() {
@@ -271,7 +302,9 @@ merge_phase1() {
     local conflicts r; conflicts="$(git -C "$wt" diff --name-only --diff-filter=U)"
     if [[ -z "$conflicts" ]]; then
       git -C "$wt" merge --abort >/dev/null 2>&1 || true
-      die "merge of phase-1 into $branch failed without conflicts: $(tail -n 1 "$run/premerge.log")"
+      local first last; first="$(git_error_line "$run/premerge.log")"; last="$(tail -n 1 "$run/premerge.log" | cut -c1-200)"
+      [[ "$first" == "$last" ]] || first="$first ... $last"  # A321: git's own reason comes first, its last line says little
+      die "merge of phase-1 into $branch failed without conflicts: $first"
     fi
     resolves=$((resolves + 1)); r="$run/resolve-$resolves"
     resolve_brief "$wt" "$branch" "$conflicts" > "$r.txt"

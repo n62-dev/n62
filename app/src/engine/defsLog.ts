@@ -25,6 +25,14 @@ import { isFlagName, namesFlag } from "./flags.ts";
  *  replay). */
 export const CONSTANT_NAMES: ReadonlySet<string> = new Set(["i", "pi", "e", "infinity", "inf", "undef", "euler_gamma", "true", "false"]);
 
+/** G507: the longest defining line a function keeps (DefEntry.src; defsCheck.ts drops a stored one over the same 2000). */
+const SRC_MAX = 2000;
+
+/** G507: the defining line as a function entry keeps it: whole and no longer than SRC_MAX (a cut line would parse as another function). */
+export function srcOf(src: string | undefined, whole: boolean): string | undefined {
+  return whole && src !== undefined && src !== "" && src.length <= SRC_MAX ? src : undefined;
+}
+
 /** What the log reads of EngineHost's state (the map is the host's own; the functions are the host's). */
 export interface LogState {
   readonly giac: GatedGiac["giac"];

@@ -421,10 +421,15 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G902, patch 0105: _Si returns its argument when is_zero(args), which takes a float within epsilon (1e-12) of 0 for 0 at any Digits
   // (Si(10^-13) shows 1E-13, 28 of 30 digits right)
   ["0105-si-tiny.patch", "giac-2.1.0/src/usual.cc", /return evalf2bcd\(_Si\(get_double\(args\._FLOAT_val\),contextptr\),1,contextptr\);\s*if \(is_zero\(args,contextptr\)\)\s*return args;/, "gen _Si(const gen & args,GIAC_CONTEXT){"],
-  // G906, patch 0106: in_normalize_sqrt takes sqrt(q*S) as sqrt(q)*sqrt(S) for two negative constants, and sym2rxroot has no
+  // G905 (F554), patch 0106: _same answers is_zero of the regrouped difference, so a==b is false for equal constants
+  // written differently (sqrt(pi-4)==sqrt(4-pi)*i); and simplify goes to simplifier with no look at a root of a negative
+  // constant beside another root (simplify(sqrt(pi-4)/sqrt(4-pi)) = -i, right i)
+  ["0106-eq-constants-root-of-negative.patch", "giac-2.1.0/src/usual.cc", /res=is_zero\(res,contextptr\);\s*\}\s*\}\s*if \(is_undef\(res\)\)\s*res=operator_equal\(af,ab,contextptr\);/, "gen _same(const gen & a,GIAC_CONTEXT){"],
+  ["0106-eq-constants-root-of-negative.patch", "giac-2.1.0/src/subst.cc", /return set_simplify\(e_orig,contextptr\);\s*gen e=simplifier\(e_orig,contextptr\);/, "gen simplify(const gen & e_orig,GIAC_CONTEXT){"],
+  // G906, patch 0107: in_normalize_sqrt takes sqrt(q*S) as sqrt(q)*sqrt(S) for two negative constants, and sym2rxroot has no
   // sign step for a polynomial radicand (normal(sqrt(e-3)/sqrt(3-e)) = -i)
-  ["0106-sqrt-quotient-negative-constant.patch", "giac-2.1.0/src/sym2poly.cc", /gen in=lspow\[i\],expo=in\._SYMBptr->feuille\[1\],quo=g\[0\];\s*larg\[i\]=quo;/, "// check if s divide a previous sqrt arg"],
-  ["0106-sqrt-quotient-negative-constant.patch", "giac-2.1.0/src/sym2poly.cc", /num=simpl\*S;\s*D=doubl\*D;\s*v\.front\(\)=plus_one;/, "// Check sign of D"],
+  ["0107-sqrt-quotient-negative-constant.patch", "giac-2.1.0/src/sym2poly.cc", /gen in=lspow\[i\],expo=in\._SYMBptr->feuille\[1\],quo=g\[0\];\s*larg\[i\]=quo;/, "// check if s divide a previous sqrt arg"],
+  ["0107-sqrt-quotient-negative-constant.patch", "giac-2.1.0/src/sym2poly.cc", /num=simpl\*S;\s*D=doubl\*D;\s*v\.front\(\)=plus_one;/, "// Check sign of D"],
 ];
 
 const tar = tarball(SOURCES.giac);

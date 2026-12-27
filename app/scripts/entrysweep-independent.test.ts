@@ -86,6 +86,19 @@ describe.skipIf(!giacAvailable())("the values (a Giac of the test's own, 30 digi
   };
   const near = (got: string, want: number): void => expect(Math.abs(Number(got) - want)).toBeLessThan(1e-12 * Math.max(1, Math.abs(want)));
 
+  it("R1058: reads a complex asin and acos in DEG with the inner tan in degrees, both parts (nightly 352)", () => {
+    // oracle (mpmath 1.3.0, 40 digits): asin(25515·tan 1°) = 90 − 389.15535777668496…·i, acos of it = 0 + the same·i. Giac's own
+    // degree mode takes tan(1) in radians when the asin or acos around it is complex and its argument unevaluated (−646.479…·i)
+    const x = "7*(3645*tan(1))";
+    const part = (of: string): number => Number(v.reading(of, "deg").text);
+    near(String(part(`re(asin(${x}))`)), 90);
+    near(String(part(`im(asin(${x}))`)), -389.15535777668496);
+    expect(Math.abs(part(`re(acos(${x}))`))).toBeLessThan(1e-20);
+    near(String(part(`im(acos(${x}))`)), 389.15535777668496);
+    // the nightly's line against what the app sent (radians with pasdeg = π/180): the same value
+    expect(v.same(v.reading(`asin(${x})`, "deg"), v.app("asin(7*(3645*tan(pasdeg*1)))/pasdeg", "deg"))).toBe(true);
+    near(v.reading("asin(2*tan(1))", "deg").text, 2.0006096063122274); // (a real asin: unchanged)
+  });
   it("fixed LaTeX → value pairs (derived), in RAD and DEG", () => {
     for (const angle of ["rad", "deg"] as const) {
       near(val("\\frac{1}{3}+2", angle), 7 / 3);

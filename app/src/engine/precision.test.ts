@@ -139,6 +139,39 @@ describe.skipIf(!giacAvailable())("honest precision (real Giac)", () => {
     expect(mark("8^(1/3)")).toEqual({ mark: "=" });
   });
 
+  // oracle: mpmath, the principal root of each mpc(a): a positive root over (i·a)(i·b) is -1, sqrt(-a)/sqrt(a) is i, and
+  // the two fourth-root quotients are e^(iπ/4) each, so i together
+  const root4 = "(pi-4)^(1/4)*(pi-4)^(1/4)/(4-pi)^(1/4)/(4-pi)^(1/4)";
+
+  it("G923: simplify's rational is not taken against the confirmed digits (oracle)", () => {
+    // Giac's simplify still says -i and 1-i here (patch 0106 leaves fourth roots as they are)
+    for (const [input, display, digits] of [[root4, "i"], [root4, "i", 30], [`${root4}+1`, "1+i"]] as [string, string, number?][]) {
+      expect(home(input, digits), input).toMatchObject({ display, facts: { exact: false } });
+      expect(mark(input, digits), input).toEqual({ mark: "≈" });
+    }
+  });
+
+  it("G905: square roots of negative constants, which simplify now gets right, are taken as exact (oracle)", () => {
+    const q = "sqrt((pi-4)*(e-3))/sqrt(pi-4)/sqrt(e-3)";
+    const cases: [string, string, number?][] = [
+      [q, "-1"],
+      [q, "-1", 30],
+      [`${q}+1`, "0"],
+      ["sqrt(e-3)/sqrt(3-e)+sqrt(pi-4)/sqrt(4-pi)", "2*i"],
+      ["sqrt(pi-4)/sqrt(4-pi)", "i"],
+      ["sqrt(e-3)/sqrt(3-e)", "i"],
+      ["sqrt(ln(2)-1)/sqrt(1-ln(2))", "i"],
+      ["sqrt(e-3)/sqrt(3-e)+1", "1+i"],
+    ];
+    for (const [input, display, digits] of cases) {
+      expect(home(input, digits), input).toMatchObject({ display, facts: { exact: true } });
+      expect(mark(input, digits), input).toEqual({ mark: "=" });
+    }
+    home(`Gq:=${q}`);
+    expect(home("Gq*sqrt(2)").display).toBe("-1.41421356237"); // oracle: -sqrt(2)
+    host.home("purge(Gq)", defaultHomeSettings);
+  });
+
   it("lists and matrices are formatted by our formatter, element by element (derived)", () => {
     const l = home("[1/3,2]");
     expect(l.display).toBe("[0.333333333333,2]");

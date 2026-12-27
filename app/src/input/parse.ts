@@ -45,6 +45,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
   unitDropped = false;
   /** R65: the chips put in by name (chipNames), keyed by that name (`pasr_<k>`, R40 `pasc_<id>`); null when names are off. */
   readonly named: ChipTable | null;
+  loose?: ChipTable; // G914 (parseValues.ts chip)
   /** F25 (R29): the token index right after the last number literal, and right after the last result chip. */
   private numEnd = -1;
   resEnd = -1;
@@ -789,5 +790,8 @@ export function parseLatexInfo(latex: string, o: ParseOptions = {}): ParseInfo {
   let top = json; // R348: brackets that hold the whole line are no level of their own (equationJob.ts, G388f1)
   while (Array.isArray(top) && top[0] === "Delimiter") top = top[1] as Json;
   if (p.units && Array.isArray(top) && top[0] === "Equal") p.units.equation = true;
-  return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };
+  // R1060: a store of a unit chip alone keeps its unit (G371, engine/nameSigma.ts unitOfStore): `unitStored`
+  const [head, name, value] = Array.isArray(json) ? json : [];
+  const stored = head === "Assign" && typeof name === "string" && Array.isArray(value) && value[0] === "Chip" && !!p.named?.[(value[1] as { str: string }).str]?.unit?.dim; // (rev has none: not kept)
+  return { json, inexact: p.inexact, ...(p.unitDropped ? { unitDropped: true, ...(stored ? { unitStored: true } : {}) } : {}), ...(p.named && Object.keys(p.named).length ? { named: p.named } : {}), ...(p.loose ? { loose: p.loose } : {}), ...(p.units ? { units: p.units } : {}), ...(Object.keys(p.fresh).length ? { names: p.fresh } : {}) };
 }

@@ -665,8 +665,8 @@ class Translator {
     // n62's answer as the row shows it: the value, ± σ when it has one (never dropped, principle 3), then the unit
     const sigma = typeof r.sigma === "string" && r.sigma !== "" ? ` ± ${r.sigma}` : "";
     const unit = r.ok && typeof r.unit === "string" && r.unit !== "" ? ` ${r.unit}` : "";
-    // R368: an app's row gives each answer with its own mark (`X ≈ 0.6, Y ⚠ 4E-7`)
-    const answer = oneLine(Array.isArray(r.answers) ? r.answers.map((a) => `${a.name} ${a.mark} ${a.value}`).join(", ") : r.ok ? `${r.mark ? `${r.mark} ` : ""}${(r.mark === "=" ? (r.exact ?? r.value) : (r.value ?? r.exact)) ?? ""}${sigma}${unit}` : (r.error ?? "no result"));
+    // R368: an app's row gives each answer with its own mark (`X ≈ 0.6, Y ⚠ 4E-7`) and its unit (R521: `d = 600 cm`)
+    const answer = oneLine(Array.isArray(r.answers) ? r.answers.map((a) => `${a.name} ${a.mark} ${a.value}${typeof a.unit === "string" && a.unit !== "" ? ` ${a.unit}` : ""}`).join(", ") : r.ok ? `${r.mark ? `${r.mark} ` : ""}${(r.mark === "=" ? (r.exact ?? r.value) : (r.value ?? r.exact)) ?? ""}${sigma}${unit}` : (r.error ?? "no result"));
     try {
       if (!r.ok) no("n62 gave no result");
       if (r.row != null) no("an app's row"); // R368: its input is the request as text (the equations and the knowns), no entry

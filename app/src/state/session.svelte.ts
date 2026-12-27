@@ -80,6 +80,8 @@ export interface HistoryItem {
   facts?: ResultFacts;
   /** An exact rational result (Fraction and Mixed fraction modes). */
   rational?: Rational;
+  /** G914: a CAS row whose facts only mark it (ItemResult.asWritten). */
+  asWritten?: true;
   /** r∡θ, filled the first time the Format key shows this complex result in polar form. */
   polar?: Polar;
   /** The mode the Format key chose for this result only; undefined: the global setting (Home) or the exact form (CAS). */
@@ -188,7 +190,7 @@ export class Session {
   readonly calc: Calc;
   /** Settles once the stored names were first read (or the engine failed): a parse waits for it, so a function from
    *  before a relaunch is a call from the first Enter on (R56). */
-  private readonly namesRead: Promise<void>;
+  readonly namesRead: Promise<void>;
   /** R899: the entry step once loaded (as the engine is ready, or at the first Enter) and the names once read: an Enter then parses at once, so its caller knows a refusal before it returns. */
   private entryMod: Awaited<ReturnType<typeof loadEntry>> | null = null;
   private namesDone = false;
@@ -431,7 +433,7 @@ export class Session {
    *  its result as the screen draws it in the fixed form (point, no groups; entry/ansForm.ts), stamped. */
   ansOf(src: HistoryItem, ans: Chip): AnsSnapshot {
     const { decimalComma: _, ...point } = this.displayContext();
-    return { ...ans, ...fixedShown(this.display(src, true, { ...point, groupSep: "thin" }).latex), from: src.uid };
+    return { ...ans, ...fixedShown(this.display(formsCode?.asChipRow(src) ?? src, true, { ...point, groupSep: "thin" }).latex), from: src.uid };
   }
   /** A fresh row id (state/resultItem.ts putRow adds a unit or app row to a list). */
   newId(): number {
@@ -471,8 +473,7 @@ export class Session {
         pairs = p.pairs;
         giac = p.giac;
         defines = p.defines;
-        if (p.inexact) live.inexactInput = true;
-        if (p.unitDropped) live.unitDropped = true; // R63: a chip's unit (Ans's too) dropped; G782: a ratio's never is, its chip is its pure number
+        entry.parsedOnRow(live, p, chips, this.units.includes(live)); // R63, R1060: the inexact and unit-dropped notes; a Units row's chips drawn with their units
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
         line = latex;
         consts = p.consts; // R40: G26's uncDigits (and σ) come back for them

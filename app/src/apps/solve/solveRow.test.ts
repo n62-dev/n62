@@ -17,8 +17,10 @@ import { Session, type HistoryItem } from "../../state/session.svelte.ts";
 import { appRowItem, type AppRow } from "../appRow.ts";
 import type { AppShell } from "../shell.svelte.ts";
 import { host, showView } from "../shellOpen.ts";
+import { unitProduct } from "../../units/dims.ts";
 import type { AppHost, AppInstance } from "../types.ts";
 import { SolveApp } from "./app.svelte.ts";
+import { answerIn } from "./withUnits.ts";
 
 const root = (name: string, display: string, facts: ValueFacts = { exact: true, reliableDigits: null }): SolveOutcome["roots"][number] => ({
   name,
@@ -107,6 +109,57 @@ describe("R368: the host puts one row per visit and counts it", () => {
     const taps = await session.taps.load();
     await vi.waitFor(() => expect(taps?.counts.keys["event:solve-row"]).toBe(3));
     expect(taps?.counts.presses).toBe(0); // an event, no press
+  });
+  // R521f1 (solve.spec.ts R56b's flake): the row landed after a line entered at Home while its chunk loaded
+  it("a line entered at Home before the row is put stays below it, so the last row is the user's", async () => {
+    const session = new Session(new FakeCalc(), fakeKv());
+    const s = shellOf(session);
+    const line = (text: string): HistoryItem => ({ id: session.newId(), view: "home", latex: text, status: "done", resultLatex: text, text, approximate: false, full: text, fullExact: true, startedAt: 0 });
+    session.home.push(line("1"));
+    showView(s, app, "num");
+    const h = host(s);
+    h.appRow?.(row("9400"));
+    session.home.push(line("9"));
+    await vi.waitFor(() => expect(session.home).toHaveLength(3));
+    expect(session.home.map((i) => i.text)).toEqual(["1", "V = 9400", "9"]);
+    h.appRow?.(row("9500")); // the same visit's next answer takes the row's place
+    await vi.waitFor(() => expect(session.home.map((i) => i.text)).toEqual(["1", "V = 9500", "9"]));
+  });
+  it("the place is the answer's, also while Solve still fetches the answer's digits", async () => {
+    const session = new Session(new FakeCalc(), fakeKv());
+    const s = shellOf(session);
+    const { app: solve } = solveApp(() => outcome([root("V", "9400")]));
+    showView(s, app, "num");
+    const h = host(s);
+    Object.assign((solve as unknown as { host: AppHost }).host, { appRow: h.appRow, rowPlace: h.rowPlace });
+    let settle = (): void => undefined;
+    (solve as unknown as { keepFull(): Promise<void> }).keepFull = () => new Promise<void>((r) => (settle = r)).then(() => void (solve.copies = { V: "9400" }));
+    await solve.solve();
+    session.home.push({ id: session.newId(), view: "home", latex: "9", status: "done", resultLatex: "9", text: "9", approximate: false, full: "9", fullExact: true, startedAt: 0 });
+    settle();
+    await vi.waitFor(() => expect(session.home).toHaveLength(2));
+    expect(session.home.map((i) => i.text)).toEqual(["V ≈ 9400", "9"]); // ≈: the held digits here come without facts
+  });
+  // R521f1: a known's or an answer's unit text over 40 characters made the check refuse the whole row
+  it("a row with a unit of 16 tokens is put, saved and restored whole", async () => {
+    const tokens = Array.from({ length: 16 }, (_, i) => ({ prefix: "da", unit: "gal_US", power: `-${i + 1}/7` }));
+    const unit = unitProduct(tokens.map((t) => [`da${t.unit}`, t.power]));
+    expect(unit.length).toBeGreaterThan(200);
+    const long = row("9400") as Extract<AppRow, { kind: "solve" }>;
+    long.knowns[0]!.unit = unit;
+    long.answers[0]!.unit = unit;
+    const kv = fakeKv([], { cloneReads: true });
+    const session = new Session(new FakeCalc(), kv);
+    await session.restoreHistory();
+    const s = shellOf(session);
+    showView(s, app, "num");
+    host(s).appRow?.(long);
+    await vi.waitFor(() => expect(session.home).toHaveLength(1));
+    session.flushHistory();
+    await vi.waitFor(() => expect(kv.writes).toContain("history"));
+    const next = new Session(new FakeCalc(), kv);
+    await next.restoreHistory();
+    expect(next.home.map((i) => i.app)).toEqual([long]);
   });
   it("the row is never Ans, never picked: Home's last result stays Ans", async () => {
     const session = new Session(new FakeCalc(), fakeKv());
@@ -234,6 +287,28 @@ describe("R368f1: each known keeps the mark Num showed it with", () => {
   });
 });
 
+describe("F595: Polynomial roots puts its one real root on the value line", () => {
+  // x^5 − x − 1 = 0 from the guess 3: one real root, 1.16730397826141868… (mpmath polyroots, solve.yaml f595-poly-quintic-x).
+  it("the line holds the root, not the guess, and Enter keeps it with every digit", async () => {
+    const full = "1.16730397826141868425604589985";
+    const x = root("x", "1.16730397826", { exact: false, reliableDigits: 30 });
+    x.result = { ...x.result, full } as typeof x.result;
+    const { app } = solveApp(() => outcome([x]));
+    let line = "";
+    (app as unknown as { host: AppHost }).host.setEntry = (latex) => void (line = latex);
+    app.define(0, "x^5-x-1=0");
+    app.unknowns = ["x"];
+    app.values = { x: "3" };
+    app.selectUnknown("x");
+    expect(line).toBe("3");
+    await app.polyRoots();
+    expect(line).toBe("1.16730397826");
+    app.enter("num", line);
+    expect(app.value("x")).toBe("1.16730397826");
+    expect(await app.fullOf("x")).toBe(full);
+  });
+});
+
 describe("R368f1: under the decimal comma the screen draws the row as the exports write it", () => {
   const two: AppRow = {
     kind: "solve",
@@ -271,5 +346,27 @@ describe("R368f1: a row the check refuses is counted, never silent", () => {
     const taps = await session.taps.load();
     await vi.waitFor(() => expect(taps?.counts.keys["event:solve-row-refused"]).toBe(1));
     expect(session.home).toHaveLength(0);
+  });
+});
+
+// R1070: the engine's exact facts stay with a whole number only, and only while no stored value behind a function is inexact.
+describe("R1070: exact facts of a root", () => {
+  it("an answer re-prefixed to a fraction of itself loses them (5400 m → 5.4 km); to a whole number keeps them", () => {
+    const unit = { name: "s", dimension: "m1", scale: { text: "m", factor: "1" }, shown: { text: "m", factor: "1", prefix: true as const }, factor: "1" };
+    const at = (v: string) => answerIn(unit, root("s", v).result, 12);
+    expect([at("5400").result.display, at("5400").result.facts.exact]).toEqual(["5.4", false]);
+    expect([at("5000").result.display, at("5000").result.facts.exact]).toEqual(["5", true]);
+  });
+  it("a call to a user function while a stored value is inexact: the root is ≈; an exact store keeps =", async () => {
+    for (const [facts, mark] of [[{ exact: false, reliableDigits: 12 }, "≈"], [undefined, "="]] as const) {
+      const { app, rows } = solveApp(() => outcome([root("x", "2")]));
+      (app as unknown as { host: { userNames: unknown[] } }).host.userNames = [{ name: "p", kind: "fn" }, { name: "a", kind: "var", ...(facts ? { facts } : {}) }];
+      app.define(0, "p\\left(x\\right)=3");
+      app.unknowns = ["x"];
+      app.selected = "x";
+      await app.solve();
+      await vi.waitFor(() => expect(rows).toHaveLength(1));
+      expect((rows[0] as Extract<AppRow, { kind: "solve" }>).answers[0]!.mark).toBe(mark);
+    }
   });
 });

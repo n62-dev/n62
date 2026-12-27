@@ -39,6 +39,8 @@ export interface AppHost {
   readonly userNames: readonly UserName[];
   /** Put LaTeX on the shared entry line (e.g. the selected slot, to edit it). Marks the line as unedited. */
   setEntry(latex: string): void;
+  /** R1071: the app's entry line when it was typed into and not entered; else undefined. */
+  typed?(): string | undefined;
   /** Put text on the clipboard and say so (Copy, docs/04 section 2.6). `notice` replaces the default "Copied". */
   copy(text: string, notice?: string): void;
   /** Show a short notice in the stage, as Copy's (R99: a value the Num entry refuses says why). */
@@ -55,11 +57,17 @@ export interface AppHost {
   /** R367: Home's last result as the Ans chip, for an app's Num line (undefined: no result yet). */
   ans?(): Chip | undefined;
   /** R368: the app's row in Home's history (apps/appRow.ts), one per visit: a second one in the same visit takes the first's
-   *  place. Counted as `event:<kind>-row`. */
-  appRow?(row: AppRow): void;
+   *  place. Counted as `event:<kind>-row`. R521f1: `place` (rowPlace's) is where a new row goes; without it, the place now. */
+  appRow?(row: AppRow, place?: number): void;
+  /** R521f1: the next place in Home's history, taken when an answer comes, for a row that is ready only later: a line
+   *  entered at Home in between stays below the answer. */
+  rowPlace?(): number | undefined;
   /** R370: a Function slot as an engine function Home and CAS call by name: `name(x):=giac`, through the definitions log, its
-   *  pair `name`↔`name` registered; "" purges it and drops the pair (apps/slotDefs.ts setSlot). Vars' names are read again. */
-  slot?(name: string, giac: string): Promise<void>;
+   *  pair `name`↔`name` registered; "" purges it and drops the pair (apps/slotDefs.ts setSlot). Vars' names are read again.
+   *  R1088: the words when the engine refuses the definition (G912), "" when it accepts, else (nothing decided) undefined. */
+  slot?(name: string, giac: string): Promise<string | undefined>;
+  /** R1088f1: settles once the user's names are read after a start (a call compiled before it reads as a product). */
+  namesRead?(): Promise<void> | undefined;
 }
 
 /** A place's glyph on the status line's tile (R82f2) and in the apps list (R84): maths-font text, or a drawn icon (Home's house, Units' ruler). */
@@ -219,6 +227,9 @@ export interface AppInstance {
   enter(view: ViewId, latex: string): void;
   /** Arrow keys. `edited`: the entry line differs from the last setEntry. Return true when handled. */
   nav?(view: ViewId, dir: NavDir, edited: boolean): boolean;
+  /** R1071: the view or the app is about to be left, its line still on screen: what was typed there and not entered may
+   *  go in (AppHost.typed). */
+  leave?(view: ViewId): void;
   /** R261: Undo on a line the app left as it put it: bring back what the view's Menu › Clear took. False: nothing to
    *  bring back (the line's own undo runs). */
   undo?(view: ViewId): boolean;

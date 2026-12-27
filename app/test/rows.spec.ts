@@ -44,7 +44,7 @@ test("Copy as › (☰ 5) and the keys act on the picked row (touch)", async ({ 
   await expect.poll(() => clipboard(page)).toBe("2/3");
   await expect(bar(page)).toHaveCount(0); // an action ends the pick
   await tap(page, ["up", "up", ...COPY]); // Shift + Select: what a hold copies, of the pick (R723)
-  await expect.poll(() => clipboard(page)).toBe("0." + "6".repeat(39) + "7");
+  await expect.poll(() => clipboard(page)).toBe("2/3");
   await tap(page, ["up", "up", "enter"]); // Enter on the pick inserts the result (R720: ☰ has no Insert)
   expect(await entryValue(page)).toContain("\\res");
 });
@@ -158,7 +158,7 @@ test("The picked row's Copy as › (☰ 5) opens full value, as shown, exact, La
   await tap(page, ["up"]); // the pick ended with the act: pick the row again
   await openCopyAs(page);
   await tap(page, ["d1"]);
-  await expect.poll(() => clipboard(page)).toBe("0." + "3".repeat(40));
+  await expect.poll(() => clipboard(page)).toBe("1/3");
   const held = page.locator('[data-testid="result"] .result').first();
   const box = await held.boundingBox();
   if (!box) throw new Error("no result row");
@@ -167,7 +167,7 @@ test("The picked row's Copy as › (☰ 5) opens full value, as shown, exact, La
   await page.mouse.down();
   await page.waitForTimeout(700);
   await page.mouse.up();
-  await expect.poll(() => clipboard(page)).toBe("0." + "3".repeat(40));
+  await expect.poll(() => clipboard(page)).toBe("1/3");
 });
 
 test("a long press (a mouse held) copies that row's result and opens no menu (R276)", async ({ page }) => {
@@ -179,7 +179,7 @@ test("a long press (a mouse held) copies that row's result and opens no menu (R2
   await page.mouse.down();
   await page.waitForTimeout(700);
   await page.mouse.up();
-  await expect.poll(() => clipboard(page)).toBe("0." + "3".repeat(40));
+  await expect.poll(() => clipboard(page)).toBe("1/3");
   await page.waitForTimeout(200);
   await expect(page.getByTestId("menu")).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0); // the click after the lift picks nothing

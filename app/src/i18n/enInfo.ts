@@ -2,7 +2,7 @@
 // G505: the words of the info line of Solve and of the Function app's analysis. The engine gives codes (engine/infoCodes.ts); the
 // views word them here, so a second language, or a rewording (R579), is a table edit. One entry per code, `{name}` a value of its args;
 // the joins between parts (`; ` and `, `) are here too. English only so far; loaded with the apps' chunks.
-import type { Info, InfoCode, InfoPart, ViaMethod } from "../engine/infoCodes.ts";
+import type { Info, InfoCode, InfoPart } from "../engine/infoCodes.ts";
 // enEngineShown, not enEngine: the start chunk carries enEngine.ts for en.ts; reading the worker's whole table from here kept
 // its worker-only part in the start (G505f1, +1.6 kB raw)
 import { enEngineShown } from "./enEngine.ts";
@@ -15,17 +15,17 @@ export const enInfo: Readonly<Record<InfoCode, string>> = {
   giacError: "{text}",
   notPolynomial: "not a polynomial in {name} with numeric coefficients",
   constantNoRoots: "constant: no roots",
-  prootCount: "proot returned {n} roots for degree {deg}",
+  prootCount: "found {n} roots for degree {deg}",
   rootsCount: "found {count} roots for degree {deg}",
   note: "{text}",
-  triedNoResult: "{method}: no result",
-  triedPolishFailed: "{method}: polish failed",
-  triedResidual: "{method}: residual {residual}",
-  closedFormRefused: "{via}: solution of Giac's closed form refused as typed ({why})",
-  noSolutionFromGuesses: "no solution found from the guesses ({tried})",
-  solvedVia: "{via}, polished and substituted back",
-  solvedViaAfter: "{via}, polished and substituted back (before: {before})",
-  allRoots: "all {count} roots of a degree {deg} polynomial (Giac proot), polished and substituted back",
+  triedNoResult: "no result",
+  triedPolishFailed: "did not settle",
+  triedResidual: "off by {residual}",
+  closedFormRefused: "a solution was refused as typed ({why})",
+  noSolutionFromGuesses: "no solution found from your guesses ({tried})",
+  solvedVia: "found from your guesses, checked by putting it back in",
+  solvedViaAfter: "found on a later try from your guesses, checked by putting it back in",
+  allRoots: "all {count} roots of a degree {deg} polynomial, checked by putting them back in",
   badEquation: "bad equation",
   guessNotReal: "guess is not a real number",
   noRootFound: "no root found",
@@ -38,9 +38,9 @@ export const enInfo: Readonly<Record<InfoCode, string>> = {
   removableSingularity: "no root (removable singularity at {at})",
   signChangesUndecided: "{n} sign change(s) not decided (f has no number inside, or no time left)",
   signChangesNoRoot: "{n} sign change(s) without a root (pole, jump or underflow)",
-  closedFormRootsRefused: "root(s) of Giac's closed form refused as typed ({why})",
+  closedFormRootsRefused: "root(s) refused as typed ({why})",
   noSignChange: "no sign change, Newton did not converge",
-  newtonRoot: "no sign change: Newton + polish (even-multiplicity root or touch)",
+  newtonRoot: "no sign change (even-multiplicity root or touch)",
   windowNotReal: "window is not real",
   xNotReal: "x is not a real number",
   boundsNotReal: "bounds must be real numbers",
@@ -69,23 +69,20 @@ export const enInfo: Readonly<Record<InfoCode, string>> = {
   disagreesGauss: "disagrees with Gauss quadrature",
 };
 
-/** A system solve's method, as words (`via` in the args). */
-export const enInfoVia: Readonly<Record<ViaMethod, string>> = {
-  hybridsj: "GSL hybridsj (exact Jacobian)",
-  hybrids: "GSL hybrids",
-  "giac-newton": "Giac Newton",
-};
-
 /** What sits between a part and the one before it: `, ` for these, `; ` for every other. */
 const COMMA: ReadonlySet<InfoCode> = new Set<InfoCode>(["narrowedDouble", "narrowedNoDerivative", "matchesGauss", "disagreesGauss"]);
 
 const isInfo = (v: unknown): v is Info => Array.isArray(v) && v.every((p) => typeof p === "object" && p !== null && "code" in p);
 
-/** One value of a part's args, as text. */
+/** The args that are numbers of ours, drawn with a true minus (R579); `text` and `why` are Giac's and Home's words. */
+const NUMBERS: ReadonlySet<string> = new Set(["a", "b", "at", "residual"]);
+
+/** One value of a part's args, as text. The tries of a system that say the same are said once. */
 function arg(key: string, v: unknown): string {
+  if (key === "tried" && isInfo(v)) return [...new Set(v.map(partText))].join("; ");
   if (isInfo(v)) return infoText(v);
   if (Array.isArray(v)) return v.join("; ");
-  return key === "via" ? enInfoVia[v as ViaMethod] : String(v);
+  return NUMBERS.has(key) ? String(v).replaceAll("-", "\u2212") : String(v);
 }
 
 /** One part, as words. */

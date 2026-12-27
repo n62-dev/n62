@@ -121,9 +121,9 @@ export function extraStartFiles(manifest: Record<string, ManifestChunk>): string
  *  grow unseen (decisions.md R24b and R24c: G163, Opus pass 62); raised only with its reason in a report, as START_PIN_GZIP
  *  is: to the branch's measure plus 0.05 kB, rounded up to the next 0.01 kB. Only the newest raise is written here; the
  *  earlier ones are in git (A161): `git log -L '/^export const UNIT_VIEW_PIN_RAW/,+1:app/scripts/size-check.ts'`.
- *  102.41 → 103.61 kB (R348, an equation's verdict drawn with a row): phase-1 102.35 kB, the branch 103.55 kB
- *  (+1.20 kB, all of it the unit view's own chunks); + 0.05 kB. */
-export const UNIT_VIEW_PIN_RAW = 103_610;
+ *  103.92 → 104.96 kB (G916, a power keeps the typed unit): units/formulaText.ts reads the formula's power and build.ts's
+ *  shownOf raises the typed units by it; phase-1 measured 103.89 kB, the branch 104.91 kB (+1.02 kB); + 0.05 kB. */
+export const UNIT_VIEW_PIN_RAW = 104_960;
 
 /** The budgets of docs/04 section 8.3 that apply to files of the build; the device bars are not here. */
 function subjects(manifest: Record<string, ManifestChunk>, all: string[], modules: Record<string, string[]> | null): { present: Subject[]; absent: string[]; missing: string[] } {
@@ -149,9 +149,9 @@ function subjects(manifest: Record<string, ManifestChunk>, all: string[], module
   // to the branch's measure plus 0.05 kB; the owner keeps such raises (2026-11-14): the code is lazy, outside the start chunk.
   // Only the newest raise is written here; the earlier ones are in git:
   // `git log -L '/^ *add."Unit view chunk"/,+1:app/scripts/size-check.ts'`.
-  // 55.43 → 56.63 kB (R348, an equation's verdict drawn with a row, and no end slot on it): phase-1 71dfe8a4a 55.38 kB, the
-  // branch 56.58 kB (+1.20 kB, open: verdictRow, its Shown and panel rows, view: the equation's rules); + 0.05 kB.
-  add("Unit view chunk", dynamic("src/units/"), { rawMax: 56.63 * KB });
+  // 56.63 → 54.72 kB, a cut (R521, Solve with units: units/messages.ts and what else Solve shares with the view moved from
+  // open into shared chunks, which the pin below counts): R348 measured 56.58 kB, the merged tree 54.664 kB (-1.92 kB); + 0.05 kB.
+  add("Unit view chunk", dynamic("src/units/"), { rawMax: 54.72 * KB });
   // G163: Rollup hoists the units modules that two lazy chunks import (factors.ts with the builder, slot.ts, the cells'
   // store) into shared chunks, which the row above does not see (as finder.ts once was for Find). This row is the unit
   // view's whole code: its entries plus every shared chunk that holds a src/units/ module. Its bar is a pin at today's
@@ -199,10 +199,9 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  docs/04 8.3: to its branch's size after merging phase-1 plus 0.05 kB (build noise and merges in flight), rounded up to
  *  10 B; a cut lowers it. Only the newest raise is written here; every earlier one, with its sizes and reason, is in git
  *  (A161; rules section 10): `git log -L '/^export const START_PIN_GZIP/,+1:app/scripts/size-check.ts'` and the package reports.
- *  62,410 → 62,490 B (G500, Solve's unit job): the branch merged with phase-1 c0e536261 measures 62,433 B (176,441 B
- *  raw), 62,400 B without the port's two methods the package adds (EngineCalc.unitDims, WorkerEngine.unitDims; solveJob.ts
- *  stays lazy). 62,433 B + 0.05 kB, up to 10 B. */
-export const START_PIN_GZIP = 62_490;
+ *  62,490 → 62,580 B (R1074, Shift + Enter and Shift + Esc on a pick): the branch merged with phase-1 e445c3e6b measures
+ *  62,522 B, phase-1 alone 62,482 B; the 40 B are the keys' routing in keyboard/route.ts. 62,522 B + 0.05 kB, up to 10 B. */
+export const START_PIN_GZIP = 62_580;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

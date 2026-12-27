@@ -60,7 +60,7 @@ export function validDefs(x: unknown): DefEntry[] {
       ...(kind === "var" && (e["angle"] === "rad" || e["angle"] === "deg") ? { angle: e["angle"] } : {}),
       ...(typeof e["desc"] === "string" && e["desc"] ? { desc: e["desc"].slice(0, DESC_MAX) } : {}),
       ...(kind === "var" && e["migrate"] === "angle" ? { migrate: "angle" as const } : {}),
-      ...(kind === "fn" && typeof e["src"] === "string" ? { src: e["src"].slice(0, 2000) } : {}), // G507: SRC_MAX (host.ts)
+      ...(kind === "fn" && typeof e["src"] === "string" && e["src"].length <= 2000 ? { src: e["src"] } : {}), // G507: SRC_MAX (host.ts); R504: a cut line could parse as another function
       ...(kind === "var" && (e["mark"] === "=" || e["mark"] === "≈") ? { mark: e["mark"] } : {}),
     });
   }

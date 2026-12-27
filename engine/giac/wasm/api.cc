@@ -409,6 +409,8 @@ EMSCRIPTEN_KEEPALIVE const char *giac_ctx_set(const char *json) {
 // which Giac's tree holds as f:=(x)->… and prints so for a block body), "indexed" (L[k]:=…), "list" ([a,b]:=…), "call"
 // (a call that names no new function, Beta(x):= on a built-in; callee: its head), "other", or "" when the text is not
 // one store. G328: sides: by name a store sets, {"heads","reads"} of what sets it (sidesOf).
+// G922: binders: each program and `local`, with its names and the names its body uses; calls: each call of a user
+// function that passes a name or a program (walk.h Binder, Call).
 EMSCRIPTEN_KEEPALIVE const char *giac_parse(const char *text) {
   const giac::context *c = ctx();
   bool err = false;
@@ -463,7 +465,8 @@ EMSCRIPTEN_KEEPALIVE const char *giac_parse(const char *text) {
     jkey(o, e.first.c_str()), o += '{';
     jkey(o, "heads"), jlist(o, e.second.heads), jkey(o, "reads"), jlist(o, e.second.reads), o += '}';
   }
-  o += '}';
+  o += "},";
+  o += scopesJson(w);  // G922
   o += '}';
   g_last = o;
   return g_last.c_str();

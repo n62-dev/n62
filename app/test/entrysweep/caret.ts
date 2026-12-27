@@ -2,13 +2,13 @@
 // R955: where a key lands. The line's boxes read from MathLive's own model (`treeIn`, run in the page; independent of
 // app/src/entry/), and the checks of the caret, the selection and a tap on the line (README.md):
 //   c1  ▶ from the line's start visits every box, in reading order, never stays put, and ends at the line's end; ◀ walks the same
-//       boxes back (walkProblem);
+//       boxes back (walkProblem). The exponent a key wrote (x²'s 2, x⁻¹'s -1) is one step, so neither walk need enter it (R1068);
 //   c2  ▶ then ◀ (and ◀ then ▶) leaves the caret where it was, except at an edge (turnProblem);
 //   c3  a digit typed at the caret lands in the caret's box: that box gains exactly the digit (and a × before a stacked fraction,
 //       R985), no other box changes (landProblem);
 //   c4  Select takes a whole term, Select again grows it, Deselect shrinks back, a digit on a selection replaces exactly it
 //       (growProblem, shrinkProblem, replaceProblem);
-//   t1  a tap on a glyph's left half puts the caret before it, on its right half after it (tapProblem).
+//   t1  a tap on a glyph's left half puts the caret before it, on its right half after it; before a mark is no stop (tapProblem).
 
 /** One box of the line (a branch of an atom: the root's body, a numerator, an exponent, a bracket's body, a cell…): `path` names
  *  it (`` for the root, `<parent path>/<token index>.<branch>` below), `toks` are its own atoms in order (a leaf's LaTeX, `□` for an
@@ -153,7 +153,7 @@ const runs = (w: readonly Step[]): number[] => w.map((s) => s.box).filter((b, i,
  *  at the line's end and ◀ at its start. On a line without an empty box ▶ enters every box in reading order and ◀ goes through the
  *  same boxes back. While an empty box is ahead ▶ goes on to it (R10, entry/stops.ts nextBox), so there ▶ must reach every empty
  *  box and ◀ (which has no such jump) every box (the order is not asked: the walk starts in the line's own box, wherever its □ is). */
-export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[], boxes: number, last: number, empty: readonly number[] = []): string | undefined {
+export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[], boxes: number, last: number, empty: readonly number[] = [], passed: readonly number[] = []): string | undefined {
   for (const [w, key, end] of [[walkRight, "▶", last], [walkLeft, "◀", 0]] as const) {
     // (R974: a press that changed the line did not stay put: ▶ at the end of a Shift + 5 matrix's last column adds a column, the
     // next ▶ takes it back on the way out (R185), and both may read the same offset)
@@ -168,7 +168,8 @@ export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[
   const [right, left] = [own(walkRight), own(walkLeft)];
   const order = entered(right);
   const all = Array.from({ length: boxes }, (_, i) => i);
-  const missed = (w: readonly number[], want: readonly number[]): number[] => want.filter((b) => !w.includes(b));
+  // (R1068: a box a walk may pass without entering it; one it does enter is still held to the order and to the walk back)
+  const missed = (w: readonly number[], want: readonly number[]): number[] => want.filter((b) => !w.includes(b) && !passed.includes(b));
   const say = (key: string, xs: number[], what = "box"): string => `${key} skipped the ${what}${xs.length > 1 ? "es" : ""} ${xs.join(", ")} (of ${boxes})`;
   if (empty.length > 0) {
     const m = missed(order, empty);
@@ -178,13 +179,17 @@ export function walkProblem(walkRight: readonly Step[], walkLeft: readonly Step[
   }
   const skipped = missed(order, all);
   if (skipped.length > 0) return say("▶", skipped);
-  if (order.join() !== all.join()) return `▶ entered the boxes in the order ${order.join(", ")}, not in reading order`;
+  if (order.join() !== all.filter((b) => order.includes(b)).join()) return `▶ entered the boxes in the order ${order.join(", ")}, not in reading order`;
   const [r, l] = [runs(right), runs(left)];
   if (r.join() !== [...l].reverse().join()) return `◀ walked the boxes ${l.join(" ")}, not ▶'s ${r.join(" ")} back`;
   return undefined;
 }
 /** The boxes of a tree that hold an empty box (□), in the reading order of their □s. */
 export const emptyBoxes = (t: Tree): number[] => t.holes ?? [];
+/** R1068: the boxes of a tree shaped as an exponent a key writes, x²'s 2 or x⁻¹'s -1. Read from the line alone, so an xʸ
+ *  exponent typed with the same digits may be passed too: its stops are fixedexp.spec.ts's to hold. */
+export const keyExponents = (t: Tree): number[] =>
+  t.boxes.flatMap((b, i) => (b.path.endsWith(".superscript") && (b.toks.join(" ") === "2" || b.toks.join(" ") === "− 1") ? [i] : []));
 
 /** c2: from `at`, a key then its opposite came back to `back`; `moved` where the first key put the caret. Not asked at the edge
  *  the first key goes to (it cannot move). */
@@ -258,11 +263,15 @@ export function replaceProblem(before: Tree, after: Tree, digit: string): string
 
 // ---- t1 --------------------------------------------------------------------------------------------------------------
 /** t1: a tap on the left half of the glyph at offset `k` puts the caret at k − 1 (before it), on its right half at k (after it).
+ *  R1058: right before a mark (∂) is no stop (R27b, entry/stops.ts MARK_AHEAD), so there both halves put it after the glyph
+ *  (`if ` and ∫'s d, the other marks, are no glyphs of t1's: runner.ts leaves them out; a typed letter d is a plain glyph).
  *  `hole`: the range of a lone □ the tap selected (MathLive's caret in an empty box: lineTouch.ts selects the □ at or right after
  *  the point, R47); R974: it is the caret on that side when one of its ends is there (`∂□`, the right half of ∂ selects the □). */
 export function tapProblem(k: number, half: "l" | "r", glyph: string, pos: number, collapsed: boolean, hole?: readonly [number, number]): string | undefined {
-  const want = half === "l" ? k - 1 : k;
-  if (!collapsed) return `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k}) selected, not a caret`;
-  if (hole && Math.min(...hole) === want - (half === "l" ? 1 : 0) && Math.max(...hole) - Math.min(...hole) === 1) return undefined;
-  return pos === want ? undefined : `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k}) put the caret at ${pos}, not ${want} (${half === "l" ? "before" : "after"} it)`;
+  const after = half === "r" || glyph === "∂";
+  const want = after ? k : k - 1;
+  const tap = `a tap on the ${half === "l" ? "left" : "right"} half of ${glyph} (offset ${k})`;
+  if (!collapsed) return `${tap} selected, not a caret`;
+  if (hole && Math.min(...hole) === (after ? want : want - 1) && Math.max(...hole) - Math.min(...hole) === 1) return undefined;
+  return pos === want ? undefined : `${tap} put the caret at ${pos}, not ${want} (${after ? "after" : "before"} it)`;
 }

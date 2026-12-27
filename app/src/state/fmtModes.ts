@@ -73,6 +73,8 @@ export interface NumericResult {
   facts?: ResultFacts;
   /** An inexact chip went into the input: the result is never marked "=" (decisions M4-4). */
   inexactInput?: boolean;
+  /** G914: a CAS row whose facts only mark it (state/results.ts): drawn as written until the Format key picks a mode. */
+  asWritten?: true;
   /** The engine called the result approximate; read for a non-number only (a true or false from a float, R18f1). */
   approximate?: boolean;
   rational?: Rational;

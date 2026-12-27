@@ -2,7 +2,7 @@
 // R867: runEnd, where a drag step's token ends, on lines as MathLive 0.111.1 numbers them (offsets, latex, depth; the
 // fixtures follow grow.test.ts, and trackpadtoken.spec.ts checks the same steps on the real field).
 import { describe, expect, test } from "vitest";
-import { runEnd } from "./stops.ts";
+import { isStop, runEnd, scriptsEnd, settle } from "./stops.ts";
 
 type Atom = [latex: string, depth: number];
 type Field = Parameters<typeof runEnd>[0];
@@ -84,5 +84,86 @@ describe("runEnd: a token's end from a position inside it", () => {
     expect(runEnd(f, 6, 1)).toBe(6); // the denominator's end
     expect(runEnd(f, 7, 1)).toBe(7); // after the fraction: the 5 is no part of it
     expect(runEnd(f, 8, 1)).toBe(9);
+  });
+});
+
+// R1059 (F591): MathLive keeps a bracket and its exponent as two atoms; the offset between them is no box.
+// (-3)^2: 1 (body), 2 `-`, 3 `3`, 4 the pair, 5 (exponent), 6 `2`, 7 `^2`
+const POWER: Atom[] = [["", 0], ["", 1], ["-", 1], ["3", 1], ["\\left(-3\\right)", 0], ["", 1], ["2", 1], ["^2", 0]];
+// sin(1)^2: 1 `\sin`, 2 (body), 3 `1`, 4 the pair, 5 (exponent), 6 `2`, 7 `^2`
+const SIN: Atom[] = [["", 0], ["\\sin", 0], ["", 1], ["1", 1], ["\\left(1\\right)", 0], ["", 1], ["2", 1], ["^2", 0]];
+// (2)+1: a pair with no power keeps its stop after it: 1 (body), 2 `2`, 3 the pair, 4 `+`, 5 `1`
+const PLAIN: Atom[] = [["", 0], ["", 1], ["2", 1], ["\\left(2\\right)", 0], ["+", 0], ["1", 0]];
+
+/** `field` as `isStop` takes it: it only reads the atoms. */
+const reads = (atoms: Atom[]): Parameters<typeof isStop>[0] => field(atoms) as Parameters<typeof isStop>[0];
+
+/** A field whose ◀ ▶ move one offset. */
+function walker(atoms: Atom[], at: number): Parameters<typeof settle>[0] {
+  const mf = { ...field(atoms), position: at, selectionIsCollapsed: true } as unknown as { position: number; lastOffset: number; executeCommand: (c: string) => void };
+  mf.executeCommand = (c) => void (mf.position = Math.max(0, Math.min(mf.lastOffset, mf.position + (c === "moveToNextChar" ? 1 : -1))));
+  return mf as unknown as Parameters<typeof settle>[0];
+}
+
+describe("R1059: no stop between a bracket and its power", () => {
+  test.each([["(-3)²", POWER], ["sin(1)²", SIN]] as const)("%s: the offset after the bracket is no stop", (_, atoms) => {
+    const f = reads([...atoms]);
+    expect(isStop(f, 4)).toBe(false);
+    for (const c of [3, 5, 6, 7]) expect(isStop(f, c)).toBe(true);
+  });
+  test("a bracket without a power keeps its stop after it", () => {
+    expect(isStop(reads(PLAIN), 3)).toBe(true);
+  });
+  test.each([["(-3)²", POWER], ["sin(1)²", SIN]] as const)("%s: ▶ from the bracket goes into the exponent, ◀ back into the bracket", (_, atoms) => {
+    const right = walker([...atoms], 4);
+    settle(right, "moveToNextChar");
+    expect(right.position).toBe(5);
+    const left = walker([...atoms], 4);
+    settle(left, "moveToPreviousChar");
+    expect(left.position).toBe(3);
+  });
+  test("scriptsEnd: past the power of the pair, itself where it has none", () => {
+    expect(scriptsEnd(field(POWER), 4)).toBe(7);
+    expect(scriptsEnd(field(PLAIN), 3)).toBe(3);
+  });
+});
+
+// R1059f1: a matrix, a root and a fraction keep their power in an atom of its own too (atoms as MathLive 0.111.1 numbers them).
+// [1]^2: 1 (cell), 2 `1`, 3 the matrix, 4 (exponent), 5 `2`, 6 `^2`; √2^2 and piecewise likewise
+const boxed = (atom: string): Atom[] => [["", 0], ["", 1], ["1", 1], [atom, 0], ["", 1], ["2", 1], ["^2", 0]];
+// (1/2)^2: 1 (numerator), 2 `1`, 3 (denominator), 4 `2`, 5 the fraction, 6 (exponent), 7 `2`, 8 `^2`
+const halves = (atom: string): Atom[] => [["", 0], ["", 1], ["1", 1], ["", 1], ["2", 1], [atom, 0], ["", 1], ["2", 1], ["^2", 0]];
+const BOXES: [string, Atom[], number][] = [
+  ["a matrix", boxed("\\begin{pmatrix}1\\end{pmatrix}"), 3],
+  ["a bracketed matrix", boxed("\\begin{bmatrix}1\\end{bmatrix}"), 3],
+  ["piecewise", boxed("\\begin{cases}1 & \\text{if }x\\end{cases}"), 3],
+  ["a square root", boxed("\\sqrt2"), 3],
+  ["an indexed root", boxed("\\sqrt[3]{2}"), 3],
+  ["a fraction", halves("\\frac12"), 5],
+  ["a mixed number's fraction", halves("\\tfrac12"), 5],
+];
+
+describe("R1059f1: no stop between a matrix, a root or a fraction and its power", () => {
+  test.each(BOXES)("%s with a power: the offset after it is no stop, and ▶ ◀ step over it", (_, atoms, gap) => {
+    const f = reads(atoms);
+    expect(isStop(f, gap)).toBe(false);
+    expect(isStop(f, gap - 1)).toBe(true);
+    expect(isStop(f, gap + 1)).toBe(true);
+    const right = walker(atoms, gap);
+    settle(right, "moveToNextChar");
+    expect(right.position).toBe(gap + 1);
+    const left = walker(atoms, gap);
+    settle(left, "moveToPreviousChar");
+    expect(left.position).toBe(gap - 1);
+  });
+  test("without a power they keep the stop after them", () => {
+    expect(isStop(reads([["", 0], ["", 1], ["2", 1], ["\\sqrt2", 0], ["+", 0]]), 3)).toBe(true);
+  });
+  test("the limits of an integral and a sum keep their stops", () => {
+    // ∫₀¹: 1 (lower), 2 `0`, 3 (upper), 4 `1`, 5 the operator with its limits in its own latex
+    for (const op of ["\\int_0^1", "\\sum_{n=1}^5"]) {
+      const f = reads([["", 0], ["", 1], ["0", 1], ["", 1], ["1", 1], [op, 0], ["x", 0]]);
+      for (const c of [1, 2, 3, 4, 5]) expect(isStop(f, c)).toBe(true);
+    }
   });
 });

@@ -8,6 +8,8 @@ import type { UserName } from "../engine/defs.ts";
 import { currentNames, type Allocation, type NamePair, type Names } from "../engine/nameRegistry.ts";
 import { storedNames, withNames } from "./parseNames.ts";
 
+export { parsedOnRow } from "./sentLine.ts"; // R1060: Session.finish
+
 export type EntryView = "home" | "cas";
 
 /** `consts` (R40): the constants it holds by name, as the engine takes them (constTableOf). */

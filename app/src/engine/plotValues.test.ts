@@ -5,7 +5,7 @@
 // so a bound name (the sum's k, the integral's t) is no read. Expected values derived (the values stored).
 import { beforeAll, describe, expect, it } from "vitest";
 import { compileDefinition } from "../apps/function/compile.ts";
-import { drawValues, nameRead, noteOf, usesOf } from "../apps/function/stored.ts";
+import { drawNames, nameRead, noteOf, usesOf } from "../apps/function/stored.ts";
 import { EngineHost } from "./host.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
 import { giacAvailable, loadNodeGiac } from "./nodeGiac.ts";
@@ -55,7 +55,23 @@ describe.skipIf(!giacAvailable())("the Plot's read of stored names (R361)", () =
   it("G507: a function defined with its LaTeX is kind fn plus that src", () => {
     const src = "pf\\left(x\\right):=A\\cdot x^{2}";
     host.home("pf(x):=A*x^2", defaultHomeSettings, undefined, undefined, undefined, src);
-    expect(read("pf")).toEqual([{ name: "pf", kind: "fn", src }]);
+    const [pf, a, ...more] = read("pf");
+    expect(pf).toEqual({ name: "pf", kind: "fn", src });
+    expect(a).toMatchObject({ name: "A", kind: "var", re: 3 }); // R504: what the body reads
+    expect(more).toEqual([]);
+  });
+  it("R504: a call brings the names its body reads, through other functions, a cycle once; a parameter is none", () => {
+    const def = (cmd: string, src: string): void => void host.home(cmd, defaultHomeSettings, undefined, undefined, undefined, src);
+    host.home("cc:=2", defaultHomeSettings);
+    def("uf(A):=cc*A", "u");
+    def("vf(x):=uf(x)+1", "v");
+    def("wf(x):=zf(x)", "w");
+    def("zf(x):=wf(x)", "z");
+    expect(read("vf(x)").map((v) => v.name)).toEqual(["vf", "uf", "cc"]);
+    expect(read("wf(x)").map((v) => v.name)).toEqual(["wf", "zf"]);
+    // a body's capital X is a name of its own, apart from the plot variable x
+    def("yf(x):=X*x", "y");
+    expect(read("yf(x)").map((v) => v.name)).toEqual(["yf", "X"]);
   });
 });
 
@@ -71,7 +87,7 @@ describe.skipIf(!giacAvailable())("R361f1: the names a slot reads, from Giac's t
     const answer = host.plotValues([giac], defaultHomeSettings);
     expect(answer).toHaveLength(1);
     const reads = new Map((answer[0] ?? []).map((v) => [v.name, nameRead(v)]));
-    const c = compileDefinition(latex, "rad", drawValues(reads), usesOf(answer[0] ?? []));
+    const c = compileDefinition(latex, "rad", drawNames(reads), usesOf(answer[0] ?? []));
     const notes = (c.uses ?? []).flatMap((n) => noteOf("F1", n, reads.get(n)!, c.fn !== undefined, String, String) ?? []);
     return { names: (answer[0] ?? []).map((v) => v.name), c, notes };
   };

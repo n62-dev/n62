@@ -80,12 +80,14 @@ export function homeItem(r: HomeIn, inexactInput: boolean, giac?: string, s?: Pi
     const f = factsFrom(r);
     if (f) out.facts = f;
   }
-  const q = r.value ? rationalOf(r.exact) : undefined;
+  // A result that is not exact (a float, or from an inexact chip or constant) has no exact rational either (G919):
+  // no "the exact value is", no Copy as › Exact, no fraction or base form (docs/04 2.4, 2.8).
+  const inexact = r.approximate || inexactInput;
+  const q = r.value && !inexact ? rationalOf(r.exact) : undefined;
   if (q) out.rational = q;
   // The chip value (docs/04 2.8): an exact result's exact text when it fits in 2 kB, else the engine's `full` (the
   // confirmed decimal), never nothing for a number (R44, F37). A result that is not exact (a float, or from an inexact
   // chip or constant) carries its confirmed decimal, never the rational of more digits (R65, D1, D2).
-  const inexact = r.approximate || inexactInput;
   const exactText = !inexact && r.exact !== undefined && r.exact.length <= FULL_LIMIT ? r.exact : undefined;
   const full = exactText ?? (r.full || (inexact ? undefined : r.exact));
   if (r.ok && full && full.length <= FULL_LIMIT) {
@@ -110,7 +112,7 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
   const q = rationalOf(r.text);
   const dec = q ? decimalFromRational(BigInt(q.n), BigInt(q.d)) : decimalFromString(r.text);
   if (dec) out.value = { re: dec, im: decimalFromRational(0n, 1n) };
-  if (q) out.rational = q;
+  if (q && !inexactInput && !r.approximate) out.rational = q; // G919: as homeItem
   // A float result: every confirmed digit the engine gave (r.text is drawn at the shown digits only).
   const nf = r.numeric?.full;
   const full = nf !== undefined && nf.length > 0 ? nf : (r.full ?? r.text); // G46: the radian text, not the DEG drawing
@@ -121,10 +123,9 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
   if (r.full !== undefined && r.full !== r.text && !r.numeric?.value && r.text.length <= FULL_LIMIT) out.drawn = r.text; // G46f1
   // A true or false that rests on a float, or on an inexact chip, is marked approximate (R18f1); a non-number with a
   // float in it comes approximate and unchecked, so ⚠ (G27)
-  if (r.approximate || (inexactInput && isTruth(r.text))) {
-    out.approximate = true;
-    out.facts = { ...(r.numeric ? {} : r.facts), exact: false, reliableDigits: null };
-  }
+  if (r.approximate || (inexactInput && isTruth(r.text))) out.approximate = true;
+  // G914: a result from an inexact input has facts too (docs/04 2.4, 2.8), with the engine's ⚠, count and σ-lost reason
+  if (out.approximate || inexactInput) out.facts = { ...(r.numeric ? {} : r.facts), exact: false, reliableDigits: r.numeric ? null : (r.facts.reliableDigits ?? null) };
   // A result with a float in it comes with its value and facts (docs/04 2.9): drawn by our formatter, marked. A list or
   // matrix has no value but its elements' facts (`items`), kept as Home keeps them (G794: it was unmarked).
   const n = r.numeric;
@@ -137,27 +138,33 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
       out.fullExact = false;
     }
   }
+  // G914: an exact-looking one keeps its own text (a fraction stays one), unless there are digits to cut
+  if (inexactInput && !out.approximate && !n?.value && !n?.items && out.facts?.reliableDigits === null) out.asWritten = true;
   return out;
 }
 
 /** G211: a unit row (units/row.ts putRow) as Home's history takes it: the id and uid of the row it replaces (`old`: one
  *  uid per unit visit), else new ones; `at` (it finished now), and the angle and digits it was worked out in (the
  *  session's settings now, as the view read them for the request). Here in the item chunk, as the rest of a row's facts. */
-export function placed(s: Session, row: Omit<HistoryItem, "id">, old: HistoryItem | undefined): HistoryItem {
-  const id = old ? old.id : s.newId();
+export function placed(s: Session, row: Omit<HistoryItem, "id">, old: HistoryItem | undefined, fresh?: number): HistoryItem {
+  const id = old ? old.id : (fresh ?? s.newId());
   return { ...row, id, uid: old?.uid ?? rowUid(id), at: Date.now(), angle: s.settings.angle, digits: s.settings.digits };
 }
 
 /** Put `row` in Home's history (R1007: Units' with `place` "units"): in place of the row `id` while that is still there,
- *  else as a new last row. Saved with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
+ *  else as a new last row, or with `fresh` (R521f1: an id taken earlier, Session.newId) above the rows entered since it was
+ *  taken. Saved with the history. Returns the row's id. G211: the row it replaces gives its uid (one per visit; placed). The put path of a
  *  row another view writes: the unit view's (units/row.ts, R63) and an app's (apps/appRowPut.ts, R368); here in the item
  *  chunk with placed, so neither adds a chunk of its own to the start's preload list. */
-export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number, place: "home" | "units" = "home"): number {
+export function putRow(s: Session, row: Omit<HistoryItem, "id">, id?: number, place: "home" | "units" = "home", fresh?: number): number {
   const list = s[place];
   const k = id === undefined ? -1 : list.findIndex((i) => i.id === id);
-  const item = placed(s, row, list[k]);
-  if (k < 0) list.push(item);
-  else list[k] = item;
+  const item = placed(s, row, list[k], fresh);
+  if (k < 0) {
+    let end = list.length;
+    while (end > 0 && list[end - 1]!.id > item.id) end--;
+    list.splice(end, 0, item);
+  } else list[k] = item;
   if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
   s.saveHistory();
   return item.id;

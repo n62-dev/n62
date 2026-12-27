@@ -22,6 +22,7 @@ tools/device_run.py bench --runs 5                                 # the benchma
 tools/device_run.py page PATH [--wait MARK]                       # a measurement page; its results go to .coord/device-runs.jsonl
 tools/runs_summary.py                                             # medians from .coord/device-runs.jsonl
 engine/giac/src-view.sh <out>                                   # A315: the pinned Giac source with every patch applied, in <out>/giac-<version>-p<last patch>/ (stamped; `--path` prints the path only): what a patch package's worker reads, since engine/giac/_build and _downloads are denied; scripts/pipeline.sh makes .tasks/giac-src with it for a gorge package naming engine/giac/patches
+tools/repo-weight.sh [--limit <bytes>] <tip> <base>...           # A250: what <tip> adds over the bases (refs or --remotes=<name>) as a clone fetches it, every commit counted; refused over 1 MB, or with a new binary or a file over 1 MB raw outside tools/weight-allow.txt (one glob a line); exit 0 ok, 1 refused, 2 not measured. The pipeline runs it over phase-1 before every merge (run and pass), reading the allow-list and the override from phase-1; the override is the owner's line `**Weight:** 3 MB, owner <date>` in phase-1's package file, which raises the limit and allows the binaries (`--allow <file>`, `--binaries-ok`)
 tools/check-version.sh [vX.Y.Z]                                   # app/package.json, build.gradle and the F-Droid recipe agree (and equal the tag); test: check-version.test.sh, run by `npm run gate` (A48)
 tools/manifest-backup.test.sh                                     # A23, in SELFTESTS (A55): the manifest keeps android:allowBackup="false" and no backup rules (decisions S8)
 tools/folder-names.test.sh                                        # A65: FolderNames.java (the sync folder's name rule) against tests/fixtures/folder-names.json, the list folder.test.ts checks folder.ts with; run by app/scripts/folder-names.test.ts (Vitest); needs a JDK
@@ -47,13 +48,17 @@ scripts/night.sh --until 07:30   # start it as brief section 0c says (phase-1 wo
 scripts/night.sh --until 07:30 --dry-run   # prints each step's kind on a simulated clock and the two closing steps; starts nothing
 ```
 
+**Pre-push weight hook (A252; `tools/hooks/`, no device).** `tools/hooks/install.sh` puts `pre-push` into the common hooks dir of the clone it is run from, so every worktree of it is covered; run it in the main checkout (idempotent; it refuses to overwrite a different hook, or when `core.hooksPath` is set). Each pushed tip is measured with `tools/repo-weight.sh --limit 5000000 <tip> --remotes=<remote>` and the push refused over 5 MB, with a binary or a file over 1 MB raw outside `weight-allow.txt`, or when it cannot be measured (a remote without tracking refs, a push by URL: `git fetch <remote>` first). The pipeline's `**Weight:**` line does not reach the hook; the override is `N62_WEIGHT_OK="<reason>" git push …`, which prints the reason. The installed hook runs the installing checkout's `tools/hooks/pre-push`, so while that checkout is on a commit without it every push is refused. Test: `tools/hooks/pre-push.test.sh` (run by `app/scripts/pre-push.test.ts`, so in `npm run gate`).
+
+Clones it is installed in (the coordinator adds each after running `install.sh` there): none yet; due are this machine's main checkout and lin99's checkout.
+
 Desktop probes (no device): `tools/probes/` checks what the engine, the parser and the qalc and Find data do today; see its README.
 
 `N62_ORACLE_MEM_MB` (default 4096; 0: none) caps the address space of the sweep's and the Find census' Python oracle (A298): a case past it is the skip `oracle memory cap (<n> MB)`, not an out-of-memory kill of the lane.
 
 Trust facts (no device; from `app/`): `npm run trust:check` compares the table and "The counts" of `tests/golden/README.md` with the files; `npm run trust:refresh` runs `oracle.py --counts` and rewrites both (A93; A91 runs it at the tag). `TRUST_SKIP_ORACLE=1` skips the Python step; `ORACLE_PYTHON` picks the interpreter.
 
-Docs check (no device): `node tools/docs-check.mjs` checks every Markdown link and the docs' size budgets; `npm run gate` runs it (S7). `docs-check.test.mjs` tests it on fixture repos (the pipeline's `docs` check runs both). `line-baseline.yaml` lists the source files over 800 lines at their allowed size (A22; the docs check reads it).
+Docs check (no device): `node tools/docs-check.mjs` checks every Markdown link and the docs' size budgets; `npm run gate` runs it (S7). `docs-check.test.mjs` tests it on fixture repos (the pipeline's `docs` check runs both). `line-baseline.yaml` lists the source files over 800 lines at their allowed size (A22; the docs check reads it). It also refuses a tracked binary (or a file over 1 MB raw) outside `weight-allow.txt`, which catches what came in by a hand merge or a session commit (A251).
 
 Build-time tools (no device):
 - `find-index/`: `generate.mjs` builds the Find index from the pinned tarballs and `find/factors.yaml` (`npm run index`); `units-items.mjs`, `basis.mjs` and `state.mjs` are its parts; `refresh-factors.mjs` (developers, a qalc dev build) recomputes `find/factors.yaml` and prints the difference (P22).
@@ -64,3 +69,19 @@ Build-time tools (no device):
 Release (A7): `release-guard.sh` is what `./build.sh --release` checks before any step (keys, keystore, alias, version files); `release-verify.sh <apk>` checks the signed APK's certificate against `android/release-cert.sha256`; `release-guard.test.sh` tests both without Gradle or an engine (in SELFTESTS, A75).
 
 Release gate (A42): `tools/release-gate.sh` runs the golden gate, the canaries and the core list on `_out/release` (the engine the APK carries), rebuilding it first unless its `.release-key` stamp matches; one line per stage, last line `RELEASE GATE PASSED` or `RELEASE GATE FAILED: <stages>`. Test: `tools/release-gate.test.sh` (A55: run by `pipeline.sh selftest` and the `shell` check with the others, as is `tools/manifest-backup.test.sh`, A23's guard that `android:allowBackup="false"` stays in the manifest, decisions S8). Needs `npm run index` done in the checkout; run it when the host is quiet (under load, `invariants` and core c46/c47 time out).
+
+## The emulator
+
+On win99 the Android emulator is a night device (A317): the device step's CORE DEVICE and `uiwalk-device.sh` run on it while no physical device is there. The release bar's runs on the Fairphone and the Tab One stay physical. SDK `~/Android/Sdk`, AVD `n62-api34` (`system-images;android-34;default;x86_64`, pixel_6, so the walk takes the `phone` map), default RAM.
+
+```bash
+tools/emulator.sh start    # headless, waits for the boot (at most 180 s), prints the serial: emulator-5554
+tools/emulator.sh status   # `running emulator-5554`, or `stopped` (exit 3)
+tools/emulator.sh stop     # stops the one `start` started (.coord/emulator.pid), and no other
+ANDROID_SERIAL=emulator-5554 scripts/night.sh --lane A --until HH:MM   # a lane whose device step runs on it (start it first)
+```
+
+- `/dev/kvm` must be writable. It comes up `root:systemd-resolve 660` after each distro restart, and nordmu has no sudo: `start` then stops and names the owner's command, `wsl -d Ubuntu-24.04 -u root -- chmod 666 /dev/kvm`.
+- adb is the bridge to the Windows server the lanes use: never `adb kill-server` or `adb start-server`; always `-s <serial>`. Never close or restart WSL. Stop only the emulator you started; one at a time.
+- No `host-cpu` lock: it is a device, and its `devlock.sh` lock is its serial. The device step has no battery stop for it on AC and allows 60 minutes there, not 30 (the core list takes about 30 on it), and `stay-awake.sh` saves and restores nothing for it.
+- What it does not check: touch feel, haptics, timings against the bars (software GPU on a shared host). Its WebView is the image's (113), not a device's current one.

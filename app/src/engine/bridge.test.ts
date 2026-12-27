@@ -138,6 +138,46 @@ describe.skipIf(!giacAvailable())("the engine loaders with the wrappers", () => 
     expect(bridge.parse("when(x>0,(A:=1),(A:=B))").sides).toEqual({ A: { heads: ["when", "sto"], reads: ["B"] } });
   });
 
+  // G922: a name with an initial value was listed as read, or its value's name as bound
+  it("binds a local with an initial value, and reads the value", async () => {
+    const { bridge } = await loadNodeGiac();
+    expect(bridge.parse("h(n):={local a:=2; return a;}")).toMatchObject({ reads: [], bound: ["n", "a"] });
+    expect(bridge.parse("h(n):={local c,a:=f(1); return a+c;}")).toMatchObject({ reads: ["f"], bound: ["n", "c", "a"] });
+    // Giac takes what follows a value for its rest: a:=(f(1),c), c no local (h(3) with c:=n in the body sets c)
+    expect(bridge.parse("h(n):={local a:=f(1),c; return a+c;}")).toMatchObject({ reads: ["f", "c"], bound: ["n", "a"] });
+  }, 60_000);
+
+  it("gives the binders of programs and locals with the names used under them, none for a quoting command (G922)", async () => {
+    const { bridge } = await loadNodeGiac();
+    expect(bridge.parse("h(n):={local a; a:=5; return f(1)+a;}").binders).toEqual([
+      { local: false, in: -1, names: ["n"], uses: ["f"] },
+      { local: true, in: 0, names: ["a"], uses: ["f", "a"] },
+    ]);
+    expect(bridge.parse("map([1,2],a->f(n)+a)").binders).toEqual([{ local: false, in: -1, names: ["a"], uses: ["f", "n", "a"] }]);
+    // an outer name used under an inner binder counts for both; one the inner binds, or a sum's index, for neither around it
+    expect(bridge.parse("(q,k)->map([1,2],k->q(k))").binders).toEqual([
+      { local: false, in: -1, names: ["q", "k"], uses: ["q"] },
+      { local: false, in: 0, names: ["k"], uses: ["q", "k"] },
+    ]);
+    expect(bridge.parse("n->sum(f(k),k,1,n)").binders).toEqual([{ local: false, in: -1, names: ["n"], uses: ["f", "n"] }]);
+    expect(bridge.parse("()->f(1)").binders).toMatchObject([{ in: -1, names: [] }]);
+    for (const t of ["sum(f(1),a,1,3)", "int(f(1),a,0,3)", "limit(f(1),a,3)", "makelist(f(1),a,1,3)", "a*x"]) expect(bridge.parse(t).binders, t).toEqual([]);
+  }, 60_000);
+
+  it("gives the calls that may hand a function over (G922)", async () => {
+    const { bridge } = await loadNodeGiac();
+    const none = { names: [], fns: [] };
+    const name = (n: string) => ({ names: [n], fns: [] });
+    expect(bridge.parse("ap(f,3)").calls).toEqual([{ in: -1, fn: name("ap"), args: [name("f"), none] }]);
+    expect(bridge.parse("ap(f,3)+ap(f,3)").calls).toHaveLength(1);
+    expect(bridge.parse("(q->q(1))(x->a*x)").calls).toEqual([{ in: -1, fn: { names: [], fns: [0] }, args: [{ names: [], fns: [1] }] }]);
+    expect(bridge.parse("b->(L[0])([f,g],M[1],when(b>0,f,2),f@g,f(b))").calls).toEqual([
+      { in: 0, fn: name("L"), args: [{ names: ["f", "g"], fns: [] }, name("M"), name("f"), { names: ["f", "g"], fns: [] }, none] },
+      { in: 0, fn: name("f"), args: [name("b")] },
+    ].reverse());
+    for (const t of ["f(3)", "f(g(3))", "map([1,2],f)", "sin(x)"]) expect(bridge.parse(t).calls, t).toEqual([]);
+  }, 60_000);
+
   it("names the top-level store's targets and whether it stores a program", async () => {
     const { bridge } = await loadNodeGiac();
     expect(bridge.parse("f(x):={n:=n+1;return x;}")).toMatchObject({ targets: ["n", "f"], top: ["f"], program: true, reads: ["n"] });

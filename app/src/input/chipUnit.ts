@@ -11,12 +11,12 @@ import { unitTextLatex } from "../units/symbol.ts";
 const str = (x: unknown, re: RegExp): x is string => typeof x === "string" && re.test(x);
 const ID = /^[^\s{}\\]{1,32}$/;
 
-/** R61: a chip's unit when it has its shape (text ≤ 40 characters, a dimension key, a slot of 1 to 16 Find ids with an
+/** R61: a chip's unit when it has its shape (text ≤ 40 characters, a dimension key, R521f1: `m1/2` too, a slot of 1 to 16 Find ids with an
  *  optional prefix id and power), else undefined: a stored table keeps the unit unchecked (chips.ts validChips, so the
  *  check is not in the start chunk), and a bad one is dropped here, never thrown. Each field read is checked. */
 export function chipUnit(c: Chip | undefined): ChipUnit | undefined {
   const { text, dim, slot } = (c?.unit ?? {}) as Partial<Record<keyof ChipUnit, unknown>>;
-  if (!str(text, /^[^]{1,40}$/) || !str(dim, /^(?=.{1,64}$)(?:[A-Za-z]+-?\d+)+$/)) return undefined;
+  if (!str(text, /^[^]{1,40}$/) || !str(dim, /^(?=.{1,64}$)(?:[A-Za-z]+-?\d+(?:\/\d+)?)+$/)) return undefined;
   const s = validSlot(slot);
   return s && { text, dim, slot: s };
 }
@@ -67,11 +67,14 @@ export function validSlots(x: unknown): Record<string, UnitSlot> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** unitLatex's opening: the group after it holds the unit's text (R1060: input/unitCarry.ts bareChips takes both off). */
+export const UNIT_OPEN = "\\htmlStyle{color:var(--muted);font-size:smaller}";
+
 /** R63: a unit set apart after a number (r17 section 2): smaller, muted and upright, so a chip and a unit row read it as
  *  a label, never as a factor. Text mode, so any symbol (µ, Ω, °, ², ·) is drawn as it is; its LaTeX specials escaped.
  *  R583: a symbol is drawn as the symbol (units/symbol.ts): `s_ton` as ton, `gal_US` as gal with US lowered. */
 export function unitLatex(text: string): string {
-  return `\\htmlStyle{color:var(--muted);font-size:smaller}{\\,${textLatex(text)}}`;
+  return `${UNIT_OPEN}{\\,${textLatex(text)}}`;
 }
 
 /** unitLatex's text alone, in the line's own colour and size (R348: a verdict's words with its units). */

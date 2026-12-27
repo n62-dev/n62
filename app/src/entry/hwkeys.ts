@@ -13,6 +13,8 @@
 //   value |x|, `{` the list braces { } and `[` the matrix [ ] (R131); `)`, a second `|`, `}` and `]` leave the pair they
 //   close (with no such pair, a dead press); R1049 (the owner, 2026-12-17): a `)` with no pair around the caret closes the nearest
 //   EMPTY pair before it on the same level and takes what lies between (`(□)3+4` then `)` is `(3+4)`; closeEmpty.ts).
+//   R1077 (F617): `)` leaves a root (√, ∛, the nth root) as it leaves a pair, the box a typed `sqrt(` or `cbrt(` or a √
+//   key opens, so `sqrt(2)+1` is √2 + 1.
 // - `e` or `E` right after a number's digits (or its point) is the exponent key ᴇ; R312: at `(`, a ᴇ right after a
 //   number followed by letters that with `e` form a known name (`2exp(`, `3erf(`) becomes that function (callKey).
 // - `<`, `>` and `!` insert the Shift palettes' own symbols (Shift + 6, Shift + 9). `%` is Shift + 0 (R323), which
@@ -40,12 +42,15 @@
 // above (the sheet's own keys), and what would act on the line by itself here is the dead press: `<` `>` `!`, a character
 // outside ASCII (µ), a `)` `}` `]` that would leave its pair, Select all, cut and a word delete. field.ts does the same for a
 // system paste, MathLive's own text input and a cut from a menu.
+// R1078 (F618): under a sheet whose level takes text (a filter, a name field) a character that is no letter or digit is text
+// (sheetText): it goes to the sheet as a typed letter does, never as a key press, which reads the key's Alpha letter there.
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
-import { depthAt } from "./boxes.ts";
+import { depthAt, latexAt, PLACEHOLDER } from "./boxes.ts";
 import { closeEmptyPair } from "./closeEmpty.ts";
 import { EMARK } from "./macros.ts";
+import { scriptsEnd } from "./stops.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
 import { chordOf, desktop, type DeskTarget } from "../keyboard/desktopKeys.ts";
 import { keysModeKey } from "../keyboard/keysMode.ts";
@@ -69,7 +74,8 @@ export interface HwTarget {
   /** Press a keypad key in a layer, as a tap would (the shell's path: Ans first, one-line forms, open sheets). `repeat`
    *  is the event's KeyboardEvent.repeat: a held key's auto-repeat acts again but is no new press (docs/04 5.2). */
   onKey(id: string, layer: Layer, repeat: boolean): void;
-  /** A typed letter, through the shell's checks (open sheet, picked row, apps) before it reaches the line. */
+  /** A typed letter, through the shell's checks (open sheet, picked row, apps) before it reaches the line; R1078: an open
+   *  sheet's text too, a character that is none. */
   onLetter(ch: string, repeat: boolean): void;
   /** A key that does nothing here (docs/05 3.7); it is a press all the same (R107). */
   onDead(repeat: boolean): void;
@@ -83,11 +89,13 @@ export interface HwTarget {
   onDesk?(as: string, key: Key | null | undefined, layer: Layer | undefined, repeat: boolean): void;
 }
 
+/** One letter of the keyboard's own alphabet: a name's letter (R198), a sheet's filter letter. */
+const isLetter = (s: string): boolean => /^[A-Za-z]$/.test(s);
 /** The keypad key that each character types, and its layer: the table's one-character names that are no letter
  *  (letters go to onLetter, R45). */
 const KEYS: ReadonlyMap<string, readonly [string, Layer]> = new Map(
   [...desktop.byName].flatMap(([name, t]) =>
-    "key" in t && (name.length === 1 || name === "Space") && !/^[A-Za-z]$/.test(name) ? [[name === "Space" ? " " : name, [t.key, t.layer] as const]] : [],
+    "key" in t && (name.length === 1 || name === "Space") && !isLetter(name) ? [[name === "Space" ? " " : name, [t.key, t.layer] as const]] : [],
   ),
 );
 /** R131's characters (onDesk). */
@@ -97,8 +105,9 @@ const BEFORE = new Set(["Ctrl+Z", "Ctrl+Y", "Ctrl+Shift+Z", "Backspace", "Delete
 /** The characters that the unit view's field does not take (units/open.ts: it keeps R24c's set; `%`, Shift + 0 since
  *  R323, stays out of it as before). */
 const LINE_ONLY = new Set([...DESK_CHARS, "|", "%"]);
-/** The pairs a closing character leaves (`leave`): the LaTeX its opening atom starts with. */
-const CLOSES: Readonly<Record<string, RegExp>> = { ")": /^\\left\(/, "|": /^\\left\|/, "}": /^\\left\\\{/, "]": /^\\begin\{pmatrix\}/ };
+/** The pairs a closing character leaves (`leave`): the LaTeX its opening atom starts with. R1077: `)` leaves a radical
+ *  too. */
+const CLOSES: Readonly<Record<string, RegExp>> = { ")": /^(?:\\left\(|\\sqrt)/, "|": /^\\left\|/, "}": /^\\left\\\{/, "]": /^\\begin\{pmatrix\}/ };
 /** The arrow keys and the keypad keys they press (R45, controlKey). */
 const ARROWS: Readonly<Record<string, string>> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 /** The Shift palettes' symbols typed by one ASCII character, and their inserts (spec/keyboard.yaml `relations` lt, gt;
@@ -107,6 +116,23 @@ const PALETTE: Readonly<Record<string, string>> = { "<": "<", ">": ">", "!": "!"
 /** R922: the chords the table names none for that MathLive acts on the line with (Select all, cut, a word delete), lower case:
  *  dead under a sheet. Copy, paste (field.ts's listener) and the browser's own chords stay theirs. */
 const LINE_CHORDS = new Set(["a", "x", "backspace", "delete"]);
+
+/** The open sheet's level when it takes text: a filter or a name field (a matrix grid's keys are its cells'). */
+function textLevel(tg: HwTarget): NonNullable<NonNullable<Where["sheet"]>["level"]> | undefined {
+  const level = tg.shell?.sheet?.level;
+  return level && !level.grid && (level.filterable || level.nameField) ? level : undefined;
+}
+
+/** R1078: `ch` is text to the open sheet: its level takes text and `ch` is no letter or digit. Not `.` or the space bar where
+ *  they number a row of the empty query (R780), nor `_` after a name in Store in: the line's subscript (R357). */
+function sheetText(ch: string, tg: HwTarget): boolean {
+  const level = textLevel(tg);
+  if (!level || ch.length !== 1 || /^[\p{L}\p{Nd}]$/u.test(ch)) return false;
+  if (ch === "_" && tg.shell?.sheet?.id === "store" && level.filter !== "") return false;
+  const [id, layer] = KEYS.get(tg.decimalComma && ch === "," ? "." : ch) ?? [];
+  const row = layer !== "primary" ? 0 : id === "dot" ? 11 : id === "space" ? 12 : 0;
+  return !(row && level.filter === "" && (level.numbered ?? 0) >= row);
+}
 
 /** The keypad key and layer a hardware control key presses (R45, F38): Backspace is ⌫, Delete is Shift + ⌫ (Del), the
  *  arrows are the pad's arrow keys, Enter is Enter and Escape is Esc. Shift + an arrow is none (MathLive's selection on
@@ -187,7 +213,7 @@ export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, pas
   ev.stopPropagation();
   if (mod && !sheet && ev.key.toLowerCase() === "v") return paste(); // R895: a paste, refused with its notice (no paste event follows a stopped keydown)
   if (mod) return void (pressChord(ev, tg, (t) => !("action" in t && t.action === "fold")) || tg.onDead(ev.repeat));
-  if (sheet && /^[A-Za-z]$/.test(ev.key)) return tg.onLetter(ev.key, ev.repeat);
+  if (sheet && (isLetter(ev.key) || sheetText(typedChar(ev), tg))) return tg.onLetter(typedChar(ev), ev.repeat); // (R1078)
   // the table's two that the view takes, as on the line: Shift + Enter, the Enter cell's Shift layer (evaluate now), and F1, Help (R870)
   if (!sheet && (ev.key === "F1" || (ev.key === "Enter" && ev.shiftKey)) && pressChord(ev, tg)) return;
   const ch = typedChar(ev);
@@ -219,10 +245,11 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     else return false;
     return true;
   }
+  if (sheet && sheetText(ch, tg)) return tg.onLetter(ch, ev.repeat), true; // R1078
   // a character outside ASCII (é, µ, π from a keyboard layout) is left to MathLive, as before; under a sheet a dead press, but a
   // Greek letter (α, π) goes to the sheet (R357: a name field takes it, or refuses it with its line; any other sheet: dead)
   if (ch < " " || ch > "~") return sheet && (/^\p{Script=Greek}$/u.test(ch) ? (tg.onLetter(ch, ev.repeat), true) : dead(ev, tg));
-  if ((ch === "e" || ch === "E") && afterNumber(mf)) {
+  if ((ch === "e" || ch === "E") && afterNumber(mf) && !textLevel(tg)) { // (R1078: under a filter e is the letter)
     tg.onKey("emark", "primary", ev.repeat);
     return true;
   }
@@ -244,7 +271,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   else if (k && ch === "^" && tg.onDesk && !sheet) tg.onDesk(`${k[0]}:hw`, typedCaret(k[0]), k[1], ev.repeat);
   else if (k) tg.onKey(k[0], k[1], ev.repeat);
   else if (sym !== undefined) void (sheet ? tg.onDead(ev.repeat) : tg.onSymbol(sym, ev.repeat));
-  else if (/^[A-Za-z]$/.test(ch)) {
+  else if (isLetter(ch)) {
     askIndex();
     tg.onLetter(ch, ev.repeat);
   } else tg.onDead(ev.repeat);
@@ -387,8 +414,9 @@ function afterNumber(mf: MathfieldElement): boolean {
   return k < p && !at(k, /^\p{L}$/u);
 }
 
-/** `)`, `|`, `}` or `]`: put the cursor after the innermost pair around it whose LaTeX `open` matches (CLOSES). False:
- *  none. */
+/** `)`, `|`, `}` or `]`: put the cursor after the innermost pair (or `)`: box) around it whose LaTeX `open`
+ *  matches (CLOSES). False: none. R1059: past the pair's power too, so the next key is no new base of it; an empty
+ *  exponent takes the caret. */
 function leave(mf: MathfieldElement, open: RegExp): boolean {
   let pos = mf.position;
   let d = depthAt(mf, pos);
@@ -398,7 +426,9 @@ function leave(mf: MathfieldElement, open: RegExp): boolean {
     while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
     if (o > mf.lastOffset) return false;
     if (open.test(mf.getElementInfo(o)?.latex ?? "")) {
-      mf.position = o;
+      const end = scriptsEnd(mf, o);
+      if (end === o + 3 && latexAt(mf, o + 2) === PLACEHOLDER) mf.selection = { ranges: [[o + 1, o + 2]] };
+      else mf.position = end;
       return true;
     }
     pos = o;

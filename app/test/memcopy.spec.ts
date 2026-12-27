@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R815 (owner, 2026-11-20 walk point C6, and 2026-11-23 hunt h2 #8): in Memory a tap, Enter or a hold on a name's row copies the
-// name's full value (as the history's Full value copies a result: 1/3 gives 40 digits, a list `{1,2}`, a name stored from the unit view
+// name's full value (as the history's Full value copies a result: an exact 1/3 gives 1/3, a list `{1,2}`, a name stored from the unit view
 // `v ± σ unit`) and the name stays; the Copy key (Shift + Select) copies the highlighted row the same way. A hold copies in every
 // sheet: a Vars row (its tap still inserts the name, the sheet stays open on a hold) and a constant's row in Find. The delete has its
-// swipe (R813) and Shift + ⌫ (R814). The real engine; expected values derived: 1/3 = 0.333… (40 digits), A = 7.
+// swipe (R813) and Shift + ⌫ (R814). The real engine; expected values derived: 1/3 copies as 1/3 (R1075), A = 7.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { deadTap, entryValue, flick, KEYCOPY, open, setClipboard, tap, unitsKey } from "./helpers.ts";
 
@@ -14,7 +14,7 @@ const row = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][d
 const names = (page: Page) => page.evaluate(() => window.n62.session.userNames.map((u) => u.name).sort());
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);
-const THIRD = "0." + "3".repeat(40);
+const THIRD = "1/3"; // an exact rational copies as its fraction (R1075)
 
 async function start(page: Page): Promise<void> {
   await open(page, "");
@@ -53,11 +53,11 @@ async function third(page: Page): Promise<void> {
 }
 
 test.describe("Memory copies", () => {
-  test("a tap on A copies the 40-digit value and A stays stored", async ({ page }) => {
+  test("a tap on A copies the fraction and A stays stored", async ({ page }) => {
     await third(page);
     await row(page, "var:A").tap();
     await expect.poll(() => clipboard(page)).toBe(THIRD);
-    await expect(page.getByTestId("notice")).toContainText("Copied 40 digits: 0.333 333 333 333…");
+    await expect(page.getByTestId("notice")).toContainText("Copied: 1/3");
     await expect(row(page, "var:A")).toBeVisible();
     await expect(row(page, "undo")).toHaveCount(0);
     expect(await names(page)).toEqual(["A"]);

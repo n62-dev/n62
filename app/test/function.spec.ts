@@ -77,7 +77,7 @@ test("Function: root, extremum and intersection from the Plot menu (oracle)", as
   await expect(page.getByTestId("readout-info")).not.toHaveText(/⚠/);
   await tap(page, ["@menu", "d2"]); // Extremum near 1.414
   await expect(page.getByTestId("readout-x")).toHaveText("0.816496580928"); // oracle sqrt(2/3)
-  await expect(page.getByTestId("readout-y")).toHaveText("-1.0886621079"); // oracle
+  await expect(page.getByTestId("readout-y")).toHaveText("\u22121.0886621079"); // oracle
   await tap(page, Array<string>(8).fill("right")); // 0.8 → 1.6
   await expect(page.getByTestId("trace-x")).toHaveText("1.6");
   // Intersection asks for the second function: the other functions that are on, then the x-axis (virtual-calc, G2 item 25)
@@ -562,6 +562,50 @@ test.describe("the Plot draws a stored value (R361)", () => {
   });
 });
 
+// R504: the Plot draws a slot that calls a user function defined on a line (its stored LaTeX inlined); the Root is the engine's.
+test.describe("Plot of a user function (R504)", () => {
+  const curveAt = (page: Page, x: number): Promise<number> =>
+    page.evaluate((xv) => {
+      const b = window.n62.plot.board as unknown as { objectsList: { elType: string; Y(x: number): number }[] };
+      return b.objectsList.find((o) => o.elType === "curve")?.Y(xv) ?? NaN;
+    }, x);
+  /** Home `f(x):=x²−n`, Enter, by keys (Shift + alpha types a small letter). */
+  const home = async (page: Page, n: "d2" | "d3", rows: number): Promise<void> => {
+    await tap(page, ["@home", "alpha", "shift", "pow", "paren", "x", "right", "alpha", "sub", "shift", "dot", "x", "sq", "sub", n, "enter"]);
+    await expect(page.locator('[data-status="done"]:not([data-count])')).toHaveCount(rows);
+    await page.waitForFunction(() => window.n62.session.userNames.some((u) => u.name === "f" && u.kind === "fn"));
+  };
+
+  test("f(x):=x²−2, F1 = f(x): drawn, Root √2; f redefined x²−3: Root √3; counted", async ({ page }) => {
+    await home(page, "d2", 1);
+    await tap(page, ["@symb"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+    await tap(page, ["alpha", "shift", "pow", "paren", "x", "enter", "@plot"]);
+    await page.waitForFunction(() => window.n62.plot.board !== undefined);
+    await expect.poll(() => curveAt(page, 2)).toBe(2);
+    await expect.poll(async () => (await tapCounts(page)).keys["event:plot-userfn"]).toBe(1);
+    await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { traceTo(x: number): void }).traceTo(1.4));
+    await tap(page, ["@menu", "d1"]);
+    await expect(page.getByTestId("readout-x")).toHaveText("1.41421356237"); // oracle sqrt(2)
+    await tap(page, ["esc"]);
+    await home(page, "d3", 2);
+    await tap(page, ["@plot"]);
+    await page.waitForFunction(() => window.n62.plot.board !== undefined);
+    await expect.poll(() => curveAt(page, 2)).toBe(1);
+    // the Root of x²−2 and its × are gone with the curve they were on
+    await expect(page.getByTestId("readout-x")).toHaveCount(0);
+    expect(await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { marks: unknown[] }).marks.length)).toBe(0);
+    await page.evaluate(() => (window.n62.shell.loaded.function!.instance as unknown as { traceTo(x: number): void }).traceTo(1.4));
+    await tap(page, ["@menu", "d1"]);
+    await expect(page.getByTestId("readout-x")).toHaveText("1.73205080757"); // oracle sqrt(3)
+    const exported = await page.evaluate(async () => {
+      const { countsText } = (await (0, eval)('import("/src/state/countsFile.ts")')) as typeof import("../src/state/countsFile.ts");
+      return JSON.parse(countsText(window.n62.session.taps.counts)) as { keys: Record<string, number> };
+    });
+    expect(exported.keys["event:plot-userfn"]).toBeGreaterThanOrEqual(1);
+  });
+});
+
 // R371: Plot ☰ › Window: x range, y range, Fit y, Go to x, Default, each typed on the labelled entry line (as Num's Start and Step)
 const boxOf = (page: Page): Promise<number[]> => page.evaluate(() => (window.n62.plot.board?.getBoundingBox() ?? []) as number[]);
 async function plotOf(page: Page, keys: string[]): Promise<void> {
@@ -661,6 +705,92 @@ test.describe("Plot ☰ › Window (R371)", () => {
     await expect(page.getByTestId("entry-label")).toHaveText("Go to x:");
     await tap(page, ["right"]); // not edited: leaves the edit and moves the trace as before
     await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await expect(page.getByTestId("trace-x")).toHaveText("0.1");
+  });
+});
+
+// R579 (F358): a traced or found negative number is drawn with a true minus, as Home draws it.
+test("Function: Root of x²−2 from x = −1: the trace's and the readout's x have a true minus (R579)", async ({ page }) => {
+  await tap(page, ["@symb"]);
+  await expect(page.getByTestId("entry-label")).toHaveText("F1(x)=");
+  await tap(page, ["x", "pow", "d2", "right", "sub", "d2", "enter", "@plot"]);
+  await page.waitForFunction(() => window.n62.plot.board !== undefined);
+  await tap(page, Array<string>(10).fill("left"));
+  await expect(page.getByTestId("trace-x")).toHaveText("−1");
+  await tap(page, ["@menu", "d1"]); // Root
+  await expect(page.getByTestId("readout-x")).toHaveText("−1.41421356237"); // oracle -sqrt(2)
+});
+
+// R1064 (F597): the Window rows read a line as Num's Start and Step do (π, 1/2, √2, 2×3; oracle mpmath).
+test.describe("Plot ☰ › Window reads a line (R1064)", () => {
+  test("Go to x: π, √2 and 2×3 put the trace there", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    for (const [keys, x] of [
+      [["shift", "d3"], "3.14159265359"],
+      [["shift", "sq", "d2"], "1.41421356237"],
+      [["d2", "mul", "d3"], "6"],
+    ] as const) {
+      await tap(page, ["@menu", "d6", "d4", ...keys, "enter"]);
+      await expect(page.getByTestId("trace-x")).toHaveText(x);
+      await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    }
+  });
+
+  test("x range: 1/2 then π sets x to [0.5, π]; y range: min 1/2", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d1", "d1", "div", "d2", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("x max:");
+    await tap(page, ["shift", "d3", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveCount(0);
+    await expect.poll(async () => (await boxOf(page))[0]).toBeCloseTo(0.5, 9);
+    expect((await boxOf(page))[2]).toBeCloseTo(Math.PI, 9);
+    await tap(page, ["@menu", "d6", "d2", "d1", "div", "d2", "enter"]);
+    await expect(page.getByTestId("entry-label")).toHaveText("y max:");
+    await tap(page, ["d3", "d0", "enter"]);
+    await expect.poll(async () => (await boxOf(page))[3]).toBeCloseTo(0.5, 9);
+  });
+
+  test("a line that is no number is refused and the row asks again", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    await tap(page, ["@menu", "d6", "d4", "x", "enter"]);
+    await expect(page.getByTestId("notice")).toHaveText("Not a number");
+    await expect(page.getByTestId("entry-label")).toHaveText("Go to x:");
+  });
+
+  test("a late answer does not overwrite a newer line or an edit that was left", async ({ page }) => {
+    await plotOf(page, ["x", "sq"]);
+    // hold the engine's answer for the next line until release()
+    const hold = (): Promise<void> =>
+      page.evaluate(() => {
+        const { fc } = window.n62.shell.loaded.function!.instance as unknown as { fc: { home(...a: unknown[]): Promise<unknown> } };
+        const orig = fc.home;
+        const gate = new Promise<void>((r) => Object.assign(window, { release: r }));
+        fc.home = async (...a) => {
+          fc.home = orig;
+          const out = await orig.apply(fc, a);
+          await gate;
+          Object.assign(window, { landed: true });
+          return out;
+        };
+      });
+    const release = async (): Promise<void> => {
+      await page.evaluate(() => (window as unknown as { release(): void }).release());
+      await page.waitForFunction(() => (window as unknown as { landed?: boolean }).landed === true);
+      await page.evaluate(() => Object.assign(window, { landed: false }));
+    };
+    // π held, then a non-number on the same row: π is dropped
+    await hold();
+    await tap(page, ["@menu", "d6", "d4", "shift", "d3", "enter", "shift", "esc", "x", "enter"]);
+    await expect(page.getByTestId("notice")).toHaveText("Not a number");
+    await release();
+    await expect(page.getByTestId("entry-label")).toHaveText("Go to x:");
+    await expect(page.getByTestId("trace-x")).toHaveText("0");
+    // π held, then an arrow leaves the edit: π is dropped
+    await tap(page, ["shift", "esc"]);
+    await hold();
+    await tap(page, ["shift", "d3", "enter", "shift", "esc", "right"]);
+    await expect(page.getByTestId("trace-x")).toHaveText("0.1");
+    await release();
     await expect(page.getByTestId("trace-x")).toHaveText("0.1");
   });
 });

@@ -109,8 +109,8 @@ describe.skipIf(!giacAvailable() || !hasIndex)("the formula result (G387)", () =
   it("size: (a+b+c+d m)¹² is too long to show (past FULL_LIMIT); one term keeps the user's form scaled by its factor", () => {
     expect(refusal("(a*{m}+b*{m}+c*{m}+d*{m})^12", undefined, { letters: true, slotted: ["a", "b", "c", "d"] })).toBe("The formula is too long to show");
     expect(formula("(a*{m}*b*{m})^6", undefined, { slotted: ["a", "b"] })).toMatchObject({ expression: "a^6*b^6", unit: "m¹²" });
-    // (a·1/100 m)²/2 = a²/20000 m² (G25: cm is no unit of an area)
-    expect(formula("(a*{c:m})^2/2", undefined, { slotted: ["a"] })).toMatchObject({ expression: "1/20000*a^2", unit: "m²" });
+    // G916: a power keeps the typed unit, (a cm)²/2 = a²/2 cm² (= a²/20000 m²)
+    expect(formula("(a*{c:m})^2/2", undefined, { slotted: ["a"] })).toMatchObject({ expression: "1/2*a^2", unit: "cm²" });
   });
 
   it("angles: sin(t) in DEG is sin(π·t/180), written out, never left to the mode; sin(t°) the same", () => {

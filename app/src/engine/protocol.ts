@@ -16,7 +16,7 @@ export type Request =
   | { id: number; type: "define"; defs: DefEntry[] }
   | { id: number; type: "eval"; input: string }
   | { id: number; type: "home"; input: string; settings: HomeSettings; consts?: ConstTable; chips?: ChipFactsTable; valueOnly?: boolean; src?: string }
-  | { id: number; type: "cas"; input: string; settings: CasSettings; src?: string }
+  | { id: number; type: "cas"; input: string; settings: CasSettings; src?: string; lent?: ChipFactsTable }
   | { id: number; type: "solve"; req: SolveRequest; settings: HomeSettings }
   | { id: number; type: "unknowns"; equations: string[] }
   | { id: number; type: "analyze"; req: AnalysisRequest; settings: HomeSettings }
