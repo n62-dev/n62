@@ -60,6 +60,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N108 | [R1087](packages/R1087.md) Help rows show a unit's symbol, not its internal name (F629) | ron, Sonnet | `p1/ron-helpunitnames` | – |
 | N109 | [R1092](packages/R1092.md) Settings › Data on Android says Android may delete the data when space runs low (F634) | ron, Sonnet | `p1/ron-datakeptandroid` | – |
+| N110 | [G925](packages/G925.md) a Home float-path timeout says Stopped, never Giac's raw list (F653) | gorge, Sonnet | `p1/gorge-floattimeoutstop` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
@@ -67,7 +68,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | B116 | [G918](packages/G918.md) CAS in DEG shows the value form (F613) | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
 | B118 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
-| B123 | [G925](packages/G925.md) a Home float-path timeout says Stopped, never Giac's raw list (F653) | gorge, Sonnet | `p1/gorge-floattimeoutstop` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -75,7 +75,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C99 | [R1085](packages/R1085.md) the Your units form reads keypad entry and keeps its draft (F627) | ron, Sonnet | `p1/ron-ownunitform` | R1084 |
 | C106 | [G921](packages/G921.md) a library line storing into a built-in name says it is built in (F623) | gorge, Sonnet | `p1/gorge-libbuiltinname` | – |
 | C107 | [G924](packages/G924.md) Home refuses `DET(…)` in our words, naming `det(…)` (F647) | gorge, Sonnet | `p1/gorge-upperdet` | – |
 

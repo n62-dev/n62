@@ -128,7 +128,7 @@ function slotText(of: UnitDef["of"]): string {
  *  table, so it has its dimension (More…'s filter) and its exact SI factor (Help); none for a definition the table refuses. */
 export function ownUnitItem(d: UnitDef, row?: UnitFactor): FindItem {
   const size = { ...(row?.dim !== undefined ? { dim: row.dim } : {}), ...(row?.si !== undefined ? { si: row.si } : {}) };
-  return { id: `unit:${OWN_PREFIX}${d.name}`, kind: "unit", names: [d.name], title: d.name, desc: `${d.factor} ${slotText(d.of)}`, tier: 0, insert: "", ...size };
+  return { id: `unit:${OWN_PREFIX}${d.name}`, kind: "unit", names: [d.name], title: d.name, desc: `${d.factor.split("e").join("ᴇ")} ${slotText(d.of)}`, tier: 0, insert: "", ...size };
 }
 
 /** G234: Find's index with your units added as items (a unit slot's Find searches them beside Find's own; units/open.ts

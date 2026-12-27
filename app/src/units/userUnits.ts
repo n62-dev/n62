@@ -4,7 +4,7 @@
 // `of` (a UnitSlot of Find ids, as the unit slot gives it), with that slot's dimension and an exact SI factor. Its id in
 // every stored token is OWN_PREFIX + name, a character no Find id holds (Find's ids are letters, digits and _ * / ^ ( )),
 // so a unit Find gains later under the same name never takes a stored row over. `factor` is stored as decimal text with
-// a point whatever the decimal mark (factorText reads what was typed). Plain TS, loaded with the builder (units/calc.ts).
+// a point whatever the decimal mark (views/ownUnitsFields.ts factorText reads what was typed). Plain TS, loaded with the builder (units/calc.ts).
 import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import { gcd } from "../engine/intMath.ts";
 import type { IndexItem } from "../find/types.ts";
@@ -42,17 +42,6 @@ export function findNames(items: readonly IndexItem[]): FindNames {
     for (const n of [id, ...it.names]) if (!to.has(n)) to.set(n, it.kind === "pfx" ? id : (it.names[0] ?? id));
   }
   return { units, prefixes };
-}
-
-/** The factor as typed, with the session's decimal mark, as the text a definition stores (a point). The other mark is
- *  refused, never read as a group separator (201,168 with the point mark is no 201168). */
-export function factorText(typed: string, mark: "point" | "comma"): { ok: true; text: string } | { ok: false; key: UnitMessageKey; message: string } {
-  const t = typed.trim();
-  const other = mark === "comma" ? "." : ",";
-  const text = t.includes(other) ? "" : mark === "comma" ? t.split(",").join(".") : t;
-  const v = decimal(text);
-  if (!v) return refuse("units.own.factor", { factor: typed });
-  return v.n === 0n ? refuse("units.own.zero") : { ok: true, text };
 }
 
 /** An exact factor as Giac text, reduced ("25146/125", "pi/180", "3/(8*pi^2)"). */

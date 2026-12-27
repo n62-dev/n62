@@ -200,7 +200,7 @@ test("(i) Settings › Sync › Device name: back ends the prompt", async ({ pag
   await backEnds(page, "Device name");
 });
 
-test("(j) a field of the unit form (no Alpha lock): back ends it, the line is as it was", async ({ page }) => {
+test("(j) a field of the unit form (no Alpha lock): back ends it, the line is as it was and the form is back (R1085); a second back closes the form", async ({ page }) => {
   await tap(page, ["d7", "add", "d1"]);
   await tap(page, ["help", "d5"]);
   await menuRow(page, "units").tap();
@@ -213,7 +213,10 @@ test("(j) a field of the unit form (no Alpha lock): back ends it, the line is as
   await expect(label(page)).toHaveCount(0);
   expect(await entryValue(page)).toBe("7+1");
   stays(page);
-  await expect.poll(() => layer(page)).toBeUndefined();
+  await expect(page.getByTestId("sheet-title")).toHaveText("New unit");
+  await page.goBack();
+  await expect(page.getByTestId("sheet-title")).toHaveCount(0);
+  stays(page);
 });
 
 test("control (R919): Esc in a name prompt ends it and Alpha; back then leaves", async ({ page }) => {
