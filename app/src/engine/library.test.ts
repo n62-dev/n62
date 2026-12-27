@@ -699,3 +699,50 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
     expect(() => parseLibrary("// n62 library 4\n// d\nf(x):=x+pasdiff\n", parse, LIBRARY_FORMAT)).toThrow(/line 3: pasdiff starts with pas/);
   });
 });
+
+describe.skipIf(!giacAvailable())("a line that stores into a built-in name (G921, F623; real Giac)", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+  });
+  /** What importing one definition says: the refusal, or the names it adds. */
+  const said = (line: string): string => {
+    try {
+      const r = importLibrary(host, parseLibrary(`// n62 library ${LIBRARY_FORMAT.written}\n// d\n${line}\n`, parse, LIBRARY_FORMAT), []);
+      return r.ok ? `added ${r.plan.added.join(",")}` : r.error;
+    } catch (e) {
+      if (e instanceof LibError) return e.message;
+      throw e;
+    }
+  };
+
+  it("one of Giac's functions, or of ours, is a built-in function (source: the task, as ln(x):=3 reads)", () => {
+    for (const [line, name] of [["sin:=3", "sin"], ["mean:=5", "mean"], ["sin:=x->x", "sin"], ["Gamma:=1", "Gamma"], ["purge:=3", "purge"], ["median(x):=x", "median"]]) {
+      expect(said(line!), line).toBe(`line 3: ${name} is a built-in function`);
+    }
+  });
+  it("a constant, or a name Giac reads as one, is a built-in name, in the parser's words (source: parse.builtInName)", () => {
+    for (const [line, name] of [
+      ["pi:=3", "pi"], ["Pi:=3", "Pi"], ["i:=2", "i"], ["e:=3", "e"], ["euler_gamma:=1", "euler_gamma"], ["infinity:=1", "infinity"], ["inf:=1", "inf"],
+      ["oo:=1", "oo"], ["undef:=1", "undef"], ["true:=1", "true"], ["Ans:=1", "Ans"], ["pi:=x->x", "pi"], ["pi(x):=x", "pi"], ["e(x):=x", "e"], ["i(x):=x", "i"], ["inf(x):=x", "inf"],
+    ]) {
+      expect(said(line!), line).toBe(`line 3: ${name} is a built-in name: store into another name`);
+    }
+  });
+  it("controls: the user's names import; ln(x):=3 and 1+2 read as before (source: the task)", () => {
+    expect(said("k:=3")).toBe("added k");
+    expect(said("f(x):=x^2")).toBe("added f");
+    for (const n of ["E", "I", "D", "O", "Inf", "e_"]) expect(said(`${n}:=3`), n).toBe(`added ${n}`);
+    expect(said("ln(x):=3")).toBe("line 3: ln is a built-in function");
+    expect(said("Beta(x):=1")).toBe("line 3: Beta is a built-in function");
+    expect(said("1+2")).toMatch(/^line 3: only definitions may stand in a library/);
+    expect(said("pasmedian(x):=x")).toMatch(/starts with pas/);
+  });
+  it("no letter but i and e is refused as built in, as a value or a function (derived: Giac keeps i and exp(1))", () => {
+    for (const c of "abcdfghjklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+      for (const line of [`${c}:=3`, `${c}(x):=x`]) {
+        expect(() => parseLibrary(`// n62 library ${LIBRARY_FORMAT.written}\n// d\n${line}\n`, parse, LIBRARY_FORMAT), line).not.toThrow();
+      }
+    }
+  });
+});

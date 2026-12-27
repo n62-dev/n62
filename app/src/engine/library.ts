@@ -6,14 +6,15 @@
 // the small LibraryEngine interface, so this file runs in the Worker, in Node and in tests alike. Only erasable syntax.
 import { applyDefChanges, DESC_MAX, MAX_DEFS, replayOrder, type DefChange, type DefEntry } from "./defs.ts";
 import type { GiacParse } from "./bridge.ts";
-import { assignmentIn, stateHeads, valueTargets } from "./stores.ts";
+import { CONSTANT_NAMES } from "./defsLog.ts";
+import { assignmentIn, functionTarget, stateHeads, valueTargets } from "./stores.ts";
 import { defaultCasSettings, type CasResult } from "./types.ts";
 import { CAS_ANS, isOurName, isOwnName, readTests, renameOurCalls, writeTests, writeUserNames } from "./ourNames.ts";
 import { parseText } from "../i18n/enParser.ts";
 import { dropAngleFactor, PASDEG, rewriteAngles } from "./angles.ts";
 import { isFlagName } from "./flags.ts";
 import { typedName } from "./nameRegistry.ts";
-import { callsOf, isName, mapNames, names, noneOpen, typedFromPrinted, walk, wordsOf } from "./giacPrint.ts";
+import { afterStore, callsOf, isName, leadingName, mapNames, names, noneOpen, typedFromPrinted, walk, wordsOf } from "./giacPrint.ts";
 
 import { HEADER, LIB_MAX_BYTES } from "./libraryHeader.ts";
 export { LIB_MAX_BYTES } from "./libraryHeader.ts";
@@ -101,6 +102,27 @@ function readable(tree: GiacParse): GiacParse {
   return tree.ok ? tree : { ...tree, targets: user(tree.targets), value: user(tree.value) };
 }
 
+/** G921 (F623): why a line that stores into a built-in name is refused, from Giac's tree (the text gives only the name as
+ *  written): one of Giac's functions is the target (`sin:=3`), or a name of ours was renamed to (`median(x):=x`); a
+ *  constant is (`pi`, `i`; Giac reads `Pi` as pi); or Giac reads the name itself as a call (`e:=3`, `inf:=1`, `Ans:=1`,
+ *  `pi(x):=x`). Undefined for any other line: `ln(x):=3` is refused by the import's own built-in check. */
+function builtInStore(block: string, tree: GiacParse): string | undefined {
+  const name = leadingName(block);
+  if (name === null) return undefined;
+  const head = fnHead(block);
+  const value = afterStore(block, name) !== null; // `name:=…`
+  const fn = head !== null && afterStore(block, head) !== null; // `name(…):=…`
+  if (!value && !fn) return undefined;
+  const top = tree.top[0] ?? "";
+  if (functionTarget(block, tree) !== null || (fn && tree.form === "name" && top !== name && isOurName(top))) {
+    return `${name} is a built-in function`;
+  }
+  // (`undef` also marks where Giac's parser gave up, so a tree it could not read names no target: `end:=1`)
+  const constant = CONSTANT_NAMES.has(name) || (tree.ok && CONSTANT_NAMES.has(top));
+  const readAsCall = tree.form === "call" && (value || tree.callee === "of");
+  return constant || readAsCall ? parseText("parse.builtInName", { name }) : undefined;
+}
+
 /** A block that defines one name: Giac's tree is one top-level store into it, written `name(args):=…` (a function) or
  *  `name:=…` (a value, a function written with an arrow too). */
 function definitionOf(block: string, tree: GiacParse): { name: string; kind: "fn" | "var" } | undefined {
@@ -173,6 +195,8 @@ export function parseLibrary(input: Uint8Array | string, parse: (text: string) =
     if (!noneOpen(block, "typed")) throw new LibError(at, "a bracket is never closed");
     if (topLevelSemicolon(block)) throw new LibError(at, "one definition per block: a second statement follows `;`");
     const tree = readable(parse(asGiac(block)));
+    const builtIn = builtInStore(block, tree);
+    if (builtIn) throw new LibError(at, builtIn);
     const def = definitionOf(block, tree);
     // what a body Giac cannot read stores is still checked on the part it read (a global target is the plainer reason)
     if (!def && !tree.ok) {
