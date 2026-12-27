@@ -167,6 +167,7 @@ export class AppShell {
   /** Open an app at a view (default: the view it was left in, else Symb). Its part and the app's code load first. */
   open(id: AppId, view?: ViewId): Promise<void> {
     this.sheet = null;
+    this.code?.leave(this);
     this.loading = id;
     this.app = id;
     return (this.opening = import("./shellOpen.ts")
@@ -183,12 +184,12 @@ export class AppShell {
     this.sheet = null;
     if (this.app === null || this.loading !== null) return this.open(this.app ?? this.lastApp ?? "function", v);
     const a = this.instance;
-    if (a?.views.includes(v)) this.code?.showView(this, a, v); // an instance came through the part, so it is in
+    if (a?.views.includes(v)) this.code?.switchView(this, a, v); // an instance came through the part, so it is in
   }
 
   /** Back to Home/CAS (the place name, U2, U3, the Apps sheet from inside an app, or Android back: R926). */
   close(): void {
-    this.code?.shut(); // R926: the app's back layer
+    this.code?.shut(this); // R926: the app's back layer
     if (this.app !== null) this.lastApp = this.app;
     this.app = null;
     this.sheet = null;
