@@ -10,7 +10,9 @@ import { describe, expect, it } from "vitest";
 import { constChip } from "../entry/macros.ts";
 import type { IndexItem } from "../find/types.ts";
 import { SlotModel, slotCatalogue } from "../units/slot.ts";
-import { entryText, PLAIN_COMMANDS } from "./plaintext.ts";
+import { sessionCsv, sessionLatex, type CopySource } from "./text.ts";
+import type { DisplayContext } from "../state/displayMode.ts";
+import { entryText, exportLatex, PLAIN_COMMANDS } from "./plaintext.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const indexFile = join(here, "../find/_gen/find-index.json");
@@ -227,5 +229,35 @@ describe("Copy writes a product of names with its dot (R354, K7)", () => {
     ["2x", "2x"],
   ])("%s is %s", (latex, text) => {
     expect(entryText(latex)).toBe(text);
+  });
+});
+
+describe("LaTeX export writes an ᴇ number as a·10ⁿ (F621)", () => {
+  it.each([
+    ["2\\emark-50", "2\\times10^{-50}"],
+    ["1.5\\emark3", "1.5\\times10^{3}"],
+    ["1{,}5\\emark+3", "1{,}5\\times10^{+3}"],
+    ["3.\\emark3", "3.\\times10^{3}"],
+    [".5\\emark3", ".5\\times10^{3}"],
+    ["2\u1D07-50", "2\\times10^{-50}"],
+    ["1.5\\emark-3\\pm1\\emark-4", "1.5\\times10^{-3}\\pm1\\times10^{-4}"],
+    // brackets where the product would bind otherwise (÷, a postfix), or TeX would refuse a second superscript
+    ["1\\div2\\emark3", "1\\div\\left(2\\times10^{3}\\right)"],
+    ["1/-2\\emark3", "1/-\\left(2\\times10^{3}\\right)"],
+    ["2\\emark1!", "\\left(2\\times10^{1}\\right)!"],
+    ["2\\emark1\\%", "\\left(2\\times10^{1}\\right)\\%"],
+    ["2\\emark3^{2}", "\\left(2\\times10^{3}\\right)^{2}"],
+    // no whole exponent (an error row's input): the mark stays as a letter
+    ["2\\emark", "2\\mathrm{E}"],
+    ["2\\emark3.5", "2\\mathrm{E}3.5"],
+  ])("%s is %s", (latex, tex) => {
+    expect(exportLatex(latex)).toBe(tex);
+  });
+
+  it("the .tex line of the input 2ᴇ−50; the CSV line keeps 2E-50", () => {
+    const ctx: DisplayContext = { format: "std", digits: 12, fixDecimals: 4, angle: "rad" };
+    const row: CopySource = { latex: "2\\emark-50", status: "error", text: "x" };
+    expect(sessionLatex([row], {}, ctx, "v").split("\n")[1]).toBe("\\begin{align*}2\\times10^{-50} &\\rightarrow \\text{x}\\end{align*}");
+    expect(sessionCsv([row], {}, ctx).split("\r\n")[1]).toContain("2E-50,");
   });
 });
