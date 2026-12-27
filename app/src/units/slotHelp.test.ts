@@ -115,6 +115,27 @@ describe.skipIf(!hasIndex && !required)("R870 slotHelp, on the generated index",
     expect(help.items.at(-1)?.label).toBe(row?.label.slice(row.label.indexOf(": ") + 2));
   });
 
+  // R1087 (F629): the unit view's rows name a unit by its drawn symbol and a word, never by a table id
+  it.each([
+    ["oC", "°C · celsius"],
+    ["oF", "°F · fahrenheit"],
+    ["lb", "lb · pound"],
+    ["K", "K · kelvin"],
+    ["gal_US", "gal (US) · gallon"],
+    ["cal", "cal (th) · calorie"],
+    ["Wh", "W·h · watt hour"],
+    ["Torr", "Torr"], // the slot's words are the symbol in lower case: once
+  ])("%s: the row's names part is %s", (id, names) => {
+    const help = slotHelp(slot({ do: "unit", id }), false, src!);
+    expect(help.items[0]?.label.split(": ")[0]).toBe(names);
+  });
+
+  it("gal_US: the title and the total line write the drawn symbol", () => {
+    const help = slotHelp(slot({ do: "unit", id: "gal_US" }), false, src!);
+    expect(help.title).toBe("Help: gal (US)");
+    expect(help.items.at(-1)?.label).toMatch(/^1 gal \(US\) = /);
+  });
+
   it("a prefix armed alone: the prefix's row only, titled by it", () => {
     const k = item("pfx:k");
     const help = slotHelp(slot({ do: "prefix", id: "k" }), false, src!);

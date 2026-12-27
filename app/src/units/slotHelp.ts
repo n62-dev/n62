@@ -12,7 +12,7 @@ import type { FindItem } from "../find/types.ts";
 import { helpText as t } from "../i18n/enHelp.ts";
 import { gcd } from "../engine/intMath.ts";
 import { unitText } from "../i18n/enUnits.ts";
-import { approx, drawnUnit, exactDecimal, exactText, itemSymbol, one, otherNames, prefixValue, unitValue, withPi } from "../views/helpCard.ts";
+import { approx, drawnUnit, exactDecimal, exactText, itemSymbol, one, otherNames, prefixValue, repeatsSymbol, unitValue, withPi } from "../views/helpCard.ts";
 import { slotDim, slotText } from "./build.ts";
 import { siUnit } from "./dims.ts";
 import type { FactorTable } from "./factors.ts";
@@ -101,7 +101,7 @@ function tokenFactor(t: UnitToken, below: boolean, table: FactorTable): Exact | 
 /** The symbol and the first other name, as R869's names line starts ("km · kilometre"); no other name: the slot's words ("kg · kilogram"). */
 function names(it: FindItem, words: string | undefined): string {
   const sym = itemSymbol(it);
-  const other = otherNames(sym, it)[0] ?? (words !== sym ? words : undefined);
+  const other = otherNames(sym, it)[0] ?? (words !== undefined && !repeatsSymbol(words, sym) ? words : undefined);
   return other ? `${sym} · ${other}` : sym;
 }
 

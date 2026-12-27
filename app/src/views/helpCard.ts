@@ -151,13 +151,16 @@ export function itemSymbol(it: FindItem): string {
 /** A word or phrase in lower case. */
 const WORDS = /^\p{Ll}+(?:[ -]\p{Ll}+)*$/u;
 
+/** A name that only writes the symbol again, also in lower case ("Torr" · "torr"). */
+export const repeatsSymbol = (name: string, symbol: string): boolean => name === symbol || name === symbol.toLowerCase();
+
 /** The names written beside the symbol. A unit of the tables (R1087): its words only, so no table id (oC, Wh), look-alike
  *  (℔, the Kelvin sign), ASCII spelling (W*h) or short form (lbm; gal beside gallon). Anything else: the names a user may type
  *  (not the identifier forms with `_`). */
 export function otherNames(symbol: string, it: FindItem): string[] {
   const rest = it.names.filter((n) => n !== symbol && !n.includes("_"));
   if (it.kind !== "unit" || isOwn(it)) return rest;
-  const words = rest.filter((n) => n.length > 2 && WORDS.test(n) && /[aeiouäöü]/.test(n) && n !== symbol.toLowerCase());
+  const words = rest.filter((n) => n.length > 2 && WORDS.test(n) && /[aeiouäöü]/.test(n) && !repeatsSymbol(n, symbol));
   const id = it.id.slice(it.id.indexOf(":") + 1).replace(/_.*/, "");
   return words.filter((n) => n !== id || !words.some((w) => w.split(/[ -]/).some((p) => p !== n && p.startsWith(n))));
 }
