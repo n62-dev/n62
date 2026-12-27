@@ -598,10 +598,20 @@ export function withoutFormula(r: Quantity | FormulaResult | UnitCheck | UnitErr
   return isUnitError(r) || !("expression" in r || "kind" in r) ? r : { error: "engine", detail: "a formula result or an equation's verdict" };
 }
 
+/** R1086: the refusals a list, vector or matrix value ends in, having no one number or dimension to read. */
+const LIST_ENDS: ReadonlySet<UnitError["error"]> = new Set(["engine", "function", "dimension", "symbolic"]);
+
+/** evalJob's answer; where it is one of LIST_ENDS and the number part's value is a list (Giac's type of it: asked only
+ *  then), the refusal that says so. */
+export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader): Quantity | FormulaResult | UnitError {
+  const r = evalJob(giac, job, s, reader);
+  return isUnitError(r) && LIST_ENDS.has(r.error) && giac.eval(`type(${toExactLiterals(job.number)})`) === "vector" ? { error: "list" } : r;
+}
+
 /** Evaluates a job in the engine's current (Home) mode. One Giac call when the value is rational; the agreement
  *  check's calls otherwise. G387: a job with `letters` whose value holds free names only is a FormulaResult;
  *  `reader` (the host's bridge) reads its free names and floats and the facts of the stored names it read. */
-export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader): Quantity | FormulaResult | UnitError {
+function evalJob(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader): Quantity | FormulaResult | UnitError {
   const t0 = performance.now();
   const power = powerRefusal(job);
   if (power) return power;
