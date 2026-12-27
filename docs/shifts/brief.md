@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N107 | [R1083](packages/R1083.md) Store's sheet names a Giac-reserved name before Enter (F625) | ron, Sonnet | `p1/ron-storegiacname` | – |
 | N108 | [R1087](packages/R1087.md) Help rows show a unit's symbol, not its internal name (F629) | ron, Sonnet | `p1/ron-helpunitnames` | – |
 | N109 | [R1092](packages/R1092.md) Settings › Data on Android says Android may delete the data when space runs low (F634) | ron, Sonnet | `p1/ron-datakeptandroid` | – |
 

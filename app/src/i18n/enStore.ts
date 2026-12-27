@@ -11,6 +11,8 @@ export const enStore = {
   // R804: letters typed. A free name says what Enter does and that more letters make a longer name; a stored one asks first.
   "store.typedFree": "{name} is free · Enter stores in {name} · keep typing for a longer name",
   "store.typedFreeWith": "{name} is free · Enter stores {with} in {name} · keep typing for a longer name",
+  // F625: Giac's free test (the worker's) has not answered yet
+  "store.checking": "{name} · checking…",
   "store.typedHeld": "{name} is stored · Enter asks before it is replaced",
   "store.holdsTyped": "{what}. Enter again replaces it",
   "store.holdsTypedWith": "{what}. Enter again replaces it with {with}",

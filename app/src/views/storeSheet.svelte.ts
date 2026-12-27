@@ -23,6 +23,9 @@ import { Sheet, type Level } from "./sheet.svelte.ts";
 /** The store sheet's id (route.ts reads its keys by it). */
 export const STORE_SHEET = "store";
 
+/** F625: how long the free test may take before the line says so. */
+const SLOW_MS = 300;
+
 /** What the sheet needs from App: the session's names, and the one store path (the name after ▶, then Enter). */
 export interface StoreEnv {
   readonly shell: { sheet: Sheet | null };
@@ -71,6 +74,36 @@ export function typedLatex(typed: string, names: readonly UserName[]): string {
   return engine !== undefined && engine !== typed ? nameLatex(engine) : latexOf(typed);
 }
 
+/** F625: the line's reason for a new name, from the allocation Enter runs (Calc.allocate: the registry, N62's tables, then
+ *  Giac's free test in the worker): "" free, the parser's refusal, "checking…" once it is slow; undefined while not yet
+ *  slow. Asked once for each name of the sheet. A test that fails says nothing against the name: Enter will tell. */
+function newNameReason(calc: Session["calc"]): (name: string) => string | undefined {
+  const got = new Map<string, string | undefined>();
+  let answers = $state(0);
+  const put = (name: string, line: string): void => {
+    got.set(name, line);
+    answers += 1;
+  };
+  const ask = (name: string): void => {
+    const slow = setTimeout(() => put(name, t("store.checking", { name })), SLOW_MS);
+    void calc
+      .allocate(name)
+      .then(
+        (a) => ("refused" in a ? parseText(a.refused.key, { name: a.refused.name }) : ""),
+        () => "",
+      )
+      .then((line) => (clearTimeout(slow), put(name, line)));
+  };
+  return (name) => {
+    void answers; // drawn again when an answer comes
+    if (!got.has(name)) {
+      got.set(name, undefined);
+      queueMicrotask(() => ask(name)); // (read while the sheet draws: nothing may change state here)
+    }
+    return got.get(name);
+  };
+}
+
 /** Opens "Store in" for `stored` (storedText; a text still to come is put in the title when it comes). */
 export function showStore(env: StoreEnv, stored: string | Promise<string>): void {
   const { session } = env;
@@ -99,6 +132,19 @@ export function showStore(env: StoreEnv, stored: string | Promise<string>): void
   const heldBy = (typed: string): UserName | undefined => findHeld(typed, session.userNames);
   const items = (): MenuItem[] => [...nameItems(session.userNames, filled, free), ...(env.folded() ? [fresh] : [])];
   const firstFree = NAME_LETTERS.find((l) => !session.userNames.some((n) => n.name === l));
+  const reasonOf = newNameReason(session.calc);
+  /** F625: the line as last drawn, kept while a name's test has not answered and is not yet slow (no flash). */
+  let line: string | undefined;
+  const typedLine = (f: string): string | undefined => {
+    // R804f1: a name the parser refuses at Enter shows its reason now (the same words), not "is free"
+    const refused = storeRefusal(f);
+    if (refused) return parseText(...refused);
+    if (heldBy(f)) return t("store.typedHeld", { name: f });
+    // one letter is always a name's (D, E, I too: Enter never asks Giac about it)
+    const reason = [...f].length === 1 ? "" : reasonOf(f);
+    if (reason === undefined) return line;
+    return reason || (shown.value ? t("store.typedFreeWith", { name: f, with: shown.value }) : t("store.typedFree", { name: f }));
+  };
   const sheet = new Sheet(STORE_SHEET, shown.value ? t("store.title", { value: shown.value }) : t("store.titleBare"), items, {
     cells: NAME_COLUMNS,
     filterable: true,
@@ -112,12 +158,7 @@ export function showStore(env: StoreEnv, stored: string | Promise<string>): void
     },
     note: () => {
       const f = env.shell.sheet?.level.filter ?? "";
-      if (f === "") return undefined;
-      // R804f1: a name the parser refuses at Enter shows its reason now (the same words), not "is free"
-      const refused = storeRefusal(f);
-      if (refused) return parseText(...refused);
-      if (heldBy(f)) return t("store.typedHeld", { name: f });
-      return shown.value ? t("store.typedFreeWith", { name: f, with: shown.value }) : t("store.typedFree", { name: f });
+      return (line = f === "" ? undefined : typedLine(f));
     },
   });
   env.shell.sheet = sheet;
