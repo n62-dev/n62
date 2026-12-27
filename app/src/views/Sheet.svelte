@@ -128,7 +128,13 @@
   // R703: under the WebView's text zoom a row's texts shrink until its label fits (not Find's hits: a long name ends in …)
   $effect(() => {
     void [shown, room, columns];
-    if (list && !searching && columns === undefined) fitRows(list);
+    if (!list || searching || columns !== undefined) return;
+    const rowsList = list;
+    const fit = (): void => fitRows(rowsList);
+    fit();
+    rowsList.dataset["textfit"] = "";
+    rowsList.addEventListener("n62textzoom", fit); // A318: a new text zoom with the sheet open (keyboard/zoomWatch.ts)
+    return () => rowsList.removeEventListener("n62textzoom", fit);
   });
   // a text level: ▲ ▼ page through it (Level.nudge counts the pages asked for)
   $effect(() => {

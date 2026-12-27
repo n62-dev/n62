@@ -5,6 +5,7 @@
 // over CDP hears other events than one that is not.
 import { execFileSync } from "node:child_process";
 import { _android as android, expect, test, type AndroidDevice, type Page } from "@playwright/test";
+import { flick, tap, unitsKey } from "../test/helpers.ts";
 import { installTouchTap } from "./touch-tap.ts";
 import { closeSheet, measure } from "./fontscale-lib.ts";
 
@@ -56,7 +57,14 @@ test.afterAll(async () => {
   shell(`am force-stop ${PKG}`);
 });
 
-test("a font-size or Bold-text change keeps the page, the line and an open sheet", async () => {
+/** The unit view's row of unit chips: how far it passes its box, and how many chips it shows. */
+const chips = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>(".alts");
+    return row && { over: Math.max(0, row.scrollWidth - row.clientWidth - 1), shown: row.querySelectorAll(".alt:not(.more):not([hidden])").length };
+  });
+
+test("a font-size or Bold-text change keeps the page, the line, an open sheet and the unit view", async () => {
   expect(serial, "ANDROID_SERIAL").not.toBe("");
   // tools/fontscale-device.sh's rule, here too, before any setting changes (a run of this file without the script)
   if (!serial.startsWith("emulator-") && process.env["FONTSCALE_DEVICE_OK"] !== "1")
@@ -95,6 +103,24 @@ test("a font-size or Bold-text change keeps the page, the line and an open sheet
   await closeSheet(page);
   await page.waitForTimeout(500);
   expect(await look(page), "back to 1.0 after the sheet").toEqual(first);
+
+  // the unit view stays, its chips fitted again
+  await unitsKey(page, 15_000);
+  await tap(page, ["d9", "enter", "d9"]);
+  await flick(page, "enter", "up");
+  await expect(page.locator(".alts .alt").first()).toBeVisible();
+  const small = await chips(page);
+  expect(small?.over, "chips at 1.0").toBe(0);
+  page = await change("settings put system font_scale 2.0");
+  expect(await page.evaluate(() => window.n62.unitView !== undefined), "the unit view at 2.0").toBe(true);
+  expect((await chips(page))?.over, "chips at 2.0").toBe(0);
+  expect((await measure(page)).out, "the fit at 2.0 in Units").toEqual([]);
+  page = await change("settings put system font_scale 1.0");
+  expect(await chips(page), "chips back at 1.0").toEqual(small);
+  expect((await look(page)).mark, "no reload so far").toBe(true);
+  // back to Home's line for the Bold-text checks
+  await page.locator('[data-testid="tab-home"]').tap();
+  await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toBe("5+2");
 
   if (api >= 31) {
     page = await change("settings put secure font_weight_adjustment 300");
