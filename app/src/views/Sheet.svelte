@@ -20,7 +20,7 @@
   import { numberFace, type Row, type Sheet } from "./sheet.svelte.ts";
   import { dotsUnder, hasOptions, hasSteps, hasWrapEnd, infoKind, ROW, rowHeight, rowRole, showsReason, twoLines } from "./sheetFit.ts";
   import { builtRows, keyedById, plainRow, rowKey, sameRows } from "./sheetWindow.ts";
-  import { fitRows } from "./rowFit.ts";
+  import { keepRowsFitted } from "./rowFit.ts";
   import { rowSwipe } from "./rowGestures.ts";
   import { sheetHold } from "./sheetHold.ts";
 
@@ -128,7 +128,7 @@
   // R703: under the WebView's text zoom a row's texts shrink until its label fits (not Find's hits: a long name ends in …)
   $effect(() => {
     void [shown, room, columns];
-    if (list && !searching && columns === undefined) fitRows(list);
+    return list && !searching && columns === undefined ? keepRowsFitted(list) : undefined;
   });
   // a text level: ▲ ▼ page through it (Level.nudge counts the pages asked for)
   $effect(() => {

@@ -58,9 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N97 | [R1072](packages/R1072.md) an app reopens in the view it was left in (F606) | ron, Sonnet | `p1/ron-appviewback` | – |
-| N99 | [R1069](packages/R1069.md) line-entry x² on an empty line gives (□)^2 (F603) | ron, Sonnet | `p1/ron-linesqempty` | R1063 |
-| N100 | [R1076](packages/R1076.md) a share sheet closed without sharing does not say Shared (F615) | ron, Sonnet | `p1/ron-sharecancel` | – |
 | N103 | [R1079](packages/R1079.md) the stats and linreg sheets draw the true minus (F620) | ron, Sonnet | `p1/ron-statminus` | – |
 | N104 | [R1080](packages/R1080.md) LaTeX export writes an ᴇ input as ×10ⁿ (F621) | ron, Sonnet | `p1/ron-latexemark` | – |
 | N105 | [R1081](packages/R1081.md) CSV and Python export mark an exact terminating value `=` (F622) | ron, Sonnet | `p1/ron-exportexactmark` | G919 |
@@ -82,8 +79,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C94 | [R1067](packages/R1067.md) `#` and a top-level `;` are refused in our words (F601) | ron, Sonnet | `p1/ron-hashsemiwords` | – |
-| C95 | [A318](packages/A318.md) a system font-size change keeps the half-typed line (emulator; F614) | annabell, Sonnet | `p1/annabell-fontscalekeep` | – |
 | C102 | [A319](packages/A319.md) Settings › Data on Android says kept on this device (emulator; F634) | annabell, Sonnet | `p1/annabell-datakept` | – |
 | C96 | [R1082](packages/R1082.md) under Alpha a unit-pad key with no letter keeps its face (F624) | ron, Sonnet | `p1/ron-padalphaface` | – |
 | C97 | [R1086](packages/R1086.md) a list on the Units line is refused in plain words (F628) | ron, Sonnet | `p1/ron-unitlistrefuse` | – |

@@ -13,7 +13,7 @@ import { baseLiteral, chip, chipIndex, dms, eNumber, indexAfter, markThen, nameC
 import { bind, freeNames, inside, loneOf, planOf, type NameApp } from "./parseNameSlots.ts";
 import { APPROX, ARING, CARET, EMARK, LOGIC, MICRO, PERMILLE, promptId, tokenize, type Tok } from "./tokenize.ts";
 import { eLiteral, tenPowerAt } from "./tenPower.ts";
-import { refuseTopComma } from "./topComma.ts";
+import { refuseTopSeparator } from "./topComma.ts";
 import { assertLogArity } from "./logArity.ts";
 import { greekToken, groupDisplay, nameToken, refuseOurs, storedValue, storeName, withSubscript, type NameParser } from "./parseNames.ts";
 import type { Names } from "../engine/nameRegistry.ts";
@@ -95,7 +95,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
   }
 
   parseAll(): Json {
-    if (this.toks.length === 0) throw parseError("parse.emptyInput");
+    if (this.toks.length === 0) throw parseError("parse.emptyInput"); else refuseTopSeparator(this.peek()); // R1067: the first too
     const e = this.relation();
     if (this.units && this.isCmd("to")) {
       // R28: → and the end slot close the line
@@ -105,7 +105,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
       this.units.end = end;
       this.pos++;
     }
-    if (this.pos < this.toks.length) { refuseTopComma(this.peek()); this.fail("parse.unexpectedToken"); } // R995: a comma says the rule
+    if (this.pos < this.toks.length) { refuseTopSeparator(this.peek()); this.fail("parse.unexpectedToken"); } // R995, R1067: , and ; say the rule
     return e;
   }
 
@@ -308,7 +308,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
         if (t.v === "placeholder" && t.id === undefined) return true;
         // the exponent mark after something that is not a number: atom() refuses it with a message
         // Å and & (R18) too, so that 5Å reaches the message that says why it is refused
-        return FACTOR_CMDS.has(t.v) || t.v in FUNCS || t.v in CONSTS || t.v in GREEK || t.v === EMARK || t.v === ARING || t.v === "&" || t.v === APPROX || t.v === MICRO;
+        return FACTOR_CMDS.has(t.v) || t.v in FUNCS || t.v in CONSTS || t.v in GREEK || t.v === EMARK || t.v === ARING || t.v === "&" || t.v === APPROX || t.v === MICRO || t.v === "#";
       default:
         return false;
     }
@@ -720,7 +720,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
         if (name === "blacktriangleright") throw parseError("parse.storeNeedsValue");
         if (name === "rightarrow" || name === "to") throw parseError("parse.needsAVariable");
         if (Object.hasOwn(NEEDS_LEFT, name)) throw parseError("parse.operatorNeedsValue", { sign: NEEDS_LEFT[name] as string });
-        throw parseError("parse.unsupportedCommand", { name });
+        throw name === "#" ? parseError("parse.hashNoMeaning") : parseError("parse.unsupportedCommand", { name }); // R1067: Alpha + 3
     }
   }
 

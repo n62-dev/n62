@@ -3,13 +3,16 @@
 // and Capacitor serves the app from https://localhost. A Capacitor plugin joins only if the device check (A4) shows
 // that the WebView needs it. Failures never throw: the caller shows a message.
 
+/** How a share ended: `cancelled` is the user closing the sheet, `failed` a platform that cannot share. */
+export type ShareResult = "shared" | "cancelled" | "failed";
+
 export interface ClipboardPort {
   /** Put text on the clipboard; false when the platform refused. */
   writeText(text: string): Promise<boolean>;
   /** The clipboard as text; null when it cannot be read (no permission, or the platform has no clipboard). */
   readText(): Promise<string | null>;
-  /** Open the system share sheet; false when the platform cannot share (then the caller copies instead). */
-  share(title: string, text: string): Promise<boolean>;
+  /** Open the system share sheet; on `failed` the caller copies instead. */
+  share(title: string, text: string): Promise<ShareResult>;
 }
 
 /** The old way: select a hidden text area and run the copy command. Needs a user gesture, not a permission. */
@@ -55,14 +58,14 @@ export const webClipboard: ClipboardPort = {
     return null;
   },
   async share(title, text) {
-    if (typeof navigator === "undefined" || typeof navigator.share !== "function") return false;
+    if (typeof navigator === "undefined" || typeof navigator.share !== "function") return "failed";
     try {
       await navigator.share({ title, text });
-      return true;
+      return "shared";
     } catch (e) {
       // The user closing the sheet is not a failure of the platform: nothing to copy instead.
-      if (e instanceof DOMException && e.name === "AbortError") return true;
-      return false;
+      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
+      return "failed";
     }
   },
 };

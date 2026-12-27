@@ -21,17 +21,17 @@ describe("webClipboard", () => {
     vi.stubGlobal("navigator", { clipboard: { writeText: () => Promise.reject(new Error("denied")) } });
     expect(await webClipboard.writeText("x")).toBe(false); // node: no document for the execCommand fallback
   });
-  it("shares through navigator.share, and says false when the platform cannot", async () => {
+  it("shares through navigator.share, and says failed when the platform cannot", async () => {
     const calls: unknown[] = [];
     vi.stubGlobal("navigator", { share: (d: unknown) => (calls.push(d), Promise.resolve()) });
-    expect(await webClipboard.share("T", "body")).toBe(true);
+    expect(await webClipboard.share("T", "body")).toBe("shared");
     expect(calls).toEqual([{ title: "T", text: "body" }]);
     vi.stubGlobal("navigator", {});
-    expect(await webClipboard.share("T", "body")).toBe(false);
+    expect(await webClipboard.share("T", "body")).toBe("failed");
     vi.stubGlobal("navigator", { share: () => Promise.reject(new DOMException("closed", "AbortError")) });
-    expect(await webClipboard.share("T", "body")).toBe(true); // the user closed the sheet: not a failure
+    expect(await webClipboard.share("T", "body")).toBe("cancelled"); // the user closed the sheet: not a failure
     vi.stubGlobal("navigator", { share: () => Promise.reject(new Error("no")) });
-    expect(await webClipboard.share("T", "body")).toBe(false);
+    expect(await webClipboard.share("T", "body")).toBe("failed");
   });
 });
 
@@ -63,14 +63,14 @@ describe("choosePort", () => {
     expect(await port.readText()).toBe("1.5e-3");
     expect(await port.writeText("x")).toBe(true);
     expect(cap.clip.write).toHaveBeenCalledWith({ string: "x" });
-    expect(await port.share("T", "b")).toBe(true);
+    expect(await port.share("T", "b")).toBe("shared");
     expect(cap.share.share).toHaveBeenCalledWith({ title: "T", text: "b" });
     cap.share.share.mockRejectedValue(new Error("Share canceled"));
-    expect(await port.share("T", "b")).toBe(true);
+    expect(await port.share("T", "b")).toBe("cancelled");
     cap.share.share.mockRejectedValue(new Error("boom"));
-    expect(await port.share("T", "b")).toBe(false);
+    expect(await port.share("T", "b")).toBe("failed");
     cap.share.share.mockRejectedValue(new Error("Share failed: request cancelled by system"));
-    expect(await port.share("T", "b")).toBe(false);
+    expect(await port.share("T", "b")).toBe("failed");
     cap.clip.read.mockRejectedValue(new Error("no"));
     expect(await port.readText()).toBeNull();
   });

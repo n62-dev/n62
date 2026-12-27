@@ -132,15 +132,16 @@ for (const [rule, id, line, sel] of LINES) {
 }
 
 // ---- R1020 (F542, seed 1796676366): in line entry, ⌫ right after a function key put before a ^ takes the function only -----------
+// (after 2+: on an empty line xʸ and x² bracket a box since R1069, so no key leaves a bare ^ there)
 const CARET_LINE = '\\char"5E ';
 /** What stands before the ^, the presses that put a key before it, then ⌫; the line the last press must leave. */
 const BEFORE_CARET: [string, string, string][] = [
-  ["asin", "pow left shift+sin bksp", CARET_LINE],
-  ["sin", "pow left sin bksp", CARET_LINE],
-  ["ln", "pow left ln bksp", CARET_LINE],
-  ["√", "pow left shift+sq bksp", CARET_LINE],
+  ["asin", "d2 add pow left shift+sin bksp", `2+${CARET_LINE}`],
+  ["sin", "d2 add pow left sin bksp", `2+${CARET_LINE}`],
+  ["ln", "d2 add pow left ln bksp", `2+${CARET_LINE}`],
+  ["√", "d2 add pow left shift+sq bksp", `2+${CARET_LINE}`],
   ["asin after a letter", "alpha+vars pow left shift+sin bksp", `a${CARET_LINE}`],
-  ["asin, the ^ with an exponent", "sq left left shift+sin bksp", `${CARET_LINE}2`],
+  ["asin, the ^ with an exponent", "d2 add sq left left shift+sin bksp", `2+${CARET_LINE}2`],
 ];
 for (const view of ["home", "cas"]) {
   for (const comma of ["", " comma"]) {
@@ -150,7 +151,7 @@ for (const view of ["home", "cas"]) {
       test(`R1020 ${what}: ${id} leaves ${line}`, async ({ page }) => {
         expect((await lines(page, id)).at(-1)).toEqual([line, ""]);
         // (the caret is before the ^, where the key found it)
-        expect(await page.evaluate((src) => ((0, eval)(src) as { position: number }).position, FIELD_SRC)).toBe(/^a/i.test(line) ? 1 : 0);
+        expect(await page.evaluate((src) => ((0, eval)(src) as { position: number }).position, FIELD_SRC)).toBe(/^a/i.test(line) ? 1 : 2);
       });
     }
   }
