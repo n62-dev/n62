@@ -96,12 +96,38 @@ test("G354: one of Giac's own names typed in the sheet is refused: 5 ▶ mean is
   await page.evaluate(() => window.n62.entry.focus()); // the field keeps focus while a sheet is open (hardware letters)
   await page.keyboard.type("mean");
   await expect(store(page).getByTestId("sheet-filter")).toHaveText("mean");
+  await expect(store(page).getByTestId("find-preview")).toHaveText("mean is Giac's own name"); // F625
   await tap(page, ["enter"]);
   const refused = page.locator('[data-status="error"]');
   await expect(refused).toHaveCount(1);
   await expect(refused.last()).toContainText("mean is Giac's own name"); // R356: the parser's allocation refuses it first (T1), before G354's engine check
   await expect(refused.last()).not.toContainText("reserved word");
   expect(await names(page)).toEqual([]);
+});
+
+test("F625: QR, Giac's own, says so in the sheet before Enter; Q on the way is free; Enter refuses as before and stores nothing", async ({ page }) => {
+  await tap(page, ["d5", "shift", "emark", "alpha", "alpha", "d7"]);
+  const line = store(page).getByTestId("find-preview");
+  await expect(line).toHaveText("Q is free · Enter stores 5 in Q · keep typing for a longer name");
+  await tap(page, ["d8"]);
+  await expect(store(page).getByTestId("sheet-filter")).toHaveText("QR");
+  await expect(line).toHaveText("QR is Giac's own name");
+  await tap(page, ["enter"]);
+  const refused = page.locator('[data-status="error"]');
+  await expect(refused).toHaveCount(1);
+  await expect(refused.last()).toContainText("QR is Giac's own name");
+  expect(await names(page)).toEqual([]);
+});
+
+test("F625: D and E, which Giac lets take a value, and a new name of two letters still read free", async ({ page }) => {
+  await tap(page, ["d5", "shift", "emark"]);
+  await page.evaluate(() => window.n62.entry.focus()); // the field keeps focus while a sheet is open (hardware letters)
+  const line = store(page).getByTestId("find-preview");
+  for (const typed of ["D", "E", "QX"]) {
+    await page.keyboard.type(typed);
+    await expect(line).toHaveText(`${typed} is free · Enter stores 5 in ${typed} · keep typing for a longer name`);
+    for (let k = 0; k < typed.length; k++) await page.keyboard.press("Backspace");
+  }
 });
 
 test("R281f1: a key that types no name after typed letters keeps them: 7 ▶ x, Shift + ␣, 0, Enter stores x_0 as before the sheet", async ({ page }) => {

@@ -3,8 +3,9 @@
 // with its value and mark; the other names after them, newest first; a tap on a free letter stores at once, a tap on a
 // filled one arms it and a second tap stores, any other press disarms; letters typed filter and Enter stores the typed
 // name (digits too). A real Session over the fake engine; `store` records the name the sheet types after ▶.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeCalc } from "../calc/fake.ts";
+import type { Calc } from "../calc/port.ts";
 import type { UserName } from "../engine/defs.ts";
 import { keyboard, type Key } from "../keyboard/keyboard.ts";
 import { showNames } from "../find/names.svelte.ts";
@@ -17,8 +18,19 @@ import { findHeld, showStore, STORE_SHEET, storedText, typedLatex } from "./stor
 const kv = (): Kv => ({ get: () => Promise.resolve(undefined), set: () => Promise.resolve() });
 const name = (n: string, preview: string, time: number, kind: UserName["kind"] = "var"): UserName => ({ name: n, kind, preview, view: "home", time, mark: "=" });
 
-function setup(names: UserName[] = [name("A", "5", 1), name("C", "299792458", 2), name("rate", "0.0425", 3), name("R2", "10000", 4)], folded: () => boolean = () => false, newName: () => void = () => {}) {
-  const session = new Session(new FakeCalc(), kv());
+/** F625: the engine's allocation as the sheet asks it: `mean` and `QR` are Giac's own, any other name is free. */
+const giacLike: Calc["allocate"] = (d) => Promise.resolve(d === "mean" || d === "QR" ? { refused: { key: "parse.giacOwnName", name: d } } : { pair: { display: d, engine: d }, fresh: true });
+/** The sheet's line once the allocation it asked for has answered. */
+const answered = async (sheet: Sheet): Promise<string | undefined> => {
+  sheet.level.note?.();
+  await new Promise((r) => setTimeout(r, 0));
+  return sheet.level.note?.();
+};
+
+function setup(names: UserName[] = [name("A", "5", 1), name("C", "299792458", 2), name("rate", "0.0425", 3), name("R2", "10000", 4)], folded: () => boolean = () => false, newName: () => void = () => {}, allocate: Calc["allocate"] = giacLike) {
+  const calc = new FakeCalc();
+  calc.allocate = allocate;
+  const session = new Session(calc, kv());
   session.userNames = names;
   const stored: string[] = [];
   const shell: { sheet: Sheet | null } = { sheet: null };
@@ -173,7 +185,7 @@ describe("letters typed in the store sheet (R804)", () => {
     if (p.kind === "run") p.item.run?.();
     expect(stored).toEqual(["Q"]);
   });
-  it("R804f1: a name n62 refuses reads the parser's reason, never \"is free\"; Q stays free; mean (Giac's) is refused at Enter only (G354)", () => {
+  it("R804f1: a name n62 refuses reads the parser's reason, never \"is free\"; Q stays free", () => {
     const refusal: Record<string, string> = {
       sigfig: "sigfig is one of n62's own names",
       sin: "sin is a built-in name: store into another name",
@@ -187,14 +199,43 @@ describe("letters typed in the store sheet (R804)", () => {
     const { sheet } = setup();
     sheet.level.type("Q");
     expect(sheet.level.note?.()).toMatch(/^Q is free · Enter stores /);
-    const m = setup().sheet;
-    for (const ch of "mean") m.level.type(ch);
-    expect(m.level.note?.()).toMatch(/^mean is free/);
   });
-  it("a longer stored name typed in full highlights its row and asks first; part of it is free", () => {
-    const { sheet, stored } = setup();
+  it("F625: a name Giac keeps reads the reason Enter would give, as the name grows; a free one reads free", async () => {
+    for (const typed of ["mean", "QR"]) {
+      const { sheet } = setup();
+      for (const ch of typed) sheet.level.type(ch);
+      expect(await answered(sheet)).toBe(`${typed} is Giac's own name`);
+    }
+    const { sheet } = setup();
+    sheet.level.type("Q");
+    expect(sheet.level.note?.()).toMatch(/^Q is free · /);
+    sheet.level.type("R");
+    expect(await answered(sheet)).toBe("QR is Giac's own name");
+  });
+  it("F625: \"checking…\" only when the answer is slow; a failed test leaves the line as free", async () => {
+    vi.useFakeTimers();
+    try {
+      let fail = (_: Error): void => {};
+      const slow = setup([], () => false, () => {}, () => new Promise((_, reject) => void (fail = reject))).sheet;
+      slow.level.type("Q");
+      const before = slow.level.note?.();
+      slow.level.type("R");
+      expect(slow.level.note?.()).toBe(before); // not yet slow: the line stays as it was, no flash
+      await vi.advanceTimersByTimeAsync(400);
+      expect(slow.level.note?.()).toBe("QR · checking…");
+      fail(new Error("no engine"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(slow.level.note?.()).toMatch(/^QR is free · /);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("a longer stored name typed in full highlights its row and asks first; part of it is free", async () => {
+    const { session, sheet, stored } = setup();
+    const held = session.userNames;
     for (const ch of "rat") sheet.level.type(ch);
-    expect(sheet.level.note?.()).toBe("rat is free · Enter stores ≈ 0.333333333333 in rat · keep typing for a longer name");
+    expect(await answered(sheet)).toBe("rat is free · Enter stores ≈ 0.333333333333 in rat · keep typing for a longer name");
+    session.userNames = held; // (the session's own start read the fake engine's none while the answer was awaited)
     sheet.level.type("e");
     expect(sheet.level.current?.id).toBe("name:rate");
     expect(sheet.level.note?.()).toBe("rate is stored · Enter asks before it is replaced");
