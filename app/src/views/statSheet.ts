@@ -77,7 +77,10 @@ export function statItems(item: HistoryItem, draw: Draw, insert: (shown: string,
     if (!chip) return [];
     const el = element(item, i, full);
     const drawn = el ? draw(el) : { text: full, latex: exactLatex(full) };
-    return [{ id: key, label: dataText(key), value: drawn.text, count: "stat-sheet", run: () => insert(drawn.latex, chip) }];
+    // F620: the true minus, as R579's homeSigns writes a real value (the data are real, stats.ts realsOnly). Not imported:
+    // apps/grouped.ts would become a chunk of its own, past the start chunk's pin. The LaTeX a pick inserts keeps the -.
+    const value = drawn.text.replaceAll("-", "\u2212");
+    return [{ id: key, label: dataText(key), value, count: "stat-sheet", run: () => insert(drawn.latex, chip) }];
   });
 }
 
