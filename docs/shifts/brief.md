@@ -60,6 +60,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N110 | [G925](packages/G925.md) a Home float-path timeout says Stopped, never Giac's raw list (F653) | gorge, Sonnet | `p1/gorge-floattimeoutstop` | – |
 | N111 | [R1093](packages/R1093.md) on the unit pad ⌫ after Alpha uses the Alpha up, as on Home | ron, Sonnet | `p1/ron-padalphabksp` | – |
+| N112 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
@@ -67,8 +68,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | B125 | [G927](packages/G927.md) in DEG an open `==` or `≠` test over a trig call shows `false` or `true`, unmarked (F663; pass 364; ahead of the rest) | gorge, Sonnet, audit Opus | `p1/gorge-degopentest` | – |
 | B124 | [G926](packages/G926.md) the argument of a negative number whose imaginary part is an unproved zero is π, not 0 (F658; a wrong answer marked ≈, nightly 362; right after G927) | gorge, Sonnet, audit Opus | `p1/gorge-argnegaxis` | – |
-| B116 | [G918](packages/G918.md) CAS in DEG shows the value form (F613); review only: `scripts/pipeline.sh gorge "G918" --no-worker --audit-model auto` (kept branch, finished; pass 364) | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
-| B118 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -77,6 +76,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C107 | [G924](packages/G924.md) Home refuses `DET(…)` in our words, naming `det(…)` (F647) | gorge, Sonnet | `p1/gorge-upperdet` | – |
+| C108 | [G918](packages/G918.md) CAS in DEG shows the value form (F613); review only: `scripts/pipeline.sh gorge "G918" --no-worker --audit-model auto` (kept branch, finished; pass 364) | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag (release mode, owner 2026-12-24): R503, R516, R515, R523, R517, G503, G508, G528, G516, G395, G630, G631, G515, G512, G513, G526, G525, G859, G860, G501, A207. Also after the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 
