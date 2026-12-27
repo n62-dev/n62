@@ -1,0 +1,218 @@
+# Upstream: giac 2.1.0 usual.cc _same and subst.cc simplify (G905; backlog F554). a==b answered false whenever a-b was not 0 as written: sqrt(pi-4)==sqrt(4-pi)*i. For two exact constants it is now true where simplify proves it; where nothing proves it and two precisions do not tell the sides apart, it stays false and a warning says so (the host then refuses the answer). simplify related sqrt(a) and sqrt(-a) as for a positive a: simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1))) was (-1-i)*sqrt(3-exp(1)) at 40 digits; a negative constant radicand beside another root is written i*sqrt(-a) first.
+# Changed by Pascaline contributors, 2026-12-17
+--- a/src/subst.cc
++++ b/src/subst.cc
+@@ -2490,11 +2490,150 @@
+     return res;
+   }
+ 
++  // N62 patch 0106 (G905): v is a finite number, real or complex
++  static bool cst_finite(const gen & v){
++    if (v.type==_CPLX)
++      return cst_finite(*v._CPLXptr) && cst_finite(*(v._CPLXptr+1));
++    if (v.type==_DOUBLE_)
++      return v._DOUBLE_val-v._DOUBLE_val==0;
++    if (v.type==_REAL)
++      return !is_inf(v) && !is_undef(v);
++    return v.type==_INT_ || v.type==_ZINT || v.type==_FRAC;
++  }
++
++  // the value of g at nd digits when it is a finite number, undef otherwise (a free name, an infinity, an error)
++  gen cst_value_at(const gen & g,int nd,GIAC_CONTEXT){
++    int save=decimal_digits(contextptr);
++    set_decimal_digits(nd,contextptr);
++    gen v;
++    try {
++      v=evalf(g,1,contextptr);
++    } catch (std::runtime_error &){
++      set_decimal_digits(save,contextptr);
++      if (ctrl_c || interrupted)
++        throw;
++      last_evaled_argptr(contextptr)=NULL;
++      return undef;
++    } catch (...){
++      set_decimal_digits(save,contextptr);
++      throw;
++    }
++    set_decimal_digits(save,contextptr);
++    return cst_finite(v)?v:gen(undef);
++  }
++
++  // a holds no root, no rootof and no power with a non-integer exponent: pi, exp(1), sin(1) and integers
++  static bool cst_plain_radicand(const gen & a){
++    if (!lop(a,at_rootof).empty() || !lop(a,at_sqrt).empty())
++      return false;
++    vecteur w=lop(a,at_pow);
++    for (const_iterateur it=w.begin();it!=w.end();++it){
++      const gen & f=it->_SYMBptr->feuille;
++      if (f.type!=_VECT || f._VECTptr->size()!=2 || !is_integer(f._VECTptr->back()))
++        return false;
++    }
++    return true;
++  }
++
++  // a is an exact constant whose value is a negative real, the same at 30 and at 60 digits and with an imaginary part
++  // that shrinks with them (rounding). Only a plain one (cst_plain_radicand): the algebraic numbers simplify builds are left to Giac
++  static bool cst_negative(const gen & a,GIAC_CONTEXT){
++    if (has_num_coeff(a) || !cst_plain_radicand(a))
++      return false;
++    gen v=cst_value_at(a,60,contextptr);
++    if (is_undef(v))
++      return false;
++    gen r=re(v,contextptr),m=abs(im(v,contextptr),contextptr);
++    if (!is_strictly_positive(-r,contextptr) || is_strictly_greater(m*pow(gen(10),45,contextptr),-r,contextptr))
++      return false;
++    gen w=cst_value_at(a,30,contextptr);
++    return !is_undef(w) && is_strictly_greater(-r,2*abs(w-v,contextptr),contextptr);
++  }
++
++  static bool sqrt_half_power(const gen & g){
++    if (g.type!=_SYMB || g._SYMBptr->sommet!=at_pow)
++      return false;
++    const gen & f=g._SYMBptr->feuille;
++    if (f.type!=_VECT || f._VECTptr->size()!=2)
++      return false;
++    const gen & c=f._VECTptr->back();
++    return c.type==_FRAC && c._FRACptr->den==2 && c._FRACptr->num.type==_INT_;
++  }
++
++  // the radicands of the square roots of g that are in no other square root
++  static void sqrt_outer_radicands(const gen & g,vecteur & v){
++    if (g.type==_VECT){
++      for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
++        sqrt_outer_radicands(*it,v);
++      return;
++    }
++    if (g.type!=_SYMB)
++      return;
++    const gen & f=g._SYMBptr->feuille;
++    if (g._SYMBptr->sommet==at_sqrt || sqrt_half_power(g)){
++      const gen & a=g._SYMBptr->sommet==at_sqrt?f:f._VECTptr->front();
++      if (!equalposcomp(v,a))
++        v.push_back(a);
++      return;
++    }
++    sqrt_outer_radicands(f,v);
++  }
++
++  // every such square root of a negative constant a as i*sqrt(-a)
++  static gen sqrt_negative_out(const gen & g,GIAC_CONTEXT){
++    if (g.type==_VECT){
++      vecteur v;
++      for (const_iterateur it=g._VECTptr->begin();it!=g._VECTptr->end();++it)
++        v.push_back(sqrt_negative_out(*it,contextptr));
++      return gen(v,g.subtype);
++    }
++    if (g.type!=_SYMB)
++      return g;
++    const unary_function_ptr & u=g._SYMBptr->sommet;
++    bool root=u==at_sqrt || sqrt_half_power(g);
++    gen f=root?g._SYMBptr->feuille:sqrt_negative_out(g._SYMBptr->feuille,contextptr);
++    if (root){
++      gen a=u==at_sqrt?f:f._VECTptr->front();
++      gen c=u==at_sqrt?gen(1):f._VECTptr->back()._FRACptr->num;
++      if (a.type!=_INT_ && a.type!=_ZINT && a.type!=_FRAC && cst_negative(a,contextptr))
++        return pow(cst_i,c,contextptr)*symb_pow(recursive_normal(-a,contextptr),u==at_sqrt?gen(fraction(1,2)):f._VECTptr->back());
++    }
++    return symbolic(u,f);
++  }
++
+   gen simplify(const gen & e_orig,GIAC_CONTEXT){
+     if (e_orig.type<=_POLY || is_inf(e_orig) || has_num_coeff(e_orig))
+       return e_orig;
+     if (e_orig.type==_SYMB && maybe_set(e_orig))
+       return set_simplify(e_orig,contextptr);
++    // N62 patch 0106 (G905): two square roots that differ by a sign of the radicand, sqrt(e-3) and sqrt(3-e), were
++    // related as for a positive e-3 (and, with an exp or a ln, by a logarithm whose branch depended on Digits):
++    // simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1))) was (-1-i)*sqrt(3-exp(1)) at 40 digits, right 0. Where there is more
++    // than one radicand, a negative constant one is written i*sqrt(-a) first
++    static int sqrt_rewrite_depth=0;
++    vecteur sqrt_rads;
++    if (sqrt_rewrite_depth==0)
++      sqrt_outer_radicands(e_orig,sqrt_rads);
++    if (sqrt_rads.size()>1){
++      for (const_iterateur it=sqrt_rads.begin();it!=sqrt_rads.end();++it){
++        if (it->type!=_INT_ && it->type!=_ZINT && it->type!=_FRAC && cst_negative(*it,contextptr)){
++          gen e0=sqrt_negative_out(e_orig,contextptr);
++          if (e0!=e_orig){
++            ++sqrt_rewrite_depth;
++            gen r;
++            try {
++              r=simplify(e0,contextptr);
++            } catch (...){
++              --sqrt_rewrite_depth;
++              throw;
++            }
++            --sqrt_rewrite_depth;
++            return r;
++          }
++          break;
++        }
++      }
++    }
+     gen e=simplifier(e_orig,contextptr);
+     e=hyp2exp(e,contextptr);
+     if (algnum_normal(e,contextptr))
+--- a/src/subst.h
++++ b/src/subst.h
+@@ -141,6 +141,7 @@
+   extern const unary_function_ptr * const  at_tsimplify;
+ 
+   gen simplify(const gen & e,GIAC_CONTEXT);
++  gen cst_value_at(const gen & g,int nd,GIAC_CONTEXT); // N62 patch 0106
+   gen _simplify(const gen & args,GIAC_CONTEXT);
+   extern const unary_function_ptr * const  at_simplify;
+ 
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -7558,6 +7558,36 @@
+     return symbolic(at_same,a);
+   }
+   bool same_warning=true;
++  // N62 patch 0106 (G905): two exact constants whose difference is not 0 as Giac wrote it. 0: they differ (the
++  // difference is more than 10^-20 of them at 30 digits and two precisions agree on it, or they are no constants);
++  // 1: simplify proves them equal; 2: neither. a==b was false for every such pair (sqrt(pi-4)==sqrt(4-pi)*i); now
++  // it is true for 1, and for 2 it stays false and a warning says so, which the host reads. The test keeps a
++  // boolean value: an unevaluated a==b is read as true by or, select and remove, and skips a while (a!=b) loop.
++  static int cst_same(const gen & a,const gen & b,GIAC_CONTEXT){
++    if (has_num_coeff(a) || has_num_coeff(b) || !lop(a,at_rootof).empty() || !lop(b,at_rootof).empty())
++      return 0;
++    gen av=cst_value_at(a,30,contextptr),bv=cst_value_at(b,30,contextptr);
++    if (is_undef(av) || is_undef(bv))
++      return 0;
++    gen d=a-b;
++    gen prev=cst_value_at(d,30,contextptr);
++    if (is_undef(prev))
++      return 0;
++    gen scale=abs(av,contextptr),bs=abs(bv,contextptr);
++    if (is_strictly_greater(bs,scale,contextptr))
++      scale=bs;
++    if (is_strictly_greater(abs(prev,contextptr)*pow(gen(10),20,contextptr),scale,contextptr)){
++      for (int nd=60;nd<=240;nd*=2){
++        gen cur=cst_value_at(d,nd,contextptr);
++        if (is_undef(cur))
++          return 0;
++        if (is_strictly_greater(abs(cur,contextptr),2*abs(cur-prev,contextptr),contextptr))
++          return 0;
++        prev=cur;
++      }
++    }
++    return is_exactly_zero(simplify(d,contextptr))?1:2;
++  }
+   gen _same(const gen & a,GIAC_CONTEXT){
+     if ( a.type==_STRNG && a.subtype==-1) return  a;
+     if ((a.type!=_VECT) || (a._VECTptr->size()!=2))
+@@ -7578,6 +7608,13 @@
+ 	if (res.type==_SYMB)
+ 	  res=res._SYMBptr->sommet(res._SYMBptr->feuille,contextptr);
+ 	res=is_zero(res,contextptr);
++        if (is_zero(res,contextptr)){ // N62 patch 0106 (G905)
++          int decided=cst_same(af,ab,contextptr);
++          if (decided==1)
++            res=1;
++          else if (decided==2)
++            *logptr(contextptr) << "Warning: cannot decide an equality of two constants" << '\n';
++        }
+       }
+     }
+     if (is_undef(res))

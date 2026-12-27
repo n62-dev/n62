@@ -929,6 +929,10 @@ Digits:=40:; pc("g923-keep-cos-pi-5",'(cos(pi/5)-cos(2*pi/5))',(5/10^1),5/10^13)
 Digits:=40:; pc("g923-keep-root-quotient-i",'((sqrt(2)-2)^(1/2)/(2-sqrt(2))^(1/2))',i,5/10^12);
 // g923-keep-proved-zero (home.yaml, derived)
 Digits:=40:; pc("g923-keep-proved-zero",'(sqrt(3+2*sqrt(2))-sqrt(2)-1)',0,1/10^30);
+// g905-keep-guard-root4-quotient (home.yaml, oracle)
+Digits:=40:; pc("g905-keep-guard-root4-quotient",'((pi-4)^(1/4)*(pi-4)^(1/4)/(4-pi)^(1/4)/(4-pi)^(1/4))',i,5/10^12);
+// g905-keep-guard-root4-quotient-plus-1 (home.yaml, oracle)
+Digits:=40:; pc("g905-keep-guard-root4-quotient-plus-1",'((pi-4)^(1/4)*(pi-4)^(1/4)/(4-pi)^(1/4)/(4-pi)^(1/4)+1)',1+i,5/10^12+5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
