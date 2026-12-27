@@ -400,12 +400,12 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   // A stored name's preview and facts are the exact answer's, whatever the row draws
   const defs = (): DefChange[] => r.defsOf(post, shown, unchecked || icdfWarn ? { exact: false, reliableDigits: null, warn: icdfWarn ? "unaudited" : "unchecked", inexact: true } : null);
   if (c.value && !pair && drawn === null) {
-    const { facts, shape, input: run } = c.value;
+    const { facts, shape } = c.value;
     let numeric = resultFromFacts(facts, shape, digitsSet, "numeric", true, performance.now() - t0);
     // the exact answer's own doubts stay on its value
     const [w, y] = [numeric.facts.warn ?? warn, { ...why, ...whyOf(facts, r.single ? null : exactInput) }];
     numeric.facts = { ...numeric.facts, ...(w ? { warn: w } : {}), ...(Object.keys(y).length ? { why: y } : {}) };
-    numeric = inherited(host, numeric, post.reads, r.single || post.flagsChanged ? null : run, digitsSet, digitsSet);
+    numeric = inherited(host, numeric, post.reads, r.single || post.flagsChanged ? null : `approx(${exactInput})`, digitsSet, digitsSet);
     if (atN) giac.eval("purge(pasfl)");
     return {
       result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), ...(approximate ? {} : { exactFull: text }), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts },
