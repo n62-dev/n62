@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N107 | [R1083](packages/R1083.md) Store's sheet names a Giac-reserved name before Enter (F625) | ron, Sonnet | `p1/ron-storegiacname` | – |
 | N108 | [R1087](packages/R1087.md) Help rows show a unit's symbol, not its internal name (F629) | ron, Sonnet | `p1/ron-helpunitnames` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
