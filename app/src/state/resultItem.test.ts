@@ -68,3 +68,19 @@ describe("a CAS number from an inexact input is marked (G914)", () => {
     expect(markFor(casItem({ ...g, text: "2*x" }, true), undefined, ctx)).toBeNull();
   });
 });
+
+// G918 (F613): a DEG answer drawn as its value. sin(1°) = 0.0174524064372835128… (mpmath).
+describe("a value form keeps the exact text for Ans and copies the digits drawn (G918)", () => {
+  const sine = { re: decimalFromString("0.0174524064372835128194189785163")!, im: decimalFromString("0")! };
+  const numeric = { ok: true, display: "0.0174524064373", approximate: true, value: sine, facts: { exact: false, reliableDigits: 40 }, full: "0.0174524064372835128194189785163" };
+  const r = { ok: true, text: numeric.display, exactFull: "sin(pi/180)", facts: numeric.facts, numeric };
+
+  it("`full` is the exact text", () => {
+    const item = casItem(r, false);
+    expect(item).toMatchObject({ full: "sin(pi/180)", fullExact: true });
+    expect(copyFull({ latex: "", status: "done" as const, text: r.text, ...item })).toBe("0.0174524064372835128194189785163");
+  });
+  it("an inexact input keeps the digits (R65)", () => {
+    expect(casItem(r, true)).toMatchObject({ full: numeric.full, fullExact: false });
+  });
+});
