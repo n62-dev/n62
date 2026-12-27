@@ -147,3 +147,8 @@
 ## Lines without a package filed by Opus pass 361 (after the tag)
 - **Nightly 360 (`1eb35ac30`, `.tasks/nightly-2026-12-26-360.md`, seed 1798311332):** sweep 9 new; casback and the later tools skipped (host-cpu). Six huge-argument hangs (`((0.2−1.05)^cosh(10!))^…`, `cosh((2−10)^(1.5ᴇ8−5))`, `asin(cos(e^(1.5ᴇ8)))` RAD and DEG, `cos(e^([[π,1],[3.7,10!]]))` RAD and DEG); `rank(e^M)` ≈ 1, right 3 (F548's kind); `linsolve` with an `approx()` matrix of 2ᴇ22 beside 10^-9 shows ⚠14 with 10 right digits (F533's row).
 - **F652 (same run; reproduced on `b34a49c93`):** DEG `sin(cos([[5,1.5ᴇ-3],[10,π]]))` ends in "memory access out of bounds" at 12 digits; RAD answers, and so do the nearby matrices tried (`[[5,1.5ᴇ-3],[10,3]]`, `[[1,2],[3,π]]`). Cause not looked into. Family 6.
+
+## Opus pass 362: moved from the backlog word for word (G856, F559), and F655
+- **G856's step 2b (pass 342; no package; after G855 and G856f1):** a double next to a pole of Γ, ψ or Beta draws the mark alone by G855's rule, the call from the bridge's tree (rows `g856-keep-psi-2-1e-10-*`); beside it, `evalf(Gamma(-2+10^-10+i*10^-10))` shows 2499999984.17-2499714556.82*i ⚠ (right 2500000000.46-2500000000.0*i, mpmath). Family 5.
+- **F559 (nightly 327, `.tasks/nightly-2026-12-13-327.md`):** the sweep's 6 hangs, `12^√1.5ᴇ8` (oracle's cap) and Area's `sinh(x)/9.81^(7!)`: background stream.
+- **F655 (pass 362, seen on `1c9d9e56d`; no package):** Function does not index a stored list: with L = {1,2}, `L(1)·x` is "not a number" in Num and not drawn, where Home's `L(1)` gives the element (R630). Nothing silent. Family 8.
