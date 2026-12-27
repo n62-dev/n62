@@ -479,9 +479,9 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   } else if (isDivide(a) && selectCompound(mf)) {
     // L9: with the term selected, #@ takes all of it as the numerator: \frac{\frac12}{□}
     apply(mf, a);
-  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && a.typed !== true && (!mf.value || selectLinePower(mf))) {
+  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && (!mf.value || (a.typed !== true && selectLinePower(mf)))) {
     // R986: one-line x² and xʸ after a base that ends in a power bracket it, as x⁻¹ does ((2²)² = 16, not 2^2^2); a typed ^ does
-    // not. R1069: on an empty line (Ans, where there is one, is on it by now) they bracket a box, not a bare ^
+    // not. R1069: on an empty line (Ans, where there is one, is on it by now) they and a typed ^ bracket a box, not a bare ^
     apply(mf, { ...a, latex: mf.value ? wrapForm(a.latex, false) : emptyLineForm(a.latex) });
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);

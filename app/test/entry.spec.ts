@@ -100,6 +100,11 @@ test("R1069: one-line x² and xʸ on an empty line with no Ans bracket a box; wi
   await expect(lastResult(page)).toHaveAttribute("data-text", "8");
   await tap(page, ["sq"]); // control: with a result, Ans first as before
   expect(await entryValue(page)).toBe('\\ans\\char"5E 2');
+  await tap(page, ["esc"]);
+  await page.evaluate(() => window.n62.session.clearHistory());
+  await page.locator("math-field").first().focus();
+  await page.keyboard.type("^2"); // a hardware ^ there is the keypad's xʸ
+  expect(await entryValue(page)).toBe('\\left(2\\right)\\char"5E \\placeholder{}');
 });
 
 test("L5: tapping a result puts it on the entry line, in Home and CAS", async ({ page }) => {
