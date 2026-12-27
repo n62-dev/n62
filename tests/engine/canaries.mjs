@@ -122,6 +122,8 @@ const PATCHED = [
     [[40, "round((evalf(Si(10^-13),40)-10^-13)*10^42)", "-56"]]],
   ["0106-eq-constants-root-of-negative.patch", "a==b of two equal constants is not false, and simplify relates sqrt(a) and sqrt(-a) by the sign of a (a build without the patch: sqrt(pi-4)==sqrt(4-pi)*i is false, simplify(sqrt(pi-4)/sqrt(4-pi)) = -i; mpmath i)",
     [[12, "sqrt(pi-4)==sqrt(4-pi)*i", "true"], [12, "simplify(sqrt(pi-4)/sqrt(4-pi))", "i"], [40, "simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1)))", "0"]]],
+  ["0107-sqrt-quotient-negative-constant.patch", "normal joins two square roots of opposite constants with the right sign (a build without the patch gives -i for sqrt(e-3)/sqrt(3-e), i; mpmath 1j)",
+    [[12, "normal(sqrt(e-3)/sqrt(3-e))", "i"], [12, "normal(sqrt(pi-e)/sqrt(e-pi))", "-i"], [12, "normal(sqrt(e-3)*sqrt(3-e))", "(-i)*exp(1)+3*i"]]],
 ];
 
 const { giac } = await loadNodeGiac();

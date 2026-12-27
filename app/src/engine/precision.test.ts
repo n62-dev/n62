@@ -140,12 +140,12 @@ describe.skipIf(!giacAvailable())("honest precision (real Giac)", () => {
   });
 
   // oracle: mpmath, the principal root of each mpc(a): a positive root over (i·a)(i·b) is -1, sqrt(-a)/sqrt(a) is i, and
-  // the two fourth-root quotients are e^(iπ/4) each, so i together
-  const root4 = "(pi-4)^(1/4)*(pi-4)^(1/4)/(4-pi)^(1/4)/(4-pi)^(1/4)";
+  // each quotient of squared 3/4 powers is e^(3iπ/2) = -i, so -1 together
+  const root34 = "(pi-4)^(3/4)*(pi-4)^(3/4)*(e-3)^(3/4)*(e-3)^(3/4)/(4-pi)^(3/4)/(4-pi)^(3/4)/(3-e)^(3/4)/(3-e)^(3/4)";
 
   it("G923: simplify's rational is not taken against the confirmed digits (oracle)", () => {
-    // Giac's simplify still says -i and 1-i here (patch 0106 leaves fourth roots as they are)
-    for (const [input, display, digits] of [[root4, "i"], [root4, "i", 30], [`${root4}+1`, "1+i"]] as [string, string, number?][]) {
+    // Giac's simplify still says 1 and 3 here (patches 0106 and 0107 mend square roots, not these powers)
+    for (const [input, display, digits] of [[root34, "-1"], [root34, "-1", 30], [`3*${root34}`, "-3"]] as [string, string, number?][]) {
       expect(home(input, digits), input).toMatchObject({ display, facts: { exact: false } });
       expect(mark(input, digits), input).toEqual({ mark: "≈" });
     }
