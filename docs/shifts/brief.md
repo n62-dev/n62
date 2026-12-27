@@ -75,7 +75,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C99 | [R1085](packages/R1085.md) the Your units form reads keypad entry and keeps its draft (F627) | ron, Sonnet | `p1/ron-ownunitform` | R1084 |
 | C106 | [G921](packages/G921.md) a library line storing into a built-in name says it is built in (F623) | gorge, Sonnet | `p1/gorge-libbuiltinname` | – |
 | C107 | [G924](packages/G924.md) Home refuses `DET(…)` in our words, naming `det(…)` (F647) | gorge, Sonnet | `p1/gorge-upperdet` | – |
 
