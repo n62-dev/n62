@@ -262,6 +262,22 @@ describe("unit view builder (G16)", () => {
     expect(job("sin(20*pasu1+1)", [one("oC")])).toEqual({ error: "temperature", unit: "°C" });
     expect(job("1*pasu1", [{ tokens: [{ unit: "K" }, { unit: "oC" }], per: 1 }])).not.toHaveProperty("error");
   });
+  it("G917 (owner, 2026-12-24): T + ΔT with no end slot is shown in the absolute one's unit; in K when the sum starts with a K difference, and as a side of an equation", () => {
+    const one = (unit: string): UnitSlot => ({ tokens: [{ unit }] });
+    const [oC, oF, K] = [one("oC"), one("oF"), one("K")] as const;
+    const sc = factorTable([unit("oC", "1+5463/20", "K1", "°C"), unit("oF", "5/9+45967/180", "K1", "°F"), unit("K", "1", "K1")]);
+    const job = (formula: string, slots: UnitSlot[], end?: UnitSlot) => buildJob({ formula, slots, ...(end ? { end } : {}) }, sc);
+    expect(job("20*pasu1+5*pasu2", [oC, K])).toMatchObject({ endUnit: "°C", endSlot: oC, end: "((1)*pasdimK^(1))", endOffset: "5463/20" });
+    expect(job("20*pasu1-5*pasu2", [oC, K])).toMatchObject({ endUnit: "°C", endOffset: "5463/20" });
+    expect(job("68*pasu1+5*pasu2", [oF, K])).toMatchObject({ endUnit: "°F", endOffset: "45967/180" });
+    expect(job("(80*pasu1-70*pasu2)+20*pasu3", [oC, oC, oC])).toMatchObject({ endUnit: "°C" });
+    expect(job("5*pasu1+20*pasu2", [K, oC])).not.toHaveProperty("end");
+    // the end slot typed wins
+    expect(job("20*pasu1+5*pasu2", [oC, K], K)).toMatchObject({ endUnit: "K" });
+    // both sides of an equation stay in one unit, K
+    const eq = job("20*pasu1+5*pasu2=20*pasu3", [oC, K, oC]) as { sides: object[] };
+    for (const side of eq.sides) expect(side).not.toHaveProperty("end");
+  });
   it("G577 (owner, 2026-11-16): T + ΔT is a temperature: one absolute term, not subtracted, the rest intervals in K or bracketed differences", () => {
     const one = (unit: string): UnitSlot => ({ tokens: [{ unit }] });
     const [oC, oF, K] = [one("oC"), one("oF"), one("K")] as const;
