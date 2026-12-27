@@ -121,9 +121,9 @@ export function extraStartFiles(manifest: Record<string, ManifestChunk>): string
  *  grow unseen (decisions.md R24b and R24c: G163, Opus pass 62); raised only with its reason in a report, as START_PIN_GZIP
  *  is: to the branch's measure plus 0.05 kB, rounded up to the next 0.01 kB. Only the newest raise is written here; the
  *  earlier ones are in git (A161): `git log -L '/^export const UNIT_VIEW_PIN_RAW/,+1:app/scripts/size-check.ts'`.
- *  104.96 → 105.12 kB (R1082, F624: the same +0.12 kB as the entries' cap below): phase-1 measured 104.95 kB, the
- *  branch 105.066 kB; + 0.05 kB. */
-export const UNIT_VIEW_PIN_RAW = 105_120;
+ *  104.96 → 105.23 kB (G917, T + ΔT in T's unit: units/build.ts picks the sum's end slot, +0.11 kB; merged with R1082,
+ *  F624: +0.12 kB): phase-1 before both measured 104.95 kB, the merge of both 105.172 kB; + 0.05 kB. */
+export const UNIT_VIEW_PIN_RAW = 105_230;
 
 /** The budgets of docs/04 section 8.3 that apply to files of the build; the device bars are not here. */
 function subjects(manifest: Record<string, ManifestChunk>, all: string[], modules: Record<string, string[]> | null): { present: Subject[]; absent: string[]; missing: string[] } {
