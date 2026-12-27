@@ -112,7 +112,7 @@ describe("the verdict is drawn, with a row (R348)", () => {
     expect(s.display(it, true).text).toBe(WORDS);
     expect(s.display(it).latex).toBe(`\\text{${WORDS}}`);
     let clip = "";
-    const port = { writeText: async (t: string) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port = { writeText: async (t: string) => ((clip = t), true), readText: async () => clip, share: async () => "failed" as const };
     const c = new ClipActions(s, { app: null, showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} }, port);
     await c.copy(it);
     expect(clip).toBe(WORDS);

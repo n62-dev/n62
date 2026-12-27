@@ -444,11 +444,10 @@ export class ClipActions {
       this.say(tc("clip.nothing"));
       return false;
     }
-    if (await (await this.port()).share(tc("clip.sessionTitle"), text)) {
-      this.say(tc("clip.shared"));
-      return true;
-    }
-    return this.put(text, tc("clip.sharedAsCopy"));
+    const shared = await (await this.port()).share(tc("clip.sessionTitle"), text);
+    if (shared === "failed") return this.put(text, tc("clip.sharedAsCopy"));
+    if (shared === "shared") this.say(tc("clip.shared"));
+    return shared === "shared"; // F615: a closed sheet says nothing
   }
 
   /** ☰ › Export › Work report (R130): the open view's rows as a Markdown report through the save port; the result is the
