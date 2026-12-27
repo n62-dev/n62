@@ -639,14 +639,14 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
   const calls: [string, typeof defaultHomeSettings][] = [
     ["f(0.5)", defaultHomeSettings], ["f(evalf(1/2))", defaultHomeSettings], ["f(1)", defaultHomeSettings],
     ["g(1)", defaultHomeSettings], ["g(1/3)", defaultHomeSettings], ["h(0.5)", defaultHomeSettings], ["h(1)", defaultHomeSettings],
-    ["k(30)", deg], ["k(pi/6)", defaultHomeSettings], ["k(45)", deg],
+    ["k(30)", deg], ["k(pi/6)", defaultHomeSettings], ["k(45)", deg], ["k(w)", deg], ["k(w)", defaultHomeSettings],
   ];
   const shown = (h: EngineHost): string[] => calls.map(([c, s]) => `${c} = ${h.home(c, s).result.display}`);
 
   it("the export writes each test as typed, the file loads, and every call gives what it gave (derived: 0.5 = 1/2, 1 ≠ 1/3, sin 30° = 1/2)", async () => {
     const { h, log } = await typedLog();
     const before = shown(h);
-    expect(before).toEqual(["f(0.5) = true", "f(evalf(1/2)) = true", "f(1) = false", "g(1) = true", "g(1/3) = false", "h(0.5) = 1", "h(1) = 2", "k(30) = true", "k(pi/6) = true", "k(45) = false"]);
+    expect(before).toEqual(["f(0.5) = true", "f(evalf(1/2)) = true", "f(1) = false", "g(1) = true", "g(1/3) = false", "h(0.5) = 1", "h(1) = 2", "k(30) = true", "k(pi/6) = true", "k(45) = false", "k(w) = ((sin(w))==(1/2))", "k(w) = ((sin(w))==(1/2))"]);
     const { text, skipped } = exportLibrary(log, LIBRARY_FORMAT);
     expect(skipped).toEqual([]);
     expect(text).not.toMatch(/pas|\b[abd]_\b/);
@@ -656,11 +656,11 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
     const back = importLibrary(fresh, parseLibrary(text, parse, LIBRARY_FORMAT), []);
     expect(back).toMatchObject({ ok: true, plan: { added: ["f", "g", "h", "k"] } });
     expect(shown(fresh)).toEqual(before);
-    // the loaded bodies are the typed ones (k's side takes the factor as the import writes it, sin(pasdeg*(x)))
+    // the loaded bodies are the typed ones (k's sides and DEG's kept text take the factor as the import writes it, sin(pasdeg*(x)))
     const cmds = (l: readonly DefEntry[]) => Object.fromEntries(l.map((e) => [e.name, e.cmds.join("\n")]));
     const [typedCmds, loaded] = [cmds(log), cmds(back.ok ? back.log : [])];
     for (const n of ["f", "g", "h"]) expect(loaded[n], n).toBe(typedCmds[n]);
-    expect(loaded.k).toBe(typedCmds.k!.replace("sin(pasdeg*x)", "sin(pasdeg*(x))"));
+    expect(loaded.k).toBe(typedCmds.k!.replaceAll("sin(pasdeg*x)", "sin(pasdeg*(x))"));
     // and the file it loaded exports the same text again; into the session that typed them, f, g and h are unchanged
     expect(back.ok && exportLibrary(back.log, LIBRARY_FORMAT).text).toBe(text);
     const again = importLibrary(h, parseLibrary(text, parse, LIBRARY_FORMAT), log, { replace: true });

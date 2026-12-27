@@ -55,7 +55,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F649 (pass 360, R1070's rest; no package, after the tag):** a measured constant on Solve's line goes in as its digits (R747), so its mark is lost: `x = G×10^15` (G = 6.6743ᴇ-11) reads `x = 66743` with `=`, where Home marks a row from G. Family 1.
 - **F656 (G873f1's rest; owner 2026-12-27: after the tag):** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, though 3π/2 is a root: the condition filters G873's period set (−π, π]; a half-line no root of the set reaches needs the set taken one period further.
 - **F650 (A318, after the tag):** font scale 2.0, keys mode: key-cap badges cover the faces, KEYS is cut off.
-- **F663 ([G927](shifts/packages/G927.md), pass 364):** DEG, Home and CAS: an open `==` or `≠` over a trig call (`sin(x)==1/2`, x free) shows an exact `false` or `true`; RAD keeps it open.
 - **F658 ([G926](shifts/packages/G926.md), nightly 362):** Home `sqrt(atan(acos(pi)))` ≈ 0.919+0.338·i (right 1.277+0.243·i): Giac's `arg` is 0, not π, below an unproved zero.
 - **F647 ([G924](shifts/packages/G924.md)):** Home answers `DET([[1,2],[3,4]])` with Giac's syntax error; CAS gives -2.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357). Also (after the tag): name.test.ts "every other string", pipeline.test.sh A303 D3, A309 E7, golden steps g325f2, g340, g360.

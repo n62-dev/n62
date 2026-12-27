@@ -2,7 +2,7 @@
 // G301: which texts withoutDegreeQuotient leaves alone, and when it asks Giac at all. The reduced values themselves are
 // golden rows (tests/golden/precision.yaml, g301-*), on the real engine.
 import { describe, expect, it } from "vitest";
-import { withoutDegreeQuotient } from "./degrees.ts";
+import { backInDegrees, needsDegrees, withoutDegreeQuotient } from "./degrees.ts";
 import type { Giac } from "./numeric.ts";
 
 /** A Giac that answers from `answers` by the text's command, and records what it was asked. */
@@ -90,5 +90,28 @@ describe("withoutDegreeQuotient", () => {
       const { giac } = fake({ normal });
       expect(withoutDegreeQuotient(giac, "pi/6/(pi/180)")).toBeNull();
     }
+  });
+});
+
+// G927 (F663): a test is never evaluated by the display step; the values are golden rows (g927-*), on the real engine.
+describe("an == or ≠ test in DEG (G927)", () => {
+  it("needs the rule for a trig call in a side", () => {
+    expect(needsDegrees("((sin(pi/180*x))==(1/2))")).toBe(true);
+    expect(needsDegrees("(x==2)")).toBe(false);
+  });
+
+  it("sends Giac each side alone, with its names held, never the test", () => {
+    const asked: string[] = [];
+    const giac: Giac = {
+      eval: (input) => {
+        asked.push(input);
+        return "pasdg_sin(pasdv_0_)";
+      },
+      value: () => {
+        throw new Error("not used");
+      },
+    };
+    expect(backInDegrees(giac, "(sin(pi/180*x))<>(1/2)")).toBe("(sin(x))<>(1/2)");
+    expect(asked).toEqual(["pasdg_sin(normal(180/pi*(pi/180*pasdv_0_)))"]);
   });
 });
