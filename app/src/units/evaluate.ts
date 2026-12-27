@@ -601,11 +601,11 @@ export function withoutFormula(r: Quantity | FormulaResult | UnitCheck | UnitErr
 /** R1086: the refusals a list, vector or matrix value ends in, having no one number or dimension to read. */
 const LIST_ENDS: ReadonlySet<UnitError["error"]> = new Set(["engine", "function", "dimension", "symbolic"]);
 
-/** evalJob's answer; where it is one of LIST_ENDS and the number part's value is a list or matrix (the bridge's kind of
- *  it, P20: asked only then), the refusal that says so. */
+/** evalJob's answer; where it is one of LIST_ENDS or a formula result and the number part's value is a list or matrix
+ *  (the bridge's kind of it, P20: asked only then), the refusal that says so. */
 export function unitEval(giac: Giac, job: UnitJob, s: HomeSettings, reader: FormulaReader): Quantity | FormulaResult | UnitError {
   const r = evalJob(giac, job, s, reader);
-  if (!isUnitError(r) || !LIST_ENDS.has(r.error)) return r;
+  if (isUnitError(r) ? !LIST_ENDS.has(r.error) : !("expression" in r)) return r;
   const k = giac.value(toExactLiterals(job.number), []).kind;
   return k === "list" || k === "matrix" ? { error: "list" } : r;
 }
