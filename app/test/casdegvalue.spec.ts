@@ -82,6 +82,17 @@ test("DEG control: a value with no confirmed digit stays exact", async ({ page }
   expect(await result(page, 1).getAttribute("data-text")).toContain("cos(");
 });
 
+// the fix round's controls: approx confirms no digit of 1e-2000 (warn "unchecked", no count), and the shown answer of
+// tan(atan(2i)) holds no trig call though Giac's unreduced text does
+test("DEG control: a value with no checked digit, and an answer shown without a trig call, stay exact", async ({ page }) => {
+  await page.evaluate(() => window.n62.session.setAngle("deg"));
+  await run(page, "\\arccos\\left(\\cos\\left(10^{-2000}\\right)\\right)", 1);
+  expect(await result(page, 1).getAttribute("data-text")).toContain("cos(");
+  await run(page, "\\tan\\left(\\arctan\\left(2\\imaginaryI\\right)\\right)", 2);
+  await expect(result(page, 2)).toHaveAttribute("data-text", "2*i");
+  expect(await markOf(page, 2)).toBe("");
+});
+
 test("RAD control: the integral of sin from 0 to π is 2", async ({ page }) => {
   await run(page, INTEGRAL, 1);
   await expect(result(page, 1)).toHaveAttribute("data-text", "2");
