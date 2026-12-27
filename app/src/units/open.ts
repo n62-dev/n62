@@ -49,6 +49,7 @@ import { unitPad, watchSheet } from "./padView.svelte.ts";
 import { slotCatalogue } from "./slot.ts";
 import { makePanel, type PanelCopy } from "./panel.ts";
 import { ownUnits } from "./ownUnits.ts";
+import { ownRows } from "./userUnits.ts";
 import { unitCells } from "./userCells.svelte.ts";
 import { putRow, unitRow, verdictRow, type RowIn } from "./row.ts";
 import { targetRow } from "../state/pickRows.ts";
@@ -241,7 +242,10 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     // G234: your units are Find's items in the slot too (the store is read first: the list is as it was left)
     const [, { finder, index }, hw, , , pf, letters] = await Promise.all([
       c.entry.ready,
-      Promise.all([import("../find/finder.ts"), ownUnits.restore()]).then(async ([m]) => ({ finder: m, index: m.withOwnUnits(await m.loadIndex(true), ownUnits.list()) })),
+      Promise.all([import("../find/finder.ts"), ownUnits.restore()]).then(async ([m]) => {
+        const [found, defs] = [await m.loadIndex(true), ownUnits.list()];
+        return { finder: m, index: m.withOwnUnits(found, defs, ownRows(found.items, defs)) };
+      }),
       import("../entry/hwkeys.ts"),
       unitCells.restore(),
       hooks()?.hold?.(),

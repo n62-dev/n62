@@ -121,9 +121,9 @@ export function extraStartFiles(manifest: Record<string, ManifestChunk>): string
  *  grow unseen (decisions.md R24b and R24c: G163, Opus pass 62); raised only with its reason in a report, as START_PIN_GZIP
  *  is: to the branch's measure plus 0.05 kB, rounded up to the next 0.01 kB. Only the newest raise is written here; the
  *  earlier ones are in git (A161): `git log -L '/^export const UNIT_VIEW_PIN_RAW/,+1:app/scripts/size-check.ts'`.
- *  104.96 → 105.23 kB (G917, T + ΔT in T's unit: units/build.ts picks the sum's end slot, +0.11 kB; merged with R1082,
- *  F624: +0.12 kB): phase-1 before both measured 104.95 kB, the merge of both 105.172 kB; + 0.05 kB. */
-export const UNIT_VIEW_PIN_RAW = 105_230;
+ *  105.23 → 105.38 kB (R1084, F626: your units' dimension and factor in More… and a pad cell's Find, units/find.ts,
+ *  units/open.ts, userUnits.ts ownRows): phase-1 measured 105.17 kB, the branch 105.33 kB (+0.16 kB); + 0.05 kB. */
+export const UNIT_VIEW_PIN_RAW = 105_380;
 
 /** The budgets of docs/04 section 8.3 that apply to files of the build; the device bars are not here. */
 function subjects(manifest: Record<string, ManifestChunk>, all: string[], modules: Record<string, string[]> | null): { present: Subject[]; absent: string[]; missing: string[] } {
@@ -149,9 +149,9 @@ function subjects(manifest: Record<string, ManifestChunk>, all: string[], module
   // to the branch's measure plus 0.05 kB; the owner keeps such raises (2026-11-14): the code is lazy, outside the start chunk.
   // Only the newest raise is written here; the earlier ones are in git:
   // `git log -L '/^ *add."Unit view chunk"/,+1:app/scripts/size-check.ts'`.
-  // 54.72 → 54.86 kB (R1082, F624: a pad cell with no letter is its tap under Alpha, units/pad.ts): phase-1 measured
-  // 54.690 kB, the branch 54.807 kB (+0.12 kB); + 0.05 kB.
-  add("Unit view chunk", dynamic("src/units/"), { rawMax: 54.86 * KB });
+  // 54.86 → 55.04 kB (R1084, F626: your units' dimension and factor in More… and a pad cell's Find, units/find.ts,
+  // units/open.ts): phase-1 measured 54.81 kB, the branch 54.99 kB (+0.18 kB); + 0.05 kB.
+  add("Unit view chunk", dynamic("src/units/"), { rawMax: 55.04 * KB });
   // G163: Rollup hoists the units modules that two lazy chunks import (factors.ts with the builder, slot.ts, the cells'
   // store) into shared chunks, which the row above does not see (as finder.ts once was for Find). This row is the unit
   // view's whole code: its entries plus every shared chunk that holds a src/units/ module. Its bar is a pin at today's
