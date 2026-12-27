@@ -18,7 +18,7 @@ describe("ClipActions order", () => {
         return true;
       },
       readText: async () => clip,
-      share: async () => false,
+      share: async () => "failed",
     };
     const item = { status: "done", latex: "2", facts: {} };
     const session = { items: [item], display: () => ({ text: "2", latex: "2" }), mark: () => null, displayContext: () => ({}) } as unknown as Session;
@@ -38,7 +38,7 @@ describe("ClipActions order", () => {
 describe("ClipActions Copy exact with the decimal comma", () => {
   const run = async (item: object, comma: boolean): Promise<{ clip: string; inserted: string[] }> => {
     let clip = "";
-    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
     const session = { items: [item] } as unknown as Session;
     const inserted: string[] = [];
     const shell = { app: null, showsEntry: true } as unknown as AppShell;
@@ -66,7 +66,7 @@ describe("ClipActions Copy exact with the decimal comma", () => {
 describe("ClipActions paste of a given text", () => {
   const make = (comma: boolean) => {
     let reads = 0;
-    const port: ClipboardPort = { writeText: async () => true, readText: async () => (reads++, "9"), share: async () => false };
+    const port: ClipboardPort = { writeText: async () => true, readText: async () => (reads++, "9"), share: async () => "failed" };
     const inserted: string[] = [];
     const shell = { app: null, showsEntry: true } as unknown as AppShell;
     const entry = { insert: (l: string) => void inserted.push(l) } as unknown as EntryController;
@@ -102,7 +102,7 @@ describe("ClipActions paste of a unit row into an app", () => {
   const make = (app: string | null) => {
     const inserted: string[] = [];
     const chips: string[] = [];
-    const port: ClipboardPort = { writeText: async () => true, readText: async () => "", share: async () => false };
+    const port: ClipboardPort = { writeText: async () => true, readText: async () => "", share: async () => "failed" };
     const shell = { app, showsEntry: true } as unknown as AppShell;
     const entry = { insert: (l: string) => void inserted.push(l), insertResult: (l: string) => void chips.push(l) } as unknown as EntryController;
     const c = new ClipActions({ items: [] } as unknown as Session, shell, entry, { insert() {} }, port);
@@ -132,7 +132,7 @@ describe("ClipActions paste of a unit row into an app", () => {
 describe("ClipActions row buttons and the hold", () => {
   const make = () => {
     let clip = "";
-    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
     const item = { id: 1, status: "done", latex: "\\frac{1}{3}", full: "1/3", fullExact: true, rational: { n: "1", d: "3" } };
     const session = { items: [item], display: () => ({ text: "0.333333333333", latex: "0.333333333333" }), mark: () => null, input: (r: { latex: string }) => r.latex, displayContext: () => ({}) } as unknown as Session;
     const menus: { title: string; ids: string[] }[] = [];
@@ -220,7 +220,7 @@ describe("ClipActions row buttons and the hold", () => {
 describe("ClipActions keyCopy (Shift + Select, R723)", () => {
   const make = (items: object[], app: string | null = null, mark: object | null = null) => {
     let clip = "untouched";
-    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
     const shell = { app, showsEntry: true } as unknown as AppShell;
     const acted: string[] = [];
     // (R832: the notice names the copy by the row's shown text, so the session shows the row)
@@ -262,7 +262,7 @@ describe("ClipActions keyCopy (Shift + Select, R723)", () => {
   });
   it("G796f1: a warned row cycled to FIX copies the digits FIX 4 draws, read from the session's settings", async () => {
     let clip = "";
-    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
     const full = "1.259921049894873164767210607278228350570"; // 2^(1/3), derived (Python decimal)
     const r = { status: "done", latex: "x", full, value: { re: decimalFromString(full), im: ZERO_VALUE }, facts: { exact: false, reliableDigits: 13, warn: "unaudited" }, fmt: "fix" };
     const settings = { format: "std", digits: 12, fixDecimals: 4 };
@@ -449,7 +449,7 @@ describe("ClipActions exportCsv and exportLatex", () => {
 describe("ClipActions copyPython and savePython", () => {
   const saved: { name: string; mime: string; text: string }[] = [];
   let clip = "";
-  const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+  const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
   const third = { status: "done", view: "home", latex: "\\frac{1}{3}", text: "0.333333333333", full: "1/3", fullExact: true, facts: { exact: true, reliableDigits: null }, rational: { n: "1", d: "3" } };
   const actions = (items: object[]) => {
     const session = { items, view: "home", decimalComma: false, displayContext: () => ({ format: "std", digits: 12, fixDecimals: 4, angle: "rad" }) } as unknown as Session;
@@ -503,7 +503,7 @@ describe("ClipActions copyPython and savePython", () => {
 describe("ClipActions on a row with no confirmed digit", () => {
   const make = () => {
     let clip = "untouched";
-    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
     const item = { id: 1, status: "done", latex: "\\sin\\left(10^{2000}\\right)", text: "0.001", full: "0.001", fullExact: false, facts: { reliableDigits: 0 } };
     const session = { items: [item], display: () => ({ text: "0.001", latex: "0.001" }), mark: () => ({ mark: "⚠", n: 0, warn: false }), input: (r: { latex: string }) => r.latex, displayContext: () => ({}) } as unknown as Session;
     const shell = { app: null, showsEntry: true } as unknown as AppShell;
@@ -561,7 +561,7 @@ describe("ClipActions copyName and copyValue", () => {
   const make = (comma = false) => {
     let clip = "sentinel";
     let writes = 0;
-    const port: ClipboardPort = { writeText: async (t) => (writes++, (clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => (writes++, (clip = t), true), readText: async () => clip, share: async () => "failed" };
     const acted: string[] = [];
     const session = { items: [], displayContext: () => ({}) } as unknown as Session;
     const c = new ClipActions(session, { app: null, showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {}, acted: (id) => void acted.push(id) }, port, () => comma);

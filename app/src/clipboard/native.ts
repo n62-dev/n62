@@ -29,10 +29,10 @@ export async function choosePort(): Promise<ClipboardPort> {
       async share(title, text) {
         try {
           await Share.share({ title, text });
-          return true;
+          return "shared";
         } catch (e) {
           // closing the sheet is not a failure of the platform
-          return e instanceof Error && e.message === "Share canceled";
+          return e instanceof Error && e.message === "Share canceled" ? "cancelled" : "failed";
         }
       },
     };

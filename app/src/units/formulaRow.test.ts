@@ -164,7 +164,7 @@ describe("the formula row in Home (R347)", () => {
     expect(s.display(it).latex).toContain("m\\cdot v^2/25920");
     expect(s.display(it).latex).toContain("m in g, v in km/h");
     let clip = "";
-    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
     const c = new ClipActions(s, { app: null, showsEntry: true } as unknown as AppShell, {} as EntryController, { insert() {} }, port);
     await c.copyShown(it);
     expect(clip).toBe("m*v^2/25920 J (m in g, v in km/h)");
