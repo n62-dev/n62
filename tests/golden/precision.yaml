@@ -3040,3 +3040,5 @@ cases:
   - { id: "g927-cas-keep-f31", kind: "cas", latex: "f(31)", before: ["f(u):=\\sin\\left(u\\right)==\\frac{1}{2}"], own: true, settings: { angle: "deg" }, expect: "false", source: "derived", note: "control" }
   - { id: "g927-cas-keep-gt", kind: "cas", latex: "\\sin\\left(x\\right)>\\frac{1}{2}", settings: { angle: "deg" }, expect: "(sin(x))>(1/2)", source: "derived", note: "control: an inequality as before" }
   - { id: "g927-cas-keep-eq", kind: "cas", latex: "\\sin\\left(x\\right)=\\frac{1}{2}", settings: { angle: "deg" }, expect: "sin(x)=(1/2)", source: "derived", note: "control: an equation as before" }
+  - { id: "g927-cas-arg-w", kind: "cas", latex: "\\arg\\left(w\\right)==30", settings: { angle: "deg" }, expect: "((arg(w))==30)", source: "derived", note: "G927: the open test as typed, no degree factor drawn" }
+  - { id: "g927-cas-atan2-ne", kind: "cas", latex: "\\operatorname{atan2}\\left(v,w\\right)\\ne45", settings: { angle: "deg" }, expect: "(atan2(v,w))<>45", source: "derived", note: "G927: the same for a command of two arguments" }

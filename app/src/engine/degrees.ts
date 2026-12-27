@@ -5,7 +5,7 @@
 // degrees (`sin(pi/180*x)` → `sin(x)`) and every inverse returns degrees (`atan(x)` → `pi/180*atan(x)`). Only what is
 // drawn and copied changes; Ans, chips and the stored value keep the radian text, which means the same in every mode.
 // Synchronous, UI-free. Only erasable TypeScript syntax.
-import { dropAngleFactor, hasAngleFactor } from "./angles.ts";
+import { ANGLE_OUT, dropAngleFactor, hasAngleFactor } from "./angles.ts";
 import type { Giac } from "./numeric.ts";
 import { callsOf, closing, isError, mapNames } from "./giacPrint.ts";
 import { markTests } from "./ourNames.ts";
@@ -17,7 +17,9 @@ const INERT = "pasdg_";
 /** The inert names a test's own names stand under (namedInDegrees). */
 const HELD = "pasdv_";
 const NAMES = [...INVERSE, ...TRIG];
-const INERT_NAMES = NAMES.map((n) => INERT + n);
+/** G927: in a test's side every command that returns an angle is rewritten as asin is (arg, atan2): the kept
+ *  `arg(w)/pasdeg` reads arg(w), as typed. */
+const SIDE_CALLS = [...ANGLE_OUT, ...TRIG];
 
 /** The inert name of the n-th test set aside. */
 const testName = (n: number): string => `${INERT}test${n}_`;
@@ -35,8 +37,8 @@ function testsAside(text: string): { rest: string; tests: Test[] } {
   return { rest, tests };
 }
 
-/** It calls a trig function or an inverse, and holds no degree factor. */
-const hasRadianCall = (t: string): boolean => callsOf(t, NAMES, "printed").length > 0 && !hasAngleFactor(t, "printed");
+/** It calls one of `names` (a trig function or an inverse), and holds no degree factor. */
+const hasRadianCall = (t: string, names = NAMES): boolean => callsOf(t, names, "printed").length > 0 && !hasAngleFactor(t, "printed");
 
 /** A constant still over the degree factor (DEGREE_QUOTIENTS). */
 const hasQuotient = (t: string): boolean => DEGREE_QUOTIENTS.some((q) => t.includes(q));
@@ -47,17 +49,17 @@ const hasQuotient = (t: string): boolean => DEGREE_QUOTIENTS.some((q) => t.inclu
 export function needsDegrees(text: string): boolean {
   if (text.includes('"')) return false;
   const { rest, tests } = testsAside(text);
-  return hasRadianCall(rest) || tests.flatMap((t) => [t.a, t.b]).some((t) => hasRadianCall(t) || hasQuotient(t));
+  return hasRadianCall(rest) || tests.flatMap((t) => [t.a, t.b]).some((t) => hasRadianCall(t, SIDE_CALLS) || hasQuotient(t));
 }
 
 /** The names a test's side keeps while Giac rewrites it: what the rewrite reads and reduces. */
-const SIDE_NAMES: ReadonlySet<string> = new Set([...NAMES, "pi", "i"]);
+const SIDE_NAMES: ReadonlySet<string> = new Set([...SIDE_CALLS, "pi", "i"]);
 
 /** `side` in degrees with every other name held inert: the test keeps its names, and Giac would put a stored value in. */
 function namedInDegrees(giac: Giac, side: string): string | null {
   const held: string[] = [];
   const safe = mapNames(side, ({ name }) => (SIDE_NAMES.has(name) ? null : `${HELD}${held.push(name) - 1}_`), "printed");
-  const out = backInDegrees(giac, safe);
+  const out = backInDegrees(giac, safe, SIDE_CALLS);
   return out === null ? null : mapNames(out, ({ name }) => (name.startsWith(HELD) ? (held[Number(name.slice(HELD.length, -1))] ?? null) : null), "printed");
 }
 
@@ -65,7 +67,7 @@ function namedInDegrees(giac: Giac, side: string): string | null {
 function sideInDegrees(giac: Giac, side: string): string | null {
   const bracketed = side.startsWith("(") && closing(side, 0, "printed") === side.length - 1;
   const t = bracketed ? side.slice(1, -1) : side;
-  const out = hasAngleFactor(t, "printed") ? dropAngleFactor(t, "printed") : needsDegrees(t) ? namedInDegrees(giac, t) : (withoutDegreeQuotient(giac, t) ?? t);
+  const out = hasAngleFactor(t, "printed") ? dropAngleFactor(t, "printed") : hasRadianCall(t, SIDE_CALLS) ? namedInDegrees(giac, t) : (withoutDegreeQuotient(giac, t) ?? t);
   return out === null || !bracketed ? out : `(${out})`;
 }
 
@@ -75,7 +77,7 @@ function sideInDegrees(giac: Giac, side: string): string | null {
  * arguments simplify; the whole text goes through `normal` only when an inverse occurred (S14: 0.1–0.6 ms). G927: of
  * an == or ≠ test only the sides reach Giac, one at a time (testsAside).
  */
-export function backInDegrees(giac: Giac, text: string): string | null {
+export function backInDegrees(giac: Giac, text: string, names = NAMES): string | null {
   const { rest, tests } = testsAside(text);
   // beside a test a constant's degree quotient is reduced here: withoutDegreeQuotient leaves such a text alone
   const quotient = tests.length > 0 && hasQuotient(rest) && !holdsNestedRoot(rest);
@@ -85,7 +87,7 @@ export function backInDegrees(giac: Giac, text: string): string | null {
   const walk = (t: string): string => {
     let out = "";
     let i = 0;
-    for (const c of callsOf(t, NAMES, "printed")) {
+    for (const c of callsOf(t, names, "printed")) {
       if (c.at < i || c.close <= 0) continue;
       const arg = walk(t.slice(c.open + 1, c.close));
       out += t.slice(i, c.at);
@@ -103,7 +105,7 @@ export function backInDegrees(giac: Giac, text: string): string | null {
   if (isError(out) || out === "undef") return null;
   let back = "";
   let i = 0;
-  for (const c of callsOf(out, INERT_NAMES, "printed")) {
+  for (const c of callsOf(out, names.map((n) => INERT + n), "printed")) {
     back += out.slice(i, c.at) + c.name.slice(INERT.length);
     i = c.at + c.name.length;
   }

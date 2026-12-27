@@ -1935,3 +1935,5 @@ cases:
   - { id: "g927-ans-again", steps: [{latex: "\\sin\\left(x\\right)==\\frac{1}{2}", angle: "deg"}, {latex: "\\ans", angle: "deg"}], expect: "((sin(x))==(1/2))", source: "derived", note: "G927: Ans of an open test used again" }
   - { id: "g927-ans-x30", steps: [{latex: "\\sin\\left(x\\right)==\\frac{1}{2}", angle: "deg"}, {view: "cas", input: "x:=30"}, {latex: "\\ans", angle: "deg"}], expect: "true", source: "derived", note: "G927: Ans keeps the degree factor: sin 30 = 1/2 in DEG; showed false (30 radians)" }
   - { id: "g927-ans-rad-pi6", steps: [{latex: "\\sin\\left(x\\right)==\\frac{1}{2}", angle: "rad"}, {view: "cas", input: "x:=pi/6"}, {latex: "\\ans", angle: "rad"}], expect: "true", source: "derived", note: "G927 control: the same in RAD" }
+  - { id: "g927-arg-w", latex: "\\arg\\left(w\\right)==30", settings: { angle: "deg" }, expect: "((arg(w))==30)", source: "derived", note: "G927: the open test as typed, no degree factor drawn" }
+  - { id: "g927-atan2-ne", latex: "\\operatorname{atan2}\\left(v,w\\right)\\ne45", settings: { angle: "deg" }, expect: "(atan2(v,w))<>45", source: "derived", note: "G927: the same for a command of two arguments" }
