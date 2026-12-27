@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Probe (G906): random expressions in square roots of real constants, answered by two engines and judged against the value
 // this file computes itself in complex doubles (principal roots: sqrt(-a) = i*sqrt(a)), never by Giac. Counts, per path
-// (Home, CAS normal, CAS simplify): wrong on the baseline, fixed, right turned wrong, wrong on both.
+// (Home, CAS normal, CAS simplify): wrong on the baseline, fixed, right turned wrong or into no value, wrong on both, and a CAS
+// form over 200 characters where the baseline's was not.
 //   BASE_MJS=<baseline giac.mjs> GIAC_OUT=<dir of the new engine> node tools/probes/sqrt-pairs.ts
 //   N=500 SEED=1 SHOW=5 …      # inputs, seed, examples printed per count
 // Under tools/devlock.sh slice (N=500 is well inside one).
@@ -74,18 +75,24 @@ const judge = (got: C | null, want: C): Verdict =>
 const PATHS = ["home", "normal", "simplify"] as const;
 type Path = (typeof PATHS)[number];
 
-async function engine(mjs: string): Promise<(path: Path, input: string) => C | null> {
+/** The value given, and for CAS the length of the printed form. */
+type Answer = { value: C | null; length: number };
+
+async function engine(mjs: string): Promise<(path: Path, input: string) => Answer> {
   const L = await loadNodeGiac(mjs);
   L.giac.eval(pasdegCommand("rad"));
   const host = new EngineHost(L.giac, L.bridge);
   return (path, input) => {
     if (path === "home") {
       const r = host.home(input, { ...defaultHomeSettings }).result;
-      return r.ok && r.value ? [num(r.value.re), num(r.value.im)] : null;
+      return { value: r.ok && r.value ? [num(r.value.re), num(r.value.im)] : null, length: 0 };
     }
     L.giac.eval("Digits:=30");
-    const m = /^\[([-+0-9.e]+),([-+0-9.e]+)\]$/.exec(L.giac.eval(`ag906:=${path}(${input}):;[re(evalf(ag906,30)),im(evalf(ag906,30))]`).replace(/^"Done",/, ""));
-    return m ? [Number(m[1]), Number(m[2])] : null;
+    const length = L.giac.eval(`ag906:=${path}(${input})`).length;
+    // Giac writes a zero with a negative sign as 0.-000
+    const out = L.giac.eval("[re(evalf(ag906,30)),im(evalf(ag906,30))]").replaceAll("0.-", "-0.");
+    const m = /^\[([-+0-9.e]+),([-+0-9.e]+)\]$/.exec(out);
+    return { value: m ? [Number(m[1]), Number(m[2])] : null, length };
   };
 }
 
@@ -96,17 +103,19 @@ const after = await engine(giacMjsPath());
 
 const inputs = Array.from({ length: n }, generate);
 for (const path of PATHS) {
-  const count: Record<string, string[]> = { right: [], "wrong on the baseline": [], fixed: [], "right turned wrong": [], "wrong on both": [], "no value": [] };
+  const count: Record<string, string[]> = { right: [], "wrong on the baseline": [], fixed: [], "right turned wrong": [], "wrong on both": [], "no value": [], "right turned no value": [], "long form, not on the baseline": [] };
   for (const { input, want } of inputs) {
-    const a = judge(before(path, input), want);
-    const b = judge(after(path, input), want);
+    const [old, now] = [before(path, input), after(path, input)];
+    const [a, b] = [judge(old.value, want), judge(now.value, want)];
+    if (now.length > 200 && old.length <= 200) count["long form, not on the baseline"]!.push(input);
     if (a === false) count["wrong on the baseline"]!.push(input);
     if (a === false && b === true) count["fixed"]!.push(input);
     if (a === true && b === false) count["right turned wrong"]!.push(input);
     if (a === false && b === false) count["wrong on both"]!.push(input);
     if (b === true) count["right"]!.push(input);
     if (b === null) count["no value"]!.push(input);
+    if (a === true && b === null) count["right turned no value"]!.push(input);
   }
   console.log(`${path}: ${n} inputs, ${Object.entries(count).map(([k, v]) => `${k} ${v.length}`).join(", ")}`);
-  for (const k of ["right turned wrong", "wrong on both", "no value"]) for (const input of count[k]!.slice(0, show)) console.log(`   ${k}: ${input}`);
+  for (const k of ["right turned wrong", "right turned no value", "long form, not on the baseline", "wrong on both", "no value"]) for (const input of count[k]!.slice(0, show)) console.log(`   ${k}: ${input}`);
 }
