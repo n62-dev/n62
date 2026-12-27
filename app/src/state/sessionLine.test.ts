@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { decimalFromString, ZERO_VALUE, type ComplexValue } from "../engine/format.ts";
 import type { HistoryItem } from "./session.svelte.ts";
 import { sessionLine } from "./sessionLine.ts";
+import { pythonText } from "../clipboard/pyExport.ts";
 
 const re = (s: string): ComplexValue => ({ re: decimalFromString(s) ?? ZERO_VALUE, im: ZERO_VALUE });
 const T = new Date(Date.UTC(2026, 10, 14, 3, 0, 0));
@@ -167,5 +168,20 @@ describe("sessionLine (G210)", () => {
     it("a row without a uid: id null", () => {
       expect(idOf(row({ id: 9, latex: "1" }))).toBeNull();
     });
+  });
+});
+
+describe("sessionLine and Copy as Python: an exact ending decimal written whole is = (R1081, F622)", () => {
+  // F = N_A·e, exact (SI 2019): 120606665154137523/1250000000000 = 96485.3321233100184 (derived)
+  const full = "120606665154137523/1250000000000";
+  const F = {
+    id: 1, uid: "r-1", view: "home", latex: "96485\\times1", status: "done", resultLatex: "", text: "96485.3321233", approximate: false, startedAt: 0, angle: "rad", digits: 12,
+    facts: { exact: true, reliableDigits: null, digits: 12 }, value: { re: decimalFromString("96485.3321233100184")!, im: ZERO_VALUE },
+    rational: { n: "120606665154137523", d: "1250000000000" }, full, fullExact: true,
+  } as HistoryItem;
+  it("the line's mark is =, the value the whole decimal; the script's comment gives the exact value", () => {
+    const line = JSON.parse(sessionLine(F, { t: new Date(0), app: "0.1.0" })!) as { mark: string; value: string };
+    expect(line).toMatchObject({ mark: "=", value: "96485.3321233100184" });
+    expect(pythonText([F], "0.1.0", new Date(0))).toContain(`# n62: = ${full}`);
   });
 });
