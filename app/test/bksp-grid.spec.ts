@@ -120,14 +120,16 @@ type Scenario =
 const SCENARIOS: Scenario[] = [
   "empty", "content", "fromEnd", "boxStart", "delFromStart", "delBeforeClose", "nested", "afterNode", "compound", "bracketBase",
 ];
-/** The scenarios that type a 5 before the template: the only ones a run-time form (it takes or follows a value) is in. */
+/** The scenarios that type a 5 before the template: the ones a run-time form (it takes or follows a value) is in. */
 const WITH_FIVE: Scenario[] = ["content", "fromEnd", "boxStart", "delFromStart", "afterNode"];
 /** The scenarios whose first press is right after a node (R945); the others start in or at a box (R944). */
 const AFTER_NODE: Scenario[] = ["fromEnd", "afterNode", "compound", "bracketBase"];
 const MAX_DELETES = 16;
 
-/** The scenarios a template is in: a run-time form only after a 5; a compound base only in the textbook, bracketBase for `#@` keys. */
+/** The scenarios a template is in: a run-time form only after a 5 (the empty-line form on an empty line too, R1069f1); a compound base only
+ *  in the textbook, bracketBase for `#@` keys. */
 function scenariosOf(t: Tmpl): Scenario[] {
+  if (t.form === "empty") return ["empty", ...WITH_FIVE];
   if (t.form !== "key") return WITH_FIVE;
   if (t.mode === "line") return SCENARIOS.filter((s) => s !== "compound" && s !== "bracketBase");
   return SCENARIOS.filter((s) => s !== "bracketBase" || t.latex.includes("#@"));

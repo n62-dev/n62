@@ -201,3 +201,36 @@ test("F22: 5 DMS ⌫ gives 5 back: only the degrees the key took hold something,
   await tap(page, ["bksp"]);
   expect(await entryValue(page)).toBe("5");
 });
+
+// R1069f1: the caret R1069 writes on an empty line is the key's own, so ⌫ right after never leaves it without its box.
+test("R1069f1: ⌫ after one-line x², xʸ or a hardware ^ on an empty line never leaves a bare caret; two presses empty the line", async ({ page }) => {
+  await page.evaluate(() => window.n62.session.setEntry("line"));
+  const boxed = `\\left(${PH}\\right)\\char"5E `;
+  const emptied = async (put: () => Promise<void>, line: string, bksp: () => Promise<void>): Promise<void> => {
+    await put();
+    expect(await entryValue(page)).toBe(line);
+    await bksp(); // selects the whole
+    expect(await entryValue(page)).toBe(line);
+    await bksp();
+    expect(await entryValue(page)).toBe("");
+  };
+  const keypad = (): Promise<void> => tap(page, ["bksp"]);
+  await emptied(() => tap(page, ["sq"]), `${boxed}2`, keypad);
+  await emptied(() => tap(page, ["pow"]), `${boxed}${PH}`, keypad);
+  await emptied(() => tap(page, ["shift", "div"]), `\\left(${PH}\\right)^{-1}`, keypad); // control: x⁻¹
+  const hardware = async (): Promise<void> => {
+    await page.locator("math-field").first().focus();
+    await page.keyboard.type("^");
+  };
+  await emptied(hardware, `${boxed}${PH}`, () => page.keyboard.press("Backspace"));
+  // control: a typed base goes digit first, then the whole
+  await tap(page, ["sq", "d3", "bksp"]);
+  expect(await entryValue(page)).toBe(`${boxed}2`);
+  await tap(page, ["bksp", "bksp"]);
+  expect(await entryValue(page)).toBe("");
+  // control: Del selects the whole, the next Del empties the line
+  await tap(page, ["sq", "shift", "bksp"]);
+  expect(await entryValue(page)).toBe(`${boxed}2`);
+  await tap(page, ["shift", "bksp"]);
+  expect(await entryValue(page)).toBe("");
+});
