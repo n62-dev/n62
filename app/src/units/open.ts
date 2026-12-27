@@ -29,7 +29,7 @@ import { engineFormat } from "../calc/port.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import { noDigit } from "../state/displayMode.ts";
 import { dropLeft, putBoxes, takeBoxes } from "./kept.ts";
-import { END, nameChips, rowIds } from "../input/unitFormula.ts";
+import { END, nameChips, rowIds, slotFormula } from "../input/unitFormula.ts";
 import { appShown, bareChips, chipForAns, hasAns } from "../input/unitCarry.ts";
 import { openLayer } from "../input/backLayer.ts";
 import { userValuesOf } from "../input/latex-to-giac.ts";
@@ -196,6 +196,11 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
   const chips = c.entry.chips;
   // R315: and the stored names with a unit, each read as a result chip (input/unitFormula.ts nameChips)
   const parseChips: ChipTable = { ...nameChips(session.userNames), ...chips };
+  // R1086: a list, vector or matrix is refused before any box is laid out for its elements
+  if (!box && slotFormula(line, false, parseChips).list) {
+    c.withClip((x) => x.say(unitText("units.list")));
+    return c.dead();
+  }
   const me = {};
   visit = me;
   let made: UnitView | undefined;
@@ -329,9 +334,10 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
     };
     /** R92: the Tools rows as the view stands, for Find on units and ☰ (R862). */
     const tools = (): UnitTool[] => unitTools(view.shown, { end: () => view.toEnd(), endRefused: () => view.endRefused, alt: (a) => void view.pickAlt(a), alts: () => view.down(), home, store, storeRefused });
+    /** A result, a formula's or a verdict is shown. */
+    const answered = (): boolean => ["result", "formula", "verdict"].includes(view.shown.kind);
     /** R353: the result's row (this visit's, while a result is shown) and the reason a store of it is refused. */
-    const resultRow = (): HistoryItem | undefined =>
-      view.shown.kind !== "result" && view.shown.kind !== "formula" && view.shown.kind !== "verdict" ? undefined : session.units.find((r) => r.id === rowId && r.status === "done");
+    const resultRow = (): HistoryItem | undefined => (answered() ? session.units.find((r) => r.id === rowId && r.status === "done") : undefined);
     const storeRefused = (): string | undefined => {
       if (view.shown.kind === "formula" || view.shown.kind === "verdict") return unitText("units.tool.needsNumber"); // R347, R348: no value to store
       const item = resultRow();
@@ -445,7 +451,7 @@ export async function openUnits(c: RouteCtx, row?: HistoryItem, unit?: FindItem,
      *  the decimal mark, the digit groups, the marks) draws it again with no request. The focus comes back once no sheet is up. */
     unwatch = watchSheet(c.shell, asked, () => {
       if (current?.view !== view) return;
-      if (was !== asked() && (view.shown.kind === "result" || view.shown.kind === "formula" || view.shown.kind === "verdict" || view.shown.kind === "working")) void view.evaluate();
+      if (was !== asked() && (answered() || view.shown.kind === "working")) void view.evaluate();
       else view.redraw();
       panel.draw();
       if (c.shell.sheet === null) (keep(), (unitPad.model = new UnitPad(unitCells.userSet()))); // R1042: Your keys may have set a cell
