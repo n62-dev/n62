@@ -133,8 +133,10 @@ export class UnitPad {
   }
 
   /** The key as the keypad draws it while the pad is up (Keypad.svelte, through sheetChunk.pad): the cell's three legs
-   *  as the key's three legends, so a cell lies on its key by construction and fit.ts fits it like any legend. A leg the
-   *  cell has not is a dead layer (not a fall-back to the tap). undefined for a key that is not a pad cell. */
+   *  as the key's three legends, so a cell lies on its key by construction and fit.ts fits it like any legend. A Shift leg
+   *  the cell has not is a dead layer (not a fall-back to the tap); without an Alpha leg the key has no Alpha action, so it
+   *  keeps its face and Alpha is its tap (R728, F624; not a user cell, whose Alpha leg opens Find). undefined for a key
+   *  that is not a pad cell. */
   key(k: Key, sheet: unknown): Key | undefined {
     const c = this.#cells.get(k.id);
     if (!c || sheet) return undefined; // (a sheet over the keys: the keypad's own)
@@ -145,7 +147,8 @@ export class UnitPad {
       if (leg) label[layer] = leg.text;
       // (the drawing reads only whether a layer has an action and, for the mark ▾, whether it opens a sheet: the keep cell Find,
       // the one leg that emits it, R861; the press goes to `route`. An empty user cell's Find, R24d, is no leg: its "+" has no mark)
-      actions[layer] = leg ? (leg.emit.do === "find" ? FIND : DRAWN) : NONE;
+      if (leg) actions[layer] = leg.emit.do === "find" ? FIND : DRAWN;
+      else if (layer !== "alpha" || c.kind === "user") actions[layer] = NONE;
     }
     // R327: Shift + 1, the uncertainty sheet, stays on its key over the pad (the d1 cell has no Shift leg): drawn and live;
     // R353: Shift + ᴇ, Store ▶, too (the mol cell has none)
@@ -161,7 +164,8 @@ export class UnitPad {
   }
 
   /** A key press while the pad is up (keyboard/route.ts): a cell emits its action in the layer it was pressed in and
-   *  uses up a one-shot Shift or Alpha, a cell with nothing there is a dead key; true when the key was a cell. */
+   *  uses up a one-shot Shift or Alpha (⌫ leaves an armed Alpha for the letter it was armed for, F624), a cell with
+   *  nothing there is a dead key; true when the key was a cell. */
   route(c: RouteCtx, key: Key, mods: Mods): boolean {
     if (c.shell.sheet) return false; // (a sheet over the keys takes them)
     // R327: Shift + 1, the uncertainty sheet, acts on the view's result: the d1 cell (a prefix) has no Shift leg to take it;
@@ -170,20 +174,21 @@ export class UnitPad {
     if (other && mods.shift && !mods.alpha && passes(key) && !this.#cells.get(key.id)?.[LEG.shift]) return other(c, key, mods);
     const emit = this.press(key.id, mods.alpha ? "alpha" : mods.shift ? "shift" : "primary");
     if (emit === undefined) return unitPad.other?.(c, key, mods) ?? false; // no cell: the unit view's (R24c)
-    c.session.clearModifiers();
+    if (!(c.session.alpha && emit?.do === "delete")) c.session.clearModifiers();
     if (emit === null) c.dead();
     else unitPad.on(emit);
     return true;
   }
 
-  /** A press of `key` in `layer`: what it emits; null where the cell has nothing (a dead key); undefined where the key
-   *  is not a pad cell (the keypad's own routing takes it). */
+  /** A press of `key` in `layer`: what it emits (Alpha on a cell with no Alpha leg: its tap, F624); null where the cell
+   *  has nothing (a dead key); undefined where the key is not a pad cell (the keypad's own routing takes it). */
   press(key: string, layer: PadLayer): PadEmit | null | undefined {
     const c = this.#cells.get(key);
     if (!c) return undefined;
     const leg = LEG[layer];
     // an empty user cell opens Find, whose pick sets it (R24d)
-    return c[leg]?.emit ?? (c.kind === "user" ? { do: "find", into: { key, leg } } : null);
+    if (c.kind === "user") return c[leg]?.emit ?? { do: "find", into: { key, leg } };
+    return (c[leg] ?? (layer === "alpha" ? c.tap : undefined))?.emit ?? null;
   }
 }
 

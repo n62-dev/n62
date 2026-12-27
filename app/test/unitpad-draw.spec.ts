@@ -50,8 +50,9 @@ for (const [name, reach] of Object.entries(ways))
         const got = await log(page);
         // ⌫ fires on touch and has no flicks (gestures.ts REPEAT_KEYS): a slide on it is the tap
         const flicked = name === "by touch, tap and flicks" && c.key === "bksp" && layer !== "primary";
-        // an empty leg of a user cell opens Find, whose pick sets it (R24d); any other empty leg is a dead key
-        const empty = c.kind === "user" ? [{ do: "find", into: { key: c.key, leg } }] : [];
+        // an empty leg of a user cell opens Find, whose pick sets it (R24d); another cell's empty Alpha leg is its tap (F624);
+        // any other empty leg is a dead key
+        const empty = c.kind === "user" ? [{ do: "find", into: { key: c.key, leg } }] : layer === "alpha" && c.tap ? [c.tap.emit] : [];
         expect(got, `${c.key} ${layer}`).toEqual(flicked ? [{ do: "delete" }] : c[leg] ? [c[leg].emit] : empty);
       }
     // the pad typed nothing, and the one-shot Shift or Alpha was used up by each cell
@@ -125,11 +126,15 @@ test("a flick on a cell shows its unit in the bubble; no flick there is ✕", as
   await f.move(0, -35);
   await expect(page.getByTestId("flick-bubble")).toHaveText("ft");
   await f.end();
-  const g = await touch(page, "d1"); // the prefix m has no flick down
-  await g.move(0, 35);
+  const g = await touch(page, "d2"); // the prefix µ has no flick up
+  await g.move(0, -35);
   await expect(page.getByTestId("flick-bubble")).toHaveText("✕");
   await g.end();
-  expect(await log(page)).toEqual([{ do: "unit", id: "ft" }]);
+  const h = await touch(page, "d1"); // the prefix m has no flick down: it is the tap (R728, F624)
+  await h.move(0, 35);
+  await expect(page.getByTestId("flick-bubble")).toHaveText("m");
+  await h.end();
+  expect(await log(page)).toEqual([{ do: "unit", id: "ft" }, { do: "prefix", id: "m" }]);
 });
 
 test("every legend and face fits its key within the fit code's floor at 360 px", async ({ page }) => {
