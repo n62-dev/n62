@@ -14,7 +14,7 @@ import { buildJob } from "./build.ts";
 import { evaluateUnits } from "./calc.ts";
 import { factorTable } from "./factors.ts";
 import type { Quantity, UnitError, UnitJob, UnitSlot } from "./types.ts";
-import { checkDef, factorText, findNames, isOwnId, mergedTable, ownId, ownToken, OWN_PREFIX, validateDef, type UnitDef } from "./userUnits.ts";
+import { checkDef, findNames, isOwnId, mergedTable, ownId, ownToken, OWN_PREFIX, validateDef, type UnitDef } from "./userUnits.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const indexFile = join(here, "../find/_gen/find-index.json");
@@ -176,22 +176,6 @@ describe("a definition refused (G233)", () => {
   it_("a factor with a comma is never stored as typed", () => {
     expect(why(validateDef({ ...myfurlong, factor: "201,168" }, table, names))).toBe("units.own.factor");
     expect(mergedTable(table, [{ ...myfurlong, factor: "201,168" }]).units.has("@myfurlong")).toBe(false);
-  });
-});
-
-describe("the factor as typed (G233): stored with a point, whatever the decimal mark", () => {
-  it("the comma mark: 201,168 is 201.168", () => {
-    expect(factorText("201,168", "comma")).toEqual({ ok: true, text: "201.168" });
-    expect(factorText(" 2,5E-3 ", "comma")).toEqual({ ok: true, text: "2.5E-3" });
-  });
-  it("the point mark: 201.168 as it is, and a comma is refused (never read as a group separator)", () => {
-    expect(factorText("201.168", "point")).toEqual({ ok: true, text: "201.168" });
-    expect(why(factorText("201,168", "point"))).toBe("units.own.factor");
-  });
-  it("the other mark is refused in either setting (1.000,5 is no number we guess at)", () => {
-    expect(why(factorText("201.168", "comma"))).toBe("units.own.factor");
-    expect(why(factorText("1.000,5", "comma"))).toBe("units.own.factor");
-    expect(why(factorText("0", "point"))).toBe("units.own.zero");
   });
 });
 

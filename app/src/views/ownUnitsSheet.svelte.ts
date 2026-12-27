@@ -3,9 +3,10 @@
 // units/ownUnits.ts). The level lists your units (name, `factor unit`, and the line when Find has since gained the name) and
 // New. A form (a sheet of its own) holds a draft: Name, Factor and Made of are each typed in the entry line under their label
 // as a preset's name is (presetsView.svelte.ts askName), and the form comes back with the value; Save checks the draft
-// (userUnits.ts: factorText, validateDef for a new unit, checkDef for a changed one: its name may be Find's now) and says why
-// not in its own row; a good one is stored and the sheet closes. A unit's row opens the same form (its name stays), with
-// Delete, which asks once (MenuItem.confirm). Loaded when the row opens (ownUnitsRow.svelte.ts), never in the start chunk.
+// (ownUnitsFields.ts factorText; userUnits.ts validateDef for a new unit, checkDef for a changed one: its name may be Find's
+// now) and says why not in its own row; a good one is stored and the sheet closes. A unit's row opens the same form (its name
+// stays), with Delete, which asks once (MenuItem.confirm). Loaded when the row opens (ownUnitsRow.svelte.ts), never in the
+// start chunk. Esc or Back in a field comes back to the form with the draft (R1085).
 import type { MenuItem } from "../apps/types.ts";
 import { loadIndex } from "../find/finder.ts";
 import { unitText } from "../i18n/enUnits.ts";
@@ -15,7 +16,8 @@ import { ownUnits } from "../units/ownUnits.ts";
 import { goodName } from "../units/ownRecord.ts";
 import { slotCatalogue, type SlotCatalogue } from "../units/slot.ts";
 import type { UnitSlot } from "../units/types.ts";
-import { checkDef, clashNote, factorText, findNames, validateDef, type FindNames, type UnitDef } from "../units/userUnits.ts";
+import { checkDef, clashNote, findNames, validateDef, type FindNames, type UnitDef } from "../units/userUnits.ts";
+import { factorFrom, factorText, nameRead } from "./ownUnitsFields.ts";
 import { ofText, readOf, unitFrom } from "./ownUnitsText.ts";
 import { askName } from "./presetsView.svelte.ts";
 import type { SettingsEnv } from "./yourKeys.ts";
@@ -42,8 +44,11 @@ export async function ready(): Promise<void> {
 
 export const count = (): number => (void held.version, ownUnits.list().length);
 
-/** A factor as drawn with the session's decimal mark (stored with a point). */
-const shown = (factor: string, mark: DecimalMark): string => (mark === "comma" ? factor.split(".").join(",") : factor);
+/** A factor as drawn: the line's ᴇ (stored e) and the session's decimal mark (stored with a point). */
+const shown = (factor: string, mark: DecimalMark): string => {
+  const f = factor.split("e").join("ᴇ").split("E").join("ᴇ");
+  return mark === "comma" ? f.split(".").join(",") : f;
+};
 
 interface Draft {
   /** The stored name this draft changes; null for a new unit. */
@@ -91,7 +96,7 @@ function openForm(env: SettingsEnv, mark: () => DecimalMark, start: Draft): void
   const d = $state<Draft>(start);
   const title = d.orig ?? unitText("units.sheet.new");
   const show = (): void => env.shell?.showMenu?.(title, rows, { remember: false });
-  const field = (id: string, label: string, entry: string, get: () => string, set: (v: string) => void, read?: (latex: string) => string, hint?: string): MenuItem => ({
+  const field = (id: string, label: string, entry: string, get: () => string, set: (v: string) => void, read: (latex: string) => string, hint?: string): MenuItem => ({
     id,
     label,
     get value() {
@@ -111,6 +116,7 @@ function openForm(env: SettingsEnv, mark: () => DecimalMark, start: Draft): void
         entry,
         read,
         true, // R776: a field of the form is not a name prompt: no Alpha lock, no hint
+        () => queueMicrotask(show), // R1085: Esc or Back in the field: the form again, with the draft
       ),
   });
   const fail = (message: string): void => void (d.refusal = message);
@@ -145,9 +151,9 @@ function openForm(env: SettingsEnv, mark: () => DecimalMark, start: Draft): void
   const orig = d.orig;
   const rows: MenuItem[] = [
     orig === null
-      ? field("name", unitText("units.sheet.name"), unitText("units.sheet.entry.name"), () => d.name, (v) => (d.name = v))
+      ? field("name", unitText("units.sheet.name"), unitText("units.sheet.entry.name"), () => d.name, (v) => (d.name = v), nameRead)
       : { id: "name", label: unitText("units.sheet.name"), value: d.name, keep: true },
-    field("factor", unitText("units.sheet.factor"), unitText("units.sheet.entry.factor"), () => d.factor, (v) => (d.factor = v)),
+    field("factor", unitText("units.sheet.factor"), unitText("units.sheet.entry.factor"), () => d.factor, (v) => (d.factor = v), factorFrom),
     field(
       "of",
       unitText("units.sheet.of"),
