@@ -21,7 +21,7 @@ import { askedDigits, DOUBLE_DIGITS, doubleFormsIn, exactFacts, unauditedIn, flo
 import { notBuiltin } from "./names.ts";
 import { angleTooBig } from "./hugeAngle.ts";
 import { isError, isTimeout, tooLargeToPrint, unquote } from "./giacPrint.ts";
-import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision } from "./decisions.ts";
+import { contradictedCall, contradictedFloats, decidedAtDouble, decideTwice, nonRealArg, restsOnDecision, unprovedRefuses } from "./decisions.ts";
 import { inherited, readFacts, type FactsHost } from "./facts.ts";
 import { resultFacts } from "./storedMark.ts";
 import { EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
@@ -64,6 +64,8 @@ export interface CasRun<P extends CasPost> {
   /** The body (or `e`) run at P into pcasans, strict (a syntax error throws). */
   run(e?: string): string;
   ambiguousPower(): boolean;
+  /** G905: the run answered an a==b of two constants with a false nothing proves (patch 0106's warning). */
+  readonly unproved: boolean;
   readonly single: boolean;
   readonly onceRun: boolean;
   userFn(name: string): boolean;
@@ -166,7 +168,8 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const asg = form.assignment;
   const once = asg ? form.once : form.stores;
   // G48: an input that runs once and rests on a decision is ⚠, as in Home (it cannot be decided again).
-  let undecided = once && !inexactTest && onceUndecided(giac, form, exactInput, r.text);
+  const unsure = unprovedRefuses(r.unproved, r.text); // G905, as in Home
+  let undecided = once && (unsure || (!inexactTest && onceUndecided(giac, form, exactInput, r.text)));
   // G815f1: a held abs (r.bare) is decided on the bare text, its P text and P + 20 compared with each other, not with the
   // held answer; it asks no float of the angle (no climb: finiteLevel's evalf would reduce it, deaf), and a decision it
   // changes refuses (the held answer holds the P one; the bare one lacks the abs)
@@ -175,7 +178,7 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
   const checked = !once && !inexactTest && !hasFloat(r.text);
   const decisionText = checked && bare !== null ? withDigits(giac, valuePrecision(digitsSet), digitsSet, () => giac.eval(`(${bare})`)) : r.text;
   // G57: a decision the precisions do not agree on, or a tie Giac cannot prove, is refused as in Home (nothing is stored).
-  let refusedCut = icdfTest === "tie" || (test && r.icdfHidden && icdfTest === null); // G847f1: a test over a hidden polished call, as in Home
+  let refusedCut = (unsure && !once) || icdfTest === "tie" || (test && r.icdfHidden && icdfTest === null); // G847f1: a test over a hidden polished call, as in Home
   // G846: a decision over a polished inverse function holds on its polished values, or is a tie (refused), as in Home
   const icdfDecided = once || inexactTest || isError(r.text) ? null : icdfDecides(giac, decisionExpr, digitsSet);
   if (icdfDecided === "tie") refusedCut = true;
