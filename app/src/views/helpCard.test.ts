@@ -113,8 +113,31 @@ describe.skipIf(!hasIndex)("R869: the help card from the Find index", () => {
     ["unit:deg", "° · degree"],
     ["unit:ohm", "Ω · ohm"], // a word that is also the id stays
     ["unit:gal_UK", "gal (UK) · uk gallon"],
+    // R1087f1: the id goes unless it is the title's word; no word left: the title's, once if it is the symbol again
+    ["unit:kohm", "kΩ · kiloohm"],
+    ["unit:mohm", "mΩ · milliohm"],
+    ["unit:kcal", "kcal (th) · kilocalorie"],
+    ["unit:angstrom", "Å · ångström"],
+    ["unit:permille", "‰ · per mille, per mil"],
+    ["unit:gee", "StandardGravity · standard gravity"],
+    ["unit:mdarcy", "millidarcy"],
+    ["unit:kbit", "kilobit"],
   ])("%s: the names row is %s", (id, label) => {
     expect(rowOf(id, "names")?.label).toBe(label);
+  });
+
+  // a variant's base ("minim" of minim_US) is not its id; `own`: the title in lower case without its bracket
+  it("no unit's names row holds the unit's id after the dot, unless the id is the unit's own word", () => {
+    const bad = items
+      .filter((x) => x.kind === "unit")
+      .filter((x) => {
+        const id = x.id.slice(x.id.indexOf(":") + 1);
+        const own = x.title.replace(/\s*\([^)]*\)/g, "").toLowerCase();
+        const after = rowOf(x.id, "names")?.label.split(" · ").slice(1).join(" · ") ?? "";
+        return id !== own && after.split(", ").includes(id);
+      })
+      .map((x) => `${x.id}: ${rowOf(x.id, "names")?.label}`);
+    expect(bad).toEqual([]);
   });
 
   it("no unit's card row keeps a raw power or suffix, or loses a bracket", () => {

@@ -154,15 +154,19 @@ const WORDS = /^\p{Ll}+(?:[ -]\p{Ll}+)*$/u;
 /** A name that only writes the symbol again, also in lower case ("Torr" · "torr"). */
 export const repeatsSymbol = (name: string, symbol: string): boolean => name === symbol || name === symbol.toLowerCase();
 
-/** The names written beside the symbol. A unit of the tables (R1087): its words only, so no table id (oC, Wh), look-alike
- *  (℔, the Kelvin sign), ASCII spelling (W*h) or short form (lbm; gal beside gallon). Anything else: the names a user may type
- *  (not the identifier forms with `_`). */
+/** The names written beside the symbol. A unit of the tables (R1087): its words only, so no table id (oC, Wh, kohm), look-alike
+ *  (℔, the Kelvin sign), ASCII spelling (W*h) or short form (lbm). A word that is the id stays only when it is the title without
+ *  its bracket (ohm, not kohm); none left then: the title's words. A variant's base (gal of gal_US) goes when another word starts
+ *  with it (gallon). Anything else: the names a user may type (not the identifier forms with `_`). */
 export function otherNames(symbol: string, it: FindItem): string[] {
   const rest = it.names.filter((n) => n !== symbol && !n.includes("_"));
   if (it.kind !== "unit" || isOwn(it)) return rest;
   const words = rest.filter((n) => n.length > 2 && WORDS.test(n) && /[aeiouäöü]/.test(n) && !repeatsSymbol(n, symbol));
-  const id = it.id.slice(it.id.indexOf(":") + 1).replace(/_.*/, "");
-  return words.filter((n) => n !== id || !words.some((w) => w.split(/[ -]/).some((p) => p !== n && p.startsWith(n))));
+  const [id = "", variant] = it.id.slice(it.id.indexOf(":") + 1).split("_");
+  if (variant !== undefined) return words.filter((n) => n !== id || !words.some((w) => w.split(/[ -]/).some((p) => p !== n && p.startsWith(n))));
+  const title = it.title.replace(/ \(.*\)$/, "").toLowerCase();
+  const kept = words.filter((n) => n !== id || n === title);
+  return kept.length || !words.length || repeatsSymbol(title, symbol) ? kept : [title];
 }
 
 /** The symbol, then the other names: "ft · foot, feet". */

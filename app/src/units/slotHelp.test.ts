@@ -130,6 +130,31 @@ describe.skipIf(!hasIndex && !required)("R870 slotHelp, on the generated index",
     expect(help.items[0]?.label.split(": ")[0]).toBe(names);
   });
 
+  // R1087f1: a prefixed pair is its own unit, its row named by words, never by its id
+  it.each([
+    ["ohm", "kΩ · kiloohm"],
+    ["cal", "kcal (th) · kilocalorie"],
+  ])("k then %s: the row's names part is %s", (id, names) => {
+    const help = slotHelp(slot({ do: "prefix", id: "k" }, { do: "unit", id }), false, src!);
+    expect(help.items[0]?.label.split(": ")[0]).toBe(names);
+  });
+
+  it("no unit's row holds its id after the dot, unless the id is the unit's own word", () => {
+    const bad: string[] = [];
+    let seen = 0;
+    for (const x of raw.filter((i) => i.kind === "unit")) {
+      const id = x.id.slice(x.id.indexOf(":") + 1);
+      const m = new SlotModel(src!.cat);
+      if (!m.apply({ do: "unit", id }).ok) continue;
+      seen++;
+      const label = slotHelp(m, false, src!).items[0]?.label.split(": ")[0] ?? "";
+      const own = x.title.replace(/\s*\([^)]*\)/g, "").toLowerCase();
+      if (id !== own && label.split(" · ").slice(1).includes(id)) bad.push(`${x.id}: ${label}`);
+    }
+    expect(seen).toBeGreaterThan(400);
+    expect(bad).toEqual([]);
+  });
+
   it("gal_US: the title and the total line write the drawn symbol", () => {
     const help = slotHelp(slot({ do: "unit", id: "gal_US" }), false, src!);
     expect(help.title).toBe("Help: gal (US)");
