@@ -58,8 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N97 | [R1072](packages/R1072.md) an app reopens in the view it was left in (F606) | ron, Sonnet | `p1/ron-appviewback` | – |
-| N99 | [R1069](packages/R1069.md) line-entry x² on an empty line gives (□)^2 (F603) | ron, Sonnet | `p1/ron-linesqempty` | R1063 |
 | N100 | [R1076](packages/R1076.md) a share sheet closed without sharing does not say Shared (F615) | ron, Sonnet | `p1/ron-sharecancel` | – |
 | N103 | [R1079](packages/R1079.md) the stats and linreg sheets draw the true minus (F620) | ron, Sonnet | `p1/ron-statminus` | – |
 | N104 | [R1080](packages/R1080.md) LaTeX export writes an ᴇ input as ×10ⁿ (F621) | ron, Sonnet | `p1/ron-latexemark` | – |

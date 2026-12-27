@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { devices, expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
-import { infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "../src/entry/runtimeForms.ts";
+import { CARET, emptyLineForm, infixForm, isDmsInsert, isPowerInsert, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "../src/entry/runtimeForms.ts";
 import { open } from "./helpers.ts";
 import { deadPress, digitsDropped, gluedDigits, lineProblems, markProblem, marksOf, nDigits, type Snap } from "./entrysweep/checks.ts";
 import { KNOWN_R944, KNOWN_R945 } from "./bksp-grid-known.ts";
@@ -43,8 +43,8 @@ const doc = parse(readFileSync(join(here, "../../spec/keyboard.yaml"), "utf8")) 
 
 // ---- the templates, from the yaml, and the forms field.ts builds from them at run time ------------------------------
 /** key: the yaml insert as it is; infix, infixSemi: ∥ after a value (`,`, and `;` with the decimal comma); wrap: a power or DMS key on a
- *  selection, in its bracket; times: 10ˣ after a digit. */
-type Form = "key" | "infix" | "infixSemi" | "wrap" | "times";
+ *  selection, in its bracket; empty: one-line x² and xʸ on an empty line, the bracketed box (R1069); times: 10ˣ after a digit. */
+type Form = "key" | "infix" | "infixSemi" | "wrap" | "empty" | "times";
 interface Tmpl {
   /** The id: the key (or cell) and layer, with `~form` after it for a run-time form. */
   name: string;
@@ -76,13 +76,15 @@ function collect(): Tmpl[] {
   const out: Tmpl[] = [];
   const seen = new Set<string>();
   const add = (name: string, a: Act | Cell | undefined, mode: Tmpl["mode"], insert: string | undefined, infix: boolean): void => {
-    if (insert === undefined || !isTemplate(insert)) return;
+    // (the one-line caret is no template by itself: only the box it builds on an empty line is one)
+    if (insert === undefined || !(isTemplate(insert) || insert.startsWith(CARET))) return;
     const key = infix ? { latex: insert, infix: true as const } : { latex: insert };
     const one = (form: Form, latex: string, takes: boolean): void => {
       if (seen.has(`${mode}|${latex}`)) return;
       seen.add(`${mode}|${latex}`);
       out.push({ name: form === "key" ? name : `${name}~${form}`, latex, mode, bug: bugOf(latex), form, key, takes });
     };
+    if (insert.startsWith(CARET)) return one("empty", emptyLineForm(insert), true);
     one("key", insert, insert.includes("#@"));
     // every run-time form field.ts builds from this insert (entry/runtimeForms.ts): a new key or form joins by itself
     if (infix) {
@@ -337,7 +339,7 @@ test.afterAll(async () => {
 
 test("the grid has the templates the keys insert and the forms field.ts builds from them (32 on 2026-10-14)", () => {
   expect(TEMPLATES.length).toBeGreaterThanOrEqual(30);
-  for (const f of ["infix", "infixSemi", "wrap", "times"] as const) expect(TEMPLATES.some((t) => t.form === f), `a ${f} form`).toBe(true);
+  for (const f of ["infix", "infixSemi", "wrap", "empty", "times"] as const) expect(TEMPLATES.some((t) => t.form === f), `a ${f} form`).toBe(true);
 });
 
 for (const tmpl of TEMPLATES) {

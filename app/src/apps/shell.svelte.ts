@@ -164,7 +164,9 @@ export class AppShell {
 
   /** R362: the app-opening part (shellOpen.ts, with the view tabs' icons), loaded by the first `open`; null until it is in. */
   code = $state.raw<ShellOpen | null>(null);
-  /** Open an app at a view (default: the view it was left in, else Symb). Its part and the app's code load first. */
+  /** R1072: the view each app was left in, this run (written by shellOpen.ts showView; none until a view is shown). */
+  declare leftIn?: Partial<Record<AppId, ViewId>>;
+  /** Open an app at a view (default: the view it was left in, else its first). Its part and the app's code load first. */
   open(id: AppId, view?: ViewId): Promise<void> {
     this.sheet = null;
     this.code?.leave(this);

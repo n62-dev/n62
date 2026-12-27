@@ -76,6 +76,37 @@ test("R986: one-line x² and xʸ after a power bracket its base; x⁻¹, a typed
   await result(["d2", "sq", "sq", "sq"], "256");
 });
 
+// R1069 (F603): with no Ans, line-entry x² and xʸ on an empty line bracket a box as x⁻¹ does, not a bare ^. Values: 3² = 9, 2³ = 8.
+test("R1069: one-line x² and xʸ on an empty line with no Ans bracket a box; with Ans and in textbook entry as before", async ({ page }) => {
+  const box = "\\left(\\placeholder{}\\right)";
+  await page.evaluate(() => window.n62.session.setEntry("line"));
+  await tap(page, ["sq"]);
+  expect(await entryValue(page)).toBe(`${box}\\char"5E 2`);
+  await tap(page, ["d3"]); // the caret is in the box
+  expect(await entryValue(page)).toBe('\\left(3\\right)\\char"5E 2');
+  await tap(page, ["enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "9");
+  await page.evaluate(() => window.n62.session.setEntry("textbook")); // control: textbook entry's □²
+  await page.evaluate(() => window.n62.session.clearHistory());
+  await tap(page, ["sq"]);
+  expect(await entryValue(page)).toBe("\\placeholder{}^2");
+  await tap(page, ["esc"]);
+  await page.evaluate(() => window.n62.session.setEntry("line"));
+  await tap(page, ["pow"]);
+  expect(await entryValue(page)).toBe(`${box}\\char"5E \\placeholder{}`);
+  await tap(page, ["d2", "right", "right", "d3"]);
+  expect(await entryValue(page)).toBe('\\left(2\\right)\\char"5E 3');
+  await tap(page, ["enter"]);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "8");
+  await tap(page, ["sq"]); // control: with a result, Ans first as before
+  expect(await entryValue(page)).toBe('\\ans\\char"5E 2');
+  await tap(page, ["esc"]);
+  await page.evaluate(() => window.n62.session.clearHistory());
+  await page.locator("math-field").first().focus();
+  await page.keyboard.type("^2"); // a hardware ^ there is the keypad's xʸ
+  expect(await entryValue(page)).toBe('\\left(2\\right)\\char"5E \\placeholder{}');
+});
+
 test("L5: tapping a result puts it on the entry line, in Home and CAS", async ({ page }) => {
   await tap(page, ["d1", "div", "d4", "enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "0.25");

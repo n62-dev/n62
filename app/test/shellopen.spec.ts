@@ -93,3 +93,25 @@ test("the update line shows on Home before any app opened, and beside the view t
   expect(await tabIcons(page)).toEqual({ "tab-symb": "ƒ=", "tab-plot": "svg", "tab-num": "svg" });
   await expect(page.getByTestId("tab-num")).toHaveAttribute("aria-selected", "true");
 });
+
+test("R1072: each app reopens in the view it was left in, and a first open is its first view", async ({ page }) => {
+  await open(page);
+  const at = (app: string, view: string): Promise<unknown> =>
+    page.waitForFunction(([a, v]) => window.n62.shell.app === a && window.n62.shell.view === v && window.n62.shell.loading === null, [app, view]);
+  const apps = async (id: string): Promise<void> => {
+    await tap(page, ["@place"]);
+    await page.getByTestId("apps").locator(`[role^="menuitem"][data-id="${id}"]`).tap();
+  };
+  await tap(page, ["@plot"]);
+  await at("function", "plot");
+  await apps("solve");
+  await at("solve", "symb");
+  await tap(page, ["@num"]);
+  await at("solve", "num");
+  await apps("function");
+  await at("function", "plot");
+  await expect(page.getByTestId("tab-plot")).toHaveAttribute("aria-selected", "true");
+  await apps("solve");
+  await at("solve", "num");
+  await expect(page.getByTestId("tab-num")).toHaveAttribute("aria-selected", "true");
+});
