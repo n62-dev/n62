@@ -10,6 +10,7 @@ import type { InputForm } from "./stores.ts";
 import type { InputReads } from "./stateRead.ts";
 import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, toExactLiterals } from "./homeEval.ts";
 import { floatsAtView, shownOf } from "./shownText.ts";
+import { degValue, type DegValue } from "./degValue.ts";
 import { isDimensionError, shapeRefusal, type nonSquarePower } from "./nonsquare.ts";
 import { unaskedExtension, unaskedPoly } from "./polyvec.ts";
 import { approxClimbed } from "./approxClimb.ts";
@@ -102,6 +103,8 @@ export interface CasChecked {
   icdf: IcdfAnswer | null;
   /** The shape of a polished `icdf` value. */
   icdfShape: Shape | null;
+  /** G918: in DEG, the value an exact answer is drawn as (degValue.ts); null otherwise. */
+  value: DegValue | null;
 }
 
 /** Giac answered the run with an error. */
@@ -268,11 +271,14 @@ export function casRefusals<P extends CasPost>(r: CasRun<P>, d: CasDecided): Cas
   const viaInf = lostAsked && mayBeNumbers(r.text) && throughInfinity(giac, asg0 ? asg0.rhs : exactInput, r.text, () => false, performance.now() - t0, userFn);
   if (viaInf && onceRun && asg0) giac.eval(logged ? putBack([], [logged]) : `purge(${asg0.name})`);
   if (viaInf) return fail(enEngine["error.divisionByZero"], "divisionByZero");
+  // G918: run before a guarded store (its right side may read the name); a store already made is read from its own
+  // answer, which holds no name
+  const value = r.s.angle === "deg" && !pastCap && icdf === null ? degValue(giac, r.text, single && !guarded ? r.text : r.body, digitsSet, r.icdfHidden) : null;
   if (guarded) {
     const stored = giac.eval(`${guarded.name}:=pcasans`);
     if (isError(stored)) return fail(stored, isTimeout(stored) ? "timeout" : "engine");
   }
-  return { refused, square, climbed, pastCap, icdf, icdfShape };
+  return { refused, square, climbed, pastCap, icdf, icdfShape, value };
 }
 
 /** The answer that passed every check: a climbed number, a checked number, or Giac's text with its mark. */
@@ -391,6 +397,21 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   const why = read && (read.causes.length || read.rounded.length) ? { ...(why1 ?? {}), ...(read.causes.length ? { inherited: read.causes } : {}), ...(read.rounded.length ? { rounded: read.rounded } : {}) } : why1;
   // G46, G109, G173 (shownText.ts shownOf): Ans, chips (`full`) and pcasans keep the radian text, which means the same
   // in every mode, and Giac's `list[…]`; MathPrint draws Giac's latex() (`\{…\}`)
+  // A stored name's preview and facts are the exact answer's, whatever the row draws
+  const defs = (): DefChange[] => r.defsOf(post, shown, unchecked || icdfWarn ? { exact: false, reliableDigits: null, warn: icdfWarn ? "unaudited" : "unchecked", inexact: true } : null);
+  if (c.value && !pair && drawn === null) {
+    const { facts, shape, input: run } = c.value;
+    let numeric = resultFromFacts(facts, shape, digitsSet, "numeric", true, performance.now() - t0);
+    // the exact answer's own doubts stay on its value
+    const [w, y] = [numeric.facts.warn ?? warn, { ...why, ...whyOf(facts, r.single ? null : exactInput) }];
+    numeric.facts = { ...numeric.facts, ...(w ? { warn: w } : {}), ...(Object.keys(y).length ? { why: y } : {}) };
+    numeric = inherited(host, numeric, post.reads, r.single || post.flagsChanged ? null : run, digitsSet, digitsSet);
+    if (atN) giac.eval("purge(pasfl)");
+    return {
+      result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), ...(approximate ? {} : { exactFull: text }), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts },
+      defs: defs(),
+    };
+  }
   const tex = deg !== null ? (soleMatrixLatexOfText(giac, deg) ?? giac.eval(`latex(quote(${deg}))`)) : latexShown(giac, slot, text);
   if (atN) giac.eval("purge(pasfl)");
   if (isError(tex)) return fail(tex, isTimeout(tex) ? "timeout" : "engine");
@@ -405,6 +426,6 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
       ...(approximate ? { approximate } : {}),
       facts: { exact: false, reliableDigits: null, ...(warn ? { warn } : {}), ...(why ? { why } : {}) },
     },
-    defs: r.defsOf(post, shown, unchecked || icdfWarn ? { exact: false, reliableDigits: null, warn: icdfWarn ? "unaudited" : "unchecked", inexact: true } : null),
+    defs: defs(),
   };
 }
