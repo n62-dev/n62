@@ -362,9 +362,9 @@ export function expected(): Map<string, string> {
   return out;
 }
 
-/** The paths whose content differs from what the generator writes. */
-export function outOfDate(): string[] {
-  return [...expected()].filter(([p, content]) => !existsSync(p) || readFileSync(p, "utf8") !== content).map(([p]) => p);
+/** The paths whose content differs from what the generator writes (`read`: a test's stand-in for a hand-edited file). */
+export function outOfDate(read: (path: string) => string = (p) => readFileSync(p, "utf8")): string[] {
+  return [...expected()].filter(([p, content]) => !existsSync(p) || read(p) !== content).map(([p]) => p);
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {

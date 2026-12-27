@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The generated theme files are current, and all 24 combinations meet the contrast rules (report section 2).
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { FAMILIES } from "./theme-families.ts";
 import { apart, CVD, oklabOf, type Mat } from "./cvd.ts";
@@ -10,16 +10,13 @@ describe("generated theme files", () => {
   it("are up to date (run npm run themes)", () => {
     expect(outOfDate()).toEqual([]);
   });
-  it("a hand edit of a generated file is detected", () => {
+  // Never on the real file: other test files read it in parallel workers (style.test.ts once read a half-made edit).
+  it("a hand edit of a generated file is detected, and the file on disk is left alone", () => {
     const p = familyPath("solarized");
-    const before = readFileSync(p, "utf8");
-    try {
-      writeFileSync(p, before.replace("--bg: #2d4056", "--bg: #2d4057"));
-      expect(outOfDate()).toEqual([p]);
-    } finally {
-      writeFileSync(p, before);
-    }
-    expect(outOfDate()).toEqual([]);
+    const before = statSync(p).mtimeMs;
+    const edited = readFileSync(p, "utf8").replace("--bg: #2d4056", "--bg: #2d4057");
+    expect(outOfDate((q) => (q === p ? edited : readFileSync(q, "utf8")))).toEqual([p]);
+    expect(statSync(p).mtimeMs).toBe(before);
   });
   it("style.css keeps everything but N62's two start blocks", () => {
     const src = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
