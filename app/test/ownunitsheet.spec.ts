@@ -125,3 +125,69 @@ test("Your units: New and a stored unit's row each end in one › mark, and a ta
   await row(page, "u:mypace").tap();
   await expect(title(page)).toHaveText("mypace");
 });
+
+test("Your units: the keypad's ᴇ, a fraction, a function key and a negative factor are read as typed (R1085, F627)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await yourUnits(page);
+  await row(page, "new").tap();
+  const value = (id: string) => row(page, id).getByTestId("sheet-value");
+  const hint = () => row(page, "save").getByTestId("row-hint");
+  /** A field typed on the keypad: the row, its keys, Enter. */
+  const keys = async (id: string, entryLabel: string, taps: Parameters<typeof tap>[1], form = "New unit"): Promise<void> => {
+    await row(page, id).tap();
+    await expect(label(page)).toHaveText(entryLabel);
+    await tap(page, ["shift", "esc", ...taps, "enter"]); // (Shift + Esc: Clear)
+    await expect(title(page)).toHaveText(form);
+  };
+
+  // a name with a function key: shown as written, refused with the name rule's line
+  await keys("name", "Unit name", ["d7", "d8", "sin", "cos"]);
+  await expect(value("name")).toHaveText("78sin(cos())");
+  await fill(page, "of", "Made of", "m", "New unit");
+  await keys("factor", "Factor", ["d2", "emark", "d3"]);
+  await expect(value("factor")).toHaveText("2ᴇ3");
+  await row(page, "save").tap();
+  await expect(hint()).toContainText("A name is letters");
+
+  // a negative factor says why; a fraction is refused with its reason
+  await fill(page, "name", "Unit name", "zz", "New unit", 40);
+  await keys("factor", "Factor", ["neg", "d1"]);
+  await row(page, "save").tap();
+  await expect(hint()).toHaveText("The factor must be above 0");
+  await keys("factor", "Factor", ["frac", "d1", "down", "d3"]);
+  await expect(value("factor")).toHaveText("1/3");
+  await row(page, "save").tap();
+  await expect(hint()).toContainText("1/3 is a fraction");
+
+  // ᴇ: stored, listed with ᴇ, and read back unchanged from the line
+  await keys("factor", "Factor", ["d2", "emark", "d3"]);
+  await row(page, "save").tap();
+  await expect(notice(page)).toHaveText("Saved zz");
+  await yourUnits(page);
+  await expect(value("u:zz")).toHaveText("2ᴇ3 m");
+  await row(page, "u:zz").tap();
+  await row(page, "factor").tap();
+  await tap(page, ["enter"]);
+  await expect(value("factor")).toHaveText("2ᴇ3");
+  await keys("factor", "Factor", ["d1", "dot", "d6", "d0", "d2", "d1", "d7", "d6", "d6", "d3", "d4", "emark", "neg", "d1", "d9"], "zz");
+  await row(page, "save").tap();
+  await expect(notice(page)).toHaveText("Saved zz");
+  await yourUnits(page);
+  await expect(value("u:zz")).toContainText("1.602176634ᴇ-19 m");
+});
+
+test("Your units: Esc in a field, on the keypad or the keyboard, returns to the form with the draft; Esc on the form closes it (R1085)", async ({ page }) => {
+  await yourUnits(page);
+  await row(page, "new").tap();
+  await fill(page, "factor", "Factor", "3", "New unit");
+  for (const esc of [() => tap(page, ["esc"]), () => page.keyboard.press("Escape")]) {
+    await row(page, "of").tap();
+    await expect(label(page)).toHaveText("Made of");
+    await esc();
+    await expect(title(page)).toHaveText("New unit");
+    await expect(label(page)).toHaveCount(0);
+    await expect(row(page, "factor").getByTestId("sheet-value")).toHaveText("3");
+  }
+  await tap(page, ["esc"]);
+  await expect(sheet(page)).toHaveCount(0);
+});

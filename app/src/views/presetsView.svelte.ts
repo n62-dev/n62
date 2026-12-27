@@ -175,11 +175,11 @@ const nameLatex = (name: string): string => name.replace(/[\\{}]/g, "").replace(
  *  lies on top and one back ends both: `cancel` lets Alpha go. R921f1: a tap on the screen outside the name's line is the dead
  *  press while no sheet is over the prompt (Chars, R725), as under the unit view (R918, input/tapGuard.ts): no pick, no row
  *  bar, nothing on the line; a hold on a row still copies. The result releases both when the prompt ends some other way. */
-function layerOf(host: PresetsHost, prompt: EntryPrompt): () => void {
+function layerOf(host: PresetsHost, prompt: EntryPrompt, onBack: () => void = () => prompt.cancel()): () => void {
   let off = false;
   let release: (() => void) | undefined;
   void tick().then(() => {
-    if (!off && host.shell?.prompt === prompt) release = openLayer(() => prompt.cancel());
+    if (!off && host.shell?.prompt === prompt) release = openLayer(onBack);
   });
   const shell = host.shell;
   const own = typeof document === "undefined" ? null : document.querySelector(".entry");
@@ -197,9 +197,9 @@ function layerOf(host: PresetsHost, prompt: EntryPrompt): () => void {
  *  line then holds what it held before. `read` turns the line's LaTeX into the text offered (R201: a unit's text, ownUnitsText.ts).
  *  R776: a name prompt (not `plain`, the unit form's fields) locks Alpha in lower case at its start, says "Type a name. Enter saves,
  *  Esc cancels." for as long as it is open, and lets Alpha go at its end. */
-export function askName(host: PresetsHost, start: string, save: (name: string) => void, said: (name: string) => string, label: string = pt("name"), read: (latex: string) => string = nameFrom, plain = false): void {
+export function askName(host: PresetsHost, start: string, save: (name: string) => void, said: (name: string) => string, label: string = pt("name"), read: (latex: string) => string = nameFrom, plain = false, dismissed?: () => void): void {
   const { shell, entry } = host;
-  if (!shell || !entry?.fieldPending || !entry.fieldUp) return nameNow(host, start, save, said, label, read, plain);
+  if (!shell || !entry?.fieldPending || !entry.fieldUp) return nameNow(host, start, save, said, label, read, plain, dismissed);
   // R255f1: before the entry field is up the line's keys are still in its queue (EntryController.value does not see
   // them): the name's keys wait here, in the order typed, and once the field is up the line is read and they go to the
   // prompt. Enter waits for the field in route.ts press (R255), so it comes after them; a key that goes elsewhere cancels.
@@ -231,12 +231,12 @@ export function askName(host: PresetsHost, start: string, save: (name: string) =
     if (shell.prompt !== hold) return;
     shell.prompt = null;
     holdBack();
-    nameNow(host, start, save, said, label, read, plain);
+    nameNow(host, start, save, said, label, read, plain, dismissed);
     const named = (): EntryPrompt | null => shell.prompt; // (set again by nameNow; ended by an Esc among the keys)
     for (const a of held) if (!named()?.key(a) && a.kind !== "special") entry.run(a); // after an Esc: the line's
   });
 }
-function nameNow(host: PresetsHost, start: string, save: (name: string) => void, said: (name: string) => string, label: string, read: (latex: string) => string, plain: boolean): void {
+function nameNow(host: PresetsHost, start: string, save: (name: string) => void, said: (name: string) => string, label: string, read: (latex: string) => string, plain: boolean, dismissed?: () => void): void {
   const { shell, entry } = host;
   if (!shell || !entry) return;
   shell.prompt?.cancel(); // a name still being typed (a tap went elsewhere): its line comes back first, and is the one kept
@@ -251,6 +251,13 @@ function nameNow(host: PresetsHost, start: string, save: (name: string) => void,
     queueMicrotask(stop); // (not from inside the watch's own run)
     entry.set(line, chips);
     entry.freshUndo?.(); // R898: the name typed is not Undo's to bring back on the line
+  };
+  // Esc or Android back: the user leaves the name (R1085: `dismissed` then says where to go back to). Any other end of the
+  // prompt, a tap that goes elsewhere or a sheet that opens, is `cancel` alone.
+  const dismiss = (): void => {
+    if (shell.prompt !== prompt) return;
+    end();
+    dismissed?.();
   };
   const offer = (): void => {
     const name = read(entry.value);
@@ -271,7 +278,7 @@ function nameNow(host: PresetsHost, start: string, save: (name: string) => void,
     key: (a) => {
       if (a.kind !== "special") entry.run(a.kind === "type" && a.text === " " ? { kind: "insert", latex: "\\ " } : a);
       else if (a.name === "enter") offer();
-      else if (a.name === "esc") end();
+      else if (a.name === "esc") dismiss();
       else if (a.name === "clear") entry.set("");
       else {
         if (a.name !== "none" && a.name !== "chars") end(); // R725: Chars opens over the name; its pick types into it
@@ -281,7 +288,7 @@ function nameNow(host: PresetsHost, start: string, save: (name: string) => void,
     },
   };
   shell.prompt = prompt;
-  const back = layerOf(host, prompt);
+  const back = layerOf(host, prompt, dismiss);
   entry.set(nameLatex(start));
   entry.freshUndo?.(); // R898: Undo stops at the name the prompt starts with, never the line it set aside
   // a tap that goes elsewhere ends the name as Esc does: a sheet opens, or another app or view (the place name, Plot).
