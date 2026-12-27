@@ -48,6 +48,21 @@ test.describe("a list on the Units line (R1086)", () => {
     await expect(page.getByTestId("unit-message")).toHaveText(REFUSED);
   });
 
+  test("a product of two matrices, which only the engine reads as a matrix: the same words at evaluate", async ({ page }) => {
+    const m = "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}";
+    await set(page, `${m}\\cdot${m}`);
+    await tap(page, ["shift", "enter"]);
+    await inUnits(page);
+    await expect(page.getByTestId("unit-message")).toHaveText(REFUSED);
+  });
+
+  test("control: a flat vector's square is its dot product, one value", async ({ page }) => {
+    await set(page, "\\left[3,4\\right]^{2}");
+    await tap(page, ["shift", "enter"]);
+    await inUnits(page);
+    await expect(page.getByTestId("unit-result")).toContainText("25");
+  });
+
   test("control: the mean of a list is one value and is evaluated", async ({ page }) => {
     await set(page, "\\operatorname{mean}\\left(\\left\\{1,2,3\\right\\}\\right)");
     await tap(page, ["shift", "enter"]);

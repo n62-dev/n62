@@ -44,9 +44,16 @@ export interface SlotFormula {
   list?: true;
 }
 
-/** R1086: the parsed `j` is a list, vector or matrix as written: one, a number times one, one over a number, its power or
- *  root, a sum or an equation holding one. A function of one (mean) or a product of two may give one value: the engine's to
- *  read (units/evaluate.ts). */
+/** R1086: a list or matrix itself, under any brackets and signs (not a flat vector). */
+function isListOrMatrix(j: unknown): boolean {
+  if (!Array.isArray(j)) return false;
+  const [head, arg] = j as unknown[];
+  return head === "Delimiter" || head === "Negate" ? isListOrMatrix(arg) : head === "List" || head === "Matrix";
+}
+
+/** R1086: the parsed `j` is a list, vector or matrix as written: one, a number times one, one over a number, its root, a
+ *  list's or matrix's power, a sum or an equation holding one. A function of one (mean), a product of two or a flat
+ *  vector's power (Giac's [3,4]^2 is the dot product, 25) may give one value: the engine's to read (units/evaluate.ts). */
 function isList(j: unknown): boolean {
   if (!Array.isArray(j)) return false;
   const [head, ...args] = j as unknown[];
@@ -54,7 +61,8 @@ function isList(j: unknown): boolean {
   if (head === "Add" || head === "Subtract" || head === "Equal") return args.some(isList);
   if (head === "Multiply") return args.filter(isList).length === 1;
   if (head === "Divide") return isList(args[0]) && !isList(args[1]);
-  return (head === "Negate" || head === "Delimiter" || head === "Power" || head === "Sqrt") && isList(args[0]);
+  if (head === "Power") return isListOrMatrix(args[0]);
+  return (head === "Negate" || head === "Delimiter" || head === "Sqrt") && isList(args[0]);
 }
 
 /** Macros whose arguments are a chip's, never numbers of the formula: \res{k}{shown}, \const{id}{symbol}, \unit and
