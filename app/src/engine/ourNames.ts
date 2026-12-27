@@ -110,7 +110,7 @@ function blockAt(text: string, at: number): { end: number; kept: string } | null
 
 /** The test as typed, from what a block keeps: a quoted text, or (G927) the first of KEPT_IN_MODE's two. */
 function typedKept(k: string): string {
-  const typed = k.startsWith(KEPT_IN_MODE) ? (topLevelArgs(k.slice(k.indexOf("(") + 1, -1), "typed")[1] ?? k) : k;
+  const typed = k.startsWith(KEPT_IN_MODE) ? (topLevelArgs(k.slice(KEPT_IN_MODE.length, -1), "typed")[0] ?? k) : k;
   return typed.slice(1, -1);
 }
 
