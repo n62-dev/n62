@@ -58,9 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N104 | [R1080](packages/R1080.md) LaTeX export writes an ᴇ input as ×10ⁿ (F621) | ron, Sonnet | `p1/ron-latexemark` | – |
-| N105 | [R1081](packages/R1081.md) CSV and Python export mark an exact terminating value `=` (F622) | ron, Sonnet | `p1/ron-exportexactmark` | G919 |
-| N107 | [R1083](packages/R1083.md) Store's sheet names a Giac-reserved name before Enter (F625) | ron, Sonnet | `p1/ron-storegiacname` | – |
 | N108 | [R1087](packages/R1087.md) Help rows show a unit's symbol, not its internal name (F629) | ron, Sonnet | `p1/ron-helpunitnames` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
@@ -79,7 +76,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | C102 | [A319](packages/A319.md) Settings › Data on Android says kept on this device (emulator; F634) | annabell, Sonnet | `p1/annabell-datakept` | – |
-| C97 | [R1086](packages/R1086.md) a list on the Units line is refused in plain words (F628) | ron, Sonnet | `p1/ron-unitlistrefuse` | – |
 | C98 | [R1084](packages/R1084.md) an own unit in More…, a cell's Find and Help (F626) | ron, Sonnet | `p1/ron-ownunitlists` | – |
 | C99 | [R1085](packages/R1085.md) the Your units form reads keypad entry and keeps its draft (F627) | ron, Sonnet | `p1/ron-ownunitform` | R1084 |
 

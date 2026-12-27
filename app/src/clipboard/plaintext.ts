@@ -242,14 +242,26 @@ export function entryText(latex: string, o: TextOptions = {}): string {
     .replaceAll(CLOSE, "}");
 }
 
+/** F621: an ᴇ number with a whole exponent: what may bind to it from the left (÷, /), its mantissa, its exponent and what may
+ *  bind to it from the right (!, %, °, a power: TeX refuses a second superscript). */
+const E_NUMBER = /((?:\\div(?![A-Za-z])|\/)\s*-?\s*)?((?:\d+(?:(?:\.|\{,\})\d*)?|(?:\.|\{,\})\d+))(?:\\emark(?![A-Za-z])|\u1D07)\s*([+-]?\d+)(?![\d.]|\{,\})(\s*(?:!|\\%|\^|\\degree(?![A-Za-z])))?/g;
+
+/** `aᴇb` as `a\times10^{b}`, in brackets where the product would bind otherwise than the one number did. */
+const tenPowers = (s: string): string =>
+  s.replace(E_NUMBER, (_m, before: string | undefined, a: string, b: string, after: string | undefined) => {
+    const n = `${a}\\times10^{${b}}`;
+    return `${before ?? ""}${before || after ? `\\left(${n}\\right)` : n}${after ?? ""}`;
+  });
+
 /** G232: LaTeX for a `.tex` file: N62's own and KaTeX's macros are not LaTeX. `\class` and `\htmlStyle` (the unit label, PFX,
  *  the muted digits, a rare pair) keep only their body; each chip keeps the symbol it draws (its second argument; a
- *  constant's upright, as the field draws it); `\ans` is `\mathrm{Ans}`, and `\exponentialE`, `\imaginaryI`, `\emark` and
- *  `\blacktriangleright` are their plain forms; a product of names takes its `\cdot` (R354). */
+ *  constant's upright, as the field draws it); `\ans` is `\mathrm{Ans}`, and `\exponentialE`, `\imaginaryI` and
+ *  `\blacktriangleright` are their plain forms; an ᴇ number is `a\times10^{b}` (F621; a mark with no whole exponent stays
+ *  `\mathrm{E}`); a product of names takes its `\cdot` (R354). */
 export function exportLatex(latex: string): string {
   let s = unwrap(unwrap(mapAnsv(drawLatex(latex, "\\cdot "), (v) => (/^\d[\d.\\,;:! ]*$/.test(v) ? v : `\\left(${v}\\right)`)), "class", 2, 1), "htmlStyle", 2, 1); // R836: a frozen Ans as its value
   s = unwrap(unwrap(unwrap(s, "res", 2, 1), "unit", 2, 1), "pfx", 2, 1);
-  return unwrap(s, "const", 2, 1, (b) => `\\mathrm{${b}}`)
+  return tenPowers(unwrap(s, "const", 2, 1, (b) => `\\mathrm{${b}}`))
     .replace(/\\ans(?![A-Za-z])/g, "\\mathrm{Ans}")
     .replace(/\\exponentialE(?![A-Za-z])/g, "\\mathrm{e}")
     .replace(/\\imaginaryI(?![A-Za-z])/g, "\\mathrm{i}")

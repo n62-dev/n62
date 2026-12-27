@@ -257,19 +257,21 @@ export function withoutMark(shown: string): string {
   return shown.replace(LEADING_MARK, "");
 }
 
-/** R975: `full` is an exact integer's text: all digits and `fullExact` (valueFull writes it whole, writesWholeInteger asks more). */
+/** R975: `full` is an exact integer's text: all digits and `fullExact` (valueFull writes it whole, writesExactWhole asks more). */
 function isExactIntegerText(i: CopySource): i is CopySource & { full: string } {
   return i.full !== undefined && /^-?\d+$/.test(i.full) && i.fullExact === true;
 }
 
-/** R513: valueFull's exact-integer branch with nothing inexact in it: an exact integer text, exact facts, no warning, no inexact chip,
- *  no unit row, no list, no drawn text taking its place. */
-function writesWholeInteger(i: CopySource): boolean {
+/** R513: valueFull writes an exact value whole, with nothing inexact in it (exact facts, no warning, no lost σ, no inexact chip,
+ *  no unit row, no list): an integer's text, no drawn text taking its place; R1081 (F622): a rational whose decimal ends
+ *  within DECIMAL_KEEP digits (F, 1/8), written as those digits (an inexact input keeps no rational, G919). */
+function writesExactWhole(i: CopySource): boolean {
   const f = i.facts;
-  return (
-    isExactIntegerText(i) && f?.exact === true && !f.warn && !f.items && !i.inexactInput && !i.units &&
-    (i.drawn === undefined || i.drawn === i.full)
-  );
+  if (f?.exact !== true || f.warn || f.why?.sigmaLost || f.items || i.inexactInput || i.units) return false;
+  if (isExactIntegerText(i) && (i.drawn === undefined || i.drawn === i.full)) return true;
+  if (!i.rational) return false;
+  const v = decimalFromRational(BigInt(i.rational.n), BigInt(i.rational.d), DECIMAL_KEEP);
+  return !v.sticky && valueFull(i, {}) === realText(v, DECIMAL_KEEP); // sticky: digits were cut
 }
 
 /**
@@ -278,8 +280,8 @@ function writesWholeInteger(i: CopySource): boolean {
  */
 export function copyMark(i: CopySource, ctx: DisplayContext): { mark: Mark; n?: number; warn?: PrecisionWarn } | undefined {
   if (i.status !== "done" || !i.value) return undefined;
-  // R513: an exact integer valueFull writes whole is exact as pasted, whatever notation the row shows (2^100 in SCI)
-  if (writesWholeInteger(i)) return { mark: "=" };
+  // R513: an exact value valueFull writes whole is exact as pasted, whatever notation the row shows (2^100 in SCI)
+  if (writesExactWhole(i)) return { mark: "=" };
   // copyFull writes a decimal, so a fraction form is marked as the decimal it writes (R69f1)
   const mode = modeOf(i, ctx);
   const m = markFor(i, mode === "frac" || mode === "mixed" ? (i.fmt && i.fmt !== "frac" && i.fmt !== "mixed" ? i.fmt : ctx.format) : mode, ctx);
