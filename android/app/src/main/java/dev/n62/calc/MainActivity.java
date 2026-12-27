@@ -2,6 +2,7 @@
 package dev.n62.calc;
 
 import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.SystemClock;
@@ -41,6 +42,19 @@ public class MainActivity extends BridgeActivity {
             final WebView wv = getBridge().getWebView();
             final String url = getBridge().getAppUrl() + (path.startsWith("/") ? path : "/" + path);
             wv.post(() -> wv.loadUrl(url));
+        }
+    }
+
+    /**
+     * A318 (F614): the manifest's configChanges holds fontScale, so a new system font size does not recreate the activity (a
+     * reload would lose the half-typed line). The WebView reads the scale only when it is made, so it is set here.
+     */
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+        if (wv != null) {
+            wv.getSettings().setTextZoom(Math.round(config.fontScale * 100));
         }
     }
 

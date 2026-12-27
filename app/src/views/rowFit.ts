@@ -47,3 +47,12 @@ export function fitRows(list: HTMLElement): void {
   // what still does not fit at the floor is ellipsed (the label's own CSS ends it in …); mark it, as the keys' are
   for (const r of rows) if (r.label && r.label.scrollWidth > r.label.clientWidth + 1) r.label.toggleAttribute("data-cut", true);
 }
+
+/** fitRows now, and again on each new text zoom while the sheet is open (A318, keyboard/zoomWatch.ts). Returns the undo. */
+export function keepRowsFitted(list: HTMLElement): () => void {
+  const fit = (): void => fitRows(list);
+  fit();
+  list.dataset["textfit"] = "";
+  list.addEventListener("n62textzoom", fit);
+  return () => list.removeEventListener("n62textzoom", fit);
+}

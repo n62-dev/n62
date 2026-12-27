@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "test-device",
-  testMatch: "fontscale.device.ts",
+  testMatch: ["fontscale.device.ts", "fontchange.device.ts"], // the script names one of the two
   timeout: 180_000,
   workers: 1,
   retries: 0,
