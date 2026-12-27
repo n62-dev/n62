@@ -66,7 +66,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B96 | [G906](packages/G906.md) a quotient of two square roots of opposite constants shows the wrong sign of i (F581; kept branch at 0e979ce0d, patch written; rerun after B92: its file's last two parts) | gorge, Sonnet | `p1/gorge-sqrtquot` | G923 |
 | B115 | [G917](packages/G917.md) 20 °C + 5 K answers 25 °C (F612) | gorge, Sonnet | `p1/gorge-celsiusplusk` | G916 |
 | B116 | [G918](packages/G918.md) CAS in DEG shows the value form (F613) | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
 | B118 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
