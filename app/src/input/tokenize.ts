@@ -28,11 +28,11 @@ export const LOGIC = "logic:";
 export const ARING = "aring";
 /** R725: the marks of the Chars sheet that are no LaTeX of ours. ‰ is per mille (the cell inserts the character; MathLive's
  *  \\permille and \\textperthousand are the same token), ≈ and µ (U+00B5, the micro sign; μ is the Greek letter) are
- *  refused with a message, ∠ is the polar sign ∡ (measuredangle). */
+ *  refused with a message, ∠ is the polar sign ∡ (measuredangle). R1067: a bare # is the token `\#` is, refused too. */
 export const PERMILLE = "permille";
 export const APPROX = "approx";
 export const MICRO = "micro";
-const MARKS: Readonly<Record<string, string>> = { "\u2030": PERMILLE, "\u2248": APPROX, "\u00B5": MICRO, "\u2220": "measuredangle" };
+const MARKS: Readonly<Record<string, string>> = { "\u2030": PERMILLE, "\u2248": APPROX, "\u00B5": MICRO, "\u2220": "measuredangle", "#": "#" };
 const MARK_CMDS: Readonly<Record<string, string>> = { permille: PERMILLE, textperthousand: PERMILLE, perthousand: PERMILLE, approx: APPROX, micro: MICRO, textmu: MICRO, angle: "measuredangle" };
 /** The id of a MathLive prompt token `\placeholder[id]{…}` (R28, the unit view's slots), else undefined. Its body is
  *  skipped: a slot's units live in R24a's model and are never read back from the LaTeX (docs/04 4.3). */
