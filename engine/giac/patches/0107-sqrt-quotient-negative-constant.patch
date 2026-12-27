@@ -1,15 +1,14 @@
-# Upstream: giac 2.1.0 sym2poly.cc in_normalize_sqrt and sym2rxroot's polynomial branch (after patches 0097, 0099 and 0102; G906, backlog F581). Two rules took sqrt(q*S) = sqrt(q)*sqrt(S) for two negative constants such as e-3 and pi-4: (1) in_normalize_sqrt's two merges of a radicand that divides another one, and (2) sym2rxroot, with no sign step for a polynomial radicand, so that common_EXT (alg_ext.cc), whose joins of two square roots take both radicands as positive, got a negative one. normal(sqrt(e-3)/sqrt(3-e)) was -i (right i), normal(sqrt(e-3)*sqrt(3-e)) was i*e-3*i (right 3*i-i*e), both exact. Now the merges are skipped for two negative constants, and such a root is i*sqrt(-a), as in the branch for any other radicand, both only when the square roots of the expression (numbers aside) have exactly two radicands, one a rational multiple of the other. A radicand with an integer past 1000 bits is not tested and counts as none, and the pair is looked for once per conversion, only when a root or a merge asks (a test ahead of every root made asinh(acos(2)-2^3628800) in CAS DEG run into its time limit). A lone root (normal(sqrt(pi-4))), a radicand with a free name, three or more radicands and unrelated ones stay as before. The sign is read at 100 digits: a value not past 10^-90 times the size of the integers of the radicand is undecided and the root stays as before.
+# Upstream: giac 2.1.0 sym2poly.cc in_normalize_sqrt (after patches 0097, 0099 and 0102; G906, backlog F581). Its two merges of a radicand that divides another one took sqrt(q*S) = sqrt(q)*sqrt(S) for two negative constants such as e-3 and -1: normal(sqrt(e-3)/sqrt(3-e)) was -i (right i), normal(sqrt(e-3)*sqrt(3-e)) was i*e-3*i (right 3*i-i*e), both exact. Now the merges are skipped for two negative constants, only when the square roots of the expression (numbers aside) have exactly two radicands, one a rational multiple of the other. A radicand with an integer past 1000 bits is not tested and counts as none, and the pair is looked for once per call, only when a merge asks. A lone root (normal(sqrt(pi-4))), a radicand with a free name, three or more radicands and unrelated ones stay as before. The sign is read at 100 digits: a value not past 10^-90 times the size of the integers of the radicand is undecided and the merge stays as before.
 # Changed by Pascaline contributors, 2026-12-24
 --- a/src/sym2poly.cc	2026-12-27 01:23:05.120141469 +0100
-+++ b/src/sym2poly.cc	2026-12-27 01:23:19.699396565 +0100
-@@ -1274,6 +1274,140 @@
-     }
++++ b/src/sym2poly.cc	2026-12-27 02:46:58.089324675 +0100
+@@ -3105,6 +3105,119 @@
+     return (v==w || v.size()==1) ? e : subst(e,v,w,false,contextptr);
    }
-   
-+  // N62 patch 0107 (G906): the step below takes the square root of a constant polynomial radicand with a negative value
-+  // (e-3, pi-4) as i*sqrt(-a) only when the expression converted holds another square root in the same constant: the
-+  // joins of two roots (alg_ext.cc common_EXT) take both radicands as positive, so sqrt(e-3)/sqrt(3-e) was -i (right i).
-+  // A lone root stays as typed (normal(sqrt(pi-4))), and so does a free name (right only for x > 3 in sqrt(x-3)/sqrt(3-x)).
+ 
++  // N62 patch 0107 (G906): in_normalize_sqrt's merges take sqrt(q*S) as sqrt(q)*sqrt(S). That is wrong for two negative
++  // constants (e-3 and -1), and sqrt(e-3)/sqrt(3-e) was -i (right i). A lone root stays as typed (normal(sqrt(pi-4))), and
++  // so does a free name (right only for x > 3 in sqrt(x-3)/sqrt(3-x)).
 +  static bool is_sqrt_term(const gen & e){
 +    if (e.type!=_SYMB)
 +      return false;
@@ -95,91 +94,35 @@
 +  }
 +
 +  // Are the square roots of e, numbers aside, of exactly two radicands, one a rational multiple of the other (e-3 with
-+  // 3-e or 6-2*e)? Both rules of patch 0107 act on such an expression only: with more radicands, or unrelated ones,
-+  // common_EXT picks joint roots without a value, and a sign put right for one pair can turn another wrong. Huge
-+  // radicands are not tested and count as no pair. a gets one of the two.
-+  static bool sqrt_radicand_pair(const gen & e,gen & a,GIAC_CONTEXT){
++  // 3-e or 6-2*e)? Patch 0107 acts on such an expression only: with more radicands, or unrelated ones, common_EXT picks
++  // joint roots without a value, and a root put right for one pair can turn another wrong. Huge radicands are not tested
++  // and count as no pair.
++  static bool sqrt_radicand_pair(const gen & e,GIAC_CONTEXT){
 +    vecteur radicands,pair;
 +    collect_sqrt_radicands(e,radicands);
 +    for (const_iterateur it=radicands.begin();it!=radicands.end();++it){
 +      if (!is_rational_constant(*it))
 +        pair.push_back(*it);
 +    }
-+    if (pair.size()!=2 || is_huge_constant(pair) || !is_rational_constant(ratnormal(rdiv(pair[1],pair[0],contextptr),contextptr)))
-+      return false;
-+    a=pair[0];
-+    return true;
++    return pair.size()==2 && !is_huge_constant(pair) && is_rational_constant(ratnormal(rdiv(pair[1],pair[0],contextptr),contextptr));
 +  }
 +
-+  // sqrt_radicand_pair(e), looked for at most once, and only when a rule asks
++  // sqrt_radicand_pair(e), looked for at most once, and only when a merge asks
 +  struct sqrt_pair_once {
 +    const gen & e;
 +    int state; // -1 not looked for yet, 0 no pair, 1 a pair
-+    gen a;
 +    sqrt_pair_once(const gen & e_):e(e_),state(-1){}
 +    bool found(GIAC_CONTEXT){
-+      if (state<0){
-+        state=0;
-+        state=sqrt_radicand_pair(e,a,contextptr);
-+      }
++      if (state<0)
++        state=sqrt_radicand_pair(e,contextptr);
 +      return state==1;
 +    }
 +  };
 +
-+  static sqrt_pair_once * converting_pair=0; // of the expression sym2r(e,l) or e2r converts, for its whole conversion
-+  struct radicand_converting {
-+    sqrt_pair_once pair;
-+    sqrt_pair_once * saved;
-+    radicand_converting(const gen & e):pair(e),saved(converting_pair){ converting_pair=&pair; }
-+    ~radicand_converting(){ converting_pair=saved; }
-+  };
-+
-+  // Is a, the value of the radicand, a negative real constant in the pair found?
-+  static bool negative_joined_radicand(const gen & a,GIAC_CONTEXT){
-+    return is_negative_constant(a,contextptr)
-+      && is_rational_constant(ratnormal(rdiv(converting_pair->a,a,contextptr),contextptr));
-+  }
-+
-   static bool sym2rxroot(gen & num,gen & den,int n,int d,const vecteur & l,GIAC_CONTEXT){
-     if (is_zero(num))
-       return true;
-@@ -1399,6 +1533,10 @@
-       if (!pos) simpl=-simpl;
-       num=simpl*S;
-       D=doubl*D;
-+      // N62 patch 0107 (G906): the sign step of the branch below, for a polynomial in constants
-+      bool neg=d==2 && converting_pair && converting_pair->found(contextptr) && negative_joined_radicand(r2e(num,Dl,contextptr),contextptr);
-+      if (neg)
-+        num=-num;
-       v.front()=plus_one;
-       v.back()=-num;
-       sym2rxrootnum(v,vecteur(l.begin()+embeddings,l.end()),num,tmpden,contextptr);
-@@ -1411,6 +1549,8 @@
- 	else
- 	  num=D*num;
-       }
-+      if (neg)
-+        num=cst_i*num;
-     }
-     else {
-       v.front()=plus_one;
-@@ -2261,6 +2401,7 @@
-   }
- 
-   fraction sym2r(const gen & e, const vecteur & l,GIAC_CONTEXT){
-+    radicand_converting converting(e); // N62 patch 0107 (G906)
-     int l_size;
-     if (!l.empty() && l.front().type==_VECT)
-       l_size=int(l.front()._VECTptr->size());
-@@ -2290,6 +2431,7 @@
-     if (e.type!=_VECT){
-       return sym2r(e,l,contextptr);
-     }
-+    radicand_converting converting(e); // N62 patch 0107 (G906)
-     bool totally_converted=true;
-     int l_size;
-     if (!l.empty() && l.front().type==_VECT)
-@@ -3112,6 +3254,7 @@
+   static gen in_normalize_sqrt(const gen & e,vecteur & L,bool keep_abs,GIAC_CONTEXT){
+     if (complex_mode(contextptr) || has_i(e)) 
+       return e;
+@@ -3112,6 +3225,7 @@
      // vecteur l0=lop(e,at_pow),lin,lout;
      vecteur l0=lop_pow(e),lin,lout,lspow,larg;
      const_iterateur it=l0.begin(),itend=l0.end();
@@ -187,7 +130,7 @@
      for (;it!=itend;++it){
        vecteur & arg=*it->_SYMBptr->feuille._VECTptr;
        gen g=arg[1],expnum,expden;
-@@ -3225,6 +3368,9 @@
+@@ -3225,6 +3339,9 @@
              if (g.type==_VECT && g._VECTptr->size()==2 && g[1]==1){
                // replace lspow by pow(s,nover2)*pow(quo,nover2)
                gen in=lspow[i],expo=in._SYMBptr->feuille[1],quo=g[0];
@@ -197,7 +140,7 @@
                larg[i]=quo;
                lspow[i]=pow(quo,expo,contextptr);
                lout=subst(lout,in,pow(S,expo,contextptr)*lspow[i],false,contextptr);
-@@ -3255,7 +3401,7 @@
+@@ -3255,7 +3372,7 @@
          for (int i=0;i<larg.size();++i){
            if (larg[i]==1) continue;
            gen g=_fxnd(S/larg[i],contextptr);

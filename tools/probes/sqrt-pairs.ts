@@ -84,7 +84,7 @@ async function engine(mjs: string): Promise<(path: Path, input: string) => C | n
       return r.ok && r.value ? [num(r.value.re), num(r.value.im)] : null;
     }
     L.giac.eval("Digits:=30");
-    const m = /^\[([-+0-9.e]+),([-+0-9.e]+)\]$/.exec(L.giac.eval(`ag906:=${path}(${input}):;[re(evalf(ag906,30)),im(evalf(ag906,30))]`).replace(/^"",/, ""));
+    const m = /^\[([-+0-9.e]+),([-+0-9.e]+)\]$/.exec(L.giac.eval(`ag906:=${path}(${input}):;[re(evalf(ag906,30)),im(evalf(ag906,30))]`).replace(/^"Done",/, ""));
     return m ? [Number(m[1]), Number(m[2])] : null;
   };
 }
