@@ -443,7 +443,8 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   const last = mf.lastOffset;
   const base = a.kind === "insert" ? emptyBase(mf) : undefined; // R989: a key into a power's empty base, which ⌫ takes back
   const hole = a.kind === "insert" ? lineHole(mf) : undefined; // F596: a one-line base's □, which ⌫ shows again
-  const at = a.kind === "insert" && mf.selectionIsCollapsed ? mf.position : undefined; // R1020: where the key inserts
+  // R1020: where the key inserts; R1069f1: not for a key that brings the one-line caret, whose base ⌫ never takes alone (F502)
+  const at = a.kind === "insert" && mf.selectionIsCollapsed && !a.latex.includes(CARET) ? mf.position : undefined;
   const powers = grown?.fixed.count ?? 0; // R1068
   const stood = mf.position;
   if (a.kind === "insert" && a.latex.includes("#@")) selectENumber(mf);

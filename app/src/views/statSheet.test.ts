@@ -90,7 +90,7 @@ describe("the labelled result sheet (R184)", () => {
       expect(at(wide)).toHaveLength(6); // not 7: `{4, 1234.5, …}` is not split on its comma
       expect(at(wide)[1]).toEqual(["1234.5", "1234.5"]);
       const [shown, latex] = at(small)[1] as [string, string];
-      expect(shown).toBe("1.5E-5");
+      expect(shown).toBe("1.5E\u22125");
       expect(latex).toBe("1.5\\times10^{-5}");
     } finally {
       session.settings.groupSep = "thin";
@@ -105,6 +105,29 @@ describe("the labelled result sheet (R184)", () => {
     statItems(approx, draw, (_s, c) => void got.push(c))?.forEach((i) => i.run?.());
     expect(got.map((c) => c.reliableDigits)).toEqual([7, 4, 9]);
     expect(got.map((c) => c.warn)).toEqual([undefined, "unchecked", undefined]);
+  });
+
+  it("F620: a negative value is drawn with a true minus, the decimal comma kept; what a pick inserts has the plain -", () => {
+    // by hand: y = -3.5 - 0.5x through (1,-4) (4,-5.5), so r² 1; data -4, 1, 2: mean -1/3, min -4
+    const neg = row(LINREG, "list[-1/2,-7/2,1]", [[-1n, 2n], [-7n, 2n], [1n, 1n]]);
+    const got: [string, Chip][] = [];
+    const items = statItems(neg, draw, (s, c) => void got.push([s, c])) ?? [];
+    expect(items.map((i) => i.value)).toEqual(["\u22120.5", "\u22123.5", "1"]);
+    items[0]?.run?.();
+    expect(got).toEqual([["-0.5", { value: "-1/2", exact: true }]]);
+    const small = row(STATS1, "list[3,-1/3,-3/200000,3,-4,2]", [[3n, 1n], [-1n, 3n], [-3n, 200000n], [3n, 1n], [-4n, 1n], [2n, 1n]]);
+    session.settings.decimalMark = "comma";
+    try {
+      expect(statItems(small, draw, () => {})?.map((i) => i.value)).toEqual(["3", "\u22120,333333333333", "\u22121,5E\u22125", "3", "\u22124", "2"]);
+    } finally {
+      session.settings.decimalMark = "point";
+    }
+    // no number kept (exact text): the sheet's minus too, the inserted LaTeX plain
+    const shown: string[] = [];
+    const exact = statItems(row(LINREG, "list[97/50,-3/20,-sqrt(2)]"), draw, (s) => void shown.push(s)) ?? [];
+    expect(exact.map((i) => i.value)).toEqual(["97/50", "\u22123/20", "\u2212sqrt(2)"]);
+    exact[1]?.run?.();
+    expect(shown).toEqual(["-\\frac{3}{20}"]);
   });
 
   it("only a call that is the entry's top call opens it", () => {
