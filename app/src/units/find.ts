@@ -6,9 +6,12 @@
 import type { MenuItem } from "../apps/types.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import type { FindIndex } from "../find/finder.ts";
+import { withOwnUnits } from "../find/names.svelte.ts";
 import type { FindItem } from "../find/types.ts";
 import { unitText } from "../i18n/enUnits.ts";
 import { unitViewMenu, unitsMenu, type ConstPick } from "./menu.ts";
+import { ownUnits } from "./ownUnits.ts";
+import { ownRows } from "./userUnits.ts";
 import type { UnitTool } from "./tools.ts";
 import { slotCatalogue, splitPair, type PadAction, type SlotCatalogue } from "./slot.ts";
 import { CELL_KEYS, CELL_LEGS, unitCells, type CellLeg, type CellUnit } from "./userCells.svelte.ts";
@@ -98,8 +101,11 @@ export function showUnitMenu(shell: Pick<AppShell, "showMenu">, index: FindIndex
 }
 
 /** Settings › Your keys › Unit pad › a leg › Find: the pick sets that leg. `parent`: the leg's level of the window (R1042), which ‹, ◀, Back and Esc
- *  return to; a pick goes back past it, to the window with the same cell picked. */
-export function showCellFind(shell: Pick<AppShell, "showFind" | "sheet">, index: FindIndex, key: string, leg: CellLeg, parent: AppShell["sheet"]): void {
+ *  return to; a pick goes back past it, to the window with the same cell picked. R1084: your own units are in it too. */
+export async function showCellFind(shell: Pick<AppShell, "showFind" | "sheet">, found: FindIndex, key: string, leg: CellLeg, parent: AppShell["sheet"]): Promise<void> {
+  await ownUnits.restore();
+  const defs = ownUnits.list();
+  const index = withOwnUnits(found, defs, ownRows(found.items, defs));
   const cat = slotCatalogue(index.items);
   const { categories, search } = unitsMenu(index, {
     pick: (it) => {
