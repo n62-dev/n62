@@ -222,7 +222,7 @@ describe.skipIf(!giacAvailable())("the unit row (R63, real Giac)", () => {
     putRow(s, unitRow({ line: "12.34\\pm0.05\\times3.2\\pm0.1", chips: {}, q, slots: { u1: M, u2: M }, input: "", digits: 12 }));
     const it = s.home[0] as HistoryItem;
     let clip = "";
-    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port: ClipboardPort = { writeText: async (t) => ((clip = t), true), readText: async () => clip, share: async () => "failed" };
     const shell = { app: null, showsEntry: true } as unknown as AppShell;
     const c = new ClipActions(s, shell, {} as EntryController, { insert() {} }, port);
     const both = async (): Promise<[string, string]> => {

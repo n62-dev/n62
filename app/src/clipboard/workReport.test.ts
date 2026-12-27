@@ -263,7 +263,7 @@ describe("R305: a row drawn in a base", () => {
   it("control: Copy as shown of a signed negative base row still gives the display text, 0xFF (docs/04 2.6)", async () => {
     wordStore.set(S8);
     let clip = "";
-    const port = { writeText: async (t: string) => ((clip = t), true), readText: async () => clip, share: async () => false };
+    const port = { writeText: async (t: string) => ((clip = t), true), readText: async () => clip, share: async () => "failed" as const };
     const c = new ClipActions(session(), { app: null, showsEntry: true } as unknown as AppShell, {} as unknown as EntryController, { insert() {} }, port);
     expect(await c.copyShown(int("-1", "hex"))).toBe(true);
     expect(clip).toBe("0xFF");
