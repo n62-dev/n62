@@ -175,7 +175,16 @@ describe("what a cell shows and emits", () => {
     expect(pad.press("math", "shift")).toBeNull();
     // R118: Shift + ⌫ (Del, a hardware Delete) is dead with the pulse: a slot has no cursor, so nothing is after it
     expect(pad.press("bksp", "shift")).toBeNull();
-    expect(pad.press("bksp", "alpha")).toBeNull();
+  });
+
+  it("F624: under Alpha a cell with no letter does its tap and keeps its face (R728); a letter cell types its letter", () => {
+    for (const id of ["bksp", "enter", "mul", "div", "sq", "pow", "math", "d8"]) {
+      expect(pad.press(id, "alpha"), id).toEqual(pad.press(id, "primary"));
+      const k = pad.key(keyboard.byId.get(id) as Key, undefined) as Key;
+      expect(k.actions.alpha, `${id} has no Alpha action of its own, so the keypad draws it as a letterless key`).toBeUndefined();
+      expect(shown(pad, id, false, true), id).toMatchObject({ face: shown(pad, id, false, false).face, dead: false });
+    }
+    expect(pad.press("d9", "alpha")).toEqual({ do: "unit", id: "in" }); // control: a letter cell
   });
 
   it("marks the user cells and emits their units; an empty one is dim with a +", () => {
@@ -207,12 +216,12 @@ it("finds the full generated index (otherwise the Find-id test was skipped)", ()
 });
 
 describe("the keypad's drawing of a cell", () => {
-  it("shows a user cell's flick down as its alpha legend, and a cell with no leg in a layer is dead there", () => {
+  it("shows a user cell's flick down as its alpha legend; an empty Shift or user leg is dead there", () => {
     const mine = new UnitPad({ u2: { tap: "H", down: "mH" } });
     expect(shown(mine, "u2", false, false)).toMatchObject({ face: "H", up: "", down: "mH" });
     expect(shown(mine, "u2", false, true)).toMatchObject({ face: "mH", dead: false });
     expect(shown(mine, "u2", true, false)).toMatchObject({ dead: true });
-    expect(shown(pad, "d1", false, true)).toMatchObject({ dead: true }); // the prefix m has no flick down: Alpha does not fall back to the tap
+    expect(shown(pad, "d1", false, true)).toMatchObject({ face: "m", dead: false }); // F624: the prefix m has no flick down, so Alpha is its tap
   });
 
   it("leaves a key that is not a cell to the keypad, and a user cell no longer a user key", () => {
