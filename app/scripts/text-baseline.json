@@ -163,7 +163,7 @@
   "src/units/slot.ts": 13,
   "src/units/uncertainty.ts": 1,
   "src/views/aboutItems.ts": 3,
-  "src/views/helpCard.ts": 9,
+  "src/views/helpCard.ts": 14,
   "src/views/helpSheet.ts": 1,
   "src/views/libraryJobs.ts": 2,
   "src/views/matrixGrid.svelte.ts": 1,
