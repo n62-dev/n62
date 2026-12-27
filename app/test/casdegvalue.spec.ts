@@ -75,6 +75,13 @@ test("DEG controls: sin(30) stays 1/2, cos(x) and x·sin(1) stay symbolic", asyn
   await expect(result(page, 3)).toHaveAttribute("data-text", "x*sin(1)");
 });
 
+// approx confirms no digit of this 0 (it prints noise): the exact form says more
+test("DEG control: a value with no confirmed digit stays exact", async ({ page }) => {
+  await page.evaluate(() => window.n62.session.setAngle("deg"));
+  await run(page, "\\sin\\left(2\\right)-2\\sin\\left(1\\right)\\cos\\left(1\\right)", 1);
+  expect(await result(page, 1).getAttribute("data-text")).toContain("cos(");
+});
+
 test("RAD control: the integral of sin from 0 to π is 2", async ({ page }) => {
   await run(page, INTEGRAL, 1);
   await expect(result(page, 1)).toHaveAttribute("data-text", "2");

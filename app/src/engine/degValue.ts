@@ -4,6 +4,7 @@
 // ≈ (approx) gives; the exact radian text stays what Ans, chips and a name hold. Only erasable TypeScript syntax.
 import { hasAngleFactor } from "./angles.ts";
 import { callsOf, isError } from "./giacPrint.ts";
+import { angleTooBig } from "./hugeAngle.ts";
 import { PERIODIC } from "./names.ts";
 import { floatFacts, hasFloat, shapeOfValue, valuePrecision, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 
@@ -24,13 +25,14 @@ function trigNumber(giac: Giac, text: string): boolean {
 }
 
 /** The value of the answer `text`, run from `expr` (what gave it), or null when the exact form is to stay: it is no such
- *  number, or approx gives no checked float. `hidden`: CasRun.icdfHidden. */
+ *  number, or approx gives no float with a confirmed digit in every element. An angle past the cap is never asked: its
+ *  float is noise (cos(e^(10!)) "-0.7"). `hidden`: CasRun.icdfHidden. */
 export function degValue(giac: Giac, text: string, expr: string, digits: number, hidden: boolean): DegValue | null {
-  if (!trigNumber(giac, text)) return null;
+  if (!trigNumber(giac, text) || angleTooBig(giac, text, valuePrecision(digits), "printed")) return null;
   const input = `approx(${expr})`;
   const out = withDigits(giac, valuePrecision(digits), digits, () => giac.eval(`pasdv:=${input}`));
   const shape = !isError(out) && hasFloat(out) ? shapeOfValue(giac.value("pasdv", [])) : null;
   const facts = shape ? floatFacts(giac, "pasdv", input, shape, digits, digits, input, hidden) : null;
   giac.eval("purge(pasdv)");
-  return shape && facts ? { facts, shape, input } : null;
+  return shape && facts?.every((f) => f.reliableDigits !== 0) ? { facts, shape, input } : null;
 }
