@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { deadTap, flick, open, recordVibrations, tap, tapCounts, vibrations, inUnits, unitsKey } from "./helpers.ts";
+import { backOnView, deadTap, flick, open, recordVibrations, tap, tapCounts, vibrations, inUnits, unitsKey } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
 const shown = (page: Page) => page.getByTestId("unit-view");
@@ -349,6 +349,56 @@ test("⌫ on an empty slot steps back to the slot before (as ⌫ at the start of
   expect(await pulses(["bksp"], true), "Shift + ⌫ (Del): a slot has nothing after its last token").toBe(2);
   expect(await activeId(page)).toBe("u2");
   await expect(shown(page)).toBeVisible();
+});
+
+// F624: under Alpha a pad key with no letter is its tap (R728), as ⌫ and Enter are on Home's line.
+test.describe("F624: under Alpha a pad key with no letter does its tap", () => {
+  const armed = (page: Page): Promise<boolean[]> => page.evaluate(() => [window.n62.session.alpha, window.n62.session.alphaLock]);
+  const u1 = async (page: Page): Promise<string> => meant(await tokens(page, "u1"));
+  test.beforeEach(async ({ page }) => {
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    await tap(page, ["d2"]);
+    await unitsKey(page);
+  });
+
+  test("under the Alpha lock: ×, ÷, x², x³ act, ⌫ deletes, Find opens, Enter calculates; a letter cell types its letter", async ({ page }) => {
+    await tap(page, ["alpha", "alpha", "d9"]);
+    expect(await u1(page)).toBe("in"); // control: the cell's letter leg
+    await tap(page, ["sq"]);
+    expect(await u1(page)).toBe("in^2");
+    await tap(page, ["bksp"]);
+    expect(await u1(page), "⌫ takes the factor").toBe("");
+    await tap(page, ["d9", "pow"]);
+    expect(await u1(page)).toBe("in^3");
+    await tap(page, ["mul", "div", "d9"]);
+    expect(await u1(page), "in³ per in").toBe("in^-1 in^3");
+    for (const id of ["bksp", "enter", "mul", "div", "sq", "pow", "math"]) await expect(page.locator(`[data-key="${id}"]`), id).not.toHaveAttribute("data-dead");
+    expect(await armed(page), "the lock stays").toEqual([true, true]);
+    await tap(page, ["math"]);
+    await expect(page.getByTestId("find")).toBeVisible();
+    await tap(page, ["esc"]);
+    await backOnView(page);
+    await tap(page, ["enter"]);
+    await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", /./);
+  });
+
+  test("Alpha armed once: ⌫ deletes and the Alpha stays for the next letter; another letterless key uses it up", async ({ page }) => {
+    await tap(page, ["d9", "alpha", "bksp"]);
+    expect(await u1(page)).toBe("");
+    expect(await armed(page)).toEqual([true, false]);
+    await tap(page, ["d9"]);
+    expect(await u1(page), "the letter the Alpha was armed for").toBe("in");
+    expect(await armed(page)).toEqual([false, false]);
+    await tap(page, ["alpha", "sq"]);
+    expect(await u1(page)).toBe("in^2");
+    expect(await armed(page)).toEqual([false, false]);
+  });
+
+  test("control: a user cell's empty Alpha leg opens Find", async ({ page }) => {
+    await tap(page, ["alpha", "u1"]);
+    await expect(page.getByTestId("find")).toBeVisible();
+  });
 });
 
 // The probe's 50 units, as the probe itself types them (tools/probes/unit-presses.mjs --json, flicks): each sequence,
