@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N103 | [R1079](packages/R1079.md) the stats and linreg sheets draw the true minus (F620) | ron, Sonnet | `p1/ron-statminus` | – |
 | N104 | [R1080](packages/R1080.md) LaTeX export writes an ᴇ input as ×10ⁿ (F621) | ron, Sonnet | `p1/ron-latexemark` | – |
 | N105 | [R1081](packages/R1081.md) CSV and Python export mark an exact terminating value `=` (F622) | ron, Sonnet | `p1/ron-exportexactmark` | G919 |
 
