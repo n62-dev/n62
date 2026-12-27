@@ -9,7 +9,7 @@ import { unitText, type UnitMessageKey } from "../i18n/enUnits.ts";
 import { gcd } from "../engine/intMath.ts";
 import type { IndexItem } from "../find/types.ts";
 import { rulesById, slotDim, slotFactor } from "./build.ts";
-import { bare, isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
+import { bare, factorTable, isOwnId, OWN_PREFIX, type FactorTable, type UnitFactor } from "./factors.ts";
 import { decimal, defShapeOk, goodName, type UnitDef } from "./ownRecord.ts";
 import { exactFactor, type Exact } from "./slot.ts";
 import type { UnitSlot, UnitToken } from "./types.ts";
@@ -166,3 +166,7 @@ export function mergedTable(table: FactorTable, defs: readonly UnitDef[]): Facto
   }
   return { ...table, units };
 }
+
+/** R1084: the factor table's rows of Find's `items` with your units under their own ids (mergedTable): what Find's items of
+ *  your units take their dimension and factor from (find/names.svelte.ts withOwnUnits). */
+export const ownRows = (items: readonly IndexItem[], defs: readonly UnitDef[]): FactorTable["units"] => mergedTable(factorTable(items), defs).units;

@@ -27,7 +27,7 @@ import { defShapeOk } from "./ownRecord.ts";
 import { pickActions } from "./find.ts";
 import { slotCatalogue, SlotModel } from "./slot.ts";
 import type { Quantity, UnitError, UnitJob, UnitSlot } from "./types.ts";
-import { checkDef, clashNote, findClash, findNames, ownToken, type UnitDef } from "./userUnits.ts";
+import { checkDef, clashNote, findClash, findNames, ownRows, ownToken, type UnitDef } from "./userUnits.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const indexFile = join(here, "../find/_gen/find-index.json");
@@ -206,9 +206,9 @@ describe("a stored unit in a unit slot's Find (G234)", () => {
     const prepared = prepare(items);
     const all = prepared.items.map((p) => p.item); // (as finder.ts makeIndexIdle makes the index)
     const base = { prepared, items: all, byId: new Map(all.map((i) => [i.id, i])) };
-    const index = withOwnUnits(base, own.list());
+    const index = withOwnUnits(base, own.list(), ownRows(all, own.list()));
     expect(index.items).toHaveLength(all.length + 2);
-    expect(withOwnUnits(base, [])).toBe(base); // (no definition: the index as it was)
+    expect(withOwnUnits(base, [], ownRows(all, []))).toBe(base); // (no definition: the index as it was)
     const picked: string[] = [];
     const menu = unitsMenu(index, { pick: (it) => picked.push(it.id) });
     const rows = menu.search("myfurlong");
@@ -220,6 +220,9 @@ describe("a stored unit in a unit slot's Find (G234)", () => {
     expect(pickActions(slotCatalogue(index.items), it)).toEqual([{ do: "unit", id: "@myfurlong" }]);
     expect(itemRow(it, () => undefined).note).toBeUndefined(); // (not "no factor": the definition has it)
     expect(unitNote(it)).toBeUndefined();
+    // R1084: it carries its dimension and exact SI factor (201.168 m = 25146/125 m, derived), so More… on a length lists it
+    expect(it).toMatchObject({ dim: "m1", si: "25146/125" });
+    expect(unitsMenu(index, { pick: () => undefined, dim: "m1" }).categories.map((r) => r.id)).toContain("unit:@myfurlong");
     // Find's own index is left as it was: a search without your units does not find them
     expect(unitsMenu(base, { pick: () => undefined }).search("myfurlong").map((r) => r.id)).not.toContain("unit:@myfurlong");
   });
