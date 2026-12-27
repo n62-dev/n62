@@ -202,10 +202,10 @@ export function tempDifference(req: UnitRequest, table: FactorTable): { kelvin: 
  *  scale in K (`offset`); `kelvin` holds A and the groups' temperatures in K, each checked against 0 K. Null otherwise
  *  (a group of two scales: tempDifference names them). G917 (owner, 2026-12-24): `shown`, A's unit, in which the sum is
  *  shown without an end slot; none when the sum starts with a K term (5 K + 20 °C stays in K). */
-export function tempSum(req: UnitRequest, table: FactorTable): { offset: string; kelvin: string[]; slots: Set<number>; shown?: UnitSlot } | null {
+export function tempSum(req: UnitRequest, table: FactorTable): { offset: string; kelvin: string[]; slots: Set<number>; shown?: UnitSlot | undefined } | null {
   const terms = splitTop(unbracket(req.formula, "typed"), "terms");
   if (terms.length < 2 || terms.some((t) => t.startsWith(","))) return null;
-  let abs: { slot: number; offset: string; kelvin: string; unit: string } | null = null;
+  let abs: { slot: number; offset: string; kelvin: string } | null = null;
   let kFirst = false;
   const kelvin: string[] = [];
   const slots = new Set<number>();
@@ -229,9 +229,9 @@ export function tempSum(req: UnitRequest, table: FactorTable): { offset: string;
       continue;
     }
     if (!isAffine(t.u) || abs || (i > 0 && term.startsWith("-"))) return null;
-    abs = { slot: side.slot, offset: t.u.si!.split("+")[1]!, kelvin: specialSource(t.id, t.u, side.num, numberDims), unit: t.id };
+    abs = { slot: side.slot, offset: t.u.si!.split("+")[1]!, kelvin: specialSource(t.id, t.u, side.num, numberDims) };
   }
-  return abs ? { offset: abs.offset, kelvin: [abs.kelvin, ...kelvin], slots: slots.add(abs.slot), ...(kFirst ? {} : { shown: { tokens: [{ unit: abs.unit }] } }) } : null;
+  return abs ? { offset: abs.offset, kelvin: [abs.kelvin, ...kelvin], slots: slots.add(abs.slot), shown: kFirst ? undefined : req.slots[abs.slot] } : null;
 }
 
 /** G385: an unbracketed T1 − T2 of one scale among more terms (80 °C − 20 °C + 5 K), in the formula or a bracket: the
