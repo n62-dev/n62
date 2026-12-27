@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Puts a look on the page (R50e): applyTheme, then the localStorage mirror the inline script of index.html reads
 // before the first paint, `<meta name="theme-color">` (the screen colour) and Android's bars (theme/bars.ts). A lazy chunk: the start only needs
-// theme/look.ts. While the brightness is System, a change of the phone's scheme is followed.
+// theme/look.ts. While the brightness is System, a change of the phone's scheme is followed; a change of its text size always (A318).
+import { watchTextZoom } from "../keyboard/zoomWatch.ts";
 import { applyTheme, type Theme } from "./apply.ts";
 import { isLightBg, setBars } from "./bars.ts";
 import type { Look } from "./look.ts";
@@ -69,6 +70,7 @@ export async function applyLook(look: Look): Promise<void> {
   current = look;
   if (!watching) {
     watching = true;
+    watchTextZoom(); // A318: the phone's text size, changed with the app in front
     scheme()?.addEventListener?.("change", () => {
       if (current?.brightness === "system") void put(current).catch(() => {});
     });
