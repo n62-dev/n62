@@ -20,6 +20,7 @@ export const enData = {
   // R96: the store's state, the level's last row, with the last backup under it
   "store.kept": "Kept on this device",
   "store.mayDelete": "Kept, but the browser may delete it: save a backup",
+  "store.mayDeleteAndroid": "Kept on this device; Android may delete it when space runs low: save a backup", // R1092
   "store.notSaved": "Not saved: changes are lost when the app closes",
   "store.lastBackup": "Last backup: {date}",
   "store.lastOffered": "Last backup offered: {date}",

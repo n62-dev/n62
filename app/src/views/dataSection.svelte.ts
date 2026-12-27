@@ -63,11 +63,18 @@ function backupHint(): string | undefined {
   return lastBackup === null ? undefined : dataText("store.lastBackup", { date: shownTime(lastBackup) });
 }
 
+const isAndroid = (): boolean => (globalThis as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.() === "android";
+
 /** The line (R96): not saved after a write that failed or a read that failed (R93), else kept, on this device only when
- *  the browser said it keeps the store out of its eviction. Before the first write it reads as kept. */
+ *  the browser said it keeps the store out of its eviction. Before the first write it reads as kept. The Android app says
+ *  it in its own words (R1092): its WebView runs Chromium's quota eviction on IndexedDB (storage/browser/quota) and refuses
+ *  persist() (aw_permission_manager.cc), so a device short of space can delete the app's store (when the shortfall is at most
+ *  twice what the app holds: quota_temporary_storage_evictor.cc). */
 function storeLine(): DataKey {
   const h = storeHealth();
-  return h === "failed" || h === "unread" ? "store.notSaved" : persisted === true ? "store.kept" : "store.mayDelete";
+  if (h === "failed" || h === "unread") return "store.notSaved";
+  if (persisted === true) return "store.kept";
+  return isAndroid() ? "store.mayDeleteAndroid" : "store.mayDelete";
 }
 
 function storeRow(): MenuItem {
