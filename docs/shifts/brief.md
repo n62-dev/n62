@@ -59,7 +59,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N108 | [R1087](packages/R1087.md) Help rows show a unit's symbol, not its internal name (F629) | ron, Sonnet | `p1/ron-helpunitnames` | – |
-| N109 | [R1092](packages/R1092.md) Settings › Data on Android says Android may delete the data when space runs low (F634) | ron, Sonnet | `p1/ron-datakeptandroid` | – |
 | N110 | [G925](packages/G925.md) a Home float-path timeout says Stopped, never Giac's raw list (F653) | gorge, Sonnet | `p1/gorge-floattimeoutstop` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
