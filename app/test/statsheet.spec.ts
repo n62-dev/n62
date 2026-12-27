@@ -49,6 +49,25 @@ test("the first tap picks the row and opens nothing; the second tap on the resul
   expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{1\.94\}$/);
 });
 
+test("F620: the sheet draws negative values with a true minus; the picked value copies with the plain -", async ({ page }) => {
+  await ready(page);
+  // by hand: y = -3.5 - 0.5x through every point
+  await page.evaluate((l) => window.n62.entry.set(l), "\\operatorname{linreg}\\left(\\left\\{1,2,3,4\\right\\},\\left\\{-4,-4.5,-5,-5.5\\right\\}\\right)");
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
+  await results(page).last().tap();
+  await results(page).last().tap();
+  await expect(menu(page).locator('[data-id="stat.slope"] .value')).toHaveText("\u22120.5");
+  await expect(menu(page).locator('[data-id="stat.intercept"] .value')).toHaveText("\u22123.5");
+  await sheetKey(page, ["d1"]);
+  expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{-0\.5\}$/);
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2, { timeout: 30_000 });
+  await setClipboard(page, "before");
+  await finger(page, "result:last", { ms: 700 });
+  await expect.poll(() => clipboard(page)).toBe("-0.5");
+});
+
 test("a pick of Slope counts as screen:stat-sheet, not screen:row (R184f1)", async ({ page }) => {
   await ready(page);
   await regress(page);
