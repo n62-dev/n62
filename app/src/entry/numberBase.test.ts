@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R1094 (F668): which keys go into a power's number base, and where that base starts. The line is what MathLive's getElementInfo
+// gives (signIntoBase.test.ts's way: latex and depth per offset, a power's script after its base).
+import { describe, expect, test } from "vitest";
+import type { MathfieldElement } from "mathlive";
+import { baseKey, numberBase } from "./numberBase.ts";
+
+type Atom = [latex: string, depth: number];
+/** The field on `atoms` with the caret at `at`. */
+function field(atoms: Atom[], at: number, selected = false): MathfieldElement {
+  const mf = {
+    lastOffset: atoms.length - 1,
+    position: at,
+    selectionIsCollapsed: !selected,
+    getElementInfo: (o: number) => (atoms[o] ? { latex: atoms[o][0], depth: atoms[o][1] } : undefined),
+  };
+  return mf as unknown as MathfieldElement;
+}
+
+/** `12.5²`: the digits and point, then the exponent's parts and its atom. */
+const SQ: Atom[] = [["", 0], ["1", 0], ["2", 0], [".", 0], ["5", 0], ["", 1], ["2", 1], ["^2", 0]];
+
+describe("R1094: the plain number that is a power's base", () => {
+  test("the caret at its end: the offset before its first digit", () => expect(numberBase(field(SQ, 4))).toBe(0));
+  test("a number after an operator starts there", () => {
+    expect(numberBase(field([["", 0], ["2", 0], ["\\times", 0], ["3", 0], ["", 1], ["2", 1], ["^2", 0]], 3))).toBe(2);
+  });
+  test("inside the number, a selection or after the power: none", () => {
+    expect(numberBase(field(SQ, 2))).toBeUndefined();
+    expect(numberBase(field(SQ, 4, true))).toBeUndefined();
+    expect(numberBase(field(SQ, 7))).toBeUndefined();
+  });
+  test("a letter base, a plain number and a subscript: none", () => {
+    expect(numberBase(field([["", 0], ["x", 0], ["", 1], ["2", 1], ["^2", 0]], 1))).toBeUndefined();
+    expect(numberBase(field([["", 0], ["3", 0]], 1))).toBeUndefined();
+    expect(numberBase(field([["", 0], ["3", 0], ["", 1], ["2", 1], ["_{2}", 0]], 1))).toBeUndefined();
+  });
+  test("a number with an ᴇ part is no plain number", () => {
+    expect(numberBase(field([["", 0], ["1", 0], ["\\emark", 0], ["3", 0], ["", 1], ["2", 1], ["^2", 0]], 3))).toBeUndefined();
+  });
+});
+
+describe("R1094: where a key goes from the base", () => {
+  test("a digit, a point, the decimal comma, a space and _ are typed where the caret is", () => {
+    for (const text of ["3", ".", " ", "_"]) expect(baseKey({ kind: "type", text })).toBeUndefined();
+    expect(baseKey({ kind: "insert", latex: "{,}" })).toBeUndefined();
+    expect(baseKey({ kind: "cmd", name: "moveToNextChar" })).toBeUndefined();
+  });
+  test("an operator, a letter, a template and a power key go into the base", () => {
+    for (const text of ["+", "-", "x", "="]) expect(baseKey({ kind: "type", text })).toBe("in");
+    for (const latex of ["\\times", "#@^{2}", "\\sin\\left(#0\\right)", "\\pi", "\\emark"]) expect(baseKey({ kind: "insert", latex })).toBe("in");
+  });
+  test("a separator, : and Store ▶ go after the power", () => {
+    for (const text of [",", ";", ":"]) expect(baseKey({ kind: "type", text })).toBe("out");
+    expect(baseKey({ kind: "insert", latex: "\\blacktriangleright" })).toBe("out");
+  });
+});

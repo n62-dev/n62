@@ -84,7 +84,7 @@ const SIGN = /^[+-]$/;
 const LETTER = /^\p{L}$/u;
 
 /** The offset of the atom after position `c` on its level (its parts skipped), or undefined where its box ends. */
-function nextOn(mf: Level, c: number): number | undefined {
+export function nextOn(mf: Level, c: number): number | undefined {
   const d = depthAt(mf, c);
   for (let p = c + 1; p <= mf.lastOffset; p++) {
     const dp = depthAt(mf, p);

@@ -11,6 +11,7 @@ import type { EntryController } from "./controller.ts";
 import { emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
 import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
+import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
@@ -39,13 +40,17 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
   if (!mf || l === undefined) return;
-  if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
-  else if (!kind) Object.assign(c.table, consts);
-  // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
-  const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
-  if (at === undefined) return void c.onDead(false);
   c.grown?.fixed.refresh(mf); // R1068: a line cleared since the last key holds no key's exponent
-  mf.insert(at, { format: "latex", selectionMode: "after" });
+  const put = l;
+  fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's number base goes into it too
+    let l = put;
+    if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
+    else if (!kind) Object.assign(c.table, consts);
+    // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
+    const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
+    if (at === undefined) return void c.onDead(false);
+    mf.insert(at, { format: "latex", selectionMode: "after" });
+  });
   mf.focus();
 }
 
@@ -329,7 +334,7 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
   // R185: the matrices are found again after what changed the line since the last key (a result put on it, a character
   // MathLive typed itself) and after this key
   grown?.refresh(mf);
-  onField(mf, a, grown, decimalComma);
+  fromBase(mf, baseKey(a), () => onField(mf, a, grown, decimalComma)); // R1094: a key in a power's number base
   grown?.refresh(mf, a.kind === "cmd" && (a.name === "undo" || a.name === "redo"));
 }
 

@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// R1094 (F668; owner, 2026-12-28: "(3+1)², stay in the box"): in textbook entry, a key typed after a digit in a key-written
+// power's base stays in the base: x², 3, +, 1 is (3+1)² = 16, not 3+1² = 4. The base is bracketed as the key goes in (R1002's way
+// with a sign). Digits and the point extend the number; ▶ leaves the base as before. Values derived: (3+1)² = 16, (3×2)² = 36,
+// (3+1)⁻¹ = 0.25, (3²)² = 81, 3²·4 = 36, 3.5² = 12.25, (−3+1)² = 4. Home, the real engine.
+import { expect, test, type Page } from "@playwright/test";
+import { entryValue, lastResult, open, tap } from "./helpers.ts";
+
+test.beforeEach(async ({ page }) => {
+  await open(page, "");
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+});
+
+const PH = "\\placeholder{}";
+const enter = async (page: Page, text: string): Promise<void> => {
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await expect(lastResult(page)).toHaveAttribute("data-text", text);
+};
+
+const ROWS: readonly [string, string[], string, string][] = [
+  ["x², 3, +, 1", ["sq", "d3", "add", "d1"], "\\left(3+1\\right)^2", "16"],
+  ["x², 3, ×, 2", ["sq", "d3", "mul", "d2"], "\\left(3\\times2\\right)^2", "36"],
+  ["x⁻¹, 3, +, 1", ["shift", "div", "d3", "add", "d1"], "\\left(3+1\\right)^{-1}", "0.25"],
+  ["x², 3, x²", ["sq", "d3", "sq"], "\\left(3^2\\right)^2", "81"],
+];
+for (const [what, keys, line, value] of ROWS) {
+  test(`${what} stays in the base`, async ({ page }) => {
+    await tap(page, keys);
+    expect(await entryValue(page)).toBe(line);
+    await enter(page, value);
+  });
+}
+
+test("x², 3, sin, 1, ▶ is (3·sin(1))²", async ({ page }) => {
+  await tap(page, ["sq", "d3", "sin", "d1", "right"]);
+  expect(await entryValue(page)).toBe("\\left(3\\sin\\left(1\\right)\\right)^2");
+});
+
+const UNCHANGED: readonly [string, string[], string, string][] = [
+  ["x², 3, ▶, 4 is 3²·4", ["sq", "d3", "right", "d4"], "3^24", "36"],
+  ["x², 3, ., 5 is 3.5²", ["sq", "d3", "dot", "d5"], "3.5^2", "12.25"],
+  ["x², (−), 3, +, 1 is (−3+1)²", ["sq", "neg", "d3", "add", "d1"], "\\left(-3+1\\right)^2", "4"],
+];
+for (const [what, keys, line, value] of UNCHANGED) {
+  test(what, async ({ page }) => {
+    await tap(page, keys);
+    expect(await entryValue(page)).toBe(line);
+    await enter(page, value);
+  });
+}
+
+test("line entry: x², 3, +, 1 is (3+1)²", async ({ page }) => {
+  await page.evaluate(() => window.n62.session.setEntry("line"));
+  await tap(page, ["sq", "d3", "add", "d1"]);
+  await enter(page, "16");
+});
+
+// every node and template key stays inside the base's bracket, the ² on the bracket
+const KEYS: readonly [string, string[]][] = [
+  ["−", ["sub"]],
+  ["x^y", ["pow"]],
+  ["x⁻¹", ["shift", "div"]],
+  ["√", ["shift", "sq"]],
+  ["÷", ["div"]],
+  ["( )", ["paren"]],
+  ["ᴇ", ["emark"]],
+  ["π", ["shift", "d3"]],
+  ["x", ["x"]],
+];
+for (const [what, keys] of KEYS) {
+  test(`x², 3, ${what}: in the base`, async ({ page }) => {
+    await tap(page, ["sq", "d3", ...keys]);
+    expect(await entryValue(page)).toMatch(/^\\left\((\\frac\{)?3.*\\right\)\^2$/);
+  });
+}
+
+test("3, x², ◀, +, 1 is (3+1)²", async ({ page }) => {
+  await tap(page, ["d3", "sq", "left", "add", "d1"]);
+  expect(await entryValue(page)).toBe("\\left(3+1\\right)^2");
+});
+
+test("2, ×, x², 3, +, 1 brackets the base alone", async ({ page }) => {
+  await tap(page, ["d2", "mul", "sq", "d3", "add", "d1"]);
+  expect(await entryValue(page)).toBe("2\\times\\left(3+1\\right)^2");
+});
+
+test("x², 1, ., 5, +, 1: the whole number is the base", async ({ page }) => {
+  await tap(page, ["sq", "d1", "dot", "d5", "add", "d1"]);
+  expect(await entryValue(page)).toBe("\\left(1.5+1\\right)^2");
+});
+
+for (const [what, keys] of [["+", ["add"]], ["x²", ["sq"]], ["sin", ["sin"]]] as const) {
+  test(`x², 3, ${what}, ⌫ gives back 3² with the caret in the base`, async ({ page }) => {
+    await tap(page, ["sq", "d3", ...keys, "bksp"]);
+    expect(await entryValue(page)).toBe("3^2");
+    await tap(page, ["d5"]);
+    expect(await entryValue(page)).toBe("35^2");
+  });
+}
+
+test("x², 3, +, Undo takes the key and its bracket in one step", async ({ page }) => {
+  await tap(page, ["sq", "d3", "add", "undo"]);
+  const undone = await entryValue(page);
+  expect(undone).toBe("3^2");
+});
+
+test("an empty □ base is still R989: x², ×, goes before the □", async ({ page }) => {
+  await tap(page, ["sq", "mul"]);
+  expect(await entryValue(page)).toBe(`\\times${PH}^2`);
+});
+
+test("x², 3, Ans goes into the base", async ({ page }) => {
+  await tap(page, ["d5", "enter", "d3", "sq", "left", "shift", "add"]); // (x² on an empty line with a result is Ans²)
+  expect(await entryValue(page)).toMatch(/^\\left\(3.*\\right\)\^2$/);
+});
+
+for (const [what, key] of [[",", "comma"], ["Store ▶", "emark"]] as const) {
+  test(`x², 3, ${what}: after the power, not in the base`, async ({ page }) => {
+    await tap(page, ["sq", "d3", ...(key === "emark" ? ["shift", key] : [key])]);
+    expect(await entryValue(page)).toMatch(/^3\^2(,|\\blacktriangleright)$/);
+  });
+}
