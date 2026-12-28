@@ -42,8 +42,10 @@ function needsBrackets(s: string): boolean {
       else if (name === "end" || name === "right") depth--;
     } else if (c === "{" || c === "(" || c === "[") depth++; // R746: a vector's elements are inside it
     else if (c === "}" || c === ")" || c === "]") depth--;
-    else if ((c === "^" || c === "_") && s[i + 1] !== "{" && s[i + 1] !== "\\") i++; // a script of one character
-    else if (depth === 0) {
+    else if (c === "^" || c === "_") {
+      if (depth === 0 && last === "number") last = "factor"; // 2^{x}\frac{1}{3} is a product, no mixed number
+      if (s[i + 1] !== "{" && s[i + 1] !== "\\") i++; // a script of one character
+    } else if (depth === 0) {
       if ((i > 0 || c === "-") && (c === "+" || c === "-")) return true; // 10^{-7}: inside braces
       if (/\d/.test(c)) {
         if (last !== "none" && last !== "number") return true;
