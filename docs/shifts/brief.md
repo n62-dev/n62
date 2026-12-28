@@ -63,6 +63,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N117 | [R1098](packages/R1098.md) a measured constant on a user key computes in Home (F673) | ron, Sonnet | `p1/ron-userkeyconst` | – |
 | N118 | [R1099](packages/R1099.md) `=` in an exponent and a unit key after a number refused in words (F674) | ron, Sonnet | `p1/ron-exprefuse` | – |
 | N119 | [R1101](packages/R1101.md) Your units: °C, °F in Made of are refused, not degree × coulomb (F676) | ron, Sonnet | `p1/ron-madeofdeg` | – |
+| N120 | [R1103](packages/R1103.md) the newest result stays whole in view when the line grows, after a restart and after Back (F683) | ron, Sonnet | `p1/ron-newestinview` | – |
+| N121 | [R1104](packages/R1104.md) a hold on the entry line selects and no longer copies (F684; owner 2026-12-28) | ron, Sonnet | `p1/ron-holdselects` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
@@ -70,6 +72,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | B127 | [G929](packages/G929.md) a cases row with = or ≠ over a free letter stays open, never decided unmarked (F669; pass 369) | gorge, Sonnet, audit Opus | `p1/gorge-caseseq` | – |
 | B128 | [G930](packages/G930.md) a Home list stays a list after a restart (F677) | gorge, Sonnet, audit Opus | `p1/gorge-storedbraces` | G929 |
+| B131 | [G933](packages/G933.md) CAS ifactor(360) shows 2³·3²·5, not 360 (F682) | gorge, Sonnet, audit Opus | `p1/gorge-ifactorkept` | – |
 | B129 | [G931](packages/G931.md) Share, CSV and .tex state a CAS result as it is, ≈ for a cut decimal (F678) | gorge, Sonnet, audit Opus | `p1/gorge-exportmark` | G930 |
 | B130 | [G932](packages/G932.md) Store ▶ in Units keeps the unit in its row and in Ans (F679) | gorge, Sonnet | `p1/gorge-unitstorerow` | G931 |
 
