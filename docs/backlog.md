@@ -54,7 +54,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F650 (A318, after the tag):** font scale 2.0, keys mode: key-cap badges cover the faces, KEYS is cut off.
 - **F627's and F623's rests (pass 365; no package, after the tag):** Android back before the entry field loads ends a Your units field without the form; Made of refuses a fraction power as `m^frac12`; a library line `True:=1` reads "only definitions may stand", `ln(x):={return x;}` a syntax error.
 - **F658 ([G926](shifts/packages/G926.md), nightly 362):** Home `sqrt(atan(acos(pi)))` ≈ 0.919+0.338·i (right 1.277+0.243·i): Giac's `arg` is 0, not π, below an unproved zero.
-- **F647 ([G924](shifts/packages/G924.md)):** Home answers `DET([[1,2],[3,4]])` with Giac's syntax error; CAS gives -2.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357). Also (after the tag): name.test.ts "every other string", pipeline.test.sh A303 D3, A309 E7, golden steps g325f2, g340, g360.
 
 ### Background stream (extreme inputs; at night, by reach)

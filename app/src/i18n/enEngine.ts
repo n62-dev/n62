@@ -27,7 +27,7 @@ export const enEngineShown = {
 } as const;
 
 /** The worker's table: the app's part and the refusals of (G223) linreg and stats1, (G361) linterp (engine/stats.ts), (G229)
- *  the word operations (engine/wordOps.ts) and (G618) a sum its terms refute (engine/sumcheck.ts), (G809) a matrix with no inverse, (G555) a matrix over a matrix, (G623) an assumption said in words. Those are not in en.ts,
+ *  the word operations (engine/wordOps.ts), (G924) an all-caps spelling (engine/names.ts) and (G618) a sum its terms refute (engine/sumcheck.ts), (G809) a matrix with no inverse, (G555) a matrix over a matrix, (G623) an assumption said in words. Those are not in en.ts,
  *  so the start chunk does not carry them (size-check.ts START_PIN_GZIP): their row shows the words the worker sends
  *  (state/jobRun.ts errorText falls back to them, i18n/index.ts hasMessage). */
 export const enEngine = {
@@ -48,6 +48,7 @@ export const enEngine = {
   "error.capturedBound": "{inner} reads {name}, which {outer} binds: rename one", // G922: a local, an arrow, a function passed on
   "error.capturedLine": "this line", // G922: {inner} or {outer} when it is the line entered
   "error.sumUnchecked": SUM_UNCHECKED,
+  "error.upperSpelling": "Use {name}(…)", // G924 (engine/names.ts)
   "error.notInvertible": "The matrix has no inverse", // G809 (engine/converge.ts errorRefusal)
   "error.rootsLost": "Not every real solution was found", // G527 (engine/rootCount.ts)
   "error.matrixOverMatrix": "A matrix over a matrix: write A·B⁻¹ or B⁻¹·A, or ./ element by element", // G555 (engine/nonsquare.ts)

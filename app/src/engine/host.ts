@@ -16,7 +16,7 @@ import { parseText } from "../i18n/enParser.ts";
 import { wordDefinitions, wordOfSettings } from "./wordSettings.ts";
 import { dropAngleFactor } from "./angles.ts";
 import { valuePrecision, withDigits } from "./numeric.ts";
-import { notBuiltin } from "./names.ts";
+import { notBuiltin, refusedSpelling } from "./names.ts";
 import { indexRefusal } from "./listIndex.ts";
 import { holdsList, isError, leadingName, namesIn, wholeCall, wordsOf } from "./giacPrint.ts";
 import { restsOnDecision } from "./decisions.ts";
@@ -411,7 +411,7 @@ export class EngineHost implements FactsHost {
     this.need(input);
     this.useHomeMode(s);
     const t0 = performance.now();
-    const first = this.refusedFirst(input);
+    const first = refusedSpelling(input) ?? this.refusedFirst(input); // G924: Home alone; CAS reads them
     if (first) {
       const ms = performance.now() - t0;
       return { result: { ok: false, display: first.text, path: "float-error", approximate: false, exactMs: ms, totalMs: ms, error: first.code, ...safePrecision(first.text) }, defs: [] };
