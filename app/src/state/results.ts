@@ -61,6 +61,7 @@ export interface CasIn {
   text: string;
   full?: string;
   exactFull?: string;
+  exactShown?: string;
   approximate?: boolean;
   facts: ValueFacts;
   numeric?: HomeIn;
@@ -82,6 +83,8 @@ export interface ItemResult {
   fullExact?: boolean;
   /** The text drawn when it differs from `full` (G46f1); Copy gives it. */
   drawn?: string;
+  /** G918f1: the exact value of a row drawn as its value (HistoryItem.exactShown). */
+  exactShown?: string;
   /** G211: the Giac text the row was sent as, the angle and digits it ran in, the word in force (HistoryItem). */
   giac?: string;
   angle?: AngleUnit;

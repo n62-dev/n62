@@ -408,7 +408,7 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
     numeric = inherited(host, numeric, post.reads, r.single || post.flagsChanged ? null : `approx(${exactInput})`, digitsSet, digitsSet);
     if (atN) giac.eval("purge(pasfl)");
     return {
-      result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), ...(approximate ? {} : { exactFull: text }), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts },
+      result: { ok: true, text: numeric.display, latex: numberLatex(numeric.display), ...(approximate ? {} : { exactFull: text, exactShown: shown }), timedOut: false, engineMs: performance.now() - t0, numeric, facts: numeric.facts },
       defs: defs(),
     };
   }

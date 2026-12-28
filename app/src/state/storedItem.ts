@@ -82,7 +82,7 @@ function validFacts(x: unknown): ResultFacts | undefined {
  *  (`giac` as `full`, `angle`, `digits` as the setting allows, `word` as R194's record, `at`); the uid is kept, and a row
  *  stored without one (before G211) is given one here (the session writes it back). */
 export function restoredItem(i: HistoryItem, id: number): HistoryItem {
-  const { chips, full, fullExact, drawn, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, readsWord, digits, word, at, ans, reads, app, asWritten, ...rest } = i as HistoryItem & { form?: unknown };
+  const { chips, full, fullExact, drawn, exactShown, facts, uses, defsUsed, settingReset, uid, giac, angle, typedIn, readsAngle, readsWord, digits, word, at, ans, reads, app, asWritten, ...rest } = i as HistoryItem & { form?: unknown };
   const { form, ...base } = rest;
   const out: HistoryItem = { ...base, id, uid: typeof uid === "string" && uid !== "" ? uid : rowUid(id) };
   if (typeof giac === "string" && giac.length <= FULL_LIMIT) out.giac = giac;
@@ -114,6 +114,7 @@ export function restoredItem(i: HistoryItem, id: number): HistoryItem {
     out.fullExact = fullExact === true;
   }
   if (typeof drawn === "string" && drawn.length <= FULL_LIMIT) out.drawn = drawn;
+  if (typeof exactShown === "string" && exactShown.length <= FULL_LIMIT) out.exactShown = exactShown;
   const r = validAppRow(app); // R368 (restoredLists drops a row whose `app` fails)
   if (r) out.app = r;
   return out;

@@ -45,6 +45,7 @@ export const CAS_KEYS = {
   text: "pass",
   full: "pass",
   exactFull: "pass",
+  exactShown: "pass",
   latex: "pass",
   error: "pass",
   uses: "pass",

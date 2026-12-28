@@ -111,6 +111,8 @@ export interface CasResult {
   full?: string;
   /** G918: the exact radian text Ans and chips carry where the row draws its value (`numeric`, DEG). */
   exactFull?: string;
+  /** G918f1: `exactFull` as the mode reads it (shownText.ts shownOf): the exact value a person is told and Copy as › Exact gives. */
+  exactShown?: string;
   /** Giac `latex()` of the result (raw; the view tidies it up and renders it). Empty when !ok. With `numeric`, the
    *  LaTeX of its display text. G624: an exact answer that holds Giac's rootof draws each such element's confirmed decimal after it
    *  (`… ≈ -1.87938524157`, ⚠ in place of ≈ when the check confirms none or warns); `text`, `full` and Ans stay Giac's exact text. */
