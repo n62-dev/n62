@@ -70,6 +70,27 @@ test.describe("a list on the Units line (R1086)", () => {
     await expect(page.getByTestId("unit-result")).toContainText("2");
   });
 
+  // R1086f1: a list or matrix of free letters is a formula result, not an error: the same words, and no history row.
+  const am = "\\begin{pmatrix}a&2\\\\3&4\\end{pmatrix}";
+  for (const [name, latex] of [["sort of letters", "\\operatorname{sort}\\left(\\left\\{b,a\\right\\}\\right)"], ["reverse of letters", "\\operatorname{reverse}\\left(\\left\\{b,a\\right\\}\\right)"], ["a symbolic matrix product", `${am}\\cdot${am}`]] as const) {
+    test(`${name}: refused at evaluate, no result and no history row`, async ({ page }) => {
+      await set(page, latex);
+      await tap(page, ["shift", "enter"]);
+      await inUnits(page);
+      await expect(page.getByTestId("unit-message")).toHaveText(REFUSED);
+      await expect(page.getByTestId("unit-result")).toHaveCount(0);
+      await expect(page.locator('.history [data-status="done"]')).toHaveCount(0);
+    });
+  }
+
+  test("control: the mean of a list of letters is one formula", async ({ page }) => {
+    await set(page, "\\operatorname{mean}\\left(\\left\\{a,b\\right\\}\\right)");
+    await tap(page, ["shift", "enter"]);
+    await inUnits(page);
+    await expect(page.getByTestId("unit-result")).toContainText("a");
+    await expect(page.locator('.history [data-status="done"]')).toHaveCount(1);
+  });
+
   test("control: a single quantity lays out its box and converts as before", async ({ page }) => {
     await tap(page, ["d5", "enter"]);
     await inUnits(page);
