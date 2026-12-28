@@ -136,7 +136,7 @@ test.describe("Copy and the reason line of a value row (G918f1)", () => {
     expect(await reason(page)).toMatch(/the exact value is sin\(1\)$/);
   });
 
-  test("DEG integral: Copy as Exact reads back as the same value", async ({ page }) => {
+  test("DEG integral: Copy as Exact is the degree text", async ({ page }) => {
     await deg(page);
     await run(page, INTEGRAL, 1);
     expect(await copied(page)).toMatch(/^0\.08610697004\d*$/);
