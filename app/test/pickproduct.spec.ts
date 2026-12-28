@@ -53,9 +53,11 @@ const rows: Row[] = [
 
 for (const r of rows)
   // ▲ picks only on an empty line (route.ts historyKey): a row with keys before the pick has two taps alone
-  for (const [how, pick] of Object.entries(PICK).filter(([how]) => !r.before || how === "two taps")) {
-    test(`${r.name}, picked by ${how}: the whole value is taken`, async ({ page }) => {
-      if (r.line) await page.evaluate(() => window.n62.session.setEntry("line"));
+  for (const [how, pick] of Object.entries(PICK).filter(([how]) => !r.before || how === "two taps"))
+    // the two "before" rows are one-line cases; the others hold in both entries
+    for (const line of r.line ? [true] : [false, true]) {
+    test(`${r.name}, ${line ? "one-line" : "textbook"}, picked by ${how}: the whole value is taken`, async ({ page }) => {
+      if (line) await page.evaluate(() => window.n62.session.setEntry("line"));
       if (r.sci) await page.evaluate(() => window.n62.session.setFormat("sci"));
       await first(page, r.input, r.view);
       if (r.before) await tap(page, r.before);
@@ -63,7 +65,7 @@ for (const r of rows)
       await tap(page, [...r.after, "enter"]);
       expect(await full(page, 2)).toBe(r.want);
     });
-  }
+    }
 
 test("2×10⁻⁹ then ! takes the whole value", async ({ page }) => {
   await first(page, "2\\emark-9", "home");

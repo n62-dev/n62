@@ -48,6 +48,8 @@ const oneFactor = [
   "\\exponentialE^{2}", "\\left(x+1\\right)^{2}", "\\left|2x\\right|", "\\begin{pmatrix}2x & 1 \\\\ 3 & 4\\end{pmatrix}", "[1,2]", "[\\frac{1}{2},2\\sqrt{2}]",
   "2\\frac{5}{6}", "\\ln\\left(2\\right)", "\\arcsin\\left(x\\right)", "\\operatorname{gamma}\\left(x\\right)^{2}", "\\mathrm{ab}", "5!", "30^{\\circ}", "\\frac{1}{2},\\frac{1}{3}",
   "4.7\\,\\class{pfx}{\\mathrm{k}}",
+  // Giac's latex() of one function call (probe 2026-12-28): erf, max, Γ, sec
+  "\\mathrm{erf}\\left(x\\right)", "\\mathrm{max}\\left(x,y\\right)", "\\Gamma\\left(x\\right)", "\\sec\\left(x\\right)",
 ];
 
 describe("resultToEntry, one term", () => {

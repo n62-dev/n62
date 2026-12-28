@@ -7,7 +7,7 @@
 /** Commands that draw no factor: the factor before them stays the last one. */
 const NO_FACTOR = new Set(["", "right", "end", "text", "class", "circ", "degree", "prime", "doubleprime"]);
 /** Commands that draw a function's name: a bracket after one is its argument, not a second factor. */
-const NAMES = new Set(["operatorname", "ln", "log", "exp", "sin", "cos", "tan", "cot", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh"]);
+const NAMES = new Set(["operatorname", "mathrm", "Gamma", "ln", "log", "exp", "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh", "coth"]);
 /** Commands between two terms: what follows is not beside what came before. */
 const BETWEEN = new Set(["ne", "le", "ge", "neq", "leq", "geq", "pm", "to", "rightarrow", "approx"]);
 
