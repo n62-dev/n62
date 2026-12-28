@@ -109,6 +109,8 @@ export interface CasResult {
   /** G46: the radian text Ans and chips carry, when `text` (and `latex`) show it rewritten into degrees (DEG, S14
    *  option 2). Absent when they are the same. */
   full?: string;
+  /** G918: the exact radian text Ans and chips carry where the row draws its value (`numeric`, DEG). */
+  exactFull?: string;
   /** Giac `latex()` of the result (raw; the view tidies it up and renders it). Empty when !ok. With `numeric`, the
    *  LaTeX of its display text. G624: an exact answer that holds Giac's rootof draws each such element's confirmed decimal after it
    *  (`… ≈ -1.87938524157`, ⚠ in place of ≈ when the check confirms none or warns); `text`, `full` and Ans stay Giac's exact text. */

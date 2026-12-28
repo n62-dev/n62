@@ -138,6 +138,11 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
       out.fullExact = false;
     }
   }
+  // G918: a DEG answer drawn as its value: Ans and chips keep the exact text (an inexact input's keeps the digits, R65)
+  if (r.exactFull !== undefined && !inexactInput && r.exactFull.length <= FULL_LIMIT) {
+    out.full = r.exactFull;
+    out.fullExact = true;
+  }
   // G914: an exact-looking one keeps its own text (a fraction stays one), unless there are digits to cut
   if (inexactInput && !out.approximate && !n?.value && !n?.items && out.facts?.reliableDigits === null) out.asWritten = true;
   return out;
