@@ -8,7 +8,7 @@ import { applyDefChanges, userNamesOf, type DefEntry } from "./defs.ts";
 import { validDefs } from "./defsCheck.ts";
 import { defaultCasSettings } from "./types.ts";
 import { defaultHomeSettings } from "./homeEval.ts";
-import { renameOurCalls, writeUserNames } from "./ourNames.ts";
+import { readTests, renameOurCalls, writeTests, writeUserNames } from "./ourNames.ts";
 import type { GiacParse } from "./bridge.ts";
 import { asGiac, bodyAsGiac, exportLibrary, importLibrary, importText, LibError, parseLibrary, type ImportResult } from "./library.ts";
 import { dropAngleFactor } from "./angles.ts";
@@ -639,14 +639,14 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
   const calls: [string, typeof defaultHomeSettings][] = [
     ["f(0.5)", defaultHomeSettings], ["f(evalf(1/2))", defaultHomeSettings], ["f(1)", defaultHomeSettings],
     ["g(1)", defaultHomeSettings], ["g(1/3)", defaultHomeSettings], ["h(0.5)", defaultHomeSettings], ["h(1)", defaultHomeSettings],
-    ["k(30)", deg], ["k(pi/6)", defaultHomeSettings], ["k(45)", deg],
+    ["k(30)", deg], ["k(pi/6)", defaultHomeSettings], ["k(45)", deg], ["k(w)", deg], ["k(w)", defaultHomeSettings],
   ];
   const shown = (h: EngineHost): string[] => calls.map(([c, s]) => `${c} = ${h.home(c, s).result.display}`);
 
   it("the export writes each test as typed, the file loads, and every call gives what it gave (derived: 0.5 = 1/2, 1 ≠ 1/3, sin 30° = 1/2)", async () => {
     const { h, log } = await typedLog();
     const before = shown(h);
-    expect(before).toEqual(["f(0.5) = true", "f(evalf(1/2)) = true", "f(1) = false", "g(1) = true", "g(1/3) = false", "h(0.5) = 1", "h(1) = 2", "k(30) = true", "k(pi/6) = true", "k(45) = false"]);
+    expect(before).toEqual(["f(0.5) = true", "f(evalf(1/2)) = true", "f(1) = false", "g(1) = true", "g(1/3) = false", "h(0.5) = 1", "h(1) = 2", "k(30) = true", "k(pi/6) = true", "k(45) = false", "k(w) = ((sin(w))==(1/2))", "k(w) = ((sin(w))==(1/2))"]);
     const { text, skipped } = exportLibrary(log, LIBRARY_FORMAT);
     expect(skipped).toEqual([]);
     expect(text).not.toMatch(/pas|\b[abd]_\b/);
@@ -656,15 +656,24 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
     const back = importLibrary(fresh, parseLibrary(text, parse, LIBRARY_FORMAT), []);
     expect(back).toMatchObject({ ok: true, plan: { added: ["f", "g", "h", "k"] } });
     expect(shown(fresh)).toEqual(before);
-    // the loaded bodies are the typed ones (k's side takes the factor as the import writes it, sin(pasdeg*(x)))
+    // the loaded bodies are the typed ones (k's sides and DEG's kept text take the factor as the import writes it, sin(pasdeg*(x)))
     const cmds = (l: readonly DefEntry[]) => Object.fromEntries(l.map((e) => [e.name, e.cmds.join("\n")]));
     const [typedCmds, loaded] = [cmds(log), cmds(back.ok ? back.log : [])];
     for (const n of ["f", "g", "h"]) expect(loaded[n], n).toBe(typedCmds[n]);
-    expect(loaded.k).toBe(typedCmds.k!.replace("sin(pasdeg*x)", "sin(pasdeg*(x))"));
+    expect(loaded.k).toBe(typedCmds.k!.replaceAll("sin(pasdeg*x)", "sin(pasdeg*(x))"));
     // and the file it loaded exports the same text again; into the session that typed them, f, g and h are unchanged
     expect(back.ok && exportLibrary(back.log, LIBRARY_FORMAT).text).toBe(text);
     const again = importLibrary(h, parseLibrary(text, parse, LIBRARY_FORMAT), log, { replace: true });
     expect(again.ok && again.plan.same).toEqual(["f", "g", "h"]);
+  });
+
+  it("a side with a polar_coordinates or rectangular_coordinates wrapper keeps the typed text alone (G927)", () => {
+    for (const t of ["p(z):=polar_coordinates(z)==[1,30]", "q(u):=[1,1]!=rectangular_coordinates(u)"]) {
+      const read = readTests(t, asGiac);
+      expect(read, t).not.toContain("when(pasdeg==1,");
+      expect(read, t).toContain(`'${t.slice(t.indexOf(":=") + 2)}'`);
+      expect(writeTests(read), t).toBe(t);
+    }
   });
 
   it("a hand-written file: == and != in an expression body are the value test, a test line and a program keep Giac's ==", async () => {
@@ -685,6 +694,22 @@ describe.skipIf(!giacAvailable())("a test in a body round-trips through the libr
     // a body without a test reads as before (beams.txt; the controls' piecewise keeps Giac's ==)
     for (const d of parseLibrary(file("beams.txt"), parse, LIBRARY_FORMAT).defs) expect(bodyAsGiac(d.text)).toBe(asGiac(d.text));
     expect(bodyAsGiac("sq(x):=piecewise(x==0,1,x^2)")).toBe(asGiac("sq(x):=piecewise(x==0,1,x^2)"));
+  });
+
+  it("in DEG a test beside polar_ or rectangular_coordinates loads as typed: w free gives the same test (derived: the test as typed)", async () => {
+    const h = await nodeHost();
+    const words = { userFunctions: new Set(["p", "q"]) };
+    let log: DefEntry[] = [];
+    for (const l of ["p(z):=\\operatorname{polar\\_coordinates}(z)==\\left[1,30\\right]", "q(u):=\\operatorname{rectangular\\_coordinates}(u)==\\left[1,1\\right]"]) {
+      log = applyDefChanges(log, h.home(latexToGiac(l, words), deg).defs);
+    }
+    const shown = (e: EngineHost): string[] => ["p(w)", "q(w)"].map((c) => e.home(c, deg).result.display);
+    const before = shown(h);
+    expect(before.join(" ")).not.toContain("pas");
+    const fresh = await nodeHost();
+    const back = importLibrary(fresh, parseLibrary(exportLibrary(log, LIBRARY_FORMAT).text, parse, LIBRARY_FORMAT), []);
+    expect(back).toMatchObject({ ok: true, plan: { added: ["p", "q"] } });
+    expect(shown(fresh)).toEqual(before);
   });
 
   it("controls: a body with no test exports and imports as before; a file that names pasdiff is still refused (G341)", async () => {

@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { backOnView, deadTap, flick, open, recordVibrations, tap, tapCounts, vibrations, inUnits, unitsKey } from "./helpers.ts";
+import { backOnView, deadTap, entryValue, flick, open, recordVibrations, tap, tapCounts, vibrations, inUnits, unitsKey } from "./helpers.ts";
 
 type Tok = { prefix?: string; unit: string; power?: string };
 const shown = (page: Page) => page.getByTestId("unit-view");
@@ -383,15 +383,14 @@ test.describe("F624: under Alpha a pad key with no letter does its tap", () => {
     await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", /./);
   });
 
-  test("Alpha armed once: ⌫ deletes and the Alpha stays for the next letter; another letterless key uses it up", async ({ page }) => {
+  test("R1093: Alpha armed once: ⌫ deletes and uses it up, as any other letterless key", async ({ page }) => {
     await tap(page, ["d9", "alpha", "bksp"]);
     expect(await u1(page)).toBe("");
-    expect(await armed(page)).toEqual([true, false]);
-    await tap(page, ["d9"]);
-    expect(await u1(page), "the letter the Alpha was armed for").toBe("in");
     expect(await armed(page)).toEqual([false, false]);
+    await tap(page, ["d9"]);
+    expect(await u1(page), "the cell's tap, not its letter").toBe("m");
     await tap(page, ["alpha", "sq"]);
-    expect(await u1(page)).toBe("in^2");
+    expect(await u1(page)).toBe("m^2");
     expect(await armed(page)).toEqual([false, false]);
   });
 
@@ -399,6 +398,12 @@ test.describe("F624: under Alpha a pad key with no letter does its tap", () => {
     await tap(page, ["alpha", "u1"]);
     await expect(page.getByTestId("find")).toBeVisible();
   });
+});
+
+test("R1093 control: on Home, ⌫ after Alpha uses the Alpha up: 12, Alpha, ⌫, 9 gives 19", async ({ page }) => {
+  await open(page);
+  await tap(page, ["d1", "d2", "alpha", "bksp", "d9"]);
+  expect(await entryValue(page)).toBe("19");
 });
 
 // The probe's 50 units, as the probe itself types them (tools/probes/unit-presses.mjs --json, flicks): each sequence,

@@ -58,15 +58,12 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N110 | [G925](packages/G925.md) a Home float-path timeout says Stopped, never Giac's raw list (F653) | gorge, Sonnet | `p1/gorge-floattimeoutstop` | – |
-| N111 | [R1093](packages/R1093.md) on the unit pad ⌫ after Alpha uses the Alpha up, as on Home | ron, Sonnet | `p1/ron-padalphabksp` | – |
 | N112 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B125 | [G927](packages/G927.md) in DEG an open `==` or `≠` test over a trig call shows `false` or `true`, unmarked (F663; pass 364; ahead of the rest) | gorge, Sonnet, audit Opus | `p1/gorge-degopentest` | – |
 | B124 | [G926](packages/G926.md) the argument of a negative number whose imaginary part is an unproved zero is π, not 0 (F658; a wrong answer marked ≈, nightly 362; right after G927) | gorge, Sonnet, audit Opus | `p1/gorge-argnegaxis` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)

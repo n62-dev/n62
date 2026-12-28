@@ -459,6 +459,11 @@ export function homeEval(
   // G911 (F588): a finite value the exact path did not check goes through an infinity, asked at the float path's own digits
   const viaInfinity = (output: string): boolean => !once && withDigits(giac, W + 20, s.digits, () => floatNoValue(giac, ranBody, output, userFn));
 
+  // G925 (F653): after an exact time-out a float answer that is no number (a list of conditions, any text of Giac's) is
+  // the stop, as the exact path's time-out is
+  const noNumber = (path: HomePath, error: string, exact?: string): HomeResult =>
+    path === "float-timeout" ? { ...failed(enEngine["error.timeout"], path, exact), error: "timeout" } : failed(error, path, exact);
+
   const viaFloat = (path: HomePath, exact?: string, text = body): HomeResult => {
     // G833 (F522): a rank over a float matrix is decided as G845 decides it on the exact path, else ⚠ without a count
     const f = floatPathFacts(giac, ans, text, once, W, s.digits, (ran) => floatPivotsHold(giac, ran, W, W + 20, s.digits), body);
@@ -467,7 +472,7 @@ export function homeEval(
     // G78 (F50): undef or an infinity where a number was asked for (no free name) is refused with its reason.
     const lost = "error" in f && !once ? lostFloat(giac, exactBody, f.error) : null;
     if ("error" in f && lost) return refuse(lost, path);
-    if ("error" in f) return once ? failed(f.error, path, exact) : atDouble(path, f.error, exact);
+    if ("error" in f) return once ? noNumber(path, f.error, exact) : atDouble(path, f.error, exact);
     if (viaInfinity(giac.eval(ans))) return refuse("divisionByZero", path);
     // G39: the float of a divergent integral or series (the principal value 0 of ∫₋₁¹ 1/x) is refused as on the exact path.
     const refused = once ? null : refusalOf(giac, exactBody, giac.eval(ans), Math.trunc(s.digits));
@@ -484,7 +489,7 @@ export function homeEval(
   // G71 (F59): no MPFR value at P nor at W (a decision over BesselJ): the input decided at the double, with ⚠.
   const atDouble = (path: HomePath, error: string, exact?: string): HomeResult => {
     const d = decidedAtDouble(giac, ans, asg ? asg.rhs : input, s.digits);
-    if (d === null) return failed(error, path, exact);
+    if (d === null) return noNumber(path, error, exact);
     if (viaInfinity("text" in d ? d.text : "")) return refuse("divisionByZero", path);
     store();
     const why = { unaudited: unauditedIn(asg ? asg.rhs : input, "typed") };

@@ -65,7 +65,7 @@ Every Home and CAS number is marked by 2.4's rules; the agreement check runs on 
 | Home exact, irrational (`sqrt(2)`, `sin(10^22)`) | `homeEval.ts` | `evalf` at P = `max(40, digits+10)` and P + 20 | once | `≈`, or `⚠ n` |
 | Home "exact" path where Giac's numeric code returns a float (`normald_icdf`, `romberg`, `BesselJ`) | `homeEval.ts` | Giac's routine, re-evaluated on the other side of 14 digits | once | `⚠` unless every function is audited (tier 0) |
 | Home exact-big (`2^200`) | `homeEval.ts` | exact; the chip keeps the exact text up to 2 kB | once | `≈` |
-| Home float fallback (timeout, error, an exact form past 2 kB whose check ran out of its call's step budget, G180) | `homeEval.ts` | Giac floats at `max(30, digits+10)` | once | by the agreement check; a vector or list literal that may hold a float is read as `evalf` of itself with its decimals exact (G832, G832f1; [archive](archive/04-built-2026-11.md) section 59), `⚠` without a count when that read fails |
+| Home float fallback (timeout, error, an exact form past 2 kB whose check ran out of its call's step budget, G180); after a time-out an answer that is no number (a list of conditions) is "Stopped: it took too long" (G925) | `homeEval.ts` | Giac floats at `max(30, digits+10)` | once | by the agreement check; a vector or list literal that may hold a float is read as `evalf` of itself with its decimals exact (G832, G832f1; [archive](archive/04-built-2026-11.md) section 59), `⚠` without a count when that read fails |
 | Home non-number (lists, matrices, symbols) | `homeEval.ts` `symbolic()`, `render/tidy.ts` | exact | elements by our formatter | the weakest element's; a symbol with a float `⚠` (2.3 #17) |
 | Solve, Function analysis | `solve.ts`, `analysis.ts` | `max(30, digits+10)`; residual relative ≤ 1e-15 | once | `⚠` when the residual check fails |
 | Function Num, Plot | `analysis.ts` (cell, trace y: Home's with the number for x, G810), `input/emit-js.ts` | as Home; Plot draws in JS doubles (note, R361; R948, R949: [archive](archive/04-built-2026-11.md) section 69); a user function is drawn from its defining line (R504) | as Home | `⚠` only |
@@ -178,7 +178,7 @@ Giac runs with `angle_radian:=1` in every view and mode, and the degree mode liv
 - the polar entry's angle carries it, and the ° template is `u*pi/180/pasdeg`; `polar_coordinates` and `instfreq` answer over it and the one-list `rectangular_coordinates([r,t])` takes its angle times it;
 - the host sets `pasdeg` to π/180 in DEG and 1 in RAD when the mode changes, and every name that starts with `pas` (`pasdeg` among them) is reserved (G341: the parser and the library reader refuse it, `ourNames.ts` isOurName). The rule is one table, `app/src/engine/angles.ts`, shared by the emitter and `rewriteAngles`.
 
-Every Giac path sees radians; a typed or library function keeps `pasdeg` in its body and follows the mode at call time, and in DEG the CAS view shows results as the mode reads them (`engine/degrees.ts`). The rest: [archive](archive/04-built-2026-11.md) section 6; evidence: [r14](archive/r14-angle-mode.md).
+Every Giac path sees radians; a typed or library function keeps `pasdeg` in its body and follows the mode at call time, and in DEG the CAS view shows results as the mode reads them (`engine/degrees.ts`). An open `==` or `≠` is never evaluated by that step: each side is converted alone (G927). The rest: [archive](archive/04-built-2026-11.md) section 6; evidence: [r14](archive/r14-angle-mode.md).
 
 ---
 
