@@ -50,6 +50,11 @@ describe("R1094: where a key goes from the base", () => {
     for (const text of ["+", "-", "x", "="]) expect(baseKey({ kind: "type", text })).toBe("in");
     for (const latex of ["\\times", "#@^{2}", "\\sin\\left(#0\\right)", "\\pi", "\\emark"]) expect(baseKey({ kind: "insert", latex })).toBe("in");
   });
+  test("a typed function name's ( stays: it takes the name, whose digits (log10) are no number base", () => {
+    const paren = { kind: "insert", latex: "\\left(#0\\right)" } as const;
+    expect(baseKey({ kind: "insert", latex: "\\log_{10}\\left(#0\\right)", call: { name: "log10", paren } })).toBeUndefined();
+    expect(baseKey(paren)).toBe("in");
+  });
   test("a separator, : and Store ▶ go after the power", () => {
     for (const text of [",", ";", ":"]) expect(baseKey({ kind: "type", text })).toBe("out");
     expect(baseKey({ kind: "insert", latex: "\\blacktriangleright" })).toBe("out");

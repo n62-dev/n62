@@ -121,3 +121,17 @@ for (const [what, key] of [[",", "comma"], ["Store ▶", "emark"]] as const) {
     expect(await entryValue(page)).toMatch(/^3\^2(,|\\blacktriangleright)$/);
   });
 }
+
+test("x², hardware log10(: the typed name is replaced, not bracketed as a number", async ({ page }) => {
+  // the first hardware letter loads the names; a ( before they are in is the bracket pair
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.n62.entry.clear());
+      await tap(page, ["sq"]);
+      await page.keyboard.type("log10(");
+      return entryValue(page);
+    })
+    .toBe(`\\log\\left(${PH}\\right)^2`); // Find's insert for log10 (find/functions.yaml): \log is base 10
+  await page.keyboard.type("100");
+  await enter(page, "4"); // (log10 100)² = 2²
+});

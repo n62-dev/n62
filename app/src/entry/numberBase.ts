@@ -20,7 +20,8 @@ const LEAVES: ReadonlySet<string> = new Set([",", ";", ":"]);
 
 export function baseKey(a: ActionBody): BaseKey {
   if (a.kind === "type") return STAYS.has(a.text) ? undefined : LEAVES.has(a.text) ? "out" : "in";
-  if (a.kind === "insert") return a.latex === DECIMAL_COMMA ? undefined : a.latex === STORE_ARROW ? "out" : "in";
+  // (a typed name's `(` takes the name: its digits, log10, are no number base)
+  if (a.kind === "insert") return a.call || a.latex === DECIMAL_COMMA ? undefined : a.latex === STORE_ARROW ? "out" : "in";
   return undefined;
 }
 
