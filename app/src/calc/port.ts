@@ -99,6 +99,8 @@ export interface CasOutcome {
   full?: string;
   /** G918: the exact text Ans and chips carry where the row draws its value (DEG). */
   exactFull?: string;
+  /** G918f1: `exactFull` as the mode reads it (degrees, braces). */
+  exactShown?: string;
   error?: CalcError;
   /** The result as a number, when it is one. */
   numeric?: HomeResult;
