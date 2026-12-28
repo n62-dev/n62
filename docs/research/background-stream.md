@@ -179,8 +179,11 @@
 ## Filed by Opus pass 366 (seen on `d729fd021`; no package, after the tag)
 - **F664 (nightly 363's sweep):** a sine or cosine of a long rational angle (its exact form past 2 kB) is noise, and a sum counts the noise's agreement as digits: Home `sin(1.05^5500)+1000` is ⚠ 5 1000.2 (right 999.639035677), `sin(1.05^(7!))+12·ln(5)` ⚠ 2 19 (right 20.2916768065); `sin(10^107)+20` is right. Family 4, F462's rest.
 - **F665 (G925's report; decisions.md):** past Home's 2 s the underflow check is skipped (`!late() && underflow(…)` in homeEval.ts, doubleElements.ts, novalue.ts): DEG `exp(cosh(asin(π)))` reads ⚠ 0 from a clock ×10 on, Underflow before. Of seven like inputs to ×160 each one that reached 0 was ⚠, never ≈. Fix: the stop. Family 6.
-- **Nightly 363 (`84b4e21b3`, seeds 1798392518, 1798393248, 20814):** view sweep and casback repeat 362's; the unit sweep is clean. Sweep: F658, F664, two hangs (F145), `linsolve(sin(approx(…)))` (night 296's kind). Entry b6g: `tmpl:dms alpha+tan d0`, the second ⌫ removes the DMS (nightly 347's kind; not replayed).
+- **Nightly 363:** entry b6g: `tmpl:dms alpha+tan d0`, the second ⌫ removes the DMS (nightly 347's kind; not replayed). The rest repeated 362's.
 
 ## Filed by Opus pass 367 (nightly 366, `.tasks/nightly-2026-12-28-366.md`; after the tag)
 - **Marked:** DEG CAS `cos([[0.001,1.05],[1,10!]])·[0.3;3]` ⚠ 0.3 (Home ≈ 0.299999999954, right); Home `sin(e^(approx(M)))`, entries to 2000, at 30 ⚠ 1 -0.02, oracle 0.012 (family 4). Three hangs (F145). CAS and Home with x stored show Giac's "Exponent overflow" text for `sqrt(x)^(2ᴇ8)`.
 - The casback rows and the view sweep's "0 against refused" are values below a double: the checks' own. Entry sweep: on a baseless `_` holding `cos(3×(-1.5))`, ln then ⌫ takes three digits (F586's kind).
+
+## Filed by Opus pass 369 (`ba387d4d5`; after the tag)
+- **F670 (G926's report):** Home `sign(√(10^520+1)−10^260)` is an exact -1, unmarked (right 1; 10^500 is right): below 1E-250 `sign` reads a cancelled float, and `arg` of such an imaginary part takes it. `>`, `max` and `abs` are right. Family 3.
