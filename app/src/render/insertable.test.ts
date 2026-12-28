@@ -9,18 +9,29 @@ import { tidyGiacLatex } from "./tidy.ts";
 const cases: [string, string, string][] = [
   // display latex, entry latex, Giac text our parser makes of it
   ["0.333333333333", "0.333333333333", "0.333333333333"],
-  ["1.5\\times10^{-7}", "1.5\\times10^{-7}", "1.5*10^(-7)"],
+  ["1.5\\times10^{-7}", "\\left(1.5\\times10^{-7}\\right)", "(1.5*10^(-7))"], // R1096: a product is one term too
   ["-2.5", "\\left(-2.5\\right)", "(-2.5)"], // R746: a leading minus is one term too: (−2.5)², 2·(−2.5)
   ["-\\frac{5}{6}", "\\left(-\\frac{5}{6}\\right)", "(-5/6)"],
   ["2+3\\mathrm{i}", "\\left(2+3\\imaginaryI\\right)", "(2+3*i)"],
   ["\\frac{1}{2}", "\\frac{1}{2}", "1/2"],
   ["x_{1}+2x_{2}", "\\left(x_{1}+2x_{2}\\right)", "(x_1+2*x_2)"],
   ["\\frac{\\mathrm{e}^{x}}{x}", "\\frac{\\exponentialE^{x}}{x}", "exp(x)/x"],
-  ["2\\sqrt{2}", "2\\sqrt{2}", "2*sqrt(2)"],
+  ["2\\sqrt{2}", "\\left(2\\sqrt{2}\\right)", "(2*sqrt(2))"],
+  // R1096 (F671): a product, by ×, · or factors side by side, comes bracketed, so the next key takes all of it
+  ["2\\times10^{-9}", "\\left(2\\times10^{-9}\\right)", "(2*10^(-9))"],
+  ["4.7\\times10^{-6}", "\\left(4.7\\times10^{-6}\\right)", "(4.7*10^(-6))"],
+  ["3\\times10^{3}", "\\left(3\\times10^{3}\\right)", "(3*10^3)"],
+  ["3\\sqrt{2}", "\\left(3\\sqrt{2}\\right)", "(3*sqrt(2))"],
+  ["2x^{2}", "\\left(2x^{2}\\right)", "(2*x^2)"],
+  ["2\\pi", "\\left(2\\pi\\right)", "(2*pi)"],
+  ["x\\cdot y", "\\left(x\\cdot y\\right)", "(x*y)"],
+  ["\\frac{1}{2}x", "\\left(\\frac{1}{2}x\\right)", "((1/2)*x)"],
+  ["2\\left(x+1\\right)", "\\left(2\\left(x+1\\right)\\right)", "(2*(x+1))"],
+  ["x\\left(x+1\\right)", "\\left(x\\left(x+1\\right)\\right)", "(x*(x+1))"],
   // R67: a CAS result drawn by tidy keeps the constant i, and the letters e and i stay the names e_ and i_
   [tidyGiacLatex("2+3*i"), "\\left(2+3\\imaginaryI\\right)", "(2+3*i)"],
   [tidyGiacLatex("\\mathrm{e\\_}\\cdot 2+e^{1}"), "\\left(e\\cdot 2+\\exponentialE^{1}\\right)", "(e_*2+exp(1))"],
-  [tidyGiacLatex("\\mathrm{i\\_}\\cdot i"), "i\\imaginaryI", "i_*i"],
+  [tidyGiacLatex("\\mathrm{i\\_}\\cdot i"), "\\left(i\\imaginaryI\\right)", "(i_*i)"],
 ];
 
 describe("resultToEntry", () => {
@@ -31,6 +42,18 @@ describe("resultToEntry", () => {
     });
 });
 
+// R1096: one term already: no bracket is added (and none twice: `-\frac{5}{6}` above has one pair)
+const oneFactor = [
+  "5", "0.75", "4\\,700\\,000", "12\\text{'}345", "4{,}5", "\\pi", "x", "\\frac{5}{6}", "\\sqrt{2}", "\\sqrt[3]{2}", "x^{2}", "x^2", "10^{3}", "x_{1}^{2}",
+  "\\exponentialE^{2}", "\\left(x+1\\right)^{2}", "\\left|2x\\right|", "\\begin{pmatrix}2x & 1 \\\\ 3 & 4\\end{pmatrix}", "[1,2]", "[\\frac{1}{2},2\\sqrt{2}]",
+  "2\\frac{5}{6}", "\\ln\\left(2\\right)", "\\arcsin\\left(x\\right)", "\\operatorname{gamma}\\left(x\\right)^{2}", "\\mathrm{ab}", "5!", "30^{\\circ}", "\\frac{1}{2},\\frac{1}{3}",
+  "4.7\\,\\class{pfx}{\\mathrm{k}}",
+];
+
+describe("resultToEntry, one term", () => {
+  for (const drawn of oneFactor) it(`${drawn} gets no bracket`, () => expect(resultToEntry(drawn)).toBe(drawn));
+});
+
 // R746: an exact result drawn as a fraction, root, power or matrix goes on the line as its maths; the drawn LaTeX
 // (as the probe of 2026-11-19 read it from Session.display) must parse to the chip's exact value (derived).
 const plain: [string, string, string][] = [
@@ -39,7 +62,9 @@ const plain: [string, string, string][] = [
   ["-\\frac{5}{6}", "\\left(-\\frac{5}{6}\\right)", "(-5/6)"], // Home's fraction form
   ["\\frac{\\mathrm{-5}}{6}", "\\frac{-5}{6}", "(-5)/6"], // CAS
   ["\\frac{1}{300000000000000000000}", "\\frac{1}{300000000000000000000}", "1/300000000000000000000"],
-  ["2\\sqrt{2}", "2\\sqrt{2}", "2*sqrt(2)"],
+  ["2\\sqrt{2}", "\\left(2\\sqrt{2}\\right)", "(2*sqrt(2))"],
+  ["3\\times10^{3}", "\\left(3\\times10^{3}\\right)", "(3*10^3)"],
+  ["2x^{2}", "\\left(2x^{2}\\right)", "(2*x^2)"],
   ["\\mathrm{e}^{2}", "\\exponentialE^{2}", "exp(2)"],
   ["x^{2}+1", "\\left(x^{2}+1\\right)", "(x^2+1)"],
   ["\\frac{1+2\\mathrm{i}}{2}", "\\frac{1+2\\imaginaryI}{2}", "(1+2*i)/2"],
