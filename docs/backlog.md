@@ -55,7 +55,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F627's and F623's rests (pass 365; no package, after the tag):** Android back before the entry field loads ends a Your units field without the form; Made of refuses a fraction power as `m^frac12`; a library line `True:=1` reads "only definitions may stand", `ln(x):={return x;}` a syntax error.
 - **F647's rests (G924; pass 367; no package, after the tag):** Home shows Giac's syntax error for an operator-name `LOG(…)` or `REVERSE(…)` (not in the refusal's table) and for a CAS-defined `g(x):=DET(x)` called there.
 - **F666 ([G928](shifts/packages/G928.md), nightly 366):** Home `asinh(10^(2ᴇ8))` ≈ 460517018.599 (right 460517019.292): past 10^(1.6ᴇ8) Giac's `asinh` is `ln x`.
-- **F658 ([G926](shifts/packages/G926.md), nightly 362):** Home `sqrt(atan(acos(pi)))` ≈ 0.919+0.338·i (right 1.277+0.243·i): Giac's `arg` is 0, not π, below an unproved zero.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357). Also (after the tag): name.test.ts "every other string", pipeline.test.sh A303 D3, A309 E7, golden steps g325f2, g340, g360.
 
 ### Background stream (extreme inputs; at night, by reach)
