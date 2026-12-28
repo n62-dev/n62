@@ -713,6 +713,9 @@ export const CANCELS_IDS = new Set([
   ...["4.8-a", "4.8-b", "4.8-c", "4.3-c", "4.4-c", "4.9-c"].map((k) => `hunt-${k}`), // G509: sqrt(10^30+1)-10^15, 1-cos(10^-8), (1+10^-16)^(10^16), tan(pi/2-10^-10) lose digits at Digits 40; each is within half a unit at 80 (Home climbs)
   "g903f1-inv-2pow-fact10-plus1-12", // G903f2: Giac's exact 1/(2^(10!)+1) is a 1.09M-digit rational, and pc()'s exact g-e of it takes over 300 s (past the 120 s clock: User interrupt); the golden gate runs the row, the evalf of it passes in 0.1 s
   "g868-home-sin-exp-1e31-12", "g868-home-sin-exp-1e31-30", // G868: exp(M) up to 2.1E31, so sin of it at Digits 40 keeps 9 digits (Home climbs)
+  // G928: Home's float path only; raw Giac cannot hold the exact 10^(10^8) these type (Exponent overflow), so pc() has nothing to compare
+  ...["asinh-10pow2e8", "asinh-1e200000000", "asinh-neg-10pow2e8", "asinh-10pow17e7", "exp-asinh-10pow2e8", "keep-asinh-10pow16e7", "keep-acosh-10pow2e8"].flatMap((k) => [`g928-${k}-12`, `g928-${k}-30`]),
+  "g928-keep-acosh-neg-10pow2e8-12", "g928-keep-asinh-tiny-12",
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);
 
