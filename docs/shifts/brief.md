@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N115 | [R1096](packages/R1096.md) a picked exact product goes in as one term, 2×10⁻⁹ then x² is 4×10⁻¹⁸ (F671) | ron, Sonnet, audit Opus | `p1/ron-pickproduct` | – |
 | N116 | [R1097](packages/R1097.md) Share, CSV, LaTeX and the Work report write the input as the row computed it (F672) | ron, Sonnet, audit Opus | `p1/ron-exportinput` | R1096 |
 | N117 | [R1098](packages/R1098.md) a measured constant on a user key computes in Home (F673) | ron, Sonnet | `p1/ron-userkeyconst` | – |
 | N118 | [R1099](packages/R1099.md) `=` in an exponent and a unit key after a number refused in words (F674) | ron, Sonnet | `p1/ron-exprefuse` | – |
