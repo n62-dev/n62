@@ -304,6 +304,10 @@ describe("a picked chip keeps its brackets where something binds to it (F672)", 
     expect(entryText("\\frac{\\res{1}{a+b}}{2}")).toBe("(a+b)/2");
     expect(entryText("2^{\\res{1}{-1.5}}")).toBe("2^-1.5");
     expect(entryText("\\sqrt{\\res{1}{a+b}}")).toBe("sqrt(a+b)");
+    // the chip as the bare argument of ^ or √: a brace group, so the whole value stays under it
+    expect(entryText("2^\\res{1}{-1.5}")).toBe("2^-1.5");
+    expect(entryText("\\sqrt\\res{1}{a+b}")).toBe("sqrt(a+b)");
+    expect(exportLatex("\\sqrt\\res{1}{a+b}")).toBe("\\sqrt{a+b}");
   });
 
   it("the decimal comma's {,} is a character of its group: a fraction, a root, one in the other (F672)", () => {
