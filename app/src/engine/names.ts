@@ -3,7 +3,7 @@
 // degrees.ts. Split from numeric.ts and converge.ts so none of those imports another for a name (the one value-import cycle,
 // night review 2026-11-09 ca-7, 2026-11-14 ca-5). Synchronous, UI-free; only erasable TypeScript.
 import type { Giac } from "./numeric.ts";
-import { KEYWORDS } from "./giacPrint.ts";
+import { closing, KEYWORDS, names } from "./giacPrint.ts";
 import { isAlias } from "./decisionAlias.ts";
 
 /**
@@ -83,4 +83,32 @@ export const askedBare = (name: string): boolean => RUNS_BARE.has(name) || KEYWO
  *  built-in quoted (`sin` → `'sin'`) and a stored function as its definition (`f` → `(x)->floor(x*10^12)`). */
 export function notBuiltin(giac: Giac): (name: string) => boolean {
   return (name) => namePrint(giac, name) !== `'${name}'`;
+}
+
+// --- G924 (F647): the all-caps spellings Home cannot read -----------------------------------------------------------
+
+export type SpellingRefusal = "upperSpelling";
+
+/**
+ * All-caps spelling → the command named. Census (G924): every command of the Find index whose all-caps spelling Home
+ * answered with a syntax error while the command itself is read. Each is a Giac token that wants its call, and Home
+ * asks Giac for the bare word (namePrint). CAS does not, and reads the line. G304's spellings (angles.ts ANGLE_ALIAS)
+ * and the other spellings Home reads (CEILING, ABS: decisionAlias.ts; EXP, SVD: PARSE_BARE) are not here. Giac refuses
+ * to store into each, so none is a user's name.
+ */
+const UPPER_SPELLING: Readonly<Record<string, string>> = {
+  COLNORM: "colNorm", CONCAT: "concat", CONJ: "conj", CROSS: "cross", DELTALIST: "deltalist", DET: "det", DOT: "dot",
+  IM: "im", INVERSE: "inverse", LINE: "line", MAKELIST: "makelist", MAKEMAT: "makemat", NOT: "not", PERM: "perm",
+  PRINT: "print", QUOTE: "quote", RANK: "rank", RE: "re", RECT: "rect", ROWNORM: "rowNorm", RREF: "rref",
+  SINH: "sinh", SIZE: "size", TANH: "tanh", TAYLOR: "taylor", TRACE: "trace", TRN: "trn",
+};
+
+/** Home's refusal in `words` (i18n error.upperSpelling, {name}: the host's), when `input` (typed Giac text) calls one
+ *  of UPPER_SPELLING with an argument; else null. */
+export function refusedSpelling(input: string, words: string): { code: SpellingRefusal; text: string } | null {
+  for (const { name, call, open } of names(input, "typed")) {
+    if (call && Object.hasOwn(UPPER_SPELLING, name) && input.slice(open + 1, closing(input, open, "typed")).trim() !== "")
+      return { code: "upperSpelling", text: words.replace("{name}", UPPER_SPELLING[name]!) };
+  }
+  return null;
 }

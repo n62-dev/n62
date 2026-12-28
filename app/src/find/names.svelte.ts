@@ -15,7 +15,7 @@ import { typedName } from "../render/home.ts";
 import { commaResult, markFor, markText, type DisplayContext, type NumericResult } from "../state/displayMode.ts";
 import type { Session } from "../state/session.svelte.ts";
 import { symbol } from "../units/padCells.ts";
-import { OWN_PREFIX } from "../units/factors.ts";
+import { OWN_PREFIX, type UnitFactor } from "../units/factors.ts";
 import type { UnitDef } from "../units/ownRecord.ts";
 import { NAME_FIELD } from "../views/nameField.ts";
 import { Sheet, type Chip, type Level } from "../views/sheet.svelte.ts";
@@ -124,16 +124,19 @@ function slotText(of: UnitDef["of"]): string {
 
 /** G234: a unit of your own as a Find item of kind `unit` (a live item, as the variables are): under its own id (OWN_PREFIX +
  *  name, as every stored token has it), found by its name, with `factor of` as its line (`201.168 m`). It has no `insert`:
- *  a unit goes in a unit slot, not on the line (units/find.ts pickActions reads the id). */
-export function ownUnitItem(d: UnitDef): FindItem {
-  return { id: `unit:${OWN_PREFIX}${d.name}`, kind: "unit", names: [d.name], title: d.name, desc: `${d.factor} ${slotText(d.of)}`, tier: 0, insert: "" };
+ *  a unit goes in a unit slot, not on the line (units/find.ts pickActions reads the id). `row` (R1084): its row of the factor
+ *  table, so it has its dimension (More…'s filter) and its exact SI factor (Help); none for a definition the table refuses. */
+export function ownUnitItem(d: UnitDef, row?: UnitFactor): FindItem {
+  const size = { ...(row?.dim !== undefined ? { dim: row.dim } : {}), ...(row?.si !== undefined ? { si: row.si } : {}) };
+  return { id: `unit:${OWN_PREFIX}${d.name}`, kind: "unit", names: [d.name], title: d.name, desc: `${d.factor.split("e").join("ᴇ")} ${slotText(d.of)}`, tier: 0, insert: "", ...size };
 }
 
 /** G234: Find's index with your units added as items (a unit slot's Find searches them beside Find's own; units/open.ts
- *  calls it with the stored definitions once the store is read). Without definitions the index itself, so nothing is copied. */
-export function withOwnUnits(index: FindIndex, defs: readonly UnitDef[]): FindIndex {
+ *  and units/find.ts, a pad cell's Find, call it with the stored definitions once the store is read). `rows`: the factor
+ *  table's rows with your units (userUnits.ts mergedTable), handed in so that Find's chunk holds no unit code. Without definitions the index itself, so nothing is copied. */
+export function withOwnUnits(index: FindIndex, defs: readonly UnitDef[], rows: ReadonlyMap<string, UnitFactor>): FindIndex {
   if (defs.length === 0) return index;
-  const own = prepare(defs.map(ownUnitItem));
+  const own = prepare(defs.map((d) => ownUnitItem(d, rows.get(OWN_PREFIX + d.name))));
   const prepared = { items: [...index.prepared.items, ...own.items] };
   const items = [...index.items, ...own.items.map((p) => p.item)];
   return { prepared, items, byId: new Map(items.map((it) => [it.id, it])) };

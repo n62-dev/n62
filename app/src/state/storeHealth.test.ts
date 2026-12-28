@@ -155,6 +155,30 @@ describe("Settings › Data's last row (R96)", () => {
     expect(row(items()).label).toBe("Kept, but the browser may delete it: save a backup");
     expect(row(items()).hint).toBeUndefined();
   });
+  describe("in the Android app (R1092): its WebView can evict the store and grants no persist()", () => {
+    const line = async (persisted: boolean): Promise<() => string | undefined> => {
+      vi.stubGlobal("Capacitor", { isNativePlatform: () => true, getPlatform: () => "android" });
+      vi.stubGlobal("navigator", { storage: { persisted: async () => persisted } });
+      await storage.kvSet("view", "cas");
+      const { items } = await level();
+      await new Promise((r) => setTimeout(r, 20));
+      return () => row(items()).label;
+    };
+
+    it("Android's own words when persisted() is false", async () => {
+      expect((await line(false))()).toBe("Kept on this device; Android may delete it when space runs low: save a backup");
+    });
+    it("Kept on this device when persisted() is true", async () => {
+      const label = await line(true);
+      await vi.waitFor(() => expect(label()).toBe("Kept on this device"));
+    });
+    it("Not saved after a write that failed", async () => {
+      const label = await line(false);
+      idb.failCommits.add("history");
+      await storage.kvSet("history", { home: [] });
+      expect(label()).toBe("Not saved: changes are lost when the app closes");
+    });
+  });
   it("Not saved after a write that failed, and after a read that failed", async () => {
     vi.stubGlobal("navigator", { storage: { persisted: async () => true } });
     idb.failOpens = 1;

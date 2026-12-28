@@ -99,6 +99,60 @@ describe.skipIf(!hasIndex)("R869: the help card from the Find index", () => {
     expect(rowOf("unit:oF", "value")?.hint).toBe(`a difference of 1 °F is ${fa[0]}/${fa[1]} K`);
   });
 
+  // R1087 (F629): the names row is the symbol as the screen draws it, then words only: no table id, Giac name or look-alike
+  it.each([
+    ["unit:oC", "°C · celsius, centigrade, degree celsius"],
+    ["unit:oF", "°F · fahrenheit, degree fahrenheit"],
+    ["unit:lb", "lb · pound, pound mass"],
+    ["unit:K", "K · kelvin"],
+    ["unit:gal_US", "gal (US) · gallon"],
+    ["unit:cal", "cal (th) · calorie"],
+    ["unit:Wh", "W·h · watt hour"],
+    ["unit:m^2", "m²"], // one form: once
+    ["unit:Torr", "Torr"], // a word that is the symbol again
+    ["unit:deg", "° · degree"],
+    ["unit:ohm", "Ω · ohm"], // a word that is also the id stays
+    ["unit:gal_UK", "gal (UK) · uk gallon"],
+    // R1087f1: the id goes unless it is the title's word; no word left: the title's, once if it is the symbol again
+    ["unit:kohm", "kΩ · kiloohm"],
+    ["unit:mohm", "mΩ · milliohm"],
+    ["unit:kcal", "kcal (th) · kilocalorie"],
+    ["unit:angstrom", "Å · ångström"],
+    ["unit:permille", "‰ · per mille, per mil"],
+    ["unit:gee", "StandardGravity · standard gravity"],
+    ["unit:mdarcy", "millidarcy"],
+    ["unit:kbit", "kilobit"],
+  ])("%s: the names row is %s", (id, label) => {
+    expect(rowOf(id, "names")?.label).toBe(label);
+  });
+
+  // a variant's base ("minim" of minim_US) is not its id; `own`: the title in lower case without its bracket
+  it("no unit's names row holds the unit's id after the dot, unless the id is the unit's own word", () => {
+    const bad = items
+      .filter((x) => x.kind === "unit")
+      .filter((x) => {
+        const id = x.id.slice(x.id.indexOf(":") + 1);
+        const own = x.title.replace(/\s*\([^)]*\)/g, "").toLowerCase();
+        const after = rowOf(x.id, "names")?.label.split(" · ").slice(1).join(" · ") ?? "";
+        return id !== own && after.split(", ").includes(id);
+      })
+      .map((x) => `${x.id}: ${rowOf(x.id, "names")?.label}`);
+    expect(bad).toEqual([]);
+  });
+
+  it("no unit's card row keeps a raw power or suffix, or loses a bracket", () => {
+    const bad = items
+      .filter((x) => x.kind === "unit")
+      .flatMap((x) => card(x.id).flatMap((r) => [r.label, r.hint ?? ""]))
+      .filter((line) => /[_^*]/.test(line) || line.split("(").length !== line.split(")").length);
+    expect(bad).toEqual([]);
+  });
+
+  it("the value rows write the same symbol", () => {
+    expect(rowOf("unit:gal_US", "value")?.label).toMatch(/^1 gal \(US\) = [\d.]+ m³$/);
+    expect(rowOf("unit:Wh", "value")?.label).toBe("1 W·h = 3600 J");
+  });
+
   it("pfx:k: kilo, × 1000 = 10³, exact; a binary prefix as a power of 2", () => {
     const k = item("pfx:k");
     expect(rowOf("pfx:k", "names")?.label).toBe("k · kilo");

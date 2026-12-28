@@ -460,9 +460,9 @@ export function formatConfirmed(f: PrecisionFacts & { shape?: [number, number] }
 }
 
 /** A list or matrix as text, each element by `each` (null: an element it cannot write, then the whole is null): `[a,b]`,
- *  `{a,b}` for Giac's list type, `[[a,b],[c,d]]` with `shape`. formatConfirmed's, and Copy's (clipboard/text.ts). `grid`
- *  (R578): a shape's rows as a LaTeX pmatrix, each of `each`'s texts a cell. */
-export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [number, number]; braces?: true }, each: (it: T) => string | null, grid?: true): string | null {
+ *  `{a,b}` for Giac's list type, `[[a,b],[c,d]]` with `shape`. formatConfirmed's, and Copy's (clipboard/text.ts). `latex`:
+ *  drawn, a shape's rows as a pmatrix, each of `each`'s texts a cell (R578), a list's braces escaped (F619). */
+export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [number, number]; braces?: true }, each: (it: T) => string | null, latex?: true): string | null {
   const texts: string[] = [];
   for (const it of f.items ?? []) {
     const t = each(it);
@@ -472,10 +472,10 @@ export function itemsText<T extends PrecisionFacts>(f: { items?: T[]; shape?: [n
   if (f.shape && f.shape[0] * f.shape[1] === texts.length && f.shape[1] > 0) {
     const [rows, cols] = f.shape;
     const rs: string[] = [];
-    for (let r = 0; r < rows; r++) rs.push(grid ? texts.slice(r * cols, (r + 1) * cols).join("&") : `[${texts.slice(r * cols, (r + 1) * cols).join(",")}]`);
-    return grid ? `\\begin{pmatrix}${rs.join("\\\\")}\\end{pmatrix}` : `[${rs.join(",")}]`;
+    for (let r = 0; r < rows; r++) rs.push(latex ? texts.slice(r * cols, (r + 1) * cols).join("&") : `[${texts.slice(r * cols, (r + 1) * cols).join(",")}]`);
+    return latex ? `\\begin{pmatrix}${rs.join("\\\\")}\\end{pmatrix}` : `[${rs.join(",")}]`;
   }
-  return f.braces ? `{${texts.join(",")}}` : `[${texts.join(",")}]`;
+  return f.braces ? `${latex ? "\\{" : "{"}${texts.join(",")}${latex ? "\\}" : "}"}` : `[${texts.join(",")}]`;
 }
 
 // --- The agreement check (docs/04 section 2.4 rule 2) ---------------------------------------------------------------

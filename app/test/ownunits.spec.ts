@@ -139,3 +139,69 @@ test("a backup holds your units and a restore into an empty store brings them ba
   expect(await five(other)).toEqual({ unit: "m", display: "1005.84" });
   await ctx.close();
 });
+
+// R1084 (F626): an own unit has its dimension and size in the lists that need them: More… on a result (its dimension filter), a unit
+// pad cell's Find, and Help in the view. furl is 201.168 m (derived: the definition), so 3 furl = 603.504 m; Find's own Furlong stays.
+const FURL = { name: "furl", factor: "201.168", of: { tokens: [{ unit: "m" }] } };
+const menu = (page: Page) => page.getByTestId("menu");
+const mrow = (page: Page, id: string) => menu(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+const hit = (page: Page, id: string) => find(page).locator(`[role^="menuitem"][data-id="${id}"]`);
+
+async function furlStored(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await open(page, "");
+  await ready(page);
+  await seed(page, "units.own", { units: [FURL] });
+  await page.reload();
+  await page.waitForFunction(() => window.n62 !== undefined && customElements.get("math-field") !== undefined);
+  await ready(page);
+  await page.evaluate(() => window.n62.entry.ready);
+}
+
+test("R1084: More… on 3 m lists your furl beside Furlong, and a pick converts to it", async ({ page }) => {
+  test.setTimeout(120_000);
+  await furlStored(page);
+  await tap(page, ["d3"]);
+  await unitsKey(page);
+  await tap(page, ["d9"]); // m
+  await flick(page, "enter", "up");
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", "m");
+  await page.getByTestId("unit-more").tap();
+  await expect(find(page)).toBeVisible();
+  await typeFind(page, "fur");
+  await expect(hit(page, "unit:fur")).toHaveCount(1);
+  await hit(page, "unit:@furl").tap();
+  await expect(find(page)).toBeHidden();
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", "furl");
+});
+
+test("R1084: a unit pad cell's Find holds your furl; on U1 it is used (3 furl = 603.504 m) and Help shows its size", async ({ page }) => {
+  test.setTimeout(120_000);
+  await furlStored(page);
+  await tap(page, ["help", "d5"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
+  await mrow(page, "view").getByRole("button", { name: "Unit pad", exact: true }).tap();
+  await mrow(page, "u1:shift").tap();
+  await mrow(page, "find").tap();
+  await expect(find(page)).toBeVisible();
+  await typeFind(page, "furl");
+  await expect(hit(page, "unit:fur")).toHaveCount(1);
+  await hit(page, "unit:@furl").tap();
+  await expect(page.getByTestId("sheet-title")).toHaveText("Settings › Your keys");
+  await expect(mrow(page, "u1:shift")).toContainText("furl");
+  await page.evaluate(() => window.n62.shell.closeSheet());
+
+  await tap(page, ["d3"]);
+  await unitsKey(page);
+  await flick(page, "u1", "up");
+  await tap(page, ["shift", "help"]);
+  await expect(page.getByTestId("sheet-title")).toHaveText("Help: furl");
+  await expect(mrow(page, "f0").locator(".label")).toHaveText("furl: 1 furl = 201.168 m");
+  await expect(mrow(page, "total").locator(".label")).toHaveText("1 furl = 201.168 m");
+  await expect(mrow(page, "total").getByTestId("row-hint")).toHaveText("exact");
+  await tap(page, ["esc"]);
+  await flick(page, "enter", "up");
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-unit", "furl");
+  await page.getByTestId("unit-alt").getByText("m", { exact: true }).tap();
+  await expect(page.getByTestId("unit-result")).toHaveAttribute("data-text", "603.504");
+});

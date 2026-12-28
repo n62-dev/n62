@@ -187,6 +187,7 @@ export const enUnits = {
   "units.own.twice": "You already have a unit {name}",
   "units.own.factor": "{factor} is not a number (one decimal mark, no group separator)",
   "units.own.zero": "The factor must be above 0",
+  "units.own.fraction": "{factor} is a fraction: type the factor as a decimal",
   "units.own.ofEmpty": "Give the units it is made of",
   "units.own.unknown": "{unit} is not in Find's unit list",
   "units.own.ofOwn": "Build it from Find's units ({unit} is your own)",
