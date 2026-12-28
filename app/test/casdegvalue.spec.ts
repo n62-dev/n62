@@ -3,7 +3,7 @@
 // that still holds a trig call: "(−180cos(π)+180)/π" reads as 360/π, though cos(π) there is cos(π°). Ans and chips keep
 // the exact value. Oracle: mpmath, (1−cos(π°))·180/π = 0.0861069700412635 and sin(1°) = 0.0174524064372835.
 import { expect, test, type Page } from "@playwright/test";
-import { open, tap } from "./helpers.ts";
+import { KEYCOPY, open, openCopyAs, setClipboard, tap, waitStored } from "./helpers.ts";
 
 const INTEGRAL = "\\int_0^{\\pi}\\sin\\left(x\\right)\\mathrm{d}x";
 const rows = (page: Page) => page.locator('[data-status="done"]');
@@ -97,4 +97,84 @@ test("RAD control: the integral of sin from 0 to π is 2", async ({ page }) => {
   await run(page, INTEGRAL, 1);
   await expect(result(page, 1)).toHaveAttribute("data-text", "2");
   expect(await markOf(page, 1)).toBe("");
+});
+
+// G918f1: what a value row gives as its exact value. mpmath: sin(1°) = 0.01745240643728351281941897851631619…,
+// sqrt(sin(1°)) = 0.13210755632167114164138595960190045…, cos(10^-10 °) = 0.999999999999999999999998476912901066457…,
+// cos(10^-10) = 0.999999999999999999995000…
+test.describe("Copy and the reason line of a value row (G918f1)", () => {
+  test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+  const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
+  const exactItem = (page: Page) => page.getByRole("menuitem", { name: /^\d Exact$/ });
+  /** Copy (Shift + Select) of the last row. */
+  async function copied(page: Page): Promise<string> {
+    await setClipboard(page, "");
+    await tap(page, KEYCOPY);
+    await expect.poll(() => clipboard(page)).not.toBe("");
+    return clipboard(page);
+  }
+  /** ☰ › Copy as › Exact of the last row. */
+  async function copiedExact(page: Page): Promise<string> {
+    await setClipboard(page, "");
+    await openCopyAs(page);
+    await exactItem(page).click();
+    await expect.poll(() => clipboard(page)).not.toBe("");
+    return clipboard(page);
+  }
+  const deg = (page: Page) => page.evaluate(() => window.n62.session.setAngle("deg"));
+
+  test("DEG sin(1): the exact value is sin(1), also after a reload", async ({ page }) => {
+    await deg(page);
+    await run(page, "\\sin\\left(1\\right)", 1);
+    expect(await copied(page)).toMatch(/^0\.017452406437283512819418978516316\d*$/);
+    expect(await copiedExact(page)).toBe("sin(1)");
+    expect(await reason(page)).toMatch(/the exact value is sin\(1\)$/);
+    await waitStored<{ cas: { exactShown?: string }[] }>(page, "history", (h) => h.cas[0]?.exactShown, "sin(1)");
+    await page.reload();
+    await expect(rows(page)).toHaveCount(1);
+    expect(await reason(page)).toMatch(/the exact value is sin\(1\)$/);
+  });
+
+  test("DEG integral: Copy as Exact is the degree text", async ({ page }) => {
+    await deg(page);
+    await run(page, INTEGRAL, 1);
+    expect(await copied(page)).toMatch(/^0\.08610697004\d*$/);
+    expect(await copiedExact(page)).toBe("(-180*cos(pi)+180)/pi");
+    expect(await reason(page)).not.toContain("pi/180");
+  });
+
+  test("DEG solve list: Copy as Exact has braces and degrees", async ({ page }) => {
+    await deg(page);
+    await run(page, "\\operatorname{solve}\\left(x^2=\\sin\\left(1\\right),x\\right)", 1);
+    const digits = await copied(page);
+    expect(digits).toContain("0.132107556322");
+    expect(digits).not.toContain("sin");
+    expect(await copiedExact(page)).toBe("{-sqrt(sin(1)),sqrt(sin(1))}");
+    expect(await reason(page)).not.toMatch(/list\[|pi\/180/);
+  });
+
+  test("DEG cos(10^-10): the exact value is the cosine, not 1", async ({ page }) => {
+    await deg(page);
+    await run(page, "\\cos\\left(10^{-10}\\right)", 1);
+    await expect(result(page, 1)).toHaveAttribute("data-text", "1");
+    expect(await copied(page)).toMatch(/^0\.999999999999999999999998476912901\d*$/);
+    const exact = await copiedExact(page);
+    expect(exact).toContain("cos(");
+    expect(exact).not.toContain("pi");
+    expect(await reason(page)).toContain(`the exact value is ${exact}`);
+  });
+
+  for (const angle of ["rad", "deg"] as const)
+    test(`${angle} approx(cos(10^-10)): no exact value`, async ({ page }) => {
+      if (angle === "deg") await deg(page);
+      await run(page, "\\operatorname{approx}\\left(\\cos\\left(10^{-10}\\right)\\right)", 1);
+      await expect(result(page, 1)).toHaveAttribute("data-text", "1");
+      expect(await copied(page)).toMatch(angle === "rad" ? /^0\.999999999999999999995\d*$/ : /^0\.999999999999999999999998476912901\d*$/);
+      await openCopyAs(page);
+      await expect(exactItem(page)).toBeDisabled();
+      await tap(page, ["esc"]);
+      await tap(page, ["esc"]);
+      expect(await reason(page)).not.toContain("exact value");
+    });
 });

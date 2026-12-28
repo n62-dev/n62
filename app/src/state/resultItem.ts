@@ -2,7 +2,7 @@
 // R155f2: what a history item keeps of an engine result (G86's rule, docs/04 2.8), split from state/results.ts: it runs once
 // a result is in, never at the first frame or the first key, so it is a lazy chunk (state/itemLoad.ts) and the decimal
 // code of engine/format.ts it reads stays out of the start chunk. Pure TypeScript, no runes; the golden runner calls it too.
-import { decimalFromString } from "../engine/format.ts";
+import { decimalFromString, isZero, type DecimalValue } from "../engine/format.ts";
 import { decimalFromRational } from "../engine/rational.ts";
 import { PASDEG } from "../engine/pasdeg.ts";
 import { bracesOf, callsOf, topLevelArgs } from "../engine/giacPrint.ts";
@@ -104,6 +104,12 @@ export function homeItem(r: HomeIn, inexactInput: boolean, giac?: string, s?: Pi
   return out;
 }
 
+/** G918f1: the numeric result `n` is proven exact and is the real number `d`, no digit cut off either. */
+function isNumber({ value, facts }: HomeIn, d: DecimalValue): boolean {
+  const re = value!.re;
+  return facts.exact && isZero(value!.im) && !re.sticky && !d.sticky && re.neg === d.neg && re.digits === d.digits && re.exp === d.exp;
+}
+
 /** A CAS result (or error) as a history item keeps it; `inexactInput`, `giac` and `s` as for homeItem. */
 export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick<CalcSettings, "angle" | "digits">): ItemResult {
   const out = withJob({ approximate: false }, r, giac, s);
@@ -112,7 +118,9 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
   const q = rationalOf(r.text);
   const dec = q ? decimalFromRational(BigInt(q.n), BigInt(q.d)) : decimalFromString(r.text);
   if (dec) out.value = { re: dec, im: decimalFromRational(0n, 1n) };
-  if (q && !inexactInput && !r.approximate) out.rational = q; // G919: as homeItem
+  // G918f1: a numeric row's text is rounded (cos(10^-10) draws "1"): a rational only from a value proven exact that is the
+  // number drawn, no digit cut (its 40 digits alone can round to it too: tanh(200) reads "1")
+  if (q && dec && !inexactInput && !r.approximate && (!r.numeric?.value || isNumber(r.numeric, dec))) out.rational = q; // G919: as homeItem
   // A float result: every confirmed digit the engine gave (r.text is drawn at the shown digits only).
   const nf = r.numeric?.full;
   const full = nf !== undefined && nf.length > 0 ? nf : (r.full ?? r.text); // G46: the radian text, not the DEG drawing
@@ -142,6 +150,7 @@ export function casItem(r: CasIn, inexactInput: boolean, giac?: string, s?: Pick
   if (r.exactFull !== undefined && !inexactInput && r.exactFull.length <= FULL_LIMIT) {
     out.full = r.exactFull;
     out.fullExact = true;
+    if (r.exactShown !== undefined && r.exactShown.length <= FULL_LIMIT) out.exactShown = r.exactShown; // G918f1
   }
   // G914: an exact-looking one keeps its own text (a fraction stays one), unless there are digits to cut
   if (inexactInput && !out.approximate && !n?.value && !n?.items && out.facts?.reliableDigits === null) out.asWritten = true;

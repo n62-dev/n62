@@ -47,6 +47,8 @@ export interface CopySource {
   fullExact?: boolean;
   /** G46f1: the text drawn when it differs from `full` (DEG: `full` is the radian text); Copy gives it. */
   drawn?: string;
+  /** G918f1: the exact value of a row drawn as its value (Copy as › Exact). */
+  exactShown?: string;
   /** The value's facts, whole (G86; a history item's own): `reliableDigits` the digits confirmed by the agreement check
    *  (null = nothing in doubt), `warn`, `exact`. Absent: nothing in doubt, not claimed exact. */
   facts?: ResultFacts;

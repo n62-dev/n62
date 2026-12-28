@@ -5,7 +5,9 @@
 import { describe, expect, it } from "vitest";
 import { casItem, homeItem } from "./resultItem.ts";
 import { decimalFromString } from "../engine/format.ts";
-import { copyFull } from "../clipboard/text.ts";
+import { copyExact, copyFull } from "../clipboard/text.ts";
+import { restoredItem } from "./storedItem.ts";
+import type { HistoryItem } from "./session.svelte.ts";
 import { markFor } from "./displayMode.ts";
 
 const TWICE = "66743/500000000000000";
@@ -82,5 +84,48 @@ describe("a value form keeps the exact text for Ans and copies the digits drawn 
   });
   it("an inexact input keeps the digits (R65)", () => {
     expect(casItem(r, true)).toMatchObject({ full: numeric.full, fullExact: false });
+  });
+});
+
+// G918f1 (F613). cos(10^-10 °) = 0.999999999999999999999998476912901…, cos(10^-10) = 0.999999999999999999995000…, both drawn
+// "1"; tanh(200) < 1, yet its 40 digits round to 1 with nothing cut off behind them (mpmath).
+describe("a numeric row takes no rational from its rounded text (G918f1)", () => {
+  const numeric = (digits: string, exp: number, sticky: boolean, exact = false) => ({
+    ok: true,
+    text: "1",
+    facts: { exact, reliableDigits: exact ? null : 39 },
+    numeric: { ok: true, display: "1", approximate: !exact, value: { re: { neg: false, digits, exp, sticky }, im: decimalFromString("0")! }, facts: { exact, reliableDigits: exact ? null : 39 }, full: "1" },
+  });
+  it("digits cut from the value", () => {
+    expect(casItem(numeric("999999999999999999999998476912901066457", -1, true), false)).not.toHaveProperty("rational");
+  });
+  it("a float that rounded to a whole number (tanh(200))", () => {
+    expect(casItem(numeric("1", 0, false), false)).not.toHaveProperty("rational");
+  });
+  it("control: a value proven exact that is the number drawn", () => {
+    expect(casItem(numeric("1", 0, false, true), false).rational).toEqual({ n: "1", d: "1" });
+  });
+});
+
+// G918f1: in DEG `full` (radians) does not read back as typed; the text the mode reads is what Copy as › Exact and the
+// reason line give. sin(pi/180) typed in DEG is 0.000304617415076, sin(1) is 0.0174524064373.
+describe("a value form carries the exact text the mode reads (G918f1)", () => {
+  const value = { re: decimalFromString("0.0174524064372835128194189785163")!, im: decimalFromString("0")! };
+  const numeric = { ok: true, display: "0.0174524064373", approximate: true, value, facts: { exact: false, reliableDigits: 40 }, full: "0.0174524064372835128194189785163" };
+  const r = { ok: true, text: numeric.display, exactFull: "sin(pi/180)", exactShown: "sin(1)", facts: numeric.facts, numeric };
+  const row = () => ({ latex: "", status: "done" as const, text: r.text, ...casItem(r, false) });
+
+  it("Copy as Exact gives it; Ans keeps the radian text, Copy the digits", () => {
+    expect(copyExact(row())).toBe("sin(1)");
+    expect(row().full).toBe("sin(pi/180)");
+    expect(copyFull(row())).toBe("0.0174524064372835128194189785163");
+  });
+  it("a stored row keeps it", () => {
+    const stored = { ...row(), id: 1, view: "cas", startedAt: 0 } as unknown as HistoryItem;
+    expect(copyExact(restoredItem(stored, 2))).toBe("sin(1)");
+  });
+  it("an inexact input has none", () => {
+    const inexact = { latex: "", status: "done" as const, text: r.text, ...casItem(r, true) };
+    expect(copyExact(inexact)).toBeUndefined();
   });
 });

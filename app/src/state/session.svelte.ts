@@ -97,6 +97,8 @@ export interface HistoryItem {
   fullExact?: boolean;
   /** CAS in DEG: the text drawn, when `full` (the radian text of chips and Ans) differs from it; Copy gives this one. */
   drawn?: string;
+  /** G918f1: CAS in DEG, a row drawn as its value: `full` as the mode reads it; the reason line and Copy as › Exact give it. */
+  exactShown?: string;
   /** An inexact chip went into the input, so the result is never marked "=" (docs/04 2.4, decisions M4-4). */
   inexactInput?: boolean;
   /** CAS: the stored values the input read, each with the view that stored it (F28); absent when there is none. */
