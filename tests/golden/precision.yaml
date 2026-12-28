@@ -3101,4 +3101,4 @@ cases:
   - { id: "g929-cas-keep-int-def", kind: "cas", input: "int(piecewise(x==2,5,x!=2,x),x,0,3)", expect: "9/2", source: "derived", note: "control: the definite integral" }
   - { id: "g929-cas-keep-diff", kind: "cas", input: "diff(piecewise(x==2,5,x!=2,x),x)", expect: "1", source: "derived", note: "control: diff takes the single point as before" }
   - { id: "g929-cas-keep-diff-factor", kind: "cas", input: "diff(x*piecewise(x==2,5,3),x)", expect: "3", source: "derived", note: "control: the same in a product" }
-  - { id: "g929-cas-diff-param", kind: "cas", input: "diff(piecewise(a==1,x,x^2),x)", expect: "piecewise((a==1),1,2*x)", source: "derived", patch: "0110", note: "a test on a free parameter is no point of x: both cases are differentiated (stock showed 2*x)" }
+  - { id: "g929-cas-diff-param", kind: "cas", own: true, input: "diff(piecewise(a==1,x,x^2),x)", expect: "piecewise((a==1),1,2*x)", source: "derived", patch: "0110", note: "a test on a free parameter is no point of x: both cases are differentiated (stock showed 2*x)" }
