@@ -24,7 +24,13 @@ const farFrom = (got: string, want: string): boolean => !(Number.isFinite(Number
 
 // G926 (patch 0108): the argument of a negative number whose imaginary part is 0 but not proved so. [input, mpmath's text]
 // (source: oracle; pi at 30 digits). Before the patch: 0.000000000000000000000000000000.
-const ARG: [string, string][] = [["evalf(arg(-1+i*re(acos(pi))),30)", "3.14159265358979323846264338328"]];
+// A small imaginary part is not a zero one: sin(1/10^300) and cos(10^-200)-1 keep their sign (+, -, -).
+const ARG: [string, string][] = [
+  ["evalf(arg(-1+i*re(acos(pi))),30)", "3.14159265358979323846264338328"],
+  ["evalf(arg(-2+i*sin(10^-300)),30)", "3.14159265358979323846264338328"],
+  ["evalf(arg(-2-i*sin(10^-300)),30)", "-3.14159265358979323846264338328"],
+  ["evalf(arg(-2+i*(cos(10^-200)-1)),30)", "-3.14159265358979323846264338328"],
+];
 
 const { giac } = await loadNodeGiac();
 giac.eval("Digits:=12");

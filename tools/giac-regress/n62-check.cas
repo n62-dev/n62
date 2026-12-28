@@ -705,6 +705,10 @@ Digits:=40:; pc("g926-keep-sqrt-ln-1-minus-pi",'(sqrt(ln(1-pi)))',(141317516324/
 Digits:=40:; pc("g926-keep-arg-neg2-minus-tiny-i",'(arg(-2-i/10^20))',-(314159265359/10^11),5/10^12);
 // g926-keep-arg-neg2-plus-tiny-i (home.yaml, oracle)
 Digits:=40:; pc("g926-keep-arg-neg2-plus-tiny-i",'(arg(-2+i/10^20))',(314159265359/10^11),5/10^12);
+// g926-arg-small-minus-12 (home.yaml, oracle)
+Digits:=40:; pc("g926-arg-small-minus-12",'(arg(-2-i*sin(10^-300)))',-(314159265359/10^11),5/10^12);
+// g926-arg-small-plus-12 (home.yaml, oracle)
+Digits:=40:; pc("g926-arg-small-plus-12",'(arg(-2+i*sin(10^-300)))',(314159265359/10^11),5/10^12);
 // g926-keep-arg-zero (home.yaml, derived)
 Digits:=40:; pc("g926-keep-arg-zero",'(arg(0))',0,1/10^30);
 // g926-keep-arg-neg3 (home.yaml, oracle)
@@ -1767,6 +1771,10 @@ Digits:=40:; pc("g902-keep-si-1-12",'(Si(1))',(946083070367/10^12),5/10^13);
 Digits:=40:; pc("g902-keep-si-0-30",'(Si(0))',0,1/10^30);
 // g926-arg-noise-acosh-100 (precision.yaml, oracle)
 Digits:=110:; pc("g926-arg-noise-acosh-100",'(arg(1+i*acosh(1/11)))',(3141592653589793238462643383279502884197169399375105820974944592307816406286208998628034825342117068/10^99),5/10^100);
+// g926-arg-small-minus-30 (precision.yaml, oracle)
+Digits:=40:; pc("g926-arg-small-minus-30",'(arg(-2-i*sin(10^-300)))',-(314159265358979323846264338328/10^29),5/10^30);
+// g926-arg-small-plus-30 (precision.yaml, oracle)
+Digits:=40:; pc("g926-arg-small-plus-30",'(arg(-2+i*sin(10^-300)))',(314159265358979323846264338328/10^29),5/10^30);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g553-keep-floor-pythagoras-minus-2-40 (derived: sin(1)^2+cos(1)^2 = 1)
