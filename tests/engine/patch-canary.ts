@@ -429,6 +429,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G906, patch 0107: in_normalize_sqrt takes sqrt(q*S) as sqrt(q)*sqrt(S) for two negative constants
   // (normal(sqrt(e-3)/sqrt(3-e)) = -i)
   ["0107-sqrt-quotient-negative-constant.patch", "giac-2.1.0/src/sym2poly.cc", /gen in=lspow\[i\],expo=in\._SYMBptr->feuille\[1\],quo=g\[0\];\s*larg\[i\]=quo;/, "// check if s divide a previous sqrt arg"],
+  // G926, patch 0108: arg_CPLX builds atan(b/a)+(1-sign(a))*sign(b)*pi/2 for a constant b whose sign is undecided
+  // (arg(1+i*acos(pi)) = 0, right pi)
+  ["0108-arg-unproved-zero-imag.patch", "giac-2.1.0/src/gen.cc", /return operator_plus\(atan\(ratnormal\(rdiv\(imagpart,realpart,contextptr\),contextptr\),contextptr\),\(1-sign\(realpart,contextptr\)\)\*sign\(imagpart,contextptr\)\*cst_pi_over_2,contextptr\);/, "gen arg_CPLX(const gen & a,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

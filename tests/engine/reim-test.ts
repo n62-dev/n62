@@ -22,6 +22,16 @@ const VALUES: [string, string][] = [["evalf(subst(im(exp(sqrt(x))),x=-1))", "0.8
 // A failure unless the answer is a finite number within 1e-11 (undef or text gives NaN and fails).
 const farFrom = (got: string, want: string): boolean => !(Number.isFinite(Number(got)) && Math.abs(Number(got) - Number(want)) <= 1e-11);
 
+// G926 (patch 0108): the argument of a negative number whose imaginary part is 0 but not proved so. [input, mpmath's text]
+// (source: oracle; pi at 30 digits). Before the patch: 0.000000000000000000000000000000.
+// A small imaginary part is not a zero one: sin(1/10^300) and cos(10^-200)-1 keep their sign (+, -, -).
+const ARG: [string, string][] = [
+  ["evalf(arg(-1+i*re(acos(pi))),30)", "3.14159265358979323846264338328"],
+  ["evalf(arg(-2+i*sin(10^-300)),30)", "3.14159265358979323846264338328"],
+  ["evalf(arg(-2-i*sin(10^-300)),30)", "-3.14159265358979323846264338328"],
+  ["evalf(arg(-2+i*(cos(10^-200)-1)),30)", "-3.14159265358979323846264338328"],
+];
+
 const { giac } = await loadNodeGiac();
 giac.eval("Digits:=12");
 const failures: string[] = [];
@@ -29,7 +39,7 @@ for (const input of NOT_ZERO) {
   const got = giac.eval(input);
   if (got.trim() === "0") failures.push(`${input} = 0 with x free`);
 }
-for (const [input, want] of KEPT) {
+for (const [input, want] of [...KEPT, ...ARG]) {
   const got = giac.eval(input);
   if (got !== want) failures.push(`${input} = ${got}, expected ${want}`);
 }

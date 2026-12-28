@@ -1,0 +1,46 @@
+# Upstream: giac 2.1.0 gen.cc arg_CPLX (G926, backlog F658). The argument of a+i*b is built as atan(b/a)+(1-sign(a))*sign(b)*pi/2. For a constant b that is 0 but not proved so (re(acos(pi))), sign(b) stayed symbolic and evalf gave 0 (or the sign of rounding noise), so beside a<0 the argument was 0 (right pi): arg(1+i*acos(pi)) and ln, sqrt, atan through it. Now a constant b whose sign is undecided and that is below 1e-250 at 1000 bits is evaluated again at 2000 and at 4000 bits: two successive values that agree give b's sign (sin(1/10^300) is small, not 0); values that never agree (rounding noise) or stay 0 are taken as b=0, the form atan(b/a)+(1-sign(a))*pi/2. A decided sign, a b not that small and a b with a free name keep the formula.
+# Changed by Pascaline contributors, 2026-12-28
+--- a/src/gen.cc	2026-12-28 07:51:13.097080119 +0100
++++ b/src/gen.cc	2026-12-28 07:51:13.112214223 +0100
+@@ -4514,10 +4514,39 @@
+     }
+     if (is_zero_or_contains(imagpart,contextptr))
+       return operator_plus((1-sign(realpart,contextptr))*cst_pi_over_2,atan(imagpart/realpart,contextptr),contextptr);
++    // N62 patch 0108 (G926): the formula atan(b/a)+(1-sign(a))*sign(b)*pi/2 is pi beside a<0 only where sign(b) is not 0.
++    // A constant b that is 0 but not proved so (re(acos(pi)), sin(pi/7)^2+cos(pi/7)^2-1) kept sign(b) symbolic, whose evalf
++    // is 0 or the sign of rounding noise, so arg(1+i*acos(pi)), and ln, sqrt and atan through it, read 0 (or -pi) for pi.
++    // A small b is no zero: sin(1/10^300), which sign() leaves undecided (below its 1e-250), is positive. So a b below that
++    // bound at 1000 bits is evaluated again at 2000 and at 4000 bits: two successive values that agree (|v1-v2|<|v2|/2)
++    // give b's sign; rounding noise shrinks with the precision and never agrees, so that b (or one that stays 0) is taken
++    // as 0, as above. A b that sign() decides, or not that small, or with a free name, keeps the formula.
++    gen simag=sign(imagpart,contextptr);
++    bool zeroimag=is_exactly_zero(simag);
++#ifdef HAVE_LIBMPFR
++    if (!zeroimag && !is_one(simag) && !is_minus_one(simag) && !is_undef(simag)){
++      gen c=eval(imagpart,1,contextptr);
++      gen v=accurate_evalf_value(c,1000,contextptr);
++      if (v.is_approx() && is_greater(1e-250,abs(v,contextptr),contextptr)){
++        zeroimag=true;
++        gen v1=re(v,contextptr);
++        for (int nbits=2000;zeroimag && nbits<=4000;nbits*=2){
++          gen v2=re(accurate_evalf_value(c,nbits,contextptr),contextptr);
++          if (!is_exactly_zero(v2) && is_strictly_greater(abs(v2,contextptr),2*abs(v1-v2,contextptr),contextptr)){
++            simag=is_strictly_positive(v2,contextptr)?1:-1;
++            zeroimag=false;
++          }
++          v1=v2;
++        }
++      }
++    }
++#endif
++    if (zeroimag)
++      return operator_plus((1-sign(realpart,contextptr))*cst_pi_over_2,atan(imagpart/realpart,contextptr),contextptr);
+     if ( (realpart.type==_DOUBLE_ || realpart.type==_FLOAT_) || (imagpart.type==_DOUBLE_ || imagpart.type==_FLOAT_) )
+-      return eval(atan(ratnormal(rdiv(imagpart,realpart,contextptr),contextptr),contextptr)+(1-sign(realpart,contextptr))*sign(imagpart,contextptr)*evalf_double(cst_pi_over_2,1,contextptr),1,contextptr);
++      return eval(atan(ratnormal(rdiv(imagpart,realpart,contextptr),contextptr),contextptr)+(1-sign(realpart,contextptr))*simag*evalf_double(cst_pi_over_2,1,contextptr),1,contextptr);
+     else
+-      return operator_plus(atan(ratnormal(rdiv(imagpart,realpart,contextptr),contextptr),contextptr),(1-sign(realpart,contextptr))*sign(imagpart,contextptr)*cst_pi_over_2,contextptr);
++      return operator_plus(atan(ratnormal(rdiv(imagpart,realpart,contextptr),contextptr),contextptr),(1-sign(realpart,contextptr))*simag*cst_pi_over_2,contextptr);
+   }
+   
+   static gen _VECTarg(const vecteur & a,GIAC_CONTEXT){
