@@ -65,7 +65,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B125 | [G927](packages/G927.md) in DEG an open `==` or `≠` test over a trig call shows `false` or `true`, unmarked (F663; pass 364; ahead of the rest) | gorge, Sonnet, audit Opus | `p1/gorge-degopentest` | – |
 | B124 | [G926](packages/G926.md) the argument of a negative number whose imaginary part is an unproved zero is π, not 0 (F658; a wrong answer marked ≈, nightly 362; right after G927) | gorge, Sonnet, audit Opus | `p1/gorge-argnegaxis` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)

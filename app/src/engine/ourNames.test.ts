@@ -143,9 +143,10 @@ describe("an == or ≠ test written back and read again (G377)", () => {
     expect(readTests("p(x):=piecewise(x>0,x==1,0)", id)).toBe(`p(x):=piecewise(x>0,${block("x", "1", "x==1")},0)`);
   });
 
-  it("the sides go through the import's text, the kept text keeps our call names only (no angle factor: it is shown)", () => {
+  it("the sides go through the import's text; the kept text is them as typed in RAD, through that text in DEG (G927)", () => {
     const giac = (t: string): string => t.replace(/sin\(/g, "sin(pasdeg*").replace(/\bmod\(/g, "pasmod(");
-    expect(readTests("k(x):=sin(x)==mod(x,3)", giac)).toBe(`k(x):=${block("sin(pasdeg*x)", "pasmod(x,3)", "sin(x)==pasmod(x,3)")}`);
-    expect(writeUserNames(writeTests(readTests("k(x):=sin(x)==mod(x,3)", giac)).replace("pasdeg*", ""))).toBe("k(x):=sin(x)==mod(x,3)");
+    expect(readTests("k(x):=sin(x)==mod(x,3)", giac)).toBe(`k(x):=${equalityBlock("sin(pasdeg*x)", "pasmod(x,3)", false, "sin(x)==pasmod(x,3)", "sin(pasdeg*x)==pasmod(x,3)")}`);
+    expect(writeUserNames(writeTests(readTests("k(x):=sin(x)==mod(x,3)", giac)))).toBe("k(x):=sin(x)==mod(x,3)");
+    for (const t of ["n(x):=(sin(x)==1)==(sin(x)!=2)", "a(x):=[sin(x)==1,x==2] and sin(x)!=x"]) expect(writeTests(readTests(t, giac)), t).toBe(t);
   });
 });
