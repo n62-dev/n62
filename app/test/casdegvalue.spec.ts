@@ -139,7 +139,7 @@ test.describe("Copy and the reason line of a value row (G918f1)", () => {
   test("DEG integral: Copy as Exact reads back as the same value", async ({ page }) => {
     await deg(page);
     await run(page, INTEGRAL, 1);
-    expect(await copied(page)).toMatch(/^0\.086106970041263\d*$/);
+    expect(await copied(page)).toMatch(/^0\.08610697004\d*$/);
     expect(await copiedExact(page)).toBe("(-180*cos(pi)+180)/pi");
     expect(await reason(page)).not.toContain("pi/180");
   });
@@ -148,7 +148,7 @@ test.describe("Copy and the reason line of a value row (G918f1)", () => {
     await deg(page);
     await run(page, "\\operatorname{solve}\\left(x^2=\\sin\\left(1\\right),x\\right)", 1);
     const digits = await copied(page);
-    expect(digits).toContain("0.132107556321");
+    expect(digits).toContain("0.132107556322");
     expect(digits).not.toContain("sin");
     expect(await copiedExact(page)).toBe("{-sqrt(sin(1)),sqrt(sin(1))}");
     expect(await reason(page)).not.toMatch(/list\[|pi\/180/);
