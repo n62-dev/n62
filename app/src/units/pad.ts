@@ -164,8 +164,8 @@ export class UnitPad {
   }
 
   /** A key press while the pad is up (keyboard/route.ts): a cell emits its action in the layer it was pressed in and
-   *  uses up a one-shot Shift or Alpha (⌫ leaves an armed Alpha for the letter it was armed for, F624), a cell with
-   *  nothing there is a dead key; true when the key was a cell. */
+   *  uses up a one-shot Shift or Alpha (⌫ too, as on Home, R1093), a cell with nothing there is a dead key; true when
+   *  the key was a cell. */
   route(c: RouteCtx, key: Key, mods: Mods): boolean {
     if (c.shell.sheet) return false; // (a sheet over the keys takes them)
     // R327: Shift + 1, the uncertainty sheet, acts on the view's result: the d1 cell (a prefix) has no Shift leg to take it;
@@ -174,7 +174,7 @@ export class UnitPad {
     if (other && mods.shift && !mods.alpha && passes(key) && !this.#cells.get(key.id)?.[LEG.shift]) return other(c, key, mods);
     const emit = this.press(key.id, mods.alpha ? "alpha" : mods.shift ? "shift" : "primary");
     if (emit === undefined) return unitPad.other?.(c, key, mods) ?? false; // no cell: the unit view's (R24c)
-    if (!(c.session.alpha && emit?.do === "delete")) c.session.clearModifiers();
+    c.session.clearModifiers();
     if (emit === null) c.dead();
     else unitPad.on(emit);
     return true;
