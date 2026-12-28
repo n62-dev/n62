@@ -122,6 +122,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 |---|---|
 | `angles.ts` | R64: the angle mode in Giac text: `rewriteAngles`, `dropAngleFactor` and the tables (`ANGLE_IN`, `ANGLE_OUT`, …); called by `input/emit.ts`, `homeEval.ts`, `host.ts`, `library.ts`, `units/evaluate.ts` (moved here from `input/`, G147) |
 | `degrees.ts` | G46: a symbolic result is radian text, read in degrees in DEG; called by `homeEval.ts`, `host.ts` |
+| `degValue.ts` | G918: in DEG an exact CAS answer that is a number still holding a trig call is drawn as its value, with the facts `approx` gives; called by `casSteps.ts` |
 | `angleMigration.ts` | G46: the stored definitions log and library text brought to route R; loaded by `state/migrations.ts` |
 
 **Apps and stored text**

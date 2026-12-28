@@ -45,7 +45,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F172:** engine ready on the Tab One: Home p50 1310 ms, CAS p50 1512 (worst 1552; the bar 1.5 s). [A310](shifts/packages/A310.md) (lane C) names the long task and holds the evidence.
 - **F252:** [G537](shifts/packages/G537.md) holds the evidence (S20; pass 302 folded it).
 - **F312's and F435's rests (from 12-04):** [the 12-08 note](research/night-review-2026-12-08.md) section 5.
-- **UI test pass 12-24 (coord; the bug is each package's Why, in docs/shifts/packages/<id>.md; an id goes when its package merges):** F600 (left after R1066, still drawn with the point: Find's preview, the Help cards, Shift + 7's stored lists, the history's "uses" note), F613 G918.
+- **UI test pass 12-24 (coord; the bug is each package's Why, in docs/shifts/packages/<id>.md; an id goes when its package merges):** F600 (left after R1066, still drawn with the point: Find's preview, the Help cards, Shift + 7's stored lists, the history's "uses" note).
 - **F586 (R1057's report, pass 352; no package):** ⌫ after a two-script atom with no base (Shift + Space, 7, End, x²: `_7^2`) takes both values at once. Families 7, 10. Nightly 356 (b6g): xʸ ◀ sin ⌫ empties the line, the ^ included (same with the stop rule before R1059).
 - **F636 (R521f1's report, pass 356; no package):** a unit's label drops the `^`: m^(1/2) is drawn `m(1/2)` on every unit row, chip and To Home (`input/chipUnit.ts` textLatex); a result chip whose unit has a power the pad cannot make (m^(1/3)) loses its unit in Units with no word (read, not run).
 - **F638 (R1078's report, pass 356; no package):** a hardware `(` typed while a sheet's code still loads waits as a key press and types the key's letter (`L(` in Store in: LN). Fix: it carries its character, as R1014's `typed`. Family 7.
@@ -54,6 +54,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F650 (A318, after the tag):** font scale 2.0, keys mode: key-cap badges cover the faces, KEYS is cut off.
 - **F627's and F623's rests (pass 365; no package, after the tag):** Android back before the entry field loads ends a Your units field without the form; Made of refuses a fraction power as `m^frac12`; a library line `True:=1` reads "only definitions may stand", `ln(x):={return x;}` a syntax error.
 - **F647's rests (G924; pass 367; no package, after the tag):** Home shows Giac's syntax error for an operator-name `LOG(…)` or `REVERSE(…)` (not in the refusal's table) and for a CAS-defined `g(x):=DET(x)` called there.
+- **F667 (G918's report; pass 368; no package, after the tag):** the name list's preview of a name that holds a DEG CAS integral still shows the exact form, e.g. `(-180*cos(pi)+180)/pi`, where the row draws the value.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357). Also (after the tag): name.test.ts "every other string", pipeline.test.sh A303 D3, A309 E7, golden steps g325f2, g340, g360.
 
 ### Background stream (extreme inputs; at night, by reach)

@@ -60,6 +60,7 @@ export interface CasIn {
   ok: boolean;
   text: string;
   full?: string;
+  exactFull?: string;
   approximate?: boolean;
   facts: ValueFacts;
   numeric?: HomeIn;
