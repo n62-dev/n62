@@ -15,8 +15,11 @@ import { undoStep } from "./undoStep.ts";
  *  digit or a point extends the number; a space only moves; `_` has its own merge with the exponent; a command). */
 export type BaseKey = "in" | "out" | undefined;
 
+const STAYS: ReadonlySet<string> = new Set([..."0123456789. _"]);
+const LEAVES: ReadonlySet<string> = new Set([",", ";", ":"]);
+
 export function baseKey(a: ActionBody): BaseKey {
-  if (a.kind === "type") return /^[\d.\s_]$/.test(a.text) ? undefined : /^[,;:]$/.test(a.text) ? "out" : "in";
+  if (a.kind === "type") return STAYS.has(a.text) ? undefined : LEAVES.has(a.text) ? "out" : "in";
   if (a.kind === "insert") return a.latex === DECIMAL_COMMA ? undefined : a.latex === STORE_ARROW ? "out" : "in";
   return undefined;
 }
