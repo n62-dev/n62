@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // An entry's LaTeX as plain text (R134): what a shared session and the why line write for people. Its own module so the
 // why line (in the tidy chunk) does not pull the copy code of text.ts with it.
+import { balanced } from "../engine/giacPrintStart.ts";
 import { noGapsOf } from "../entry/macros.ts";
 import { GREEK } from "../find/insertSymbol.ts";
 import { drawLatex } from "../input/products.ts";
 import type { TextOptions } from "./text.ts";
 
-/** A fraction part or exponent: bare when it is one token (a bound may still be one command, `\pi`), else in brackets. */
-const group = (s: string): string => (/^-?(?:[\w.]+|\\[A-Za-z]+)$/.test(s) ? s : `(${s})`);
+/** A fraction part or exponent: bare when it is one token (a bound may still be one command, `\pi`), else in brackets.
+ *  The decimal comma's `{,}` is a character of its number (F672), here and in the group rules below. */
+const group = (s: string): string => (/^-?(?:(?:[\w.]|\{,\})+|\\[A-Za-z]+)$/.test(s) ? s : `(${s})`);
 /** The function names a fraction part may start with and stay bare (`sin(x)/2`): COMMANDS' names and `sqrt`. Any other
  *  letters before a bracket are an implied product (`x(x+1)`), which keeps its brackets: `1/x(x+1)` reads as (1/x)·(x+1). */
 const FUNCTIONS = new Set(
@@ -84,6 +86,54 @@ function unwrap(s: string, name: string, argc: number, keep: number, wrap = (bod
   return out;
 }
 
+/** F672: a chip's value that reads as one term wherever it stands: an unsigned number, one letter or symbol. */
+const ONE_TERM = /^(?:\d+(?:(?:\.|\{,\})\d*)?|(?:\.|\{,\})\d+|\p{L}|\\[A-Za-z]+|\\mathrm\{[A-Za-z]\})$/u;
+
+/** A value that one pair of brackets already holds (a list, a vector, a matrix, a bracket): no second pair around it. */
+function inBrackets(v: string): boolean {
+  if (/^\\begin\{[a-z]*matrix\}(?:(?!\\end\{)[\s\S])*\\end\{[a-z]*matrix\}$/.test(v)) return true;
+  const t = v.replace(/\\(?:left|right)(?![A-Za-z])/g, "");
+  const pair = /^(?:\(([\s\S]*)\)|\[([\s\S]*)\]|\\\{([\s\S]*)\\\}|\uE000([\s\S]*)\uE001)$/.exec(t);
+  return pair !== null && balanced(pair.slice(1).join(""), "printed"); // `(1)+(2)` is two pairs, not one
+}
+
+/** The commands that bind to a chip standing beside them: a product, a quotient or another factor. */
+const BESIDE = ["times", "cdot", "div", "pi", "imaginaryI", "exponentialE", "infty", "ans", "degree", "prime", "doubleprime", ...Object.keys(GREEK)];
+const BEFORE_WORDS = new Set([...BESIDE, ...FUNCTIONS]);
+const AFTER_WORDS = new Set([...BESIDE, ...FUNCTIONS, "res", "const", "unit", "pfx", "sqrt", "frac", "tfrac", "dfrac", "mathrm", "operatorname", "begin"]);
+
+/** Whether something before a chip binds to it: a minus, a ÷, or a factor of a product. */
+function boundBefore(s: string): boolean {
+  const word = /\\([A-Za-z]+)$/.exec(s)?.[1];
+  if (word !== undefined) return BEFORE_WORDS.has(word);
+  return !/\\begin\{[a-z]*\}$/.test(s) && /[-/\dA-Za-z)\]}!%\uE001\uE002]$/.test(s);
+}
+
+/** Whether something after a chip binds to it: a power, `!`, `%`, a ÷ or a factor of a product. */
+function boundAfter(s: string): boolean {
+  const word = /^\\([A-Za-z]+)/.exec(s)?.[1];
+  if (word === "left") return /^\\left\s*(?:\(|\[|\\\{)/.test(s);
+  if (word !== undefined) return AFTER_WORDS.has(word);
+  return /^(?:\\%|[\^!%/\dA-Za-z([\uE000\uE002])/.test(s);
+}
+
+/** `s` with each `\res{k}{shown}` as its value (F672): in `open`…`close` where something binds to it, so what is written
+ *  reads as the row computed it; as a brace group where it is the bare argument of `^`, `_` or `\sqrt`. */
+function chips(s: string, open: string, close: string, decimalComma?: boolean): string {
+  return macroCalls(s, "res", 2).reduceRight((out, c) => {
+    const value = c.args[1] ?? "";
+    const v = noGapsOf(value, decimalComma);
+    let text = value;
+    if (!ONE_TERM.test(v)) {
+      const before = s.slice(0, c.start).replace(/(?:\\[,;:! ]|[\s~])+$/, "");
+      const after = s.slice(c.end).replace(/^(?:\\[,;:! ]|[\s~])+/, "");
+      if (/(?:[\^_]|\\sqrt)$/.test(before)) text = `{${value}}`;
+      else if (!inBrackets(v) && (boundBefore(before) || boundAfter(after))) text = `${open}${value}${close}`;
+    }
+    return out.slice(0, c.start) + text + out.slice(c.end);
+  }, s);
+}
+
 /** A template's `_` or `^` argument at `s[i]`: a brace group or one character; undefined when there is none. */
 function scriptArg(s: string, i: number, mark: "_" | "^"): { body: string; end: number } | undefined {
   if (s[i] !== mark) return undefined;
@@ -121,7 +171,7 @@ function bigOperators(s: string): string {
 function nthRoots(s: string): string {
   let out = "";
   let at = 0;
-  const head = /\\sqrt\[([^\]{}]*)\]/g;
+  const head = /\\sqrt\[((?:[^\]{}]|\{,\})*)\]/g;
   for (let m = head.exec(s); m; m = head.exec(s)) {
     const i = head.lastIndex;
     const g = s[i] === "{" ? group1(s, i) : /\w/.test(s[i] ?? "") ? { body: s[i] as string, end: i + 1 } : undefined;
@@ -207,7 +257,7 @@ export function entryText(latex: string, o: TextOptions = {}): string {
   s = s.replace(/(\d)\\tfrac(?![A-Za-z])/g, "$1 \\tfrac"); // the mixed number: `2\tfrac12` is "2 1/2", not "21/2"
   s = derivatives(nthRoots(bigOperators(unwrap(unwrap(s, "mathbin", 1, 0), "mathrel", 1, 0))));
   s = unwrap(unwrap(s, "class", 2, 1), "htmlStyle", 2, 1);
-  s = unwrap(unwrap(unwrap(unwrap(s, "const", 2, 1), "res", 2, 1), "unit", 2, 1), "pfx", 2, 1);
+  s = unwrap(unwrap(chips(unwrap(s, "const", 2, 1), "(", ")", o.decimalComma === true), "unit", 2, 1), "pfx", 2, 1);
   s = s.replace(/\\([_&%])/g, "$1").replace(/\\([A-Za-z]+)/g, (m, name: string) => COMMANDS[name] ?? m);
   // \mathrm after the commands (so `\to\mathrm{m}` is not `\tom`); a symbol like `deg^{2}` holds braces
   // R354: a name entered as one (`\operatorname{\Delta T}`) is one word, its space dropped
@@ -218,10 +268,10 @@ export function entryText(latex: string, o: TextOptions = {}): string {
   for (let n = 0; n < 6; n++) {
     const was = s;
     s = s
-      .replace(/\\(?:t|d)?frac\{([^{}]*)\}\{([^{}]*)\}/g, (_m, a: string, b: string) => `${fracPart(a)}/${fracPart(b)}`)
-      .replace(/\\sqrt\{([^{}]*)\}/g, "sqrt($1)")
-      .replace(/\^\{([^{}]*)\}/g, (_m, a: string) => `^${group(a)}`)
-      .replace(/_\{([^{}]*)\}/g, "_$1");
+      .replace(/\\(?:t|d)?frac\{((?:[^{}]|\{,\})*)\}\{((?:[^{}]|\{,\})*)\}/g, (_m, a: string, b: string) => `${fracPart(a)}/${fracPart(b)}`)
+      .replace(/\\sqrt\{((?:[^{}]|\{,\})*)\}/g, "sqrt($1)")
+      .replace(/\^\{((?:[^{}]|\{,\})*)\}/g, (_m, a: string) => `^${group(a)}`)
+      .replace(/_\{((?:[^{}]|\{,\})*)\}/g, "_$1");
     if (s === was) break;
   }
   return s
@@ -260,7 +310,7 @@ const tenPowers = (s: string): string =>
  *  `\mathrm{E}`); a product of names takes its `\cdot` (R354). */
 export function exportLatex(latex: string): string {
   let s = unwrap(unwrap(mapAnsv(drawLatex(latex, "\\cdot "), (v) => (/^\d[\d.\\,;:! ]*$/.test(v) ? v : `\\left(${v}\\right)`)), "class", 2, 1), "htmlStyle", 2, 1); // R836: a frozen Ans as its value
-  s = unwrap(unwrap(unwrap(s, "res", 2, 1), "unit", 2, 1), "pfx", 2, 1);
+  s = unwrap(unwrap(chips(s, "\\left(", "\\right)"), "unit", 2, 1), "pfx", 2, 1);
   return tenPowers(unwrap(s, "const", 2, 1, (b) => `\\mathrm{${b}}`))
     .replace(/\\ans(?![A-Za-z])/g, "\\mathrm{Ans}")
     .replace(/\\exponentialE(?![A-Za-z])/g, "\\mathrm{e}")

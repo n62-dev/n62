@@ -15,7 +15,7 @@
   "src/clipboard/noticeText.ts": 6,
   "src/clipboard/paste.ts": 16,
   "src/clipboard/pasteUnit.ts": 7,
-  "src/clipboard/plaintext.ts": 49,
+  "src/clipboard/plaintext.ts": 61,
   "src/clipboard/pySigma.ts": 1,
   "src/clipboard/python.ts": 18,
   "src/clipboard/pyUnits.ts": 5,

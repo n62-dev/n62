@@ -261,3 +261,57 @@ describe("LaTeX export writes an ᴇ number as a·10ⁿ (F621)", () => {
     expect(sessionCsv([row], {}, ctx).split("\r\n")[1]).toContain("2E-50,");
   });
 });
+
+describe("a picked chip keeps its brackets where something binds to it (F672)", () => {
+  const km = "1\\htmlStyle{color:var(--muted);font-size:smaller}{\\,\\text{km}}";
+  it.each([
+    // [the line, as text, as LaTeX]
+    ["\\res{1}{-1.5}^{2}", "(-1.5)^2", "\\left(-1.5\\right)^{2}"],
+    ["5-\\res{1}{-1.5}", "5-(-1.5)", "5-\\left(-1.5\\right)"],
+    ["\\res{1}{3+4\\mathrm{i}}^{2}", "(3+4i)^2", "\\left(3+4\\mathrm{i}\\right)^{2}"],
+    ["\\res{1}{4\\mathrm{i}}^2", "(4i)^2", "\\left(4\\mathrm{i}\\right)^2"],
+    ["\\res{1}{a+b}^{2}", "(a+b)^2", "\\left(a+b\\right)^{2}"],
+    ["\\res{1}{a+b}\\times2", "(a+b)×2", "\\left(a+b\\right)\\times2"],
+    ["\\res{1}{a+b}\\div2", "(a+b)÷2", "\\left(a+b\\right)\\div2"],
+    ["\\res{1}{-3}!", "(-3)!", "\\left(-3\\right)!"],
+    ["\\res{1}{-3}\\%", "(-3)%", "\\left(-3\\right)\\%"],
+    ["-\\res{1}{a+b}", "-(a+b)", "-\\left(a+b\\right)"],
+    ["\\res{1}{10^{-10}}^{-1}", "(10^-10)^-1", "\\left(10^{-10}\\right)^{-1}"],
+    ["\\res{1}{6.67\\times10^{-10}}^{-1}", "(6.67×10^-10)^-1", "\\left(6.67\\times10^{-10}\\right)^{-1}"],
+    ["5\\div\\res{1}{6.67\\times10^{-10}}", "5÷(6.67×10^-10)", "5\\div\\left(6.67\\times10^{-10}\\right)"],
+    ["\\res{1}{\\frac{1}{3}}^{2}", "(1/3)^2", "\\left(\\frac{1}{3}\\right)^{2}"],
+    [`\\res{1}{${km}}^{2}`, "(1 km)^2", "\\left(1\\,\\text{km}\\right)^{2}"],
+    // controls: an unsigned plain number, a letter, a constant's symbol, a chip nothing binds to, a pair already there
+    ["\\res{1}{1.5}^{2}", "1.5^2", "1.5^{2}"],
+    ["\\res{1}{1{,}5}^{2}", "1,5^2", "1{,}5^{2}"],
+    ["\\res{1}{x}^{2}", "x^2", "x^{2}"],
+    ["\\const{mu_0}{\\mu_{0}}^{2}", "μ_0^2", "\\mathrm{\\mu_{0}}^{2}"],
+    ["\\res{1}{-1.5}", "-1.5", "-1.5"],
+    ["2+\\res{1}{-1.5}", "2+-1.5", "2+-1.5"],
+    ["\\res{1}{a+b}-2", "a+b-2", "a+b-2"],
+    ["\\left(\\res{1}{-1.5}\\right)^{2}", "(-1.5)^2", "\\left(-1.5\\right)^{2}"],
+    ["\\res{1}{\\left(1\\right)+\\left(2\\right)}^{2}", "((1)+(2))^2", "\\left(\\left(1\\right)+\\left(2\\right)\\right)^{2}"],
+    ["\\res{1}{\\left(a+b\\right)}^{2}", "(a+b)^2", "\\left(a+b\\right)^{2}"],
+    ["\\res{1}{\\left[1,2\\right]}^{2}", "[1,2]^2", "\\left[1,2\\right]^{2}"],
+    ["\\res{1}{\\left\\{1,2\\right\\}}\\times2", "{1,2}×2", "\\left\\{1,2\\right\\}\\times2"],
+    ["\\res{1}{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}^{2}", "[[1,2],[3,4]]^2", "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}^{2}"],
+  ])("%s is %s", (latex, text, tex) => {
+    expect(entryText(latex)).toBe(text);
+    expect(exportLatex(latex)).toBe(tex);
+  });
+
+  it("a fraction part or an exponent gets one pair, not two", () => {
+    expect(entryText("\\frac{\\res{1}{a+b}}{2}")).toBe("(a+b)/2");
+    expect(entryText("2^{\\res{1}{-1.5}}")).toBe("2^-1.5");
+    expect(entryText("\\sqrt{\\res{1}{a+b}}")).toBe("sqrt(a+b)");
+  });
+
+  it("the decimal comma's {,} is a character of its group: a fraction, a root, one in the other (F672)", () => {
+    const comma = { decimalComma: true };
+    expect(entryText("\\frac{1{,}5}{2}", comma)).toBe("1,5/2");
+    expect(entryText("\\sqrt{2{,}25}", comma)).toBe("sqrt(2,25)");
+    expect(entryText("\\sqrt{\\frac{1{,}5}{2}}", comma)).toBe("sqrt(1,5/2)");
+    expect(entryText("\\frac{\\sqrt{2{,}25}}{1{,}5}^{0{,}5}", comma)).toBe("sqrt(2,25)/1,5^0,5");
+    expect(entryText("\\sqrt[3]{3{,}375}", comma)).toBe("root(3, 3,375)");
+  });
+});
