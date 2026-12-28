@@ -24,7 +24,7 @@ import {
 } from "../engine/format.ts";
 import type { NumberFormat } from "../calc/port.ts";
 import { shownDigits } from "./sigmaDigits.ts";
-import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, homeResultToLatex, polarToLatex } from "../render/home.ts";
+import { complexToLatex, fractionToLatex, GROUP_LATEX, groupSepFor, polarToLatex } from "../render/home.ts";
 import { setDraw } from "./drawFront.ts";
 import { isFormulaRow } from "../units/formulaRow.ts";
 import { commaResult, type DisplayContext, type Drawn, type FmtMode, type NumericResult, type Rational } from "./fmtModes.ts";
@@ -141,11 +141,13 @@ function wrapPieces(c: FormattedComplex, latex: string, sep: string | undefined)
   return sep === GROUP_LATEX.thin ? parts : parts.map((p, i) => (i < parts.length - 1 ? p + sep : p));
 }
 
-/** R578: a matrix result drawn as the grid the entry line draws, a pmatrix, each element as Home draws a number (itemsText;
- *  only called once the text was written, so every element has its value); "" for a result with no shape, which keeps its
- *  text's drawing. The text, Copy and Ans stay the brackets. */
-const gridLatex = (p: PrecisionFacts & { shape?: [number, number] }, o: FormatOptions, group: string | undefined): string =>
-  (p.shape && itemsText(p, (it) => complexToLatex(formatComplex(it.value as ComplexValue, confirmedOptions(it.value as ComplexValue, it.reliableDigits, o)), group), true)) || "";
+/** R578, F619: a numeric list, vector or matrix drawn, each element as Home draws a number (itemsText; only called once the
+ *  text was written, so every element has its value): a matrix as the pmatrix the entry line draws, a list without digit
+ *  groups. The text, Copy and Ans stay the brackets. */
+const itemsLatex = (p: PrecisionFacts & { shape?: [number, number] }, o: FormatOptions, group: string | undefined): string =>
+  p.items
+    ? (itemsText(p, (it) => itemsLatex(it, o, group), true) ?? "")
+    : complexToLatex(formatComplex(p.value as ComplexValue, confirmedOptions(p.value as ComplexValue, p.reliableDigits, o)), group);
 
 function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayContext, grouped: boolean): Drawn | undefined {
   const m = mode ?? ctx.format;
@@ -159,7 +161,7 @@ function renderPoint(r: NumericResult, mode: FmtMode | undefined, ctx: DisplayCo
     const text = p?.items ? formatConfirmed(p, opts(base)) : null;
     // R347: a formula row is drawn as itself, so Session.display adds its unit and key
     if (isFormulaRow(r)) return { text: r.text ?? "", latex: r.resultLatex ?? "" };
-    return text === null || text === undefined ? undefined : { text, latex: (p && gridLatex(p, opts(base), group)) || homeResultToLatex(text) };
+    return !p || text === null || text === undefined ? undefined : { text, latex: itemsLatex(p, opts(base), p.shape && group) };
   }
   if ((m === "frac" || m === "mixed") && r.rational) {
     const f = formatFraction(BigInt(r.rational.n), BigInt(r.rational.d), m === "mixed");

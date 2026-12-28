@@ -12,6 +12,8 @@ import { actionFor, keyboard, labelFor, MATHS_ROW, type Key } from "../keyboard/
 import { keyLabels, plain } from "../keyboard/keyNames.ts";
 import { opensSheet } from "../keyboard/opens.ts";
 import { UnitPad, defaultUser } from "./pad.ts";
+import { unitPad } from "./padView.svelte.ts";
+import type { RouteCtx } from "../keyboard/route.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const indexFile = join(here, "../find/_gen/find-index.json");
@@ -185,6 +187,19 @@ describe("what a cell shows and emits", () => {
       expect(shown(pad, id, false, true), id).toMatchObject({ face: shown(pad, id, false, false).face, dead: false });
     }
     expect(pad.press("d9", "alpha")).toEqual({ do: "unit", id: "in" }); // control: a letter cell
+  });
+
+  it("R1093: ⌫ after a once-armed Alpha deletes and uses the Alpha up, as on Home; the lock stays", () => {
+    const press = (lock: boolean): { got: unknown[]; alpha: boolean } => {
+      const session = { alpha: true, clearModifiers: (): void => void (session.alpha = lock) };
+      const got: unknown[] = [];
+      unitPad.on = (e) => void got.push(e);
+      const c = { shell: { sheet: null }, session, dead: () => expect.fail("dead") } as unknown as RouteCtx;
+      expect(pad.route(c, keyboard.byId.get("bksp") as Key, { shift: false, alpha: true })).toBe(true);
+      return { got, alpha: session.alpha };
+    };
+    expect(press(false)).toEqual({ got: [{ do: "delete" }], alpha: false });
+    expect(press(true), "the Alpha lock").toEqual({ got: [{ do: "delete" }], alpha: true });
   });
 
   it("marks the user cells and emits their units; an empty one is dim with a +", () => {

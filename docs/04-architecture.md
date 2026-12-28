@@ -177,6 +177,7 @@ Giac runs with `angle_radian:=1` in every view and mode, and the degree mode liv
 - each inverse, and `arg`, returns its result over it (`asin(u)/pasdeg`);
 - the polar entry's angle carries it, and the ° template is `u*pi/180/pasdeg`; `polar_coordinates` and `instfreq` answer over it and the one-list `rectangular_coordinates([r,t])` takes its angle times it;
 - the host sets `pasdeg` to π/180 in DEG and 1 in RAD when the mode changes, and every name that starts with `pas` (`pasdeg` among them) is reserved (G341: the parser and the library reader refuse it, `ourNames.ts` isOurName). The rule is one table, `app/src/engine/angles.ts`, shared by the emitter and `rewriteAngles`.
+- G924: besides these mapped spellings, an all-caps call Home cannot read (`DET(…)`, `SINH(…)`; CAS reads it) is refused in Home before the engine with `Use det(…)`: one table, `app/src/engine/names.ts`.
 
 Every Giac path sees radians; a typed or library function keeps `pasdeg` in its body and follows the mode at call time, and in DEG the CAS view shows results as the mode reads them (`engine/degrees.ts`). An open `==` or `≠` is never evaluated by that step: each side is converted alone (G927). The rest: [archive](archive/04-built-2026-11.md) section 6; evidence: [r14](archive/r14-angle-mode.md).
 
