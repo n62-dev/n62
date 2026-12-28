@@ -140,7 +140,8 @@ const SUPER: Readonly<Record<string, string>> = { "0": "⁰", "1": "¹", "2": "�
 function plain(latex: string, comma: boolean): string {
   const s = entryText(latex, { decimalComma: comma })
     .replace(/(\d)E/g, "$1ᴇ")
-    .replace(/\^\(?(-?\d+)\)?/g, (_, p: string) => [...p].map((c) => SUPER[c] ?? c).join(""));
+    // brackets go only as a pair: the `)` after `10^-7` may close the chip's own (F672)
+    .replace(/\^(?:\((-?\d+)\)|(-?\d+))/g, (_, a?: string, b?: string) => [...(a ?? b ?? "")].map((c) => SUPER[c] ?? c).join(""));
   return s.replace(/\s*±\s*/g, " ± ");
 }
 
