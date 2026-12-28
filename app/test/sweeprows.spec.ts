@@ -6,6 +6,8 @@
 // F513: 6, xʸ, ◀, x² leaves 6 and a bare ^2 atom; a Paste right after it went on with no × (6²2.5ᴇ−3: the pasted number touching the
 // exponent's 2, its plain text 6^22.5E-3), as R937's one-term rule says it must not (oneTerm.ts ENDS_TERM knew no script atom). The
 // known row through the sweep's runner (s3), then the line, its plain copy and its value with the real engine.
+// R1094: that x² stands in the base of xʸ's power on 6, so it brackets the number first, (6²)^□: the Paste still goes right after
+// the ^2 atom, inside the bracket, and the □ power is the bracket's.
 import { expect, test } from "@playwright/test";
 import { KEYCOPY, open, tap } from "./helpers.ts";
 import { pressOf, type Line } from "./entrysweep/gen.ts";
@@ -62,16 +64,16 @@ test("F513: the sweep finds nothing on home textbook, clip 2.5E-3: " + F513, asy
   expect(hit === null ? "" : `[${hit.check}] press ${hit.index}: ${hit.detail}; ${hit.before} → ${hit.after}`).toBe("");
 });
 
-test("F513: Paste after x² on an exponent goes in as one term: 6²×2.5ᴇ−3, copied so, worth 9/100 with the boxes filled", async ({ page }) => {
+test("F513: Paste after x² on an exponent goes in as one term: (6²×2.5ᴇ−3×…)^□, copied so, worth 81/10000 with the boxes filled", async ({ page }) => {
   test.setTimeout(90_000);
   await open(page, "");
   await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 30_000 });
   await reset(page, { view: "home", entry: "textbook", clip: "2.5E-3" });
   for (const p of F513.split(" ")) await pressOn(page, pressOf(p));
   const value = (): Promise<string> => page.evaluate(() => window.n62.entry.value);
-  await expect.poll(value).toBe("6^2\\times2.5\\emark-3\\times\\left.\\placeholder{}\\right|_{\\placeholder{}=\\placeholder{}}^{\\placeholder{}}");
-  // the boxes filled: x at x = 1, and the power x² left on the template (it filled that power's empty base): (x at 1)² = 1; each
-  // box by moveToNextPlaceholder from the line's start
+  await expect.poll(value).toBe("\\left(6^2\\times2.5\\emark-3\\times\\left.\\placeholder{}\\right|_{\\placeholder{}=\\placeholder{}}\\right)^{\\placeholder{}}");
+  // the boxes filled: x at x = 1, and 2 in the power xʸ made, now the bracket's; each box by moveToNextPlaceholder from the line's
+  // start
   for (const key of ["x", "x", "d1", "d2"]) {
     await page.evaluate(() => {
       const mf = window.n62.entry.field;
@@ -79,12 +81,12 @@ test("F513: Paste after x² on an exponent goes in as one term: 6²×2.5ᴇ−3,
     });
     await tap(page, [key]);
   }
-  await expect.poll(value).toBe("6^2\\times2.5\\emark-3\\times\\left.x\\right|_{x=1}^2");
-  // its plain copy (all of it selected, Copy) and its value: 6² × 2.5·10⁻³ × 1² = 36 × 0.0025 = 0.09, 9/100 exact (derived)
+  await expect.poll(value).toBe("\\left(6^2\\times2.5\\emark-3\\times\\left.x\\right|_{x=1}\\right)^2");
+  // its plain copy (all of it selected, Copy) and its value: (6² × 2.5·10⁻³ × 1)² = (36 × 0.0025)² = 0.09², 81/10000 exact (derived)
   await page.evaluate(() => window.n62.entry.field?.executeCommand("selectAll"));
   await tap(page, KEYCOPY);
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^6\^2×2\.5E-3×/);
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^\(6\^2×2\.5E-3×/);
   await page.evaluate(() => window.n62.entry.field?.executeCommand("moveToMathfieldEnd"));
   await tap(page, ["enter"]);
-  await expect.poll(() => page.evaluate(() => window.n62.session.items.at(-1)?.full)).toBe("9/100");
+  await expect.poll(() => page.evaluate(() => window.n62.session.items.at(-1)?.full)).toBe("81/10000");
 });
