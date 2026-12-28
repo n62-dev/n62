@@ -23,7 +23,7 @@ import { OUR_BOUND } from "./ourNames.ts";
 import { statsRefusal, type StatsRefusal } from "./stats.ts";
 import { wordRefusal, type WordRefusal } from "./wordOps.ts";
 import { decisionName } from "./decisionAlias.ts";
-import { namePrint, PERIODIC } from "./names.ts";
+import { namePrint, PERIODIC, type SpellingRefusal } from "./names.ts";
 import { sumRefuted } from "./sumcheck.ts";
 import { laterMembers, noFiniteValue } from "./trigFamily.ts";
 
@@ -41,7 +41,7 @@ import { laterMembers, noFiniteValue } from "./trigFamily.ts";
 /** The refusals a check of ours gives (all but the stats and word ones and `notInvertible`, which only errorRefusal reads;
  *  G223, G229, G809; G555's `matrixOverMatrix`, which only the shape walk gives, nonsquare.ts; and G527's `rootsLost`, rootCount.ts). */
 export type CheckRefusal = "integralDiverges" | "seriesDiverges" | "sumUnchecked" | "noLimit" | "undecided" | "divisionByZero" | "overflow" | "underflow" | "noValue" | "notSquare" | "listPlusNumber" | "unaskedExtension" | "listAsArguments" | "listInArgument" | "lengthsDiffer" | "vectorsOnly" | "unknownFunction" | "notHere";
-export type Refusal = StatsRefusal | WordRefusal | CheckRefusal | "notInvertible" | "matrixOverMatrix" | "rootsLost" | IndexRefusal;
+export type Refusal = StatsRefusal | WordRefusal | CheckRefusal | "notInvertible" | "matrixOverMatrix" | "rootsLost" | IndexRefusal | SpellingRefusal;
 
 /** A check's answer: the result stands, it is refused, or the check could not finish (an error or Giac's timeout), in
  *  which case the result stands with ⚠ (nothing confirmed that it exists). */
