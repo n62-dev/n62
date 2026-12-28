@@ -53,6 +53,14 @@ Digits:=40:; pc("g360-sialorssinon-sin1e70",'(sialorssinon(sin(10^70)*10^12<-148
 Digits:=40:; pc("g360-keep-ceil-sin1e70",'(ceil(sin(10^70)*10^12))',-148099131371,5/10^1);
 // g172-keep-besselj (home.yaml, oracle): register row no-mpfr-path (G4, G50): no MPFR path, an error at Digits above 14
 Digits:=40:; pc("g172-keep-besselj",'(BesselJ(1,2))',(576724807757/10^12),5/10^13);
+// g926-re-atan-acos-pi-12 (home.yaml, oracle): register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan
+Digits:=40:; pc("g926-re-atan-acos-pi-12",'(re(atan(acos(pi))))',(157079632679/10^11),5/10^12);
+// g926-sqrt-atan-acos-pi-12 (home.yaml, oracle): register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan
+Digits:=40:; pc("g926-sqrt-atan-acos-pi-12",'(sqrt(atan(acos(pi))))',(127671364224/10^11)+(243313373024/10^12)*i,5/10^12+5/10^13);
+// g926-sqrt-atan-acosh-inv-pi-12 (home.yaml, oracle): register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan
+Digits:=40:; pc("g926-sqrt-atan-acosh-inv-pi-12",'(sqrt(atan(acosh(1/pi))))',(132115352666/10^11)+(417911849796/10^12)*i,5/10^12+5/10^13);
+// g926-keep-atan-acos-pi (home.yaml, oracle): register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan
+Digits:=40:; pc("g926-keep-atan-acos-pi",'(atan(acos(pi)))',(157079632679/10^11)+(621283005359/10^12)*i,5/10^12+5/10^13);
 // prec-2-normald_icdf-value (precision.yaml, oracle): register row icdf-double (G44): the inverse distribution functions return a double at any Digits (or +infinity far in a tail)
 Digits:=40:; pc("prec-2-normald_icdf-value",'(normald_icdf(10^-10))',-(63613409024/10^10),5/10^12);
 // prec-g44-normald_icdf-0.025-30 (precision.yaml, oracle): register row icdf-double (G44): the inverse distribution functions return a double at any Digits (or +infinity far in a tail)
@@ -261,6 +269,12 @@ Digits:=40:; pc("g870-solve-x5-1e40x+1-middle-20",'(solve(x^5-10^40*x+1=0,x)[1])
 Digits:=50:; pc("g870-keep-csolve-quintic-root3-40",'(csolve(x^5-5*x+4-10^-30=0,x)[3])',-(1746854042803058905595995162868668503294/10^40)+(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
 // g870-keep-csolve-quintic-root4-40 (precision.yaml, oracle): proot gives the complex pair to about 37 digits at Digits 50, on stock too; the app shows 12 confirmed digits
 Digits:=50:; pc("g870-keep-csolve-quintic-root4-40",'(csolve(x^5-5*x+4-10^-30=0,x)[4])',-(1746854042803058905595995162868668503294/10^40)-(1546868887231396277142806234523709565788/10^39)*i,5/10^41+5/10^40);
+// g926-re-atan-acos-pi-30 (precision.yaml, oracle): register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan
+Digits:=40:; pc("g926-re-atan-acos-pi-30",'(re(atan(acos(pi))))',(157079632679489661923132169164/10^29),5/10^30);
+// g926-sqrt-atan-acos-pi-30 (precision.yaml, oracle): register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan
+Digits:=40:; pc("g926-sqrt-atan-acos-pi-30",'(sqrt(atan(acos(pi))))',(127671364224209020104374754909/10^29)+(243313373023694012825334588167/10^30)*i,5/10^30+5/10^31);
+// g926-sqrt-atan-acosh-inv-pi-30 (precision.yaml, oracle): register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan
+Digits:=40:; pc("g926-sqrt-atan-acosh-inv-pi-30",'(sqrt(atan(acosh(1/pi))))',(132115352665577552361434460357/10^29)+(417911849796217608728213685633/10^30)*i,5/10^30+5/10^31);
 // g865-asinh-1e-100-double (oracle: mpmath): Giac's double asinh gives 0.0, right 1e-100
 Digits:=12:;
 pc("g865-asinh-1e-100-double",'evalf(asinh(1e-100))',1/10^100,1/10^110);

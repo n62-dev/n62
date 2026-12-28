@@ -26,9 +26,11 @@ export const KNOWN_RULES = [
   [/^g184-sum-harmonic-1e6$/, "register row no-mpfr-path (G4, G50): Giac's Psi has no MPFR path, so Psi(1000001)+euler_gamma (its closed form of the sum) stays unevaluated at Digits 40; Home shows its double with ⚠ (G184)"],
   [/^g622-rank-approx-near-singular-1e-39$/, "register row sign-at-digits (G38, G622): patch 0068 takes an MPFR sum within 2^(12-prec) of its larger term for 0, so the rank of a matrix whose determinant is 10^-39 is 1 at Digits 40; Home decides rank again at P + 20 and P + 40 (2)"],
   [/^g140f2-negbinomial_cdf-/, "G140f1: Giac's incomplete Beta (negbinomial_cdf off the integers) is a double at Digits 40; Home shows it as an unaudited double with rule 3's count"],
+  [/^g926-(keep-)?(re-|sqrt-)?atan-/, "register row atan-cut (G926): raw Giac evalfs atan(acos(pi)) on the other side of the cut (real part -pi/2); the app reads it through pasatan"],
 ];
 // The ids Giac fails on the pin (run.mjs: every line of the known file fails).
 export const KNOWN_IDS = new Set([
+  ...["re-atan-acos-pi", "sqrt-atan-acos-pi", "sqrt-atan-acosh-inv-pi"].flatMap((k) => [`g926-${k}-12`, `g926-${k}-30`]), "g926-keep-atan-acos-pi",
   "g870-keep-csolve-quintic-root3-40",
   "g870-keep-csolve-quintic-root4-40",
   "g870-solve-x5-1e40x+1-middle-12",
@@ -685,6 +687,7 @@ export const WHOLE_TEXT_LEFT_OUT = new Set([
   "g856-gamma-2-1e-10-12", "g856-home-evalf-gamma-2-1e-10-12", "g856-gamma-2-1e-20-12", "g856-home-evalf-gamma-2-1e-20-12", "g856-gamma-3-1e-9-12", "g856-home-evalf-gamma-3-1e-9-12", "g856-gamma-2.0000000001-12", "g856-home-evalf-gamma-2.0000000001-12", "g856-beta-2-1e-10-12", "g856-gamma-2-1e-10-30", "g856-home-evalf-gamma-2-1e-10-30", "g856-gamma-2-1e-20-30", "g856-home-evalf-gamma-2-1e-20-30", "g856-gamma-3-1e-9-30", "g856-home-evalf-gamma-3-1e-9-30", "g856-gamma-2.0000000001-30", "g856-home-evalf-gamma-2.0000000001-30", "g856-beta-2-1e-10-30", "g856-gamma-2-pi-1e-35-12",
   // G905: as G857's, none of patch 0106's numeric rows is a line of it
   "g905-simplify-sqrt-e-minus-3-diff", "g905-simplify-sqrt-pi-minus-4-over-sqrt", "g905-piecewise-sqrt-pi-minus-4",
+  ...["arg-1-plus-i-acos-pi", "im-ln-1-plus-i-acos-pi", "sqrt-ln-1-plus-i-acos-pi", "arg-noise-sin2-cos2"].flatMap((k) => [`g926-${k}-12`, `g926-${k}-30`]), // G926: as G857's, patch 0108's
 ]);
 export const CANCELS_IDS = new Set([
   "g116-asin-cos-30!-12",
