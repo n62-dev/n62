@@ -53,7 +53,7 @@
 - **Flaky persist.spec.ts kills with no key pressed (R302):** at 16 workers the kept line's read outlasts `EntryController.load`'s 1 s cap (R339 waits longer only while a key waits); in the quiet project: R302's (R840f2), R255's (A281f1). No package unless a device shows it.
 - **Pass 286:** `tools/giac-regress/run.mjs` lists patches to 0070 only (G560). A ⚠ 0 repeated root of float coefficients shows the rejected Newton step: `expand((X-evalf(1/7))^3)=0` "0.03", was "0.1" (G600).
 
-## Lines without a package moved by Opus pass 311 (word for word, for the backlog's budget)
+## Lines without a package moved by Opus pass 311
 - **F183, no package (G171's report).** `p(A)^2` (`A:=[[1,2,3]]`, `p(M):={local t; t:=M; return t;}`) is ⚠ 14, not refused: a program with a local has no known body. Fix: a `pure(name)` in Bodies (writesThrough false) so its call is evaluated.
 - **F85, no package (G102's Not done; cost only).** A Home input with chips is parsed twice per Enter (G100); the parse is its own bridge-2 call, so G102 could not fold it.
 - **F207, no package (G173's Not done).** A matrix inside a set, a coefficient vector or an equation keeps Giac's word (`set[matrix…]`, `poly1[matrix…]`, `matrix[[1,0],[0,1]]=x`). Family 1.
@@ -74,47 +74,46 @@
 - **F480 (G811's rest).** Home RAD 12 `sin(e^[[3.7,10,9.81],[1.5ᴇ3,2.5,5],[π,1,6.02ᴇ-15]])` refuses (right -0.44167507629): at P = 40 the rounded e^M gives an undef sin and Home's ladder stops there (`g811-sin-exp-rad` pending). After the tag (pass 263: a refusal, no wrong value). Family 3.
 - **F514 (G821's rest).** CAS `approx(LambertW(-exp(-1)+10^-20))` at Digits ≤ 14: -1 ⚠ (a double argument; 0084 is MPFR only). At the branch point 0084 reads z's rounding: CAS `approx(LambertW(-exp(-1),-1))` -1-9E-21·i, Home `LambertW(-exp(-1),-1)+1` -1E-340, both ⚠ (right -1, 0). Family 4.
 
-## Lines without a package moved by Opus pass 313 (word for word, for the backlog's budget)
-- **F534, F535 (pass 307, nightly 305).** F534, no package: RAD 30 `ln(tan(e^(5!)))` drops its imaginary part π (tan(e^120) = −2.1434, family 3); `ln(tanh(7!+0.001))` and `acos(tanh(6140))` show 0 (right −4.09057ᴇ−4378 and 5.40644ᴇ−2667, mpmath at 9000 digits), the background stream. F535, no package: casback's check calls `simplify(tanh(ln(x))) = (x²−1)/(x²+1)` wrong at x = −0.7; it holds (tanh has period iπ): the check learns it.
+## Lines without a package moved by Opus pass 313
+- **F534, F535 (pass 307, nightly 305).** F534, no package: RAD 30 `ln(tan(e^(5!)))` drops its imaginary part π (tan(e^120) = −2.1434, family 3); `ln(tanh(7!+0.001))` and `acos(tanh(6140))` show 0 (right −4.09057ᴇ−4378 and 5.40644ᴇ−2667, mpmath at 9000 digits). F535, no package: casback's check calls `simplify(tanh(ln(x))) = (x²−1)/(x²+1)` wrong at x = −0.7; it holds (tanh has period iπ): the check learns it.
 - **F540 (pass 310, G835's rest).** `string(gammad_icdf(2,3,10^-13))` shows "0"; patch 0089's 100000-step walk refuses `poisson_icdf(2*10^5,1/2)` where Giac answered. Package: [G862](../shifts/packages/G862.md).
 
-## Lines without a package moved by Opus pass 318 (word for word, for the backlog's budget)
-- **F533–F535 (pass 307, nightly 305).** F533, after G832f1: the sweep's `(e^(M/100))^2` [1,1] shows ≈ with 30 digits, right to 9; the view sweep's DEG `inv(cos(M/10^14))` is ≈ 12 digits in Home, ⚠ 5 in CAS (G832's family; rerun seeds 1796678431 and 20794 once it merges, a rest gets a package). F534, F535: background stream (pass 313).
+## Lines without a package moved by Opus pass 318
+- **F533 (pass 307, nightly 305).** After G832f1: the sweep's `(e^(M/100))^2` [1,1] shows ≈ with 30 digits, right to 9; the view sweep's DEG `inv(cos(M/10^14))` is ≈ 12 digits in Home, ⚠ 5 in CAS (G832's family; seeds 1796678431 and 20794).
 - **F545–F547 (pass 313; no package).** F545 (G832's rest, family 4): the float-timeout path reads only a literal's floats at each precision; a matrix made by a call or a stored name beside a float outside a literal (`inv(sin(M+0.1))`, M stored) still shares Giac's doubles. F546 (G846's rest, family 3): a decision over a forward cdf (`floor(10^20*student_cdf(…))`) is Giac's double, not icdfDecide.ts's check. F547 (G848's report): CAS's ⚠ count of an unaudited evalf compares MPFR with Giac's 12-digit print: `evalf(gammad_cdf(1/2,1,10^-20))` at 30 is ⚠12, right to 30 (Home ≈).
 - **F552 (pass 318, G847f1's report).** A `<` or `>` test over a user function that hides a polished inverse call (recursive, a string in its body, or storing a global: `g847pr(10^-13,2)>0`) shows Giac's cut verdict, false, under ⚠ (right true); `==` and `≠` there are refused by G847f1. Refusing it as G846's tie is a package of its own. Families 3, 5.
 
-## Lines without a package moved by Opus pass 328 (word for word, for the backlog's budget)
+## Lines without a package moved by Opus pass 328
 - **F553 (pass 320, G527's report; no package).** Giac's evalf of a rootof with a wide root spread is wrong: `evalf(solve(x^3-10^22*x+1=0,x))` is ±6.57e29 at 12 digits, ±2.08e13 at 30, right at 60 (roots ±1e11, 1e-22); Home and CAS `approx` show ≈ {-1E11,0,1E11}, the root 1e-22 as 0. An item for the next Parisse email (P19). Families 5, 3.
 - **F221 (G322; pass 141).** An inequality's bound shows as Giac's rootof: `solve(x^3-x-1<0,x)` is `{x<(-rootof(…)/54)}`, not x<1.32471795724. After the tag.
 - **F196, G301 built.** CAS DEG reduces a constant's `pi/180` quotient; a free name or Home keeps it, 5+ `sqrt` are slow (open).
 - **nr1116-vg.** Left: a tiny value in a name, or one the double cannot size (S20).
-- **F531 (pass 305, nightly 303).** No package: the rest, in the background stream.
 - **F73 (lists, strings: G172).** A list or matrix element only a double values shows its number with ⚠ (longer than 32 elements: Giac's text). Left: `hasFloat` reads `1..3` as a float. Families 5, 6.
 - **F493 (G550).** The unit view refuses `W!` and `factorial(G·1ᴇ11)` ("could not evaluate") where Home carries σ; a true/false of a σ input (`W>700`) gets no ⚠. Families 8, 1.
 - **F400–F414, F425–F442 (T6's hunts, 2026-11-16; evidence in each package and `../drafts/2026-11-16-ultra/t6a/`, `t6b/`).** unpackaged: F409, F410, F413, F430, F439; F440 stays Giac's (owner).
 
-## Lines without a package moved by Opus pass 341 (word for word, for the backlog's budget)
-- **F548, F549 (pass 316; no package).** F548, A298's seed 1796857300 (`.tasks/2148-a298/`): Home hangs on `asinh(tan(e^(10!)))`, `cos(e^([[10!,7!],[10,0]]))` and `(sin 12)^(e^(2ᴇ8))` (G814f2's guard misses them; family 6), and `sqrt(ln(tanh(7!)))`, `acos(tanh(6023.7))` show ⚠ 0 (right: tiny, nonzero; the ⚠ 0 family): background stream. F549, same seed: the sweep oracle's novalue for 0 to a complex power with real part > 0 (`0^asin(π)`; Home's 0 is right) is the oracle's: six rows; its `linsolve(e^(approx(10M)),b)` ⚠n row joins F533.
+## Lines without a package moved by Opus pass 341
+- **F548, F549 (pass 316; no package).** F548, A298's seed 1796857300 (`.tasks/2148-a298/`): Home hangs on `asinh(tan(e^(10!)))`, `cos(e^([[10!,7!],[10,0]]))` and `(sin 12)^(e^(2ᴇ8))` (G814f2's guard misses them; family 6), and `sqrt(ln(tanh(7!)))`, `acos(tanh(6023.7))` show ⚠ 0 (right: tiny, nonzero; the ⚠ 0 family). F549, same seed: the sweep oracle's novalue for 0 to a complex power with real part > 0 (`0^asin(π)`; Home's 0 is right) is the oracle's: six rows; its `linsolve(e^(approx(10M)),b)` ⚠n row joins F533.
 - **F557 (G864's rest; no package):** `int(x^(5/3)*exp(x),x,0,2)` −11.00 ⚠ (right +11.00; Giac's igamma); CAS `solve(sqrt(x^3)=-i,x)` gives (1+i·√3)/2 (none is right), `=i` 2 of 3 roots. Giac's, phase-1 too.
 - **F558 (G850f1's report; no package):** CAS `sqrt((x+sqrt(pi-4))^2)` is `sqrt(-pi+4+x^2)`, the modulus, not the root.
 - **F564 (G872's rest, pass 331):** `tsimplify(ln(sin(x)-2))` at x = 1 is the conjugate (F442's cause): G872f1 done (patch 0098). No package: raw `normal(sqrt((y-2)/exp(i*x)))` writes sqrt(n/d) as sqrt(n·d)/d (a real d only); raw `simplify(sqrt(sin(x)-2)+sin(x)+cos(x)+tan(x))` overflows the engine's stack; raw `tsimplify(sqrt(asin(x)-2))` gives no answer in 40 s.
 - **F565 (G870's rest, pass 331; no package):** realroot isolates to an absolute width, so raw Giac has few right digits for a root far below 1 (`solve(x^5-10^40*x+1=0,x)`'s 10^-40: 3 digits at Digits 40); Home marks it ⚠0, so no wrong digit is shown.
 - **F575 (G857's report, pass 342; no package):** `evalf(Ei(1))` at Digits 170 does not return, on phase-1's engine too: Ei's series stopping bound 10^(-2·Digits) is a double and underflows to 0 (patch 0103 avoids it below 2^-20 only). Family 6.
 
-## Lines without a package moved by Opus pass 342 (word for word, for the backlog's budget)
+## Lines without a package moved by Opus pass 342
 - **F569, F570 (pass 335; no package):** F569 (G874): a CAS row's unit note says "Home has no units" (`history.unitDropped`), Home's words. F570 (G878's rest): patches 0021 and 0052's `recursive_normal` proofs, unchecked for 0100's cut-short reading.
 - **F563 (G871's second case, pass 331; the first is G879, fixed; stock and phase-1):** Home `evalf(subst(normal(x*(-sqrt(3)-i)^(1/4)),x=1))` ⚠ 0.7+0.9·i (right 0.94346143699−0.72394342272·i; a free name's rootof evaluates to another root). Family 4.
 
-## Lines without a package moved or filed by Opus pass 344 (for the backlog's budget)
+## Lines without a package moved or filed by Opus pass 344
 - **F555 (patch 0094, pass 325):** Giac's `re` and `im` of an integer power of a non-real constant expand it binomially: `sign((sqrt(2)+sqrt(pi-4))^1500+1)` is Stopped in Home (before 0094 a false `= 1`), raw 22 s and 5 MB at n = 3000; G850f1 keeps conj off that path. Family 6.
 - **F572's rest (R1024's and R1046's reports, read from the code, untested; no package):** Paste and Help in an open sheet wait through `holdKeys`, which does not hold the sheet's own keys; and `lazy()` has no cap, so after Esc closes the sheet during a Shift + 9 palette load that neither finishes nor fails, the keys for the line wait until it does. Family 7.
 - **Nightly 347's extremes (`.tasks/nightly-2026-12-18-347.md`, sandra 12-18, traced on `72d281fb0`; after the tag):** seven huge-argument hangs (`exp(sinh(10!))^…`, `arctan(cos(cosh(10!)))`, `arcsin(tan(sinh(10!)))`, `tan(tanh(2)^(2−2ᴇ8))`); `rank(exp([[7!,3.7],[7,π]]))` ≈1, rank 2 (condition about 1e2181); a plot NaN at the isolated point of `cos(x)^e^{6.02ᴇ22}` (JS `1**Infinity`); entry v1, DEG `6·tan(39817·asin 6)`: Giac's own reading is undef, the app's −6i is right (mpmath 2.6285…e-85753 − 6.0j); b6g `tmpl:mixed alpha+math d6 ⌫` shows `B□` and the next ⌫ removes the fraction (a letter then a digit in a mixed number's whole part; digits alone are fine).
 
-## Lines without a package moved by Opus pass 352 (word for word, for the backlog's budget)
+## Lines without a package moved by Opus pass 352
 - **F582 (G844f1's report, pass 349; no package):** Extremum answers the opposite kind at a root of f′ where f″ is 0 and f turns again within 10^-6 of it: `x^6-10^(-14)*x^4` from 10^(-9) on -3*10^(-8)..3*10^(-8) answers min at (0, 0), where 0 is a local maximum (the side test G601 in `analysis.ts` keeps its fixed distance max(|x|,1)*10^-6). Silent, no mark; reach: a contrived function. Known limit.
 - **Nightly 352 (coord, sandra and sofia; `.tasks/coord-n352-sandra.md`).** (1) Giac's float complex multiply loses the imaginary part when the real part is far larger: Home `((9.81^(10!))+acos(12))^abs(10)` ≈ …−104528.126807·i (right +8.86638389033293E32387117); raw `im((1.0e40+3.0*i)^2)` = −9 at Digits 30 (right 6E40), `im((1.0e14+3.0*i)^2)` = 0 at 12, and gradually: `im((1.0e20+3.0*i)^2)` = 5.99999999998617976823E20 at 30 (11 digits); both precisions agree, so the check confirms it; only the float path (`approx(...)` and CAS `evalf` are right). Guard after the tag: ⚠ with no count when a part is below the other's last working digit, plus a mid-ratio row; Giac source (gen.cc) for the Parisse email. (2) G809's family: `linsolve(exp(approx(10·M)),b)` shows ⚠ 14 with 9 right (condition 9.4E31; Digits 40 and 60 differ at the 9th digit). (3) `(cos(√3))^(10−cosh(1.5ᴇ8))` hangs (family 6).
 
-## Lines without a package moved or filed by Opus pass 353 (for the backlog's budget)
+## Lines without a package moved or filed by Opus pass 353
 
 - **R315's edges:** a name stored with a unit whose slot is emptied reads as a pure number without R121's note; such a name as an integral's variable or before a bracket gets a slot the parser may refuse; as a sum's or a limit's own variable it gets no slot on its whole line (R315f1; pass 290: read as pure, with R121's note, nothing refused).
 - **R970's rest (pass 304):** dead exports and copies in files that queued rows name (by file and row: R970's report, `cd6e89cac`); one package once those rows merge. `sync/queue.ts` keeps its own count: an import of `state/isCount.ts` makes it a chunk past the start pin.
@@ -127,7 +126,7 @@
 
 - **Giac degree mode, complex `asin`/`acos` (R1058; reproduced by pass 354 on the engine of 16701ce3d):** with `angle_radian:=0`, `evalf(asin(25515*tan(1)),30)` = 89.999999999999990905-646.479263733*i (tan(1) taken in radians); `evalf(asin(25515*evalf(tan(1),30)),30)` = 90-389.155357776684961940*i (right; mpmath). `acos` the same. The app computes in radians (R64), so no user sees it; the entry sweep's checker evaluates the argument first (`app/test/entrysweep/value.ts`).
 
-## Lines without a package moved or filed by Opus pass 357 (for the backlog's budget)
+## Lines without a package moved or filed by Opus pass 357
 
 - **F560 (G871).** Raw Giac at Digits 12: the rootof of `normal((i*sqrt(2))^(1/3))` evaluates to 0.972080648623+0.56123102416·i (right 0.972080648620+0.561231024155·i), digits lost in doubles; the app confirms 10 of 12 digits. `tools/giac-regress` `g871-evalf-normal-cbrt-i-sqrt2-double`, golden `g871-normal-cbrt-i-sqrt2-12` (pending). Family 5.
 - **F576 (G844's rest, pass 343; after the tag, honest refusals "1 sign change(s) without a root"):** `sign(x−√2)` stays refused (no exact candidate) and `floor(x)−x/2` from 1.5 misses its touch root 0; Extremum of `floor(x)` from 0.5 answers (0.5, 0) as an inflection and prints `f(0.5)=0` where f′ is 0. The text baseline is one too high for `find/finder.ts` and `units/factors.ts` (G829's report: `npm run gate -- --update-text-baseline`). Family 3.
@@ -150,7 +149,7 @@
 
 ## Opus pass 362: moved from the backlog word for word (G856, F559), and F655
 - **G856's step 2b (pass 342; no package; after G855 and G856f1):** a double next to a pole of Γ, ψ or Beta draws the mark alone by G855's rule, the call from the bridge's tree (rows `g856-keep-psi-2-1e-10-*`); beside it, `evalf(Gamma(-2+10^-10+i*10^-10))` shows 2499999984.17-2499714556.82*i ⚠ (right 2500000000.46-2500000000.0*i, mpmath). Family 5.
-- **F559 (nightly 327, `.tasks/nightly-2026-12-13-327.md`):** the sweep's 6 hangs, `12^√1.5ᴇ8` (oracle's cap) and Area's `sinh(x)/9.81^(7!)`: background stream.
+- **F559 (nightly 327, `.tasks/nightly-2026-12-13-327.md`):** the sweep's 6 hangs, `12^√1.5ᴇ8` (oracle's cap) and Area's `sinh(x)/9.81^(7!)`.
 - **F655 (pass 362, seen on `1c9d9e56d`; no package):** Function does not index a stored list: with L = {1,2}, `L(1)·x` is "not a number" in Num and not drawn, where Home's `L(1)` gives the element (R630). Nothing silent. Family 8.
 
 ## Opus pass 363: moved from the backlog word for word (F641, F645), and new lines without a package (after the tag)
@@ -158,10 +157,10 @@
 - **F641 (pass 358, G914's rest; no package, after the tag):** a lost σ is ⚠ on its own row only (docs/04 2.4: on each that reads it). Home `[G,2]` is ⚠, its Ans × 2 ≈ (`chipOf`, state/results.ts:111, passes no warn); a Home σ name in CAS, and `f(2)` of a CAS `f(x):=G*x`, read ≈; Home `G·x` has no mark. Family 1.
 - **F657 (R1080's rest):** in a `.tex` export a line-entry row keeps its one-line `^` as `\char"5E`, and an ᴇ exponent after it gets no bracket: `3^2ᴇ1` (Home: 3^20) is written `3\char"5E 2\times10^{1}`, which reads as 3²·10; the value beside it is right. An ᴇ base before a one-line `^` is refused by the parser, so only an error row has it. Fix: `\char"5E` before the number counts as `÷` does in E_NUMBER (`app/src/clipboard/plaintext.ts`). Family 7.
 - **Nightly 362 (`dc787b137`, `.tasks/nightly-2026-12-27-362.md`; seeds 1798355018, 1798355753, 20814; pass 363).**
-  - Sweep, 8 new: `√(atan(acos(π)))` is F658 (package G926). Four huge-argument hangs at 30 digits (F145: `(24-12e)^(asin(10)-e^(2ᴇ8))`, `cos(e^([[π,0],[0,2ᴇ8]]))`, RAD and DEG); `rank(e^(10^3·M))` ≈ 1, right 3 (F548's kind); `linsolve(sin(approx(M)),b)` with a dependent row in M, RAD and DEG: ⚠ unaudited, entries to 1E44 (night 296's kind).
+  - Sweep, 8 new: F658 (G926); four huge-argument hangs at 30 digits (F145: `(24-12e)^(asin(10)-e^(2ᴇ8))`, `cos(e^([[π,0],[0,2ᴇ8]]))`, RAD and DEG); `rank(e^(10^3·M))` ≈ 1, right 3 (F548's kind); `linsolve(sin(approx(M)),b)` with a dependent row in M, RAD and DEG: ⚠ unaudited, entries to 1E44 (night 296's kind).
   - Casback, 1 new, the check's own fault: it reads `asinh(2e-15)` as raw Giac's double 0.0; `simplify(asinh(x)/asinh(2ᴇ-15))` and its value at 0.3 (1.47836523782E14) are right in Home and CAS.
   - View sweep, 23 new: CAS hangs on `1.05^(10!)·log(x)` (F145), where Home answers ≈ and CAS ⚠ with the same digits; `(2ᴇ-15)^(10!)/√x` is 0 in one view, refused in the other; Area of `cos(e^(7!))` is ⚠ with no digit. By hand beside it: Area 0 to 1 of `x·cos(e^200)` shows -0.493634712347 (right 0.289309780364), ⚠ with "Romberg and Gauss quadrature disagree"; family 4.
-  - Entry sweep, 5 new, replayed on `f95f29362`: the two bare `^` after x² and xʸ on an empty line are gone (R1069f1). Left: line entry `∂/∂`, 0, xʸ, ◀, ⌫ ⌫ leaves a bare `^` (F571's kind); a two-script atom with no base loses four digits to one ⌫ (F586); `8`, x⁻¹, ⌫, ▶ ◀ does not come back to its place, as ◀ steps over a key's exponent (R1068, the owner's Q4): the c2 check should know that rule.
+  - Entry sweep, left of 5: line entry `∂/∂`, 0, xʸ, ◀, ⌫ ⌫ leaves a bare `^` (F571's kind); a two-script atom with no base loses four digits to one ⌫ (F586); `8`, x⁻¹, ⌫, ▶ ◀ does not come back to its place, as ◀ steps over a key's exponent (R1068, the owner's Q4): the c2 check should know that rule.
 
 ## Opus pass 364: from the reports of G905, G906, G916 and G918 (seen on `84b4e21b3`; no package, after the tag)
 - **F659 (G905's report):** Giac's `or` reads an open test as true: Home and CAS `(x>0) or (1==2)` answer `true`, exact and unmarked (right: `x>0`; `(x>0) and (1==1)` gives it). `xor` the same by the report. Reached by Giac text only (a program, a condition): the typed line has no `or`. Families 3, 5.
@@ -177,3 +176,8 @@
 - **F581 (G906's rest; no package):** Giac's `normal` still picks the joint root of square roots of negative constants without their values where there are three or more radicands or unrelated ones (`normal(sqrt(pi-4)+sqrt(pi))` loses its imaginary part; two pairs in one expression stay wrong too), and some pairs beside a third root (`normal(sqrt(2*(4-pi))/sqrt(pi-4)*sqrt(-2))`). CAS `simplify` gives 1 for a product of two quotients of 3/4 powers of opposite constants (right -1; Home guards it, golden `g906-keep-guard-*`). Patch 0107 can leave a long CAS form (`normal(sqrt((-1/3)*(4-pi))*sqrt((1/2)*(4-pi)))`; `evalf` of it takes 28 s, 7 digits, marked).
 - **F637 (R1077's report, pass 356; no package):** typed `dbpinv(3)+1` is 10^((3+1)/10), and `dbvinv(` alike: `)` does not leave their exponent box (it needs a mark). Family 7.
 - **F587 (R348's report, pass 352; no package):** an equation with no number or name (`π = e`) opens Units with the end slot, which is then refused; a long verdict in a history row scrolls sideways.
+
+## Filed by Opus pass 366 (seen on `d729fd021`; no package, after the tag)
+- **F664 (nightly 363's sweep):** a sine or cosine of a long rational angle (its exact form past 2 kB) is noise, and a sum counts the noise's agreement as digits: Home `sin(1.05^5500)+1000` is ⚠ 5 1000.2 (right 999.639035677), `sin(1.05^(7!))+12·ln(5)` ⚠ 2 19 (right 20.2916768065); `sin(10^107)+20` is right. Family 4, F462's rest.
+- **F665 (G925's report; decisions.md):** past Home's 2 s the underflow check is skipped (`!late() && underflow(…)` in homeEval.ts, doubleElements.ts, novalue.ts): DEG `exp(cosh(asin(π)))` reads ⚠ 0 from a clock ×10 on, Underflow before. Of seven like inputs to ×160 each one that reached 0 was ⚠, never ≈. Fix: the stop. Family 6.
+- **Nightly 363 (`84b4e21b3`, seeds 1798392518, 1798393248, 20814):** view sweep and casback repeat 362's; the unit sweep is clean. Sweep: F658, F664, two hangs (F145), `linsolve(sin(approx(…)))` (night 296's kind); two are the oracle's (`sin((1.5ᴇ-15)^7+asin 2)` at 30 and `rank(sin([[π,π],[2π,2π]]))` = 0 are right in Home). Entry b6g: `tmpl:dms alpha+tan d0`, the second ⌫ removes the DMS (nightly 347's kind; not replayed).
