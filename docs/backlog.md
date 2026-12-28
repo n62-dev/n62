@@ -53,6 +53,8 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F656 (G873f1's rest; owner 2026-12-27: after the tag):** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, though 3π/2 is a root: the condition filters G873's period set (−π, π]; a half-line no root of the set reaches needs the set taken one period further.
 - **F650 (A318, after the tag):** font scale 2.0, keys mode: key-cap badges cover the faces, KEYS is cut off.
 - **F627's and F623's rests (pass 365; no package, after the tag):** Android back before the entry field loads ends a Your units field without the form; Made of refuses a fraction power as `m^frac12`; a library line `True:=1` reads "only definitions may stand", `ln(x):={return x;}` a syntax error.
+- **F647's rests (G924; pass 367; no package, after the tag):** Home shows Giac's syntax error for an operator-name `LOG(…)` or `REVERSE(…)` (not in the refusal's table) and for a CAS-defined `g(x):=DET(x)` called there.
+- **F666 ([G928](shifts/packages/G928.md), nightly 366):** Home `asinh(10^(2ᴇ8))` ≈ 460517018.599 (right 460517019.292): past 10^(1.6ᴇ8) Giac's `asinh` is `ln x`.
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357). Also (after the tag): name.test.ts "every other string", pipeline.test.sh A303 D3, A309 E7, golden steps g325f2, g340, g360.
 
 ### Background stream (extreme inputs; at night, by reach)
@@ -77,6 +79,7 @@ Its lines: [research/background-stream.md](research/background-stream.md) (one p
 - **Golden `steps` under load (G925's report, run 2554; pass 366):** `home/g84-underflow-deg-exp-cosh-asin` (F665, background stream) differs from a clock ×9 to ×10 on, so a loaded host can fail it at ×8 and cost a fix round; until F665 is fixed it belongs in `STEPS_LOAD_ITEMS` (`app/scripts/pipeline-logs.ts`), with the next package there.
 - **R504's words (pass 353):** a function defined with a constant or a result chip keeps no line, so the Plot says it "was imported"; say what it is.
 - **An outer timeout on `core-device.sh` (A317):** the device lock is released but its Playwright run goes on (the inner `timeout` has its own process group).
+- **Geometry commands in Find (G924's report, pass 367; after the tag):** `line(y=2x)` or `line([[1,2],[3,4]])` on Home or CAS reads "The calculation failed" (Giac tries to draw; the engine stays ready). Geometry is not planned: drop them from Find or refuse in words.
 - **C3. CI** (needs your OK);
 
 ### MVP release (docs/02 section 8)
