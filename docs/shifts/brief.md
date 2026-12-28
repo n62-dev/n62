@@ -64,6 +64,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B124 | [G926](packages/G926.md) the argument of a negative number whose imaginary part is an unproved zero is π, not 0 (F658; a wrong answer marked ≈, nightly 362; right after G927) | gorge, Sonnet, audit Opus | `p1/gorge-argnegaxis` | – |
+| B126 | [G928](packages/G928.md) real `asinh` past 10^(1.6·10^8) loses ln 2, marked ≈ (F666; a wrong answer, nightly 366) | gorge, Sonnet, audit Opus | `p1/gorge-asinhhuge` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -71,7 +72,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C108 | [G918](packages/G918.md) CAS in DEG shows the value form (F613); review only: `scripts/pipeline.sh gorge "G918" --no-worker --audit-model auto` (kept branch, finished; pass 364) | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
+| C109 | [G918](packages/G918.md) CAS in DEG shows the value form (F613): finish the kept branch (pass 367: an integral or sum Giac left undone keeps the exact form); a worker run, not review only | gorge, Sonnet | `p1/gorge-casdegvalue` | – |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag (release mode, owner 2026-12-24): R503, R516, R515, R523, R517, G503, G508, G528, G516, G395, G630, G631, G515, G512, G513, G526, G525, G859, G860, G501, A207. Also after the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 
