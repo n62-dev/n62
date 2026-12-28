@@ -111,6 +111,7 @@ function boundBefore(s: string): boolean {
 
 /** Whether something after a chip binds to it: a power, `!`, `%`, a ÷ or a factor of a product. */
 function boundAfter(s: string): boolean {
+  if (s.startsWith('\\char"5E')) return true; // the one-line caret is a power (exportLatex keeps it as typed)
   const word = /^\\([A-Za-z]+)/.exec(s)?.[1];
   if (word === "left") return /^\\left\s*(?:\(|\[|\\\{)/.test(s);
   if (word !== undefined) return AFTER_WORDS.has(word);
@@ -294,7 +295,7 @@ export function entryText(latex: string, o: TextOptions = {}): string {
 
 /** F621: an ᴇ number with a whole exponent: what may bind to it from the left (÷, /), its mantissa, its exponent and what may
  *  bind to it from the right (!, %, °, a power: TeX refuses a second superscript). */
-const E_NUMBER = /((?:\\div(?![A-Za-z])|\/)\s*-?\s*)?((?:\d+(?:(?:\.|\{,\})\d*)?|(?:\.|\{,\})\d+))(?:\\emark(?![A-Za-z])|\u1D07)\s*([+-]?\d+)(?![\d.]|\{,\})(\s*(?:!|\\%|\^|\\degree(?![A-Za-z])))?/g;
+const E_NUMBER = /((?:\\div(?![A-Za-z])|\/)\s*-?\s*)?((?:\d+(?:(?:\.|\{,\})\d*)?|(?:\.|\{,\})\d+))(?:\\emark(?![A-Za-z])|\u1D07)\s*([+-]?\d+)(?![\d.]|\{,\})(\s*(?:!|\\%|\^|\\char"5E|\\degree(?![A-Za-z])))?/g;
 
 /** `aᴇb` as `a\times10^{b}`, in brackets where the product would bind otherwise than the one number did. */
 const tenPowers = (s: string): string =>

@@ -247,6 +247,7 @@ describe("LaTeX export writes an ᴇ number as a·10ⁿ (F621)", () => {
     ["2\\emark1!", "\\left(2\\times10^{1}\\right)!"],
     ["2\\emark1\\%", "\\left(2\\times10^{1}\\right)\\%"],
     ["2\\emark3^{2}", "\\left(2\\times10^{3}\\right)^{2}"],
+    ['2\\emark3\\char"5E 2', '\\left(2\\times10^{3}\\right)\\char"5E 2'],
     // no whole exponent (an error row's input): the mark stays as a letter
     ["2\\emark", "2\\mathrm{E}"],
     ["2\\emark3.5", "2\\mathrm{E}3.5"],
@@ -295,6 +296,13 @@ describe("a picked chip keeps its brackets where something binds to it (F672)", 
     ["\\res{1}{\\left[1,2\\right]}^{2}", "[1,2]^2", "\\left[1,2\\right]^{2}"],
     ["\\res{1}{\\left\\{1,2\\right\\}}\\times2", "{1,2}×2", "\\left\\{1,2\\right\\}\\times2"],
     ["\\res{1}{\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}}^{2}", "[[1,2],[3,4]]^2", "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}^{2}"],
+    // the one-line caret (`\\char"5E`, what x² and xʸ insert there) is a power too, in the .tex line as well
+    ['\\res{1}{-1.5}\\char"5E 2', "(-1.5)^2", '\\left(-1.5\\right)\\char"5E 2'],
+    ['\\res{1}{3+4\\mathrm{i}}\\char"5E 2', "(3+4i)^2", '\\left(3+4\\mathrm{i}\\right)\\char"5E 2'],
+    ['\\res{1}{a+b}\\char"5E 2', "(a+b)^2", '\\left(a+b\\right)\\char"5E 2'],
+    ['\\res{1}{6.67\\times10^{-10}}\\char"5E -1', "(6.67×10^-10)^-1", '\\left(6.67\\times10^{-10}\\right)\\char"5E -1'],
+    ['2\\char"5E \\res{1}{-1.5}', "2^-1.5", '2\\char"5E \\left(-1.5\\right)'],
+    ['\\res{1}{1.5}\\char"5E 2', "1.5^2", '1.5\\char"5E 2'],
   ])("%s is %s", (latex, text, tex) => {
     expect(entryText(latex)).toBe(text);
     expect(exportLatex(latex)).toBe(tex);
