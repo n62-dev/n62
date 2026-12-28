@@ -1,8 +1,8 @@
-# Upstream: giac 2.1.0 prog.cc _piecewise (G929, backlog F669). a==b of two unlike texts is false and a!=b true, also with a free name in a side, and piecewise took that as decided: {5 if x=2; x if x!=2} was x. It also evaluated the conditions of the piecewise it kept, so (x==2) became false in it. Now a condition that is ==, = or != with a free name in a side stays open (unless the sides are the same or simplify(a-b) is 0), and the kept piecewise holds the test, so it is decided once the name holds a value. diff and the indefinite int drop a single-point test in their variable from every piecewise of their argument first, as they took it before (a free parameter's test stays); subst evaluates the piecewise it filled in. when, ifte, a program's if and a bare == are unchanged.
+# Upstream: giac 2.1.0 prog.cc _piecewise (G929, backlog F669). a==b of two unlike texts is false and a!=b true, also with a free name in a side, and piecewise took that as decided: {5 if x=2; x if x!=2} was x. It also evaluated the conditions of the piecewise it kept, so (x==2) became false in it. Now a condition that is ==, = or != with a free name in a side stays open (unless the sides are the same or simplify(a-b) is 0), and the kept piecewise holds the test, so it is decided once the name holds a value. diff and the indefinite int drop a single-point test in their variable from every piecewise of their argument first, as they took it before (a free parameter's test stays); subst fills a tested piecewise unevaluated and then evaluates it (another free name in the test keeps it open), and evaluates any other piecewise again. when, ifte, a program's if and a bare == are unchanged.
 # Changed by Pascaline contributors, 2026-12-28
 --- a/src/prog.cc	2026-12-28 16:38:14.987184865 +0100
-+++ b/src/prog.cc	2026-12-28 16:49:51.059803519 +0100
-@@ -14646,6 +14646,62 @@
++++ b/src/prog.cc	2026-12-28 17:35:11.189568940 +0100
+@@ -14646,6 +14646,65 @@
      return res+" END";
  #endif
    }
@@ -30,6 +30,9 @@
 +      return -2;
 +    const gen & f=t._SYMBptr->feuille;
 +    if (f.type!=_VECT || f._VECTptr->size()!=2)
++      return -2;
++    // no name as written: nothing to evaluate here (the sides of such a test run once, as before)
++    if (!piecewise_free_name(f._VECTptr->front()) && !piecewise_free_name(f._VECTptr->back()))
 +      return -2;
 +    gen a=f._VECTptr->front().eval(eval_level(contextptr),contextptr);
 +    gen b=f._VECTptr->back().eval(eval_level(contextptr),contextptr);
@@ -65,7 +68,7 @@
    gen _piecewise(const gen & g,GIAC_CONTEXT){
      if ( g.type==_STRNG &&  g.subtype==-1) return  g;
      // evaluate couples of condition/expression, like in a case
-@@ -14676,10 +14732,23 @@
+@@ -14676,10 +14735,23 @@
      gen test;
      for (int i=0;i<s/2;++i){
        test=v[2*i];
@@ -93,7 +96,7 @@
        if (is_zero(test))
  	continue;
        if (2*i+1<s)
-@@ -14809,6 +14878,55 @@
+@@ -14809,6 +14881,55 @@
      */
    }
  
@@ -194,43 +197,48 @@
      gen res=linear_apply(ee,tt,remains_to_integrate,intmode,contextptr,integrate_gen_rem);
      step_infolevel(contextptr)=step_infolevelsave;
 --- a/src/usual.cc	2026-12-28 16:44:17.843348186 +0100
-+++ b/src/usual.cc	2026-12-28 16:44:17.871849671 +0100
-@@ -9183,6 +9183,13 @@
++++ b/src/usual.cc	2026-12-28 17:38:09.292290315 +0100
+@@ -9183,6 +9183,17 @@
    define_unary_function_ptr( at_ampersand_times ,alias_at_ampersand_times ,&__ampersand_times);
    
    static const char _subst_s []="subst";
 +  gen piecewise_again(const gen & g,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
-+  // N62 patch 0110 (G929): subst fills a piecewise's tests in and leaves it; evaluated again, it is decided.
-+  static gen subst_decided(const gen & e,const gen & res,bool quoted,GIAC_CONTEXT){
-+    if (quoted || lop(e,at_piecewise).empty())
-+      return res;
-+    return piecewise_again(res,contextptr);
++  // N62 patch 0110 (G929): subst fills a piecewise's conditions in and leaves it undecided, and an == it fills in one
++  // side of is false at once, also with a free name in the other. So a piecewise with such a test is filled in unevaluated
++  // and then evaluated, any other is evaluated again. A function's body keeps its piecewise: its names are parameters.
++  static gen subst_cases(const gen & e,const gen & i,const gen & newi,bool quoted,GIAC_CONTEXT){
++    if (quoted || lop(e,at_piecewise).empty() || !lop(e,at_program).empty())
++      return subst(e,i,newi,quoted,contextptr);
++    if (lop(e,at_same).empty() && lop(e,at_different).empty())
++      return piecewise_again(subst(e,i,newi,quoted,contextptr),contextptr);
++    return subst(e,i,newi,true,contextptr).eval(eval_level(contextptr),contextptr);
 +  }
    gen _subst(const gen & args,GIAC_CONTEXT){
      if ( args.type==_STRNG && args.subtype==-1) return  args;
      if (args.type!=_VECT)
-@@ -9214,13 +9221,13 @@
+@@ -9213,14 +9224,13 @@
+ 	  vin.push_back(it->_SYMBptr->feuille._VECTptr->front());
  	  vout.push_back(it->_SYMBptr->feuille._VECTptr->back());
  	}
- 	gen res=subst(v.front(),vin,vout,qs,contextptr);
+-	gen res=subst(v.front(),vin,vout,qs,contextptr);
 -	return res;
-+	return subst_decided(v.front(),res,qs,contextptr);
++	return subst_cases(v.front(),vin,vout,qs,contextptr);
        }
        if (e.type!=_SYMB)
  	return gentypeerr(contextptr);
        if (e._SYMBptr->sommet!=at_equal && e._SYMBptr->sommet!=at_equal2 && e._SYMBptr->sommet!=at_same)
  	return gensizeerr(contextptr);
 -      return subst(v.front(),e._SYMBptr->feuille._VECTptr->front(),e._SYMBptr->feuille._VECTptr->back(),qs,contextptr);
-+      return subst_decided(v.front(),subst(v.front(),e._SYMBptr->feuille._VECTptr->front(),e._SYMBptr->feuille._VECTptr->back(),qs,contextptr),qs,contextptr);
++      return subst_cases(v.front(),e._SYMBptr->feuille._VECTptr->front(),e._SYMBptr->feuille._VECTptr->back(),qs,contextptr);
      }
      if (s<3)
        return gentoofewargs(_subst_s);
-@@ -9228,7 +9235,7 @@
+@@ -9228,7 +9238,7 @@
        return gentoomanyargs(_subst_s);
      if (is_equal(v[1]))
        return _subst(makevecteur(v.front(),vecteur(v.begin()+1,v.end())),contextptr);
 -    return subst(v.front(),v[1],v.back(),qs,contextptr);
-+    return subst_decided(v.front(),subst(v.front(),v[1],v.back(),qs,contextptr),qs,contextptr);
++    return subst_cases(v.front(),v[1],v.back(),qs,contextptr);
    }
    static define_unary_function_eval (__subst,&_subst,_subst_s);
    define_unary_function_ptr5( at_subst ,alias_at_subst,&__subst,0,true);
