@@ -101,11 +101,11 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 **Golden cases:** each numeric `home.yaml` case carries its mark (`oracle.py`: `=` exactly when the oracle value equals the expected text); `precision.yaml` holds the 20- and 30-digit cases.
 
-**Alternative, MPFI intervals as a second check** (S20, [r22](archive/r22-mpfi.md)): sound on real forms of Giac's interval functions (185/185), 2 digits fewer at P; past the cap they certify what it leaves ⚠; +6.6 kB brotli. Go recommended; owner decides.
+**Alternative, MPFI intervals as a second check** (S20, after the tag): [archive](archive/04-built-2026-11.md) section 83.
 **Risk:** both evaluations wrong alike is not caught (2.3 #2; section 9 risk 1), hence `⚠` for an unaudited float.
 **Would change if:** Tab One timing shows an extra `evalf` costs over 20 % of Enter p95; then it runs only above 15 digits, on float results.
 
-**Built in G3:** stored floats keep their facts, a result using them inherits the weakest; `evalf(e,n)` shows n digits; a value 0 in every evaluation not exactly rational shows `⚠`, no count, never `≈ 0` ([archive](archive/04-built-2026-11.md) section 18); a timed-out integral is `= 0` only if proven, else ERR timeout (G841).
+**Built in G3** (stored facts, `evalf(e,n)`, a zero `⚠`, a timed-out integral): [archive](archive/04-built-2026-11.md) section 83.
 
 ### 2.5 Decision: digits up to 30
 
@@ -177,7 +177,7 @@ Giac runs with `angle_radian:=1` in every view and mode, and the degree mode liv
 - each inverse, and `arg`, returns its result over it (`asin(u)/pasdeg`);
 - the polar entry's angle carries it, and the ° template is `u*pi/180/pasdeg`; `polar_coordinates` and `instfreq` answer over it and the one-list `rectangular_coordinates([r,t])` takes its angle times it;
 - the host sets `pasdeg` to π/180 in DEG and 1 in RAD when the mode changes, and every name that starts with `pas` (`pasdeg` among them) is reserved (G341: the parser and the library reader refuse it, `ourNames.ts` isOurName). The rule is one table, `app/src/engine/angles.ts`, shared by the emitter and `rewriteAngles`.
-- G924: besides these mapped spellings, an all-caps call Home cannot read (`DET(…)`, `SINH(…)`; CAS reads it) is refused in Home before the engine with `Use det(…)`: one table, `app/src/engine/names.ts`.
+- G924: an all-caps call Home cannot read (`DET(…)`; CAS reads it) is refused in Home with `Use det(…)`: `app/src/engine/names.ts`.
 
 Every Giac path sees radians; a typed or library function keeps `pasdeg` in its body and follows the mode at call time, and in DEG the CAS view shows results as the mode reads them (`engine/degrees.ts`). There an exact answer that, as shown, has no free name and still holds a trig call is drawn as its value with `approx`'s mark (G918, `engine/degValue.ts`; owner, 2026-12-24: `(−180cos(π)+180)/π` read as 360/π): `approx` of the input when that holds an unaudited function (`int`, `sum`: the mark and reason of ≈; kept only where `approx` of the answer agrees to the digits claimed, else the exact form stays), else of the answer (a part below the other's last digit is read again at more digits: G60's noise is 0, a part that holds stays, any other keeps the exact form). Ans, chips and a stored name keep the exact value; it stays exact too for a formula (`x·sin(1)`), an angle past the cap and a value with no confirmed or checked digit. An open `==` or `≠` is never evaluated by that step: each side is converted alone (G927). The rest: [archive](archive/04-built-2026-11.md) section 6; evidence: [r14](archive/r14-angle-mode.md).
 
