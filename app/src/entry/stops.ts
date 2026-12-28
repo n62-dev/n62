@@ -95,7 +95,7 @@ export function nextOn(mf: Level, c: number): number | undefined {
 }
 
 /** The position before the atom at `o`, on its level (its parts, listed before it one level deeper, skipped). */
-function prevOn(mf: Level, o: number): number {
+export function prevOn(mf: Level, o: number): number {
   const d = depthAt(mf, o);
   let k = o - 1;
   while (k > 0 && depthAt(mf, k) > d) k--;

@@ -8,8 +8,8 @@ import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
-import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
+import { bracketBack, emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
+import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alphaWord.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
 import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
@@ -42,7 +42,7 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   if (!mf || l === undefined) return;
   c.grown?.fixed.refresh(mf); // R1068: a line cleared since the last key holds no key's exponent
   const put = l;
-  fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's number base goes into it too
+  fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's base goes into it too
     let l = put;
     if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
     else if (!kind) Object.assign(c.table, consts);
@@ -334,7 +334,8 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
   // R185: the matrices are found again after what changed the line since the last key (a result put on it, a character
   // MathLive typed itself) and after this key
   grown?.refresh(mf);
-  fromBase(mf, baseKey(a), () => onField(mf, a, grown, decimalComma)); // R1094: a key in a power's number base
+  const joining = a.kind === "type" && a.word !== undefined && isWordLetter(a.text) && joins(mf, a.word); // (a word stays one atom)
+  fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma)); // R1094: a key in a power's base
   grown?.refresh(mf, a.kind === "cmd" && (a.name === "undo" || a.name === "redo"));
 }
 
@@ -360,7 +361,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
     const dir = a.name === "deleteBackward" ? -1 : 1;
     let back = false; // R358: ⌫ inside the Alpha-lock word takes its last letter
-    if (dir < 0 && word !== undefined) undoStep(mf, () => void (back = wordBack(mf, word)));
+    if (dir < 0 && word !== undefined && !bracketBack(mf)) undoStep(mf, () => void (back = wordBack(mf, word)));
     if (back) return void mf.focus();
     // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
     // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R1094 (F668): which keys go into a power's number base, and where that base starts. The line is what MathLive's getElementInfo
+// R1094 (F668): which keys go into a power's base, and where that base starts. The line is what MathLive's getElementInfo
 // gives (signIntoBase.test.ts's way: latex and depth per offset, a power's script after its base).
 import { describe, expect, test } from "vitest";
 import type { MathfieldElement } from "mathlive";
-import { baseKey, numberBase } from "./numberBase.ts";
+import { baseKey, powerBase } from "./numberBase.ts";
 
 type Atom = [latex: string, depth: number];
 /** The field on `atoms` with the caret at `at`. */
@@ -20,23 +20,33 @@ function field(atoms: Atom[], at: number, selected = false): MathfieldElement {
 /** `12.5²`: the digits and point, then the exponent's parts and its atom. */
 const SQ: Atom[] = [["", 0], ["1", 0], ["2", 0], [".", 0], ["5", 0], ["", 1], ["2", 1], ["^2", 0]];
 
-describe("R1094: the plain number that is a power's base", () => {
-  test("the caret at its end: the offset before its first digit", () => expect(numberBase(field(SQ, 4))).toBe(0));
+describe("R1094: the number or single atom that is a power's base", () => {
+  test("the caret at its end: the offset before its first digit", () => expect(powerBase(field(SQ, 4))).toBe(0));
   test("a number after an operator starts there", () => {
-    expect(numberBase(field([["", 0], ["2", 0], ["\\times", 0], ["3", 0], ["", 1], ["2", 1], ["^2", 0]], 3))).toBe(2);
+    expect(powerBase(field([["", 0], ["2", 0], ["\\times", 0], ["3", 0], ["", 1], ["2", 1], ["^2", 0]], 3))).toBe(2);
   });
   test("inside the number, a selection or after the power: none", () => {
-    expect(numberBase(field(SQ, 2))).toBeUndefined();
-    expect(numberBase(field(SQ, 4, true))).toBeUndefined();
-    expect(numberBase(field(SQ, 7))).toBeUndefined();
+    expect(powerBase(field(SQ, 2))).toBeUndefined();
+    expect(powerBase(field(SQ, 4, true))).toBeUndefined();
+    expect(powerBase(field(SQ, 7))).toBeUndefined();
   });
-  test("a letter base, a plain number and a subscript: none", () => {
-    expect(numberBase(field([["", 0], ["x", 0], ["", 1], ["2", 1], ["^2", 0]], 1))).toBeUndefined();
-    expect(numberBase(field([["", 0], ["3", 0]], 1))).toBeUndefined();
-    expect(numberBase(field([["", 0], ["3", 0], ["", 1], ["2", 1], ["_{2}", 0]], 1))).toBeUndefined();
+  test("a letter, a Greek letter or a constant: the offset before it (R1094f1)", () => {
+    for (const l of ["x", "\\alpha", "\\pi"]) expect(powerBase(field([["", 0], [l, 0], ["", 1], ["2", 1], ["^2", 0]], 1))).toBe(0);
+    // (e and i have parts, listed before the atom one level deeper)
+    expect(powerBase(field([["", 0], ["2", 0], ["", 1], ["e", 1], ["\\exponentialE", 0], ["", 1], ["2", 1], ["^2", 0]], 4))).toBe(1);
+  });
+  test("a letter after a letter is part of a name: none; a constant after a letter is a base", () => {
+    const run = (l: string): Atom[] => [["", 0], ["x", 0], [l, 0], ["", 1], ["2", 1], ["^2", 0]];
+    expect(powerBase(field(run("y"), 2))).toBeUndefined();
+    expect(powerBase(field(run("\\pi"), 2))).toBe(1);
+  });
+  test("a name, a plain number and a subscript: none", () => {
+    expect(powerBase(field([["", 0], ["\\operatorname{ab}", 0], ["", 1], ["2", 1], ["^2", 0]], 1))).toBeUndefined();
+    expect(powerBase(field([["", 0], ["3", 0]], 1))).toBeUndefined();
+    expect(powerBase(field([["", 0], ["3", 0], ["", 1], ["2", 1], ["_{2}", 0]], 1))).toBeUndefined();
   });
   test("a number with an ᴇ part is no plain number", () => {
-    expect(numberBase(field([["", 0], ["1", 0], ["\\emark", 0], ["3", 0], ["", 1], ["2", 1], ["^2", 0]], 3))).toBeUndefined();
+    expect(powerBase(field([["", 0], ["1", 0], ["\\emark", 0], ["3", 0], ["", 1], ["2", 1], ["^2", 0]], 3))).toBeUndefined();
   });
 });
 
@@ -54,6 +64,10 @@ describe("R1094: where a key goes from the base", () => {
     const paren = { kind: "insert", latex: "\\left(#0\\right)" } as const;
     expect(baseKey({ kind: "insert", latex: "\\log_{10}\\left(#0\\right)", call: { name: "log10", paren } })).toBeUndefined();
     expect(baseKey(paren)).toBe("in");
+  });
+  test("a name's letter (a hardware keyboard) goes into a number base only", () => {
+    expect(baseKey({ kind: "type", text: "s", name: true })).toBe("name");
+    expect(baseKey({ kind: "type", text: "+", name: true })).toBe("in");
   });
   test("a separator, : and Store ▶ go after the power", () => {
     for (const text of [",", ";", ":"]) expect(baseKey({ kind: "type", text })).toBe("out");

@@ -135,3 +135,100 @@ test("x², hardware log10(: the typed name is replaced, not bracketed as a numbe
   await page.keyboard.type("100");
   await enter(page, "4"); // (log10 100)² = 2²
 });
+
+// ---- R1094f1 (owner, 2026-12-28): a letter or constant as the base follows the number's rule, (x+1)² --------------------------
+
+const A = "\\alpha"; // Chars (Shift + Vars), its first cell
+const LETTER_ROWS: readonly [string, string[], string][] = [
+  ["x², x, +, 1", ["sq", "x", "add", "d1"], "\\left(x+1\\right)^2"],
+  ["x², x, ×, 2", ["sq", "x", "mul", "d2"], "\\left(x\\times2\\right)^2"],
+  ["x², x, −, 1", ["sq", "x", "sub", "d1"], "\\left(x-1\\right)^2"],
+  ["x², x, √, 2, ▶", ["sq", "x", "shift", "sq", "d2", "right"], "\\left(x\\sqrt2\\right)^2"],
+  ["x², x, x²", ["sq", "x", "sq"], "\\left(x^2\\right)^2"],
+  ["x², x, x⁻¹", ["sq", "x", "shift", "div"], "\\left(x^{-1}\\right)^2"],
+  ["x², π, +, 1", ["sq", "shift", "d3", "add", "d1"], "\\left(\\pi+1\\right)^2"],
+  ["x², i, +, 1", ["sq", "shift", "d2", "add", "d1"], "\\left(\\imaginaryI+1\\right)^2"],
+  ["x², α, +, 1", ["sq", "shift", "vars", "d1", "add", "d1"], `\\left(${A}+1\\right)^2`],
+  ["x², x, y is (xy)²", ["sq", "x", "shift", "x"], "\\left(xy\\right)^2"],
+  ["x², x, π is (xπ)²", ["sq", "x", "shift", "d3"], "\\left(x\\pi\\right)^2"],
+];
+for (const place of ["@home", "@cas"]) {
+  for (const [what, keys, line] of LETTER_ROWS) {
+    test(`${place}: ${what} stays in the base`, async ({ page }) => {
+      await tap(page, [place, ...keys]);
+      expect(await entryValue(page)).toBe(line);
+    });
+  }
+}
+
+for (const [what, keys, base] of [["x", ["x"], "x"], ["π", ["shift", "d3"], "\\pi"], ["α", ["shift", "vars", "d1"], A]] as const) {
+  for (const [key, taps] of [["+", ["add"]], ["x²", ["sq"]], ["y", ["shift", "x"]]] as const) {
+    test(`x², ${what}, ${key}, ⌫ gives the base back with the caret in it`, async ({ page }) => {
+      await tap(page, ["sq", ...keys, ...taps, "bksp"]);
+      expect(await entryValue(page)).toBe(`${base}^2`);
+      await tap(page, ["add"]);
+      expect(await entryValue(page)).toBe(`\\left(${base}+\\right)^2`);
+    });
+  }
+}
+
+test("x², x, +, Undo takes the key and its bracket in one step", async ({ page }) => {
+  await tap(page, ["sq", "x", "add", "undo"]);
+  expect(await entryValue(page)).toBe("x^2");
+});
+
+test("with x:=3, (x+1)² is 16", async ({ page }) => {
+  await page.keyboard.type("x:=3");
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+  await tap(page, ["x", "sq", "left", "add", "d1", "enter"]); // (x² on an empty line with a result is Ans²)
+  await expect(page.locator('[data-status="done"]')).toHaveCount(2);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "16");
+});
+
+test("x², x, ▶, +, 1 is x²+1", async ({ page }) => {
+  await tap(page, ["sq", "x", "right", "add", "d1"]);
+  expect(await entryValue(page)).toBe("x^2+1");
+});
+
+for (const [what, keys] of [[",", ["comma"]], [";", [";"]], [":", ["alpha", "sub"]], ["Store ▶", ["shift", "emark"]]] as const) {
+  test(`x², x, ${what}: after the power, not in the base`, async ({ page }) => {
+    await tap(page, ["sq", "x"]);
+    if (what === ";") await page.keyboard.type(";");
+    else await tap(page, [...keys]);
+    expect(await entryValue(page)).toMatch(/^x\^2(,|;|:|\\colon|\\blacktriangleright)$/);
+  });
+}
+
+test("line entry: x², x, +, 1 is (x+1)²", async ({ page }) => {
+  await page.evaluate(() => window.n62.session.setEntry("line"));
+  await tap(page, ["sq", "x", "add", "d1"]);
+  expect(await entryValue(page)).toMatch(/^\\left\(x\+1\\right\)(\^|\\char"5E )2$/); // (a one-line caret)
+});
+
+// a name being typed still comes out whole, as before the rule
+test("x², hardware sin(: the typed name becomes the function", async ({ page }) => {
+  await expect
+    .poll(async () => {
+      await page.evaluate(() => window.n62.entry.clear());
+      await tap(page, ["sq"]);
+      await page.keyboard.type("sin(");
+      return entryValue(page);
+    })
+    .toBe(`\\sin\\left(${PH}\\right)^2`);
+});
+
+test("x², a word under the Alpha lock stays one name", async ({ page }) => {
+  await tap(page, ["sq", "alpha", "alpha", "d9", "tan", "paren"]); // S I N
+  expect(await entryValue(page)).toBe("\\operatorname{SIN}^2");
+});
+
+test("x², x, then a word under the Alpha lock: its letters are one name in the base", async ({ page }) => {
+  await tap(page, ["sq", "x", "alpha", "alpha", "d9", "tan"]); // S I
+  expect(await entryValue(page)).toBe("\\left(x\\operatorname{SI}\\right)^2");
+});
+
+test("x², x, the first letter of a word, ⌫ gives x² back", async ({ page }) => {
+  await tap(page, ["sq", "x", "alpha", "alpha", "d9", "bksp"]);
+  expect(await entryValue(page)).toBe("x^2");
+});
