@@ -725,6 +725,12 @@ Digits:=40:; pc("g872f1-subst-tsimplify-exp-half-ln-sin-minus-2-1",'(subst(tsimp
 // patch 0098-tsimplify-root-branch.patch
 // g872f1-subst-tsimplify-ln-x-three-halves-neg1 (home.yaml, oracle)
 Digits:=40:; pc("g872f1-subst-tsimplify-ln-x-three-halves-neg1",'(subst(tsimplify(ln(x^(3/2))),x=-1))',-(157079632679/10^11)*i,5/10^12);
+// patch 0110-piecewise-open-test.patch
+// g929-subst-raw (home.yaml, derived)
+Digits:=40:; pc("g929-subst-raw",'(subst(piecewise(x=2,5,x),x=2))',5,5/10^12);
+// patch 0110-piecewise-open-test.patch
+// g929-proved (home.yaml, derived)
+Digits:=40:; pc("g929-proved",'(piecewise(sin(x)^2+cos(x)^2==1,5,x))',5,5/10^12);
 // patch 0003-complex-tanh-mpfr.patch
 // prec-g50-tanh(i)-12 (precision.yaml, oracle)
 Digits:=40:; pc("prec-g50-tanh(i)-12",'(tanh(i))',(155740772465/10^11)*i,5/10^12);

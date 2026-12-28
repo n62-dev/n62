@@ -57,7 +57,6 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F647's rests (G924; pass 367; no package, after the tag):** Home shows Giac's syntax error for an operator-name `LOG(…)` or `REVERSE(…)` (not in the refusal's table) and for a CAS-defined `g(x):=DET(x)` called there.
 - **F668 ([R1094](shifts/packages/R1094.md), UI test round 2):** textbook x², 3, +, 1 gives 3+1² = 4 (the ² slides onto the new term) and x², 3, x² builds 3^2^2 that Enter refuses; owner 2026-12-28: (3+1)².
 - **F667 (G918's report; pass 368; no package, after the tag):** the name list's preview of a name that holds a DEG CAS integral still shows the exact form, e.g. `(-180*cos(pi)+180)/pi`, where the row draws the value.
-- **F669 ([G929](shifts/packages/G929.md), G927's report, pass 369):** a cases row with `=` or `≠` over a free letter is decided at once, unmarked: {5 if x=2; x if x≠2} shows `x`, and stored with w free, then w:=2, gives 2 (right 5).
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357). Also (after the tag): name.test.ts "every other string", pipeline.test.sh A303 D3, A309 E7, golden steps g325f2, g340, g360.
 
 ### Background stream (extreme inputs; at night, by reach)

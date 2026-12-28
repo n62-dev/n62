@@ -34,6 +34,7 @@ import { notBuiltin } from "./names.ts";
 import { bracesOf, functionsIn, holdsMatrixType, isError, isTimeout, LIST_TYPE, replaceLiteral, tooLargeToPrint, unquote, whenCalls, wordsOf } from "./giacPrint.ts";
 import { exactRational, rewriteDecimals, toExactLiterals } from "./exactLiterals.ts";
 import { PLAIN_AT, PLAIN_AT_ANY_DEPTH, plainRows, soleMatrixLatex } from "./matrixType.ts";
+import { decidedCases } from "./storedCases.ts";
 import { homeSequence, NO_LOGGED_NAMES, type LoggedNames } from "./sequences.ts";
 import { complexSafe, readsReplaced } from "./complex.ts";
 import { floatPivotsHold } from "./floatPivots.ts";
@@ -358,7 +359,7 @@ export function homeEval(
       ambiguous = giac.ambiguousPower?.();
       rounded = giac.roundedPivot?.() ?? false;
       unproved ||= giac.unprovedEquality?.() ?? false;
-      const v = plainRows(giac, ans, first, at);
+      const v = plainRows(giac, ans, decidedCases(giac, ans, first, at), at);
       value = v;
       return v.cut ? giac.eval(ans) : v.text;
     });
