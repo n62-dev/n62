@@ -124,6 +124,9 @@ const PATCHED = [
     [[12, "sqrt(pi-4)==sqrt(4-pi)*i", "true"], [12, "simplify(sqrt(pi-4)/sqrt(4-pi))", "i"], [40, "simplify(sqrt(exp(1)-3)-i*sqrt(3-exp(1)))", "0"]]],
   ["0107-sqrt-quotient-negative-constant.patch", "normal joins two square roots of opposite constants with the right sign (a build without the patch gives -i for sqrt(e-3)/sqrt(3-e), i; mpmath 1j)",
     [[12, "normal(sqrt(e-3)/sqrt(3-e))", "i"], [12, "normal(sqrt(pi-e)/sqrt(e-pi))", "-i"], [12, "normal(sqrt(e-3)*sqrt(3-e))", "(-i)*exp(1)+3*i"]]],
+  ["0109-asinh-huge-no-square.patch", "asinh of a huge real keeps its ln 2, at MPFR precision and in doubles (a build without the patch: asinh(10^(2*10^8)) as a float is ln x, short by 0.693147, and asinh(1.5e200) at Digits 12 is infinity)",
+    [[30, "round((evalf(asinh(evalf(10,30)^(2*10^8)),30)-evalf(2*10^8*ln(10),30))*10^6)", "693147"], [30, "round((evalf(asinh(-evalf(10,30)^(2*10^8)),30)+evalf(2*10^8*ln(10),30))*10^6)", "-693147"],
+      [12, "round(asinh(1.5e200)*10^6)", "461615631"], [12, "round(asinh(-1.5e200)*10^6)", "-461615631"], [12, "round(acosh(1.5e200)*10^6)", "461615631"]]],
 ];
 
 const { giac } = await loadNodeGiac();

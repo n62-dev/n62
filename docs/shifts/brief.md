@@ -63,7 +63,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B126 | [G928](packages/G928.md) real `asinh` past 10^(1.6·10^8) loses ln 2, marked ≈ (F666; a wrong answer, nightly 366) | gorge, Sonnet, audit Opus | `p1/gorge-asinhhuge` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
