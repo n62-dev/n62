@@ -5,7 +5,6 @@
 import type { Giac } from "./numeric.ts";
 import { closing, KEYWORDS, names } from "./giacPrint.ts";
 import { isAlias } from "./decisionAlias.ts";
-import { enEngine } from "../i18n/enEngine.ts";
 
 /**
  * Functions whose floats the agreement check may trust without a second routine (docs/04 section 2.4 rule 3): the
@@ -104,11 +103,12 @@ const UPPER_SPELLING: Readonly<Record<string, string>> = {
   SINH: "sinh", SIZE: "size", TANH: "tanh", TAYLOR: "taylor", TRACE: "trace", TRN: "trn",
 };
 
-/** Home's refusal, when `input` (typed Giac text) calls one of UPPER_SPELLING with an argument; else null. */
-export function refusedSpelling(input: string): { code: SpellingRefusal; text: string } | null {
+/** Home's refusal in `words` (i18n error.upperSpelling, {name}: the host's), when `input` (typed Giac text) calls one
+ *  of UPPER_SPELLING with an argument; else null. */
+export function refusedSpelling(input: string, words: string): { code: SpellingRefusal; text: string } | null {
   for (const { name, call, open } of names(input, "typed")) {
     if (call && Object.hasOwn(UPPER_SPELLING, name) && input.slice(open + 1, closing(input, open, "typed")).trim() !== "")
-      return { code: "upperSpelling", text: enEngine["error.upperSpelling"].replace("{name}", UPPER_SPELLING[name]!) };
+      return { code: "upperSpelling", text: words.replace("{name}", UPPER_SPELLING[name]!) };
   }
   return null;
 }

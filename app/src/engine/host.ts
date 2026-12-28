@@ -411,7 +411,7 @@ export class EngineHost implements FactsHost {
     this.need(input);
     this.useHomeMode(s);
     const t0 = performance.now();
-    const first = refusedSpelling(input) ?? this.refusedFirst(input); // G924: Home alone; CAS reads them
+    const first = refusedSpelling(input, enEngine["error.upperSpelling"]) ?? this.refusedFirst(input); // G924: Home alone; CAS reads them
     if (first) {
       const ms = performance.now() - t0;
       return { result: { ok: false, display: first.text, path: "float-error", approximate: false, exactMs: ms, totalMs: ms, error: first.code, ...safePrecision(first.text) }, defs: [] };
