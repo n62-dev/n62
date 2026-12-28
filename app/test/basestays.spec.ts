@@ -173,7 +173,9 @@ for (const [what, keys, base] of [["x", ["x"], "x"], ["π", ["shift", "d3"], "\\
 }
 
 test("x², x, +, Undo takes the key and its bracket in one step", async ({ page }) => {
-  await tap(page, ["sq", "x", "add", "undo"]);
+  await tap(page, ["sq", "x", "add"]);
+  expect(await entryValue(page)).toBe("\\left(x+\\right)^2");
+  await tap(page, ["undo"]);
   expect(await entryValue(page)).toBe("x^2");
 });
 
