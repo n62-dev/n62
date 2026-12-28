@@ -23,7 +23,7 @@ export interface SerializeOptions {
   realOddRoots?: boolean;
   /**
    * R64 (route R): every command that takes an angle gets it times `pasdeg`, every one that returns an angle gets its
-   * result over `pasdeg` (angles.ts). On unless this is false (the kept text of an open `==` test, which is shown).
+   * result over `pasdeg` (angles.ts). On unless this is false (the kept text of an open `==` test in RAD).
    */
   angleFactor?: boolean;
 }
@@ -98,10 +98,11 @@ const REL: Record<string, string> = {
  * stored function) a float side stays as typed.
  */
 export function equalityTest(a: Out, b: Out, negate: boolean, shown: { a: Out; b: Out } = { a, b }): Out {
-  // R64: the kept text is shown, so it is built from the sides without the angle factor (`shown`); G377: the block's
-  // text is engine/ourNames.ts equalityBlock, which the library import writes and the export reads back too
-  const kept = `${wrap(shown.a, 1)}${negate ? TEST_REL.ne : TEST_REL.eq}${wrap(shown.b, 1)}`;
-  return { s: equalityBlock(a.s, b.s, negate, kept), p: 5 };
+  // R64: the kept text is shown, so RAD keeps the sides without the angle factor (`shown`) and DEG those with it
+  // (G927); G377: the block's text is engine/ourNames.ts equalityBlock, which the library import writes and the export
+  // reads back too
+  const kept = (x: Out, y: Out): string => `${wrap(x, 1)}${negate ? TEST_REL.ne : TEST_REL.eq}${wrap(y, 1)}`;
+  return { s: equalityBlock(a.s, b.s, negate, kept(shown.a, shown.b), kept(a, b)), p: 5 };
 }
 
 const LOGIC: Record<string, string> = { And: "and", Or: "or" };

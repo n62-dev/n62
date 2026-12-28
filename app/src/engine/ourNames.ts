@@ -4,6 +4,8 @@
 // No UI imports; only erasable TypeScript syntax.
 import { closing, isName, isProgramWord, leadingName, mapNames, names, outerGroups, topLevelArgs, topLevelOps, trailingName, walk, withoutStrings, type Quoting } from "./giacPrint.ts";
 import { isStandIn } from "./nameRegistry.ts";
+import { POLAR_OUT, RECT_IN } from "./angles.ts";
+import { PASDEG } from "./pasdeg.ts";
 
 /** Giac's own `mod` is the modular-number constructor (an error as a call); Find's `mod` is irem (Euclidean,
  *  never negative: irem(-7,3) = 2), so the written word is renamed to our pasmod (homeEval.ts ENGINE_DEFINITIONS:
@@ -43,17 +45,28 @@ export function writeUserNames(text: string): string {
 /** G377: the relation an == test and a ≠ test keep as their text (`kept` of equalityBlock). */
 export const TEST_REL = { eq: "==", ne: "!=" } as const;
 
+/** G927: how the kept text of a test with an angle starts: which of the two is kept is read when it runs. */
+const KEPT_IN_MODE = `when(${PASDEG}==1,`;
+
 /**
- * R18f1: the value test `a == b` (`negate`: `a ≠ b`) as Giac text; `kept` (`A==B`, the sides as shown) is what it
- * stays when undecided. Written by the parser (input/emit.ts equalityTest) and by the library import (readTests); read
- * back by the export (writeTests), so this text is the one shape of the block. The rules: emit.ts equalityTest.
+ * R18f1: the value test `a == b` (`negate`: `a ≠ b`) as Giac text; `kept` (`A==B`, the sides as typed) is what it
+ * stays when undecided, in RAD. G927: in DEG it stays `factored`, the sides with their angle factor, which Giac's
+ * evaluation turns into radian text, so what is kept means the same in every mode (the factor kept in RAD too would be
+ * drawn as `1*x`). A side with a POLAR_OUT or RECT_IN wrapper keeps `kept` in DEG too: the wrapper's lambda is not
+ * applied in a quoted text and would be drawn whole. Written by the parser (input/emit.ts equalityTest) and by the library import (readTests); read back
+ * by the export (writeTests), so this text is the one shape of the block. The rules: emit.ts equalityTest.
  */
 /** G377: how every block starts (its two sides' parameters); writeTests finds a block by it. */
 const BLOCK_OPENER = "((a_,b_)->";
 
-export function equalityBlock(a: string, b: string, negate: boolean, kept: string): string {
+export function equalityBlock(a: string, b: string, negate: boolean, kept: string, factored: string = kept): string {
+  const typed = factored === kept || factored.includes(POLAR_OUT) || factored.includes(RECT_IN);
+  return blockOf(a, b, negate, typed ? `'${kept}'` : `${KEPT_IN_MODE}'${kept}','${factored}')`);
+}
+
+/** equalityBlock's text, `k` being what an undecided test stays. */
+function blockOf(a: string, b: string, negate: boolean, k: string): string {
   const [yes, no] = negate ? ["false", "true"] : ["true", "false"];
-  const k = `'${kept}'`;
   const big = (v: string): string => `max(abs(evalf(${v},30)))`;
   const float = "string(exact(d_))!=string(d_)";
   const test =
@@ -74,7 +87,7 @@ export function testSides(input: string): string {
  *  the part between the two, and the tail from the second up to the sides' `(`. */
 const blockShape = (negate: boolean): { head: string; mid: string; tail: string } => {
   const slot = (c: string): string => `\u0000${c}`;
-  const [head = "", mid = "", rest = ""] = equalityBlock(slot("a"), slot("b"), negate, slot("k")).split(slot("k"));
+  const [head = "", mid = "", rest = ""] = blockOf(slot("a"), slot("b"), negate, slot("k")).split(slot("k"));
   return { head, mid, tail: rest.slice(0, rest.indexOf(slot("a"))) };
 };
 let shapes: ({ negate: boolean } & ReturnType<typeof blockShape>)[] | undefined;
@@ -93,9 +106,15 @@ function blockAt(text: string, at: number): { end: number; kept: string } | null
     if (!text.startsWith(kept + tail, to + mid.length)) continue;
     const close = closing(text, open, "typed");
     const sides = close < 0 ? [] : topLevelArgs(text.slice(open + 1, close), "typed");
-    if (sides.length === 2 && equalityBlock(sides[0]!, sides[1]!, negate, kept) === text.slice(at, close + 1)) return { end: close + 1, kept };
+    if (sides.length === 2 && blockOf(sides[0]!, sides[1]!, negate, kept) === text.slice(at, close + 1)) return { end: close + 1, kept: typedKept(kept) };
   }
   return null;
+}
+
+/** The test as typed, from what a block keeps: a quoted text, or (G927) the first of KEPT_IN_MODE's two. */
+function typedKept(k: string): string {
+  const typed = k.startsWith(KEPT_IN_MODE) ? (topLevelArgs(k.slice(KEPT_IN_MODE.length, -1), "typed")[0] ?? k) : k;
+  return typed.slice(1, -1);
 }
 
 /**
@@ -133,8 +152,9 @@ const LOGIC_WORDS: ReadonlySet<string> = new Set(["and", "or", "xor"]);
 const TESTS: Readonly<Record<string, boolean>> = { "==": false, "!=": true, "<>": true };
 
 /** Each test that stands alone between two separators of `s` (and not as a piecewise condition, `keep`) as `make` of its
- *  sides; the rest of `s` as written, its brackets read the same way. */
-function markTests(s: string, make: (a: string, b: string, negate: boolean) => string, keep = false): string {
+ *  sides; the rest of `s` as written, its brackets read the same way. G927: the DEG display reads Giac's print by it too,
+ *  with `printed`: there a piecewise condition is a test like any other, since evaluating it again would decide it. */
+export function markTests(s: string, make: (a: string, b: string, negate: boolean) => string, printed = false, keep = false): string {
   const ops = topLevelOps(s, [...TEST_SEPARATORS, ...RELATIONS], LOGIC_WORDS);
   let out = "";
   let from = 0;
@@ -145,22 +165,22 @@ function markTests(s: string, make: (a: string, b: string, negate: boolean) => s
     const [a, b] = r ? [s.slice(from, r.at), s.slice(r.at + r.op.length, sep.at)] : ["", ""];
     if (r && Object.hasOwn(TESTS, r.op) && a.trim() && b.trim()) {
       out += a.slice(0, a.length - a.trimStart().length) + make(a.trim(), b.trim(), TESTS[r.op]!) + b.slice(b.trimEnd().length);
-    } else out += groupsIn(seg, make);
+    } else out += groupsIn(seg, make, printed);
     out += sep.op;
     from = sep.at + sep.op.length;
   }
   return out;
 }
 
-/** `seg` with the tests in each of its outer brackets made (markTests); a piecewise condition keeps Giac's own ==, as
- *  the parser writes one (input/emit.ts Piecewise). */
-function groupsIn(seg: string, make: (a: string, b: string, negate: boolean) => string): string {
+/** `seg` with the tests in each of its outer brackets made (markTests); unless `printed`, a piecewise condition keeps
+ *  Giac's own ==, as the parser writes one (input/emit.ts Piecewise). */
+function groupsIn(seg: string, make: (a: string, b: string, negate: boolean) => string, printed: boolean): string {
   let out = "";
   let i = 0;
   for (const { open, close, caller } of outerGroups(seg, "typed")) {
     const inner = seg.slice(open + 1, close);
-    const args = caller === "piecewise" ? topLevelArgs(inner, "typed") : null;
-    const done = args ? args.map((x, n) => markTests(x, make, n % 2 === 0 && n < args.length - 1)).join(",") : markTests(inner, make);
+    const args = caller === "piecewise" && !printed ? topLevelArgs(inner, "typed") : null;
+    const done = args ? args.map((x, n) => markTests(x, make, false, n % 2 === 0 && n < args.length - 1)).join(",") : markTests(inner, make, printed);
     out += seg.slice(i, open + 1) + done + seg.charAt(close);
     i = close + 1;
   }
@@ -181,8 +201,8 @@ const PROGRAM_MARKS = ["{", ";", "'"];
 /**
  * G377: a library body's tests (`A==B`, `A!=B`, `A<>B`, each alone between separators) as the parser writes a typed
  * one (equalityBlock), its sides and the rest of the body put through `giac` (the import's asGiac), the kept text with
- * our call names only (no angle factor: it is shown). A program (braces, `;`, a program word, a Giac quote) keeps
- * Giac's own ==, as the format says; so does a piecewise condition. A body without a test is `giac` of it, unchanged.
+ * our call names only in RAD and through `giac` in DEG (G927). A program (braces, `;`, a program word, a Giac quote)
+ * keeps Giac's own ==, as the format says; so does a piecewise condition. A body without a test is `giac` of it, unchanged.
  */
 export function readTests(text: string, giac: (t: string) => string): string {
   const words = [...names(text, "typed")].map((n) => n.name);
@@ -191,7 +211,8 @@ export function readTests(text: string, giac: (t: string) => string): string {
   const blocks: string[] = [];
   const marked = markTests(text, (a, b, negate) => {
     const kept = `${renameOurCalls(a)}${negate ? TEST_REL.ne : TEST_REL.eq}${renameOurCalls(b)}`;
-    blocks.push(equalityBlock(readTests(a, giac), readTests(b, giac), negate, kept));
+    const factored = `${giac(a)}${negate ? TEST_REL.ne : TEST_REL.eq}${giac(b)}`;
+    blocks.push(equalityBlock(readTests(a, giac), readTests(b, giac), negate, kept, factored));
     return `${TEST_MARK}${blocks.length - 1}_`;
   });
   if (!blocks.length) return giac(text);
