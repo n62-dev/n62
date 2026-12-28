@@ -1,5 +1,5 @@
 # Upstream: giac 2.1.0 gen.cc real_object::asinh and usual.cc asinh, acosh (G928, backlog F666). MPFR 4.2.2's mpfr_asinh squares x with no overflow branch, so where x^2 leaves the exponent range (|x| past 10^(1.6*10^8) on a 32-bit build) asinh(x) was ln|x|, ln 2 short: asinh(10^(2*10^8)) = 460517018.599, right 460517019.292. Now an MPFR x past 2^(2^28) takes sign(x)*mpfr_acosh(|x|), which has the branch (they differ by about 1/(2*x^2)). The same square in doubles (|x| past 1.34e154, Digits 14 and less) gave infinity for asinh and for acosh: past 1e150 both take libm.
-# Changed by N62 contributors, 2026-12-28
+# Changed by Pascaline contributors, 2026-12-28
 --- a/src/gen.cc
 +++ b/src/gen.cc
 @@ -16793,7 +16793,19 @@
