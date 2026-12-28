@@ -1,0 +1,49 @@
+# Upstream: giac 2.1.0 gen.cc real_object::asinh and usual.cc asinh, acosh (G928, backlog F666). MPFR 4.2.2's mpfr_asinh squares x with no overflow branch, so where x^2 leaves the exponent range (|x| past 10^(1.6*10^8) on a 32-bit build) asinh(x) was ln|x|, ln 2 short: asinh(10^(2*10^8)) = 460517018.599, right 460517019.292. Now an MPFR x past 2^(2^28) takes sign(x)*mpfr_acosh(|x|), which has the branch (they differ by about 1/(2*x^2)). The same square in doubles (|x| past 1.34e154, Digits 14 and less) gave infinity for asinh and for acosh: past 1e150 both take libm.
+# Changed by Pascaline contributors, 2026-12-28
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -16793,7 +16793,19 @@
+ #endif
+ #else
+ #if defined HAVE_LIBMPFR && !defined BF2GMP_H
+-    mpfr_asinh(res.inf,res.inf,MPFR_RNDN);
++    // N62 patch 0109 (G928): MPFR 4.2.2's mpfr_asinh squares x with no overflow branch: where x^2 leaves the
++    // exponent range (|x| past 2^(2^29), 10^(1.6*10^8), on a 32-bit build) the largest finite number stood for x^2, its
++    // root was far below x and the result was ln x: asinh(10^(2*10^8)) was short of ln 2. mpfr_acosh has the branch
++    // (ln x+ln 2), and asinh(x)-acosh(x) is about 1/(2*x^2), far below the last bit for such an x.
++    if (mpfr_regular_p(res.inf) && mpfr_get_exp(res.inf)>(1L<<28)){
++      bool neg=mpfr_sgn(res.inf)<0;
++      mpfr_abs(res.inf,res.inf,MPFR_RNDN);
++      mpfr_acosh(res.inf,res.inf,MPFR_RNDN);
++      if (neg)
++        mpfr_neg(res.inf,res.inf,MPFR_RNDN);
++    }
++    else
++      mpfr_asinh(res.inf,res.inf,MPFR_RNDN);
+ #else
+     compile_with_mpfr();
+ #endif
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -3642,6 +3642,10 @@
+     if (e.type==_DOUBLE_ || e.type==_REAL)
+       return asinhasln(e,contextptr);
+ #else
++    // N62 patch 0109 (G928): the same square in doubles: x*x is inf past 1.34e154, and asinh(1.5e200) at Digits 12
++    // was infinity (of either sign). libm's asinh never squares it.
++    if (e.type==_DOUBLE_ && fabs(e._DOUBLE_val)>1e150)
++      return std::asinh(e._DOUBLE_val);
+     if (e.type==_DOUBLE_)
+       return asinhasln(e,contextptr);
+     if (e.type==_REAL)
+@@ -3713,6 +3717,10 @@
+     if (e.type==_DOUBLE_ || e.type==_REAL)
+       return acoshasln(e,contextptr);
+ #else
++    // N62 patch 0109 (G928): acosh(1.5e200) at Digits 12 was infinity, x*x overflowing (x>1 only: below -1 the
++    // complex form takes sqrt(x+1)*sqrt(x-1), with no square).
++    if (e.type==_DOUBLE_ && e._DOUBLE_val>1e150)
++      return std::acosh(e._DOUBLE_val);
+     if (e.type==_DOUBLE_)
+       return acoshasln(e,contextptr);
+     if (e.type==_REAL){

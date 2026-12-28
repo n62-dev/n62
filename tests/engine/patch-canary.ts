@@ -432,6 +432,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G926, patch 0108: arg_CPLX builds atan(b/a)+(1-sign(a))*sign(b)*pi/2 for a constant b whose sign is undecided
   // (arg(1+i*acos(pi)) = 0, right pi)
   ["0108-arg-unproved-zero-imag.patch", "giac-2.1.0/src/gen.cc", /return operator_plus\(atan\(ratnormal\(rdiv\(imagpart,realpart,contextptr\),contextptr\),contextptr\),\(1-sign\(realpart,contextptr\)\)\*sign\(imagpart,contextptr\)\*cst_pi_over_2,contextptr\);/, "gen arg_CPLX(const gen & a,GIAC_CONTEXT){"],
+  // G928, patch 0109: mpfr_asinh has no overflow branch, so asinh(10^(2*10^8)) was ln x; in doubles x*x is inf
+  ["0109-asinh-huge-no-square.patch", "giac-2.1.0/src/gen.cc", /mpfr_asinh\(res\.inf,res\.inf,MPFR_RNDN\);/, "gen real_object::asinh() const {"],
+  ["0109-asinh-huge-no-square.patch", "giac-2.1.0/src/usual.cc", /if \(e\.type==_DOUBLE_\)\s*return asinhasln\(e,contextptr\);\s*if \(e\.type==_REAL\)\s*return e\._REALptr->asinh\(\);/, "gen asinh(const gen & e0,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
