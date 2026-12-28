@@ -56,12 +56,13 @@ describe("the series remainder (R580), the three dialects of one rule", () => {
     expect(latexToGiac(resultToEntry(series[0]?.[2] ?? ""))).toBe("(1-(1/6)*x^2+x^7*order_size(x))");
     expect(latexToGiac(resultToEntry(series[2]?.[2] ?? ""))).toContain("(x-4)^6*order_size(x-4)");
   });
-  // a function O of the user's is left as it is, in all three places (tidyGiacLatex draws no mark on it)
+  // a function O of the user's is left as it is, in all three places (tidyGiacLatex draws no mark on it); R1096: a letter
+  // beside a bracket is a product on the line, so it goes back within brackets
   for (const arg of ["x", "x^{2}", String.raw`\left(x-4\right)^{6}`]) {
     it(`a user's O(${arg}) is not made a remainder`, () => {
       const drawn = tidyGiacLatex(String.raw`O\left(${arg}\right)`);
       expect(drawn).toBe(String.raw`O\left(${arg}\right)`);
-      expect(resultToEntry(drawn)).toBe(String.raw`O\left(${arg}\right)`);
+      expect(resultToEntry(drawn)).toBe(String.raw`\left(O\left(${arg}\right)\right)`);
       expect(orderText(`O(${arg})`)).toBe(`O(${arg})`);
     });
   }
