@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N112 | [G920](packages/G920.md) a list's E-notation elements drawn as ×10ⁿ (F619) | gorge, Sonnet | `p1/gorge-listsci` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
