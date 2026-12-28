@@ -58,12 +58,20 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N115 | [R1096](packages/R1096.md) a picked exact product goes in as one term, 2×10⁻⁹ then x² is 4×10⁻¹⁸ (F671) | ron, Sonnet, audit Opus | `p1/ron-pickproduct` | – |
+| N116 | [R1097](packages/R1097.md) Share, CSV, LaTeX and the Work report write the input as the row computed it (F672) | ron, Sonnet, audit Opus | `p1/ron-exportinput` | R1096 |
+| N117 | [R1098](packages/R1098.md) a measured constant on a user key computes in Home (F673) | ron, Sonnet | `p1/ron-userkeyconst` | – |
+| N118 | [R1099](packages/R1099.md) `=` in an exponent and a unit key after a number refused in words (F674) | ron, Sonnet | `p1/ron-exprefuse` | – |
+| N119 | [R1101](packages/R1101.md) Your units: °C, °F in Made of are refused, not degree × coulomb (F676) | ron, Sonnet | `p1/ron-madeofdeg` | – |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B127 | [G929](packages/G929.md) a cases row with = or ≠ over a free letter stays open, never decided unmarked (F669; pass 369) | gorge, Sonnet, audit Opus | `p1/gorge-caseseq` | – |
+| B128 | [G930](packages/G930.md) a Home list stays a list after a restart (F677) | gorge, Sonnet, audit Opus | `p1/gorge-storedbraces` | G929 |
+| B129 | [G931](packages/G931.md) Share, CSV and .tex state a CAS result as it is, ≈ for a cut decimal (F678) | gorge, Sonnet, audit Opus | `p1/gorge-exportmark` | G930 |
+| B130 | [G932](packages/G932.md) Store ▶ in Units keeps the unit in its row and in Ans (F679) | gorge, Sonnet | `p1/gorge-unitstorerow` | G931 |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -73,6 +81,8 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 |---|---|---|---|---|
 | C111 | [R1094f1](packages/R1094f1.md) finish R1094: textbook, a key after a digit, a letter or a constant in a power's base stays in it, (3+1)², (x+1)² (F668) | ron, Sonnet | `p1/ron-powbasebox` | – |
 | C112 | [R1095](packages/R1095.md) hardware keyboard: `,` `=` `)` leave a typed exponent, solve(x^2=4,x) | ron, Sonnet | `p1/ron-expleave` | R1094f1 |
+| C113 | [R1100](packages/R1100.md) one-line x² and xʸ after an operator put a box, never a bare ^ (F675) | ron, Sonnet | `p1/ron-linecaretop` | R1095 |
+| C114 | [R1102](packages/R1102.md) a picked negative, sum or a×10ⁿ is drawn in brackets under a power, (−1.5)² (F681; owner 2026-12-28) | ron, Sonnet, audit Opus | `p1/ron-chipbrackets` | R1100, R1096, R1097 |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag (release mode, owner 2026-12-24): R503, R516, R515, R523, R517, G503, G508, G528, G516, G395, G630, G631, G515, G512, G513, G526, G525, G859, G860, G501, A207, [A323](packages/A323.md). Also after the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 
