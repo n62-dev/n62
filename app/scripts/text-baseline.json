@@ -131,7 +131,7 @@
   "src/render/exactMaths.ts": 3,
   "src/render/groupText.ts": 2,
   "src/render/home.ts": 11,
-  "src/render/insertable.ts": 9,
+  "src/render/insertable.ts": 13,
   "src/render/sigmaForm.ts": 1,
   "src/render/tidy.ts": 38,
   "src/sets/model.ts": 5,
