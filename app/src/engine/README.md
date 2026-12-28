@@ -109,6 +109,7 @@ One line per module: what it owns, who calls it. Groups as in docs/04 section 6.
 | `listIndex.ts` | R630: an index of a list or matrix (`L(2)`, `M(1,2)`) that is no whole number or outside, refused; called by `homeEval.ts`, `host.ts` |
 | `matrixType.ts` | G130, G173: Giac's matrix subtype printed as `matrix[…]`, at any depth; called by `homeEval.ts`, `host.ts` |
 | `sequences.ts` | G119, G173: Giac's sequence answers as a value or a list, none refused; called by `homeEval.ts`, `host.ts` |
+| `storedCases.ts` | G929: a stored piecewise with an open == or ≠ test evaluated once more (patch 0110); called by `homeEval.ts` |
 | `nonsquare.ts` | G97: powers of a non-square matrix; called by `homeEval.ts`, `host.ts` |
 | `novalue.ts` | G78: no number that went through a division by zero; called by `homeEval.ts`, `listargs.ts` |
 | `polyvec.ts` | G106: a list plus or minus a number read as polynomial coefficients; called by `homeEval.ts`, `host.ts` |

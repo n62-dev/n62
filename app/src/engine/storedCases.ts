@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G929: a cases value read from a name. Synchronous, UI-free. Only erasable TypeScript syntax.
-import type { GiacValue } from "./bridge.ts";
+import type { GiacValue, ParseNode } from "./bridge.ts";
 import type { Giac } from "./numeric.ts";
+
+const TEST_HEADS: ReadonlySet<string> = new Set(["==", "!="]);
+
+/** A piecewise somewhere in bridge-3's tree has a test among its arguments. */
+function holdsOpenCase(t: ParseNode): boolean {
+  if (t[0] === 0) return false;
+  if (t[0] === 1 && t[1] === "piecewise" && t[3].some((c) => c[0] === 1 && TEST_HEADS.has(c[1]))) return true;
+  return (t[0] === 1 ? t[3] : t[1]).some(holdsOpenCase);
+}
 
 /**
  * `v`, the value `slot` holds, evaluated once more when it is a piecewise that still has an == or ≠ test (patch 0110
  * keeps such a test open). Giac reads a stored name at level 1, so `t:=g(w)`, w:=2, `t` came back as stored, and Home
- * takes no further pass over a result with a test in it. With the names still free the text comes back the same.
+ * takes no further pass over a result with a test in it. With the names still free it comes back the same.
  */
 export function decidedCases(giac: Giac, slot: string, v: GiacValue, at: readonly number[]): GiacValue {
-  if (!v.text.includes("piecewise(") || !/==|<>/.test(v.text)) return v;
-  return giac.value(`${slot}:=eval(${slot})`, at, true);
+  return v.tree && holdsOpenCase(v.tree) ? giac.value(`${slot}:=eval(${slot})`, at, true) : v;
 }
