@@ -12,6 +12,9 @@ import { denoised } from "./numericRead.ts";
 import { floatFacts, hasFloat, shapeOfValue, unauditedIn, valueAt, valuePrecision, withDigits, type ElementFacts, type Giac, type Shape } from "./numeric.ts";
 
 const TRIG = [...PERIODIC];
+// what Giac could not do: its value would be a quadrature (or a numeric sum), with the same digits at every `Digits`, so
+// agrees cannot check it (a claimed 13th digit was wrong, one read took 10 s); ≈ gives the number (decisions.md)
+const UNDONE = ["integrate", "sum"];
 
 export interface DegValue {
   facts: ElementFacts[];
@@ -89,14 +92,14 @@ function agrees(giac: Giac, shownForm: string, value: DegValue, digits: number, 
   });
 }
 
-/** The value of the answer `text`, which `typed` gave, or null when the exact form is to stay: the shown answer is no such
- *  number, or approx gives no float with a confirmed and checked digit in every element. An angle past the cap is never
+/** The value of the answer `text`, which `typed` gave, or null when the exact form is to stay: it holds an integral or sum
+ *  Giac left undone (no read of it at all: assigning it runs the integration again), the shown answer is no such number, or approx gives no float with a confirmed and checked digit in every element. An angle past the cap is never
  *  asked: its float is noise (cos(e^(10!)) "-0.7"). `hidden`: CasRun.icdfHidden.
  *  An input with an unaudited function (int, sum) is run as ≈ runs it, so it gets ≈'s mark and reason, kept only where
  *  approx of the shown answer agrees (agrees); else the shown answer is (approx of the input can leave noise:
  *  cos(atan(2i)) a real part of 1E-60). */
 export function degValue(giac: Giac, text: string, typed: string, digits: number, hidden: boolean): DegValue | null {
-  if (text.includes('"') || hasFloat(text) || !callsOf(text, TRIG, "printed").length) return null;
+  if (text.includes('"') || hasFloat(text) || !callsOf(text, TRIG, "printed").length || callsOf(text, UNDONE, "printed").length) return null;
   // the answer as the row shows it, regrouped (G575): Giac's unreduced text can hold a trig call the shown one has not
   giac.eval(`pasdv:=${text}`);
   const shownForm = floatsAtView(giac, text, "pasdv", digits).text;
