@@ -3,7 +3,7 @@
 // gives (signIntoBase.test.ts's way: latex and depth per offset, a power's script after its base).
 import { describe, expect, test } from "vitest";
 import type { MathfieldElement } from "mathlive";
-import { baseKey, powerBase } from "./numberBase.ts";
+import { baseKey, fromBase, powerBase } from "./numberBase.ts";
 
 type Atom = [latex: string, depth: number];
 /** The field on `atoms` with the caret at `at`. */
@@ -50,6 +50,24 @@ describe("R1094: the number or single atom that is a power's base", () => {
   });
 });
 
+describe("R1094f1: a typed name stays whole", () => {
+  const sq: Atom[] = [["", 1], ["2", 1], ["^2", 0]];
+  /** The key ran as it is: the mock field has no insert, so a bracket would throw. */
+  const typedAsIs = (atoms: Atom[], at: number, kind: "name" | "paren"): boolean => {
+    let ran = 0;
+    fromBase(field([...atoms, ...sq], at), kind, () => ran++);
+    return ran === 1;
+  };
+  test("point2|d, point2d|( and point2|(: the digits and the letter after them are the name's", () => {
+    expect(typedAsIs([["", 0], ["t", 0], ["2", 0]], 2, "name")).toBe(true);
+    expect(typedAsIs([["", 0], ["t", 0], ["2", 0]], 2, "paren")).toBe(true);
+    expect(typedAsIs([["", 0], ["t", 0], ["2", 0], ["d", 0]], 3, "paren")).toBe(true);
+  });
+  test("s|in: a letter after a letter is the next one of the name", () => {
+    expect(typedAsIs([["", 0], ["s", 0]], 1, "name")).toBe(true);
+  });
+});
+
 describe("R1094: where a key goes from the base", () => {
   test("a digit, a point, the decimal comma, a space and _ are typed where the caret is", () => {
     for (const text of ["3", ".", " ", "_"]) expect(baseKey({ kind: "type", text })).toBeUndefined();
@@ -63,7 +81,7 @@ describe("R1094: where a key goes from the base", () => {
   test("a typed function name's ( stays: it takes the name, whose digits (log10) are no number base", () => {
     const paren = { kind: "insert", latex: "\\left(#0\\right)" } as const;
     expect(baseKey({ kind: "insert", latex: "\\log_{10}\\left(#0\\right)", call: { name: "log10", paren } })).toBeUndefined();
-    expect(baseKey(paren)).toBe("in");
+    expect(baseKey(paren)).toBe("paren");
   });
   test("a name's letter (a hardware keyboard) goes into a number base only", () => {
     expect(baseKey({ kind: "type", text: "s", name: true })).toBe("name");

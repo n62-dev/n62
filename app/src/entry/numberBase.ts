@@ -3,8 +3,9 @@
 // atom (`3‸²`, stops.ts isStop), so a key typed there went in before the exponent, which moved onto the new term: x², 3, +, 1
 // was 3+1². A key that is no digit brackets the base first and types into the bracket, `(3+1)²` (R1002's way with a sign). The
 // base is a plain number, or one letter, Greek letter or constant (R1094f1: x², x, +, 1 is (x+1)²). A separator, `:` and Store ▶
-// are no part of a base: they go after the power. A name's letter (a hardware keyboard) after a letter stays where it is typed,
-// so `sin(` still comes out whole. Loaded with the field.
+// are no part of a base: they go after the power. A name typed on a hardware keyboard stays whole (`sin(`, `point2d(`): its
+// letter after a letter, and its letters and `(` after digits that follow a letter, stay where they are typed. Loaded with
+// the field.
 import type { MathfieldElement } from "mathlive";
 import { DECIMAL_COMMA, STORE_ARROW, type ActionBody } from "../keyboard/keyboard.ts";
 import { depthAt, latexAt } from "./boxes.ts";
@@ -13,22 +14,24 @@ import { inNumber, isNumberLatex, numberRunStart } from "./numberRun.ts";
 import { nextOn, prevOn, scriptsEnd } from "./stops.ts";
 import { undoStep } from "./undoStep.ts";
 
-/** Where a key goes from a base: `in` the base's bracket, `name` in too unless the base is a letter, `out` after the power.
- *  Undefined: it stays where it is typed (a digit or a point extends the number; a space only moves; `_` has its own merge with
+/** Where a key goes from a base: `in` the base's bracket, `out` after the power; `name` (a typed name's letter) and `paren`
+ *  (the ( ) key or a typed `(`) in too, unless a name goes on with them (nameGoesOn). Undefined: it stays where it is typed (a digit or a point extends the number; a space only moves; `_` has its own merge with
  *  the exponent; a command). */
-export type BaseKey = "in" | "name" | "out" | undefined;
+export type BaseKey = "in" | "name" | "paren" | "out" | undefined;
 
 const STAYS: ReadonlySet<string> = new Set([..."0123456789. _"]);
 const LEAVES: ReadonlySet<string> = new Set([",", ";", ":"]);
 const LETTER = /^[A-Za-z]$/;
+const isLetter = (latex: string): boolean => LETTER.test(latex);
+const PAREN = "\\left(#0\\right)"; // (the ( ) key's insert, spec/keyboard.yaml `paren`)
 /** A base of one atom: a letter, a Greek letter or a constant (π, e, i). */
 const ONE = /^(?:[A-Za-z]|\\(?:alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|imaginaryI|exponentialE))$/;
 
 export function baseKey(a: ActionBody): BaseKey {
-  if (a.kind === "type") return STAYS.has(a.text) ? undefined : LEAVES.has(a.text) ? "out" : a.name && LETTER.test(a.text) ? "name" : "in";
+  if (a.kind === "type") return STAYS.has(a.text) ? undefined : LEAVES.has(a.text) ? "out" : a.name && isLetter(a.text) ? "name" : "in";
   // (a typed name's `(` takes the name: its digits, log10, are no number base)
-  if (a.kind === "insert") return a.call || a.latex === DECIMAL_COMMA ? undefined : a.latex === STORE_ARROW ? "out" : "in";
-  return undefined;
+  if (a.kind !== "insert" || a.call || a.latex === DECIMAL_COMMA) return undefined;
+  return a.latex === STORE_ARROW ? "out" : a.latex === PAREN ? "paren" : "in";
 }
 
 /** The offset before the first atom of the base that ends at the caret and has a power: a plain number (digits, a point, the
@@ -48,14 +51,23 @@ export function powerBase(mf: MathfieldElement): number | undefined {
     return inNumber(mf, s, d) ? undefined : s;
   }
   const s = prevOn(mf, e);
-  return LETTER.test(last) && depthAt(mf, s) === d && LETTER.test(latexAt(mf, s)) ? undefined : s;
+  return isLetter(last) && depthAt(mf, s) === d && isLetter(latexAt(mf, s)) ? undefined : s;
+}
+
+/** Whether a typed name takes the key at the base that starts after `s`: a hardware letter after a letter (s‸in), and a
+ *  letter or `(` after a name with a digit in it (point2‸d, point2d‸(). */
+function nameGoesOn(mf: MathfieldElement, kind: "name" | "paren", s: number): boolean {
+  const last = latexAt(mf, mf.position);
+  if (kind === "name" && isLetter(last)) return true;
+  if (!isNumberLatex(last) && !isLetter(last)) return false; // (π or a Greek letter is no part of such a name)
+  return isLetter(latexAt(mf, numberRunStart(mf, s, depthAt(mf, s)))); // a letter before the base and the digits before it
 }
 
 /** Run a key's edit (`key`) where `kind` says it goes from a power's base; elsewhere as it is. The bracket and the key
  *  are one Undo step, and ⌫ right after takes both back (delete.ts keyDone). */
 export function fromBase(mf: MathfieldElement, kind: BaseKey, key: () => void): void {
   const s = kind && powerBase(mf);
-  if (s === undefined || (kind === "name" && LETTER.test(latexAt(mf, mf.position)))) return key();
+  if (s === undefined || ((kind === "name" || kind === "paren") && nameGoesOn(mf, kind, s))) return key();
   if (kind === "out") {
     mf.position = scriptsEnd(mf, mf.position);
     return key();

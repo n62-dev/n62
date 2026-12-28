@@ -234,3 +234,17 @@ test("x², x, the first letter of a word, ⌫ gives x² back", async ({ page }) 
   await tap(page, ["sq", "x", "alpha", "alpha", "d9", "bksp"]);
   expect(await entryValue(page)).toBe("x^2");
 });
+
+// a name with a digit in it (hardware): neither its digits nor the letters after them are a base
+for (const name of ["point2d", "erase3d", "r2d2", "graph2tex"]) {
+  test(`x², hardware ${name}(: the name stays whole`, async ({ page }) => {
+    await tap(page, ["sq"]);
+    await page.keyboard.type(`${name}(`);
+    expect(await entryValue(page)).toBe(`${name}\\left(${PH}\\right)^2`);
+  });
+}
+
+test("x², x, 2, +, 1 from the keypad is x(2+1)²: a digit typed apart is a factor", async ({ page }) => {
+  await tap(page, ["sq", "x", "d2", "add", "d1"]);
+  expect(await entryValue(page)).toBe("x\\left(2+1\\right)^2");
+});

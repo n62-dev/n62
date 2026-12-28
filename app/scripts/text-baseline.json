@@ -69,7 +69,7 @@
   "src/entry/linePower.ts": 2,
   "src/entry/macros.ts": 4,
   "src/entry/matgrow.ts": 4,
-  "src/entry/numberBase.ts": 4,
+  "src/entry/numberBase.ts": 2,
   "src/entry/numberRun.ts": 2,
   "src/entry/oneTerm.ts": 12,
   "src/entry/productmarks.ts": 5,
