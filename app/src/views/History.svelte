@@ -230,10 +230,12 @@
     const was = height;
     height = scroller.clientHeight;
     const row = scroller.querySelector('[data-selected="true"]');
-    const at = row ? row.getBoundingClientRect().top - scroller.getBoundingClientRect().top : was;
+    const box = scroller.getBoundingClientRect();
+    const pick = row?.getBoundingClientRect();
+    const inView = !!pick && pick.bottom > box.top && pick.top - box.top < was; // (before the scroll to the end moves it)
     // (under 2 px is the end still: a first digit makes the line 1 px higher, and a plain digit scrolls nothing)
     if (atEnd && scroller.scrollHeight - height - scroller.scrollTop >= 2) scroller.scrollTop = scroller.scrollHeight;
-    if (at < was) row?.scrollIntoView({ block: "nearest" });
+    if (inView) row!.scrollIntoView({ block: "nearest" });
   }
   const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(resized);
   /** The history's box and each row, under the one observer (R1103). */

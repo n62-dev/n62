@@ -33,6 +33,8 @@ async function rows(p: Page, n: number): Promise<void> {
   await expect.poll(() => p.evaluate(() => window.n62.session.items.filter((x) => x.status === "done").length)).toBe(n);
   await expect.poll(async () => (await state(p)).gap).toBeLessThanOrEqual(1);
 }
+/** A frame has been drawn: its scroll events and size changes are delivered. */
+const drawn = (p: Page) => p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 const scrollTo = async (p: Page, top: number): Promise<void> => {
   await p.evaluate(([s, top]) => (document.querySelector<HTMLElement>(s as string)!.scrollTop = top as number), [HIST, top] as const);
   await expect.poll(async () => (await state(p)).top).toBe(top);
@@ -53,6 +55,7 @@ const fold = async (p: Page): Promise<void> => {
   await expect(p.getByTestId("keys")).toHaveAttribute("data-fold-ready", "true");
   await swipeLine(p, 40);
   await folded(p, true);
+  await drawn(p); // (no user's Back comes before the fold's first frame; `history.back()` did under load, and no observer saw the tall box)
 };
 const back = async (p: Page): Promise<void> => {
   await p.evaluate(() => history.back());
@@ -91,6 +94,7 @@ test("control: a history scrolled up stays where it is when the line grows", asy
 
 test("control: a plain digit scrolls nothing", async ({ page }) => {
   await rows(page, 14);
+  await drawn(page); // (the last row's scroll event is not the digit's)
   await page.evaluate((s) => {
     const w = window as unknown as { __scrolls: number };
     w.__scrolls = 0;
@@ -137,6 +141,23 @@ test("a picked older row stays in view when the line grows", async ({ page }) =>
   await page.setViewportSize({ width: 412, height: 700 });
   await shrunk(page, height);
   expect(await visible()).toBe(true);
+});
+
+test("control: a picked row scrolled off above stays there when the box shrinks, the history at its end", async ({ page }) => {
+  await rows(page, 14);
+  const row = page.locator("article.item").nth(2);
+  await row.locator(".in").tap();
+  await expect(row).toHaveAttribute("data-selected", "true");
+  await page.waitForTimeout(100);
+  const { height } = await state(page);
+  await page.locator(HIST).evaluate((h) => (h.scrollTop = h.scrollHeight));
+  await expect.poll(async () => (await state(page)).gap).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(100); // (its scroll event is in)
+  expect(await row.evaluate((r, s) => r.getBoundingClientRect().bottom <= document.querySelector(s)!.getBoundingClientRect().top, HIST)).toBe(true);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: size.height - 18 }); // (less than a row, as a line that grows)
+  await shrunk(page, height);
+  await atEnd(page);
 });
 
 test("control: showing earlier rows keeps the place", async ({ page }) => {
