@@ -5,6 +5,7 @@
 import { parseError, parseText, type ParseKey, type ParseVars } from "../i18n/enParser.ts";
 import { ANS_KEY, constKey, type ChipTable } from "./chips.ts";
 import type { Json } from "./emit.ts";
+import { exponent, NEEDS_LEFT, SIGN, signOf } from "./refusals.ts";
 import { bigOp, integral, limit, matrix, tryDerivative, tryPartial, type CalcParser } from "./parseCalculus.ts";
 import { ABS_LIKE, CONSTS, FACTOR_CMDS, FUNCS, GREEK, INVERSE, LOGIC_FUNCS, NAMED_FUNCS, RELATION, letterName, refuseConstTarget,
   type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
@@ -20,11 +21,6 @@ import type { Names } from "../engine/nameRegistry.ts";
 
 export { FUNCS, GREEK, INVERSE, LETTER_NAMES, type ParseInfo, type ParseOptions, type UnitsInfo } from "./parseTables.ts";
 
-/** R575: an operator as the line draws it, keyed by its token's value (a value missing after it, or before it). */
-const SIGN: Readonly<Record<string, string>> = { "+": "+", "-": "−", "*": "×", "/": "/", "^": "^", [CARET]: "^", times: "×", div: "÷", cdot: "·" };
-/** R702: the infix and postfix commands that need a value before them, as their keys draw them (none is a name the user typed). */
-const NEEDS_LEFT: Readonly<Record<string, string>> = { [`${LOGIC}and`]: "AND", [`${LOGIC}or`]: "OR", [`${LOGIC}xor`]: "XOR", measuredangle: "∡", bmod: "mod", degree: "°", circ: "°", "%": "%", [PERMILLE]: "‰" };
-const signOf = (t: Tok | undefined): string | undefined => (t && (t.t === "ch" || t.t === "cmd") && Object.hasOwn(SIGN, t.v) ? SIGN[t.v] : undefined);
 /** R984: a token that closes a box (a group's `}`, any `\right…`, a matrix cell's `&`, its row's `\\` or `\end`). */
 const endsBox = (t: Tok): boolean => t.t === "close" || (t.t === "ch" && (t.v === "}" || t.v === "&")) || (t.t === "cmd" && (t.v === "\\" || t.v === "end"));
 
@@ -302,8 +298,8 @@ class Parser implements CalcParser, ValueParser, NameParser {
       case "cmd":
         if (t.v === "mathrm" && this.noDiff > 0 && this.diffLen() > 0) return false;
         // R28: in units mode a prompt or ± with no number before it reaches atom(), which says why it is refused;
-        // R71f1: outside units mode ± reaches atom() too, which sends the user to the unit view
-        if (t.v === "pm" || (this.units && t.id !== undefined)) return true;
+        // R71f1: outside units mode ± reaches atom() too, which sends the user to the unit view; R1099: so do a unit's and a prefix's chip
+        if (t.v === "pm" || t.v === "unit" || t.v === "pfx" || (this.units && t.id !== undefined)) return true;
         // R575: an empty template box after a value (2□) reaches atom(), which asks to fill it
         if (t.v === "placeholder" && t.id === undefined) return true;
         // the exponent mark after something that is not a number: atom() refuses it with a message
@@ -334,7 +330,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     this.pos++;
     if (this.isCh("+")) this.pos++;
     const z: Json = ["PolarComplex", radius, this.signedFactor()];
-    if (this.isCmd("measuredangle") || this.isCmd("div") || this.isCh("/") || this.startsFactor()) this.fail("parse.angleBrackets");
+    if (this.isCmd("measuredangle") || this.isCmd("div") || this.isCh("/") || (this.startsFactor() && !this.isCmd("unit") && !this.isCmd("pfx"))) this.fail("parse.angleBrackets");
     return z;
   }
 
@@ -360,7 +356,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
           this.pos += this.isCmd("circ") ? 1 : 3;
           base = dms(this, base);
         } else {
-          base = ["Power", base, inside(this, () => this.script())];
+          base = ["Power", base, exponent(inside(this, () => this.script()))];
           if (this.isCh("^")) this.fail("parse.ambiguousDoubleSuperscript");
         }
       } else if (this.isCmd(CARET)) {
@@ -368,8 +364,8 @@ class Parser implements CalcParser, ValueParser, NameParser {
         this.pos++;
         if (this.isCh("-")) {
           this.pos++;
-          base = ["Power", base, ["Negate", inside(this, () => this.postfix())]];
-        } else base = ["Power", base, inside(this, () => this.postfix())];
+          base = ["Power", base, ["Negate", exponent(inside(this, () => this.postfix()))]];
+        } else base = ["Power", base, exponent(inside(this, () => this.postfix()))];
       } else if (this.isCmd("degree")) {
         this.pos++;
         base = dms(this, base);
@@ -733,7 +729,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     for (;;) {
       if (this.isCh("^") && power === undefined && !inverse) {
         this.pos++;
-        const e = inside(this, () => this.script());
+        const e = exponent(inside(this, () => this.script()));
         if (Array.isArray(e) && e[0] === "Negate" && typeof e[1] === "object" && !Array.isArray(e[1]) && "num" in e[1] && e[1].num === "1" && head in INVERSE) inverse = true;
         else power = e;
       } else if (this.isCh("_") && head === "Log" && base === undefined) {

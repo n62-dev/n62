@@ -120,6 +120,7 @@ export const enParser = {
   "parse.pmPower": "put the value ± σ in brackets before raising it to a power",
   "parse.pmChipPercent": "% after a result chip as σ: give σ in the value's unit, or type the percentage as a number",
   "parse.angleBrackets": "put the angle in brackets",
+  "parse.relationInExponent": "{sign} cannot stand in an exponent: press ▶ first",
 } as const satisfies Record<string, string>;
 
 export type ParseKey = keyof typeof enParser;
