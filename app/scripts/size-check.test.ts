@@ -280,13 +280,13 @@ describe("size-check", () => {
     expect(checkSplits(fakeDist(atStart, { ...files, "assets/sheet.js": 1000 }))[0]).toContain("loaded at start");
   });
 
-  it("pins the start chunk at 62,580 B gzip with hashed names held fixed, under the budget of 63 kB (R1074, the pick's Shift keys: 62,522 B merged with phase-1; the earlier pins: git log -L)", () => {
-    expect(START_PIN_GZIP).toBe(62_580); // R1074, the pick's Shift keys, on G500's 62_490
+  it("pins the start chunk at 62,840 B gzip with hashed names held fixed, under the budget of 63 kB (R1103, the history stays at its end: 62,782 B; the earlier pins: git log -L)", () => {
+    expect(START_PIN_GZIP).toBe(62_840); // R1103, the history stays at its end, on R1074's 62_580
     const { manifest } = base(0);
     const at = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 59_400 }, "assets/mathlive.js": 1000 }));
     expect(at.failures).toEqual([]); // inside the budget of 63 kB ...
     expect(checkStartPin(at.rows[0]!)).toEqual([]); // ... and inside the pin
-    const room = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 62_640 }, "assets/mathlive.js": 1000 })); // R965: phase-1's start before the cut
+    const room = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 62_900 }, "assets/mathlive.js": 1000 })); // a start between the pin and the budget
     expect(room.failures).toEqual([]); // R930: inside the budget, so a package that grows the chunk raises the pin with a reason ...
     expect(checkStartPin(room.rows[0]!)[0]).toContain("pinned"); // ... and the pin says so
     const over = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 63_200 }, "assets/mathlive.js": 1000 }));
