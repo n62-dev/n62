@@ -533,7 +533,7 @@ export function bracketBack(mf: Field): boolean {
  * undefined when the selection is no such □ (the caller types as usual).
  */
 export function signBeforeBase(mf: Field, text: string): number | undefined {
-  const s = emptyBase(mf);
+  const s = emptyBase(mf) ?? lineHole(mf);
   if (s === undefined) return undefined;
   mf.insert(`${text}${PLACEHOLDER}`, { format: "latex", selectionMode: "placeholder" });
   return s;
@@ -543,10 +543,11 @@ export function signBeforeBase(mf: Field, text: string): number | undefined {
  * R1002 (owner, 2026-12-09): a sign (`-`, `+`) typed on a selected □ that is a power's empty base goes into it, drawn bracketed, the
  * caret after the sign: `□²` then (−) is `(−)²`, and the base's later digits join it, `(−3)²` = 9. Returns the base's offset (keyDone's
  * `base`: ⌫ right after takes the bracket back to the selected □), or undefined when the selection is no such □.
+ * R1100 (F675): a one-line base's □ (`□^2`, lineHole) is one too: typed over, it left a `^` with no base, `−^2`.
  */
 export function signIntoBase(mf: Field, text: string): number | undefined {
   if (text !== "-" && text !== "+") return undefined;
-  const s = emptyBase(mf);
+  const s = emptyBase(mf) ?? lineHole(mf);
   if (s === undefined) return undefined;
   mf.insert(`\\left(${text}${PLACEHOLDER}\\right)`, { format: "latex", selectionMode: "placeholder" });
   mf.executeCommand("deleteBackward"); // (the □ after the sign goes: the caret stays after it)
@@ -555,7 +556,7 @@ export function signIntoBase(mf: Field, text: string): number | undefined {
 
 /** R989: the atom at `s` + 1 is an operator typed right before a power's empty base, selected. */
 function signAt(mf: Field, s: number): boolean {
-  return isOperator(latexAt(mf, s + 1)) && latexAt(mf, s + 1) !== "" && emptyBase(mf) === s + 1;
+  return isOperator(latexAt(mf, s + 1)) && latexAt(mf, s + 1) !== "" && (emptyBase(mf) ?? lineHole(mf)) === s + 1;
 }
 
 /** R989: the offset of the selected □ that is a power's empty base (a key typed now goes into it), or undefined. */

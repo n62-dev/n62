@@ -23,7 +23,7 @@ import { GROW_MATRIX, toCellEnd, type Grown } from "./matgrow.ts";
 import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
 import { undoStep } from "./undoStep.ts";
-import { linePowerStart } from "./linePower.ts";
+import { linePowerStart, noLineBase } from "./linePower.ts";
 import { baseForm, CARET, emptyLineForm, infixForm, isDmsInsert, isExpKeyInsert, isPowerInsert, keyBaseForm, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
@@ -377,9 +377,10 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // R1002: a sign typed on a power's selected □ base goes into it, bracketed; ⌫ right after takes it back to the □. Its two
     // edits (an insert, then a delete of the □ after the sign) are one Undo step: the delete's own snapshot held (−□)²
     let into: number | undefined;
+    const [hole, last] = [lineHole(mf), mf.lastOffset]; // (R1100: a one-line base's □ too, ⌫ shows it again)
     undoStep(mf, () => void (into = signIntoBase(mf, op)));
     if (into !== undefined) {
-      keyDone(mf, { base: into });
+      keyDone(mf, hole === undefined ? { base: into } : { hole, end: hole + 1 + mf.lastOffset - last });
       mf.focus();
       return;
     }
@@ -486,10 +487,11 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   } else if (isDivide(a) && selectCompound(mf)) {
     // L9: with the term selected, #@ takes all of it as the numerator: \frac{\frac12}{□}
     apply(mf, a);
-  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && (!mf.value || (a.typed !== true && selectLinePower(mf)))) {
+  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && (!mf.value || (a.typed !== true && (noLineBase(mf, mf.position) || selectLinePower(mf))))) {
     // R986: one-line x² and xʸ after a base that ends in a power bracket it, as x⁻¹ does ((2²)² = 16, not 2^2^2); a typed ^ does
-    // not. R1069: on an empty line (Ans, where there is one, is on it by now) they and a typed ^ bracket a box, not a bare ^
-    apply(mf, { ...a, latex: mf.value ? wrapForm(a.latex, false) : emptyLineForm(a.latex) });
+    // not. R1069: on an empty line (Ans, where there is one, is on it by now) they and a typed ^ bracket a box, not a bare ^;
+    // R1100: so do x² and xʸ wherever no term ends before the caret (2−, 2×, `=`, `,`)
+    apply(mf, { ...a, latex: mf.selectionIsCollapsed ? emptyLineForm(a.latex, mf.value ? "#?" : "#@") : wrapForm(a.latex, false) });
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
   if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter
