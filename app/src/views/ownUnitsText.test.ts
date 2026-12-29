@@ -6,7 +6,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { IndexItem } from "../find/types.ts";
+import { factorTable } from "../units/factors.ts";
 import { slotCatalogue } from "../units/slot.ts";
+import { findNames, validateDef } from "../units/userUnits.ts";
 import { ofText, readOf, unitFrom } from "./ownUnitsText.ts";
 
 const file = join(dirname(fileURLToPath(import.meta.url)), "../find/_gen/find-index.json");
@@ -23,6 +25,37 @@ describe("unitFrom: the entry line's LaTeX as text", () => {
     expect(unitFrom("s^{-1}")).toBe("s^-1");
     expect(unitFrom("\\operatorname{kWh}")).toBe("kWh");
     expect(unitFrom("kg\\ m")).toBe("kg m");
+  });
+  it("a degree sign directly before C or F is the temperature's symbol (F676): the key's LaTeX and the text", () => {
+    expect(unitFrom("\\degree C")).toBe("oC");
+    expect(unitFrom("\\degree F")).toBe("oF");
+    expect(unitFrom("\\frac{W}{\\degree C}")).toBe("W/oC");
+    expect(unitFrom("\\degree C^2")).toBe("oC^2");
+    expect(unitFrom("°C")).toBe("oC");
+    expect(unitFrom("°F")).toBe("oF");
+    expect(unitFrom("W/°C")).toBe("W/oC");
+    expect(unitFrom("°C^2")).toBe("oC^2");
+    expect(unitFrom("\\text{°C}")).toBe("oC");
+  });
+});
+
+describe("°C and °F in Made of (F676)", () => {
+  const save = (latex: string) => {
+    const r = readOf(unitFrom(latex), cat);
+    return r.ok ? validateDef({ name: "zz", factor: "1", of: r.of }, factorTable(items), findNames(items)) : r;
+  };
+  it_("are refused in the words oC and oF get", () => {
+    const c = save("oC"), f = save("oF");
+    expect(c.ok).toBe(false);
+    expect(f.ok).toBe(false);
+    for (const [typed, plain] of [["\\degree C", c], ["°C", c], ["\\degree F", f], ["°F", f], ["\\frac{W}{\\degree C}", save("W/oC")], ["W/°C", save("W/oC")], ["\\degree C^2", save("oC^2")], ["°C^2", save("oC^2")]] as const) {
+      expect(save(typed), typed).toEqual(plain);
+      expect(save(typed).ok, typed).toBe(false);
+    }
+  });
+  it_("controls: deg, deg/s, ° alone, N*m and kg m/s^2 are stored as before", () => {
+    for (const typed of ["deg", "\\frac{deg}{s}", "\\degree", "N*m", "kg\\ \\frac{m}{s^{2}}", "kg m/s^2"]) expect(save(typed).ok, typed).toBe(true);
+    expect(readOf(unitFrom("\\degree"), cat)).toEqual({ ok: true, of: { tokens: [{ unit: "deg" }] } });
   });
 });
 

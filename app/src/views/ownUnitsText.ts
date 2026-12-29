@@ -11,7 +11,9 @@ import type { UnitSlot, UnitToken } from "../units/types.ts";
 /** The entry line's LaTeX as the plain text `readOf` reads: a fraction is `a/b`, a dot or cross is `*`, a power is `^n`. */
 export function unitFrom(latex: string): string {
   // (the dot first, a fraction's text would run into it; powers before the fractions: their parts then hold no braces)
-  let s = latex.replace(/\\(?:cdot|times|ast)(?![A-Za-z])/g, "*").replace(/\^\{([^{}]*)\}/g, "^$1");
+  // (F676: a degree sign directly before C or F is the temperature's symbol, oC or oF, never degree × coulomb; the space
+  // after \degree only ends the command)
+  let s = latex.replace(/(?:\\degree ?|°)(?=[CF])/g, "o").replace(/\\(?:cdot|times|ast)(?![A-Za-z])/g, "*").replace(/\^\{([^{}]*)\}/g, "^$1");
   for (let i = 0; i < 4; i++) s = s.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "$1/$2");
   return s
     .replace(/\\(?:text|mathrm|operatorname|mathit)\{([^}]*)\}/g, "$1")
