@@ -42,7 +42,9 @@ function valid(b: unknown): { label: string; action: Action } | null | undefined
 
 export class UserKeys {
   /** The user's slots (only the ones that differ from the defaults are stored); each is checked when it is used. */
-  private stored = $state<StoredUserKeys>({});
+  // R1098: raw, so what is read from it is plain data (a constant's chip goes on to the worker, and postMessage refuses a
+  // proxy); it changes only as a whole, by write and restore
+  private stored = $state.raw<StoredUserKeys>({});
   private readonly kv: Kv;
   /** R57: the decimal comma is on, so the `.` and `,` keys carry the other mark (set from the session's setting). */
   decimalComma = $state(false);
@@ -164,7 +166,7 @@ export class UserKeys {
   }
 
   write(next: StoredUserKeys): void {
-    this.stored = next;
-    void this.kv.set(USER_KEYS, $state.snapshot(next));
+    this.stored = $state.snapshot(next) as StoredUserKeys; // (a caller's own `$state` in a binding is left behind)
+    void this.kv.set(USER_KEYS, this.stored);
   }
 }
