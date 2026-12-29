@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -43,6 +44,20 @@ describe("F-Droid recipe pins the release Emscripten (A96)", () => {
     const eng = steps.findIndex((s) => /^engine\/giac\/build-wasm\.sh$/.test(s));
     expect(exp, "no export EMSCRIPTEN_PKG_VERSION in build").toBeGreaterThan(-1);
     expect(eng).toBeGreaterThan(exp);
+  });
+});
+
+describe("F-Droid recipe takes a Node that can build the app (A324)", () => {
+  it("installs nodejs and npm from forky, after the trixie packages (trixie's Node 20 runs no .ts script)", () => {
+    const steps = sudo();
+    const trixie = steps.findIndex((s) => /^apt-get install -y emscripten=/.test(s));
+    const source = steps.findIndex((s) => /^echo "deb https:\/\/deb\.debian\.org\/debian forky main" > /.test(s));
+    const node = steps.indexOf("apt-get install -y -t forky nodejs npm");
+    expect(trixie).toBeGreaterThan(-1);
+    expect(source).toBeGreaterThan(trixie);
+    expect(steps.slice(source + 1, node)).toContain("apt-get update");
+    expect(node).toBeGreaterThan(source);
+    expect((steps[trixie] as string).split(/\s+/)).not.toContain("npm");
   });
 });
 
@@ -257,6 +272,20 @@ describe("fdroid/SUBMIT.md (A98)", () => {
     expect(tag).toMatch(/^v\d/);
     expect(text()).toContain(tag as string);
     expect(text()).toContain("fdroid build");
+  });
+});
+
+describe("fdroid/SUBMIT.md's ready-to-paste recipe (A324)", () => {
+  it("is our recipe without its comments, but for the commit's placeholder", () => {
+    const block = /^```yaml\n([\s\S]*?)^```$/m.exec(readFileSync(join(repo, "fdroid/SUBMIT.md"), "utf8"))?.[1];
+    expect(block, "no yaml block in SUBMIT.md").toBeDefined();
+    expect(block).not.toContain("#");
+    type Recipe = { Builds: Array<{ commit: string }> };
+    const pasted = parse(block as string) as Recipe;
+    const ours = parse(readFileSync(join(repo, "fdroid/dev.n62.calc.yml"), "utf8")) as Recipe;
+    expect(pasted.Builds[0]?.commit).toBe("FULL-COMMIT-HASH-OF-THE-TAG");
+    (ours.Builds[0] as { commit: string }).commit = "FULL-COMMIT-HASH-OF-THE-TAG";
+    expect(pasted).toEqual(ours);
   });
 });
 

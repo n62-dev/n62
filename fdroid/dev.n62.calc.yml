@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # DRAFT F-Droid recipe for fdroiddata (metadata/dev.n62.calc.yml). Never submitted; the application id dev.n62.calc is final (owner, 2026-11-05, decisions.md "The name n62").
 # Modelled on net.alexbarry.alexgames (Debian emscripten in the build VM) and com.graphhopper.maps (Capacitor).
-# Status: untested in fdroidserver (see fdroid/README.md). commit: v0.1.0 is the tag the owner pushes (tools/check-version.sh checks it against the versions).
+# Status: built to an unsigned APK in fdroiddata's CI image, 2026-12-29 (tools/probes/fdroid-dryrun.sh, fdroid/README.md). commit: v0.1.0 is the tag the owner pushes (tools/check-version.sh checks it against the versions).
 # Privacy statement: PRIVACY.md in the repository root.
 Categories:
   - Calculator
@@ -27,7 +27,12 @@ Builds:
       - apt-get update
       # Same Debian emscripten as the release container (P2): 3.1.69+dfsg-3 in trixie (A96: the buildserver-trixie image has it; build-wasm-release.sh pins the same).
       # Then `emcc` is on PATH (EMSDK_DIR=system); EMSCRIPTEN_PKG_VERSION below makes build-wasm.sh refuse any other compiler.
-      - apt-get install -y emscripten=3.1.69+dfsg-3 make patch gcc g++ m4 perl xz-utils bzip2 curl python3 pkg-config npm
+      - apt-get install -y emscripten=3.1.69+dfsg-3 make patch gcc g++ m4 perl xz-utils bzip2 curl python3 pkg-config
+      # A324: Node >= 22 is needed (Capacitor CLI 8; our build runs .ts scripts with `node`) and trixie has 20, so nodejs and npm come from forky,
+      # as in most Capacitor recipes. After the line above, so that emscripten and the compilers stay trixie's.
+      - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
+      - apt-get update
+      - apt-get install -y -t forky nodejs npm
     gradle:
       - yes
     # A97: F-Droid's reference: "nothing should be built during this prebuild phase"; `build` "runs during the actual build phase ... Use this only for
