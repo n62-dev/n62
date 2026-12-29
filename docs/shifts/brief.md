@@ -84,7 +84,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C116 | [R1106](packages/R1106.md) the Units panel never covers the app bar | ron, Sonnet | `p1/ron-unitpanelfit` | – |
 | C119 | [A325](packages/A325.md) a preview tag updates n62.dev by itself, until the first release (owner 2026-12-29) | annabell, Sonnet, audit Opus | `p1/annabell-previewpages` | – |
 | C117 | [R1111](packages/R1111.md) Counters shows no "Removal tests" (owner 2026-12-29) | ron, Sonnet | `p1/ron-hideremoval` | – |
 | C118 | [R1114](packages/R1114.md) the KEYS/TYPE panel hides the round pad's shadow too (owner 2026-12-29) | ron, Sonnet | `p1/ron-panelshadow` | – |
