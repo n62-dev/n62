@@ -1783,6 +1783,8 @@ Digits:=40:; pc("g926-arg-small-minus-30",'(arg(-2-i*sin(10^-300)))',-(314159265
 Digits:=40:; pc("g926-arg-small-plus-30",'(arg(-2+i*sin(10^-300)))',(314159265358979323846264338328/10^29),5/10^30);
 // g928-keep-exp-asinh-10pow1e4-30 (precision.yaml, derived)
 Digits:=40:; pc("g928-keep-exp-asinh-10pow1e4-30",'(exp(asinh(10^(10^4))))',(2*10^10000),5*10^9970);
+// g933-keep-home-ifactor-360 (precision.yaml, derived)
+Digits:=40:; pc("g933-keep-home-ifactor-360",'(ifactor(360))',360,5/10^10);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g553-keep-floor-pythagoras-minus-2-40 (derived: sin(1)^2+cos(1)^2 = 1)
