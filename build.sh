@@ -78,6 +78,9 @@ export GIAC_OUT
 # 2. web app -> app/dist. First the Find index (docs/04 3.3): app/src/find/_gen/find-index.json from the pinned
 #    tarballs and the numbers in find/factors.yaml (no libqalculate build, A21); it needs the app's packages (yaml).
 (( MEASURE )) && export N62_MEASURE=1 VITE_MEASURE=1
+# R1111: only a developer build shows Settings › Counters › Removal tests; a value left in the caller's environment never reaches another build
+unset VITE_DEV_BUILD
+(( DEV || TEST || MEASURE )) && export VITE_DEV_BUILD=1
 # WebView debugging is on only under --test; a value left in the caller's environment never reaches a release build
 unset N62_WEBVIEW_DEBUG
 (( TEST )) && export N62_WEBVIEW_DEBUG=1
