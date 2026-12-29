@@ -300,16 +300,18 @@ export function scrollLine(mf: Pick<MathfieldElement, "shadowRoot">, dx: number)
  * line); one wider than the content shows its left edge. The view's field is locked, so MathLive's follow-the-caret scroll never runs for
  * its slots. Writes through `scrollLine`, the one place that touches MathLive's shadow DOM.
  */
-export function followCaret(mf: Pick<MathfieldElement, "shadowRoot">): void {
+export function followCaret(mf: Pick<MathfieldElement, "shadowRoot" | "parentElement">): void {
   requestAnimationFrame(() => followNow(mf)); // (once the field has drawn what the view wrote)
 }
 
-function followNow(mf: Pick<MathfieldElement, "shadowRoot">): boolean {
+function followNow(mf: Pick<MathfieldElement, "shadowRoot" | "parentElement">): boolean {
   const root = mf.shadowRoot;
   const at = root?.querySelector(".pas-caret")?.getBoundingClientRect();
   const part = root?.querySelector<HTMLElement>("[part=content]")?.getBoundingClientRect();
   if (!at || !part) return false;
   const [x, y] = [(at.left + at.right) / 2, (at.top + at.bottom) / 2];
+  const box = mf.parentElement; // R1106: a formula taller than its box (units/panel.css) has the active slot in its middle
+  box?.scrollBy(0, y - box.getBoundingClientRect().top - box.clientHeight / 2);
   const p = [...(root?.querySelectorAll(".ML__prompt") ?? [])].map((b) => b.getBoundingClientRect()).find((r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top && y <= r.bottom);
   if (!p) return false;
   if (p.left >= part.left && p.right <= part.right) return true;
