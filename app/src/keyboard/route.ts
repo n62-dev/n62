@@ -288,12 +288,12 @@ let more: More | undefined;
 export const setMore = (m: More): void => void (more = m);
 export const loadMore = lazyOnce(() => import("./routeMore.ts"));
 
-/** A press that needs nothing of routeMore.ts, in Home, CAS or Units with nothing picked, open or asked: a digit or the point (an
+/** A press that needs nothing of routeMore.ts, in Home, CAS or Units with nothing picked, open or asked: a digit, the point or a space (an
  *  empty line too), any key that types or edits on a line with text but Store ▶, Enter and Esc. Its rules (a dead press, a pick, Ans
  *  first, an empty line's own jobs) say nothing on these; they run the same before that chunk is in and after. */
 const plain = ({ picked, shell, entry }: RouteCtx, key: Key, a: ActionBody): boolean =>
   picked === null && shell.app === null && !shell.sheet && !shell.prompt &&
-  (a.kind === "special" ? a.name === "enter" || a.name === "esc" : (!entry.empty || /^d(\d|ot)$/.test(key.id)) && !(a.kind === "insert" && a.latex === STORE_ARROW));
+  (a.kind === "special" ? a.name === "enter" || a.name === "esc" : (!entry.empty || key.cls === "num") && !(a.kind === "insert" && a.latex === STORE_ARROW));
 
 /** The key's action in the layer it was pressed in. R1113: a press that needs routeMore.ts before it is in runs as soon as it is,
  *  before the keys behind it, which wait (R8); a chunk that does not load is a dead press. */

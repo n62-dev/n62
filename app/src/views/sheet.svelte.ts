@@ -540,7 +540,7 @@ export class Sheet {
     return !!l.grid || (!!key.user && (this.keyCell(key.id) >= 0 || this.slotRow(key.id, layer) >= 0)) || (l.columns !== undefined && !l.digits && l.items.some((x) => x.pick?.key === key.id));
   }
 
-  /** R777 (route.ts deadPress): is a tap on this key a dead press here, without acting: ⌫ with nothing typed (R770) in a list that
+  /** R777 (routeMore.ts deadPress): is a tap on this key a dead press here, without acting: ⌫ with nothing typed (R770) in a list that
    *  takes no ⌫ of its own (Find goes back a level, the store sheet's line job) and not a key the level takes (takes)? */
   deadKey(key: Key, layer: string): boolean {
     const l = this.level;
