@@ -23,7 +23,7 @@ Not planned (decided): Python on the device (P11), direct Wi-Fi link or cloud sy
 - **Report a problem** [have]. A92, R172, R173, A95.
 - **Testing** (Settings › Help and about; R1018: one paragraph of the counts) [have]. G200, G201, G202, A93, A94, R174, R1018.
 - **Showcase video** [part]. The v6 cut opens on d/dx; units are blocks 12–16. Owner's act on the release candidate (Mon 11-23, or after the tag); no package. Decision 4.
-- **F-Droid and IzzyOnDroid** [part]. The recipe is built by A96, A97, A98; then the owner's acts after the tag: the fdroiddata merge request and the IzzyOnDroid request. Acceptance takes weeks.
+- **F-Droid** [part]. The recipe is built by A96, A97, A98; the owner's merge request follows about 2027-04-10 (decisions.md). Acceptance takes weeks.
 - **APK and site** [not yet; the list's "have" is early]. Releases hold only `deps-giac-2.1.0-1d9536e0`; Pages has one test deployment from 11-05. The tag produces both. Owner's act, no package. Do not publicise n62.dev before the tag.
 
 **The figures A93 counted** (at de659c02, read from the files; now under "The counts" in tests/golden/README.md, A304):
@@ -39,7 +39,7 @@ Decisions for the owner:
 3. **Yes (2026-11-09).** Trust page location: in the app under Help and about, plus a README section. n62.dev is the app, with no separate pages.
 4. **Yes (2026-11-15).** Video: keep the v6 cut and record the Qalculate side-by-side as a separate 10 s clip. Opening on it would re-cut the owner's 11-07 chapter order.
 5. **Settled by C4 (2026-11-12: the HP name in the README only, with the disclaimer).** "HP Prime key layout" in the video: SHOWCASE.md's chapter headline is reworded without the name before the recording, in the owner's words.
-6. **Yes (2026-11-15), after vg-7** (the Node check of Mon 11-16, [release-0.1.0.md](release-0.1.0.md); red is a fix before the tag). F-Droid without a local build: submit right after the tag and let the merge request's CI be the first real build. No build VM exists here.
+6. **Yes (2026-11-15), after vg-7** (the Node check of Mon 11-16, [release-0.1.0.md](release-0.1.0.md); red is a fix before the tag). F-Droid without a local build: submit about 2027-04-10 (owner, 2026-12-29) and let the merge request's CI be the first real build. No build VM exists here.
 7. **Yes (2026-11-09).** Tips layout: one screen, no steps. No new ring logic to get wrong.
 8. **Settled:** F198 is a named limit (A91's list). `infinity` for `1/0` and `tan(90°)`, beside G168's refused `0/0` (F198): ship as is and name it in the known limits; settle it with G2 item 70 after v0.1.0. It shows no wrong digits, and it stays neither exact, marked nor flagged under principle 3.
 9. **Yes (2026-11-09).** v0.1.0 as a pre-release: make a plain tag a normal release (A90 step 3), reversing the 2026-10-29 choice. GitHub's `latest` skips a pre-release, so that link would miss it, and IzzyOnDroid may too (from memory); `-test` tags stay pre-releases.
