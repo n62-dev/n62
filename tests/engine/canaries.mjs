@@ -85,6 +85,8 @@ const ROWS = [
   ["rootof-307", "a rootof is evaluated to at most 307 digits (alg_ext.cc select_root), so R^3-3R+1 for a root R of x^3-3x+1, exactly 0 (normal proves it), is the same 1.0E-303 at 320 and 600 digits, and another value at 306 (the last level computed as asked)", 12,
     ["evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,320)", "evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,600)", "normal((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1)", "evalf((rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54)^3-3*rootof([[3,0,-45,-27,108],[1,0,-18,0,81,0,-81]])/54+1,306)"],
     ([a, b, c, d]) => sig(a) > 0 && a.slice(0, 40) === b.slice(0, 40) && c === "0" && d.slice(0, 40) !== a.slice(0, 40)],
+  ["stored-cases", "reading a name does not decide a stored piecewise whose == test now has a value (level 1); eval of it does", 12,
+    ["pascs:=piecewise(pascw==2,5,pascw!=2,pascw)", "pascw:=2", "pascs", "eval(pascs)"], ([, , c, d]) => c.startsWith("piecewise(") && d === "5"],
 ];
 
 // G322, G325, G340, G353 (P19): answers our patched build must give, on the raw engine. Not workaround rows: each fails on a build without

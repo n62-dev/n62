@@ -1,0 +1,338 @@
+# Upstream: giac 2.1.0 prog.cc _piecewise (G929, backlog F669). a==b of two unlike texts is false and a!=b true, also with a free name in a side, and piecewise took that as decided: {5 if x=2; x if x!=2} was x. It also evaluated the conditions of the piecewise it kept, so (x==2) became false in it. Now a condition that is ==, = or != with a free name in a side stays open (unless the sides are the same or simplify(a-b) is 0), and the kept piecewise holds the test, so it is decided once the name holds a value. diff and the indefinite int drop a single-point test in their variable from every piecewise of their argument first, as they took it before (a free parameter's test stays); normal, simplify, expand and texpand hold such a test under a name of its own while they rebuild the expression; subst fills a tested piecewise unevaluated and then evaluates it (another free name in the test keeps it open), and evaluates any other piecewise again. when, ifte, a program's if and a bare == are unchanged.
+# Changed by Pascaline contributors, 2026-12-29
+--- a/src/prog.cc	2026-12-29 03:41:31.674046497 +0100
++++ b/src/prog.cc	2026-12-29 03:41:42.285588717 +0100
+@@ -14646,6 +14646,65 @@
+     return res+" END";
+ #endif
+   }
++  // N62 patch 0110 (G929, F669): Giac's a==b of two unlike texts is false and a!=b true, also with a free name in a
++  // side, and piecewise took that as decided ({sin(x)/x if x!=0; 1 if x=0} was sin(x)/x). A condition of piecewise that
++  // is ==, = or != with a free name in a side stays open, unless the sides are the same or Giac proves them equal.
++  // when, ifte, a program's if and a bare == are unchanged.
++  static bool piecewise_free_name(const gen & g){
++    vecteur v(lidnt(g));
++    for (const_iterateur it=v.begin();it!=v.end();++it){
++      // a unit (_m) is no free name
++      if (!is_constant_idnt(*it) && !(it->type==_IDNT && it->_IDNTptr->id_name[0]=='_'))
++        return true;
++    }
++    return false;
++  }
++  // t: a condition of piecewise, as written or as its evaluation left it (the app's value test leaves a!=b). -2: no such
++  // test with a free name in a side, Giac decides it as before; 1 or 0: true or false, the sides are proved equal;
++  // -1: open, and open is the test with its sides evaluated.
++  static int piecewise_test(const gen & t,gen & open,GIAC_CONTEXT){
++    if (t.type!=_SYMB)
++      return -2;
++    bool ne=t._SYMBptr->sommet==at_different;
++    if (!ne && t._SYMBptr->sommet!=at_same && !is_equal(t))
++      return -2;
++    const gen & f=t._SYMBptr->feuille;
++    if (f.type!=_VECT || f._VECTptr->size()!=2)
++      return -2;
++    // no name as written: nothing to evaluate here (the sides of such a test run once, as before)
++    if (!piecewise_free_name(f._VECTptr->front()) && !piecewise_free_name(f._VECTptr->back()))
++      return -2;
++    gen a=f._VECTptr->front().eval(eval_level(contextptr),contextptr);
++    gen b=f._VECTptr->back().eval(eval_level(contextptr),contextptr);
++    if (!piecewise_free_name(a) && !piecewise_free_name(b))
++      return -2;
++    if (a==b || (a.type!=_VECT && b.type!=_VECT && a.type!=_STRNG && b.type!=_STRNG && is_zero(simplify(a-b,contextptr),contextptr)))
++      return ne?0:1;
++    open=symbolic(ne?at_different:at_same,gen(makevecteur(a,b),_SEQ__VECT));
++    return -1;
++  }
++  // The piecewise that stays undecided: g evaluated as before, but a test with a free name is kept as the test
++  // (evaluating it would make it false or true). Each condition is evaluated once, then quoted.
++  static gen piecewise_kept(const gen & g,GIAC_CONTEXT){
++    vecteur w(*g._VECTptr);
++    int s=int(w.size());
++    for (int j=0;j+1<s;j+=2){
++      gen open,c=w[j];
++      int d=piecewise_test(c,open,contextptr);
++      if (d==-2){
++        c=c.eval(eval_level(contextptr),contextptr);
++        d=piecewise_test(c,open,contextptr);
++      }
++      if (d==-1)
++        c=open;
++      else if (d>=0){
++        c=gen(d);
++        c.subtype=_INT_BOOLEAN;
++      }
++      w[j]=symbolic(at_quote,c);
++    }
++    return symbolic(at_piecewise,gen(w,g.subtype).eval(eval_level(contextptr),contextptr));
++  }
+   gen _piecewise(const gen & g,GIAC_CONTEXT){
+     if ( g.type==_STRNG &&  g.subtype==-1) return  g;
+     // evaluate couples of condition/expression, like in a case
+@@ -14676,10 +14735,23 @@
+     gen test;
+     for (int i=0;i<s/2;++i){
+       test=v[2*i];
+-      test=equaltosame(test.eval(eval_level(contextptr),contextptr)).eval(eval_level(contextptr),contextptr);
+-      test=test.evalf_double(eval_level(contextptr),contextptr);
+-      if ( (test.type!=_DOUBLE_) && (test.type!=_CPLX) )
+-	return symbolic(at_piecewise,g.eval(eval_level(contextptr),contextptr));
++      // N62 patch 0110 (G929)
++      gen open;
++      int decided=piecewise_test(test,open,contextptr);
++      if (decided==-2){
++        test=test.eval(eval_level(contextptr),contextptr);
++        decided=piecewise_test(test,open,contextptr);
++      }
++      if (decided==-1)
++        return piecewise_kept(g,contextptr);
++      if (decided==-2){
++        test=equaltosame(test).eval(eval_level(contextptr),contextptr);
++        test=test.evalf_double(eval_level(contextptr),contextptr);
++        if ( (test.type!=_DOUBLE_) && (test.type!=_CPLX) )
++          return piecewise_kept(g,contextptr);
++      }
++      else
++        test=decided;
+       if (is_zero(test))
+ 	continue;
+       if (2*i+1<s)
+@@ -14809,6 +14881,89 @@
+     */
+   }
+ 
++  // N62 patch 0110 (G929): a test is one point of its variable, which changes no integral. A piecewise kept with such a
++  // test in x is taken by diff and the indefinite int as Giac took it before: x==a never, x!=a always. A test without
++  // x (a==1 with a free a) stays. Returns piece itself where there is nothing to drop.
++  static gen piecewise_without_points(const gen & piece,const gen & x,GIAC_CONTEXT){
++    if (!piece.is_symb_of_sommet(at_piecewise) || piece._SYMBptr->feuille.type!=_VECT)
++      return piece;
++    const vecteur & v=*piece._SYMBptr->feuille._VECTptr;
++    int s=int(v.size());
++    vecteur w;
++    bool changed=false,last=false;
++    for (int j=0;j+1<s && !last;j+=2){
++      const gen & c=v[j];
++      if ((c.is_symb_of_sommet(at_same) || c.is_symb_of_sommet(at_different)) && contains(c,x)){
++        changed=true;
++        if (c.is_symb_of_sommet(at_different)){
++          w.push_back(v[j+1]);
++          last=true;
++        }
++        continue;
++      }
++      w.push_back(c);
++      w.push_back(v[j+1]);
++    }
++    if (!last && s%2)
++      w.push_back(v.back());
++    if (!changed || w.empty())
++      return piece;
++    if (w.size()==1)
++      return w.front();
++    return symbolic(at_piecewise,gen(w,piece._SYMBptr->feuille.subtype));
++  }
++  // Every piecewise of e so taken, for the commands diff and the indefinite int: here, over the whole expression, since
++  // the piecewise left in a factor (product rule, constant factor) keeps its point.
++  gen piecewise_without_points_in(const gen & e,const gen & x,GIAC_CONTEXT){
++    gen res=e;
++    vecteur l(lop(e,at_piecewise));
++    for (const_iterateur it=l.begin();it!=l.end();++it){
++      gen taken=piecewise_without_points(*it,x,contextptr);
++      if (taken!=*it)
++        res=subst(res,*it,taken,false,contextptr);
++    }
++    return res;
++  }
++  // The piecewise calls of g evaluated again: subst filled their tests in without calling piecewise.
++  static const gen_op_context piecewise_again_tab[]={_piecewise,0};
++  gen piecewise_again(const gen & g,GIAC_CONTEXT){
++    return subst(g,piecewise_tab,piecewise_again_tab,false,contextptr);
++  }
++
++  // N62 patch 0110 (G929): normal, simplify, expand and texpand rebuild every operator of their argument, which makes a
++  // kept x==a false (x!=a true) again. So each == or != condition of a piecewise goes through them under a name of its own.
++  static void piecewise_tests_in(const gen & e,vecteur & tests){
++    if (e.type==_VECT){
++      for (const_iterateur it=e._VECTptr->begin();it!=e._VECTptr->end();++it)
++        piecewise_tests_in(*it,tests);
++      return;
++    }
++    if (e.type!=_SYMB)
++      return;
++    const gen & f=e._SYMBptr->feuille;
++    if (e._SYMBptr->sommet==at_piecewise && f.type==_VECT){
++      const vecteur & v=*f._VECTptr;
++      for (int j=0;j+1<int(v.size());j+=2){
++        if ((v[j].is_symb_of_sommet(at_same) || v[j].is_symb_of_sommet(at_different)) && !equalposcomp(tests,v[j]))
++          tests.push_back(v[j]);
++      }
++    }
++    piecewise_tests_in(f,tests);
++  }
++  // False where e has no such condition. Otherwise res is command(e) with the conditions held: the call with the names
++  // finds none, so it runs as stock.
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT){
++    vecteur tests,names;
++    piecewise_tests_in(e,tests);
++    if (tests.empty())
++      return false;
++    for (int i=0;i<int(tests.size());++i)
++      names.push_back(identificateur(" n62test"+print_INT_(i)));
++    res=command(subst(e,tests,names,true,contextptr),contextptr);
++    res=subst(res,names,tests,true,contextptr);
++    return true;
++  }
++
+   gen whentosign(const gen & g,GIAC_CONTEXT){
+     if (g.type!=_VECT || g._VECTptr->size()!=3)
+       return gensizeerr(contextptr);
+--- a/src/derive.cc	2026-12-29 03:41:31.680444913 +0100
++++ b/src/derive.cc	2026-12-29 03:41:31.639438154 +0100
+@@ -579,6 +579,7 @@
+     f=subst(f,xx,var,false,contextptr);
+     return f;
+   }
++  gen piecewise_without_points_in(const gen & e,const gen & x,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen derive(const gen & e,const gen & vars,GIAC_CONTEXT){
+     //  cout << e << " " << vars << '\n';
+     if (is_equal(e))
+@@ -601,8 +602,8 @@
+       }
+       return symbolic(at_derive,makesequence(e,vars));
+     }
+-    case _IDNT:
+-      return derive(e,*vars._IDNTptr,contextptr);
++    case _IDNT: // N62 patch 0110 (G929)
++      return derive(piecewise_without_points_in(e,vars,contextptr),*vars._IDNTptr,contextptr);
+     case _VECT:
+       return _VECTderive(e,*vars._VECTptr,contextptr);
+     case _SYMB:
+--- a/src/intg.cc	2026-12-29 03:41:31.681310519 +0100
++++ b/src/intg.cc	2026-12-29 03:41:31.644874314 +0100
+@@ -3657,8 +3657,10 @@
+     return res;
+   }
+ 
++  gen piecewise_without_points_in(const gen & e,const gen & x,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen linear_integrate(const gen & e,const gen & x,gen & remains_to_integrate,int intmode,GIAC_CONTEXT){
+-    gen ee(normalize_sqrt(e,contextptr));
++    // N62 patch 0110 (G929): first, since the linearity steps read piecewise((x==a),5,3) as a constant factor
++    gen ee(normalize_sqrt(piecewise_without_points_in(e,x,contextptr),contextptr));
+     return linear_apply(ee,x,remains_to_integrate,intmode,contextptr,integrate_gen_rem);
+   }
+ 
+@@ -3669,7 +3671,7 @@
+     // temporarily remove assumptions by changing integration variable
+     identificateur t("t_nostep");
+     gen tt(t);
+-    gen ee=quotesubst(e,x,tt,contextptr);
++    gen ee=quotesubst(piecewise_without_points_in(e,x,contextptr),x,tt,contextptr); // N62 patch 0110 (G929)
+     ee=normalize_sqrt(ee,contextptr);
+     gen res=linear_apply(ee,tt,remains_to_integrate,intmode,contextptr,integrate_gen_rem);
+     step_infolevel(contextptr)=step_infolevelsave;
+--- a/src/usual.cc	2026-12-29 03:41:31.683518289 +0100
++++ b/src/usual.cc	2026-12-29 03:41:31.651548925 +0100
+@@ -9183,6 +9183,17 @@
+   define_unary_function_ptr( at_ampersand_times ,alias_at_ampersand_times ,&__ampersand_times);
+   
+   static const char _subst_s []="subst";
++  gen piecewise_again(const gen & g,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
++  // N62 patch 0110 (G929): subst fills a piecewise's conditions in and leaves it undecided, and an == it fills in one
++  // side of is false at once, also with a free name in the other. So a piecewise with such a test is filled in unevaluated
++  // and then evaluated, any other is evaluated again. A function's body keeps its piecewise: its names are parameters.
++  static gen subst_cases(const gen & e,const gen & i,const gen & newi,bool quoted,GIAC_CONTEXT){
++    if (quoted || lop(e,at_piecewise).empty() || !lop(e,at_program).empty())
++      return subst(e,i,newi,quoted,contextptr);
++    if (lop(e,at_same).empty() && lop(e,at_different).empty())
++      return piecewise_again(subst(e,i,newi,quoted,contextptr),contextptr);
++    return subst(e,i,newi,true,contextptr).eval(eval_level(contextptr),contextptr);
++  }
+   gen _subst(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
+     if (args.type!=_VECT)
+@@ -9213,14 +9224,13 @@
+ 	  vin.push_back(it->_SYMBptr->feuille._VECTptr->front());
+ 	  vout.push_back(it->_SYMBptr->feuille._VECTptr->back());
+ 	}
+-	gen res=subst(v.front(),vin,vout,qs,contextptr);
+-	return res;
++	return subst_cases(v.front(),vin,vout,qs,contextptr);
+       }
+       if (e.type!=_SYMB)
+ 	return gentypeerr(contextptr);
+       if (e._SYMBptr->sommet!=at_equal && e._SYMBptr->sommet!=at_equal2 && e._SYMBptr->sommet!=at_same)
+ 	return gensizeerr(contextptr);
+-      return subst(v.front(),e._SYMBptr->feuille._VECTptr->front(),e._SYMBptr->feuille._VECTptr->back(),qs,contextptr);
++      return subst_cases(v.front(),e._SYMBptr->feuille._VECTptr->front(),e._SYMBptr->feuille._VECTptr->back(),qs,contextptr);
+     }
+     if (s<3)
+       return gentoofewargs(_subst_s);
+@@ -9228,7 +9238,7 @@
+       return gentoomanyargs(_subst_s);
+     if (is_equal(v[1]))
+       return _subst(makevecteur(v.front(),vecteur(v.begin()+1,v.end())),contextptr);
+-    return subst(v.front(),v[1],v.back(),qs,contextptr);
++    return subst_cases(v.front(),v[1],v.back(),qs,contextptr);
+   }
+   static define_unary_function_eval (__subst,&_subst,_subst_s);
+   define_unary_function_ptr5( at_subst ,alias_at_subst,&__subst,0,true);
+--- a/src/sym2poly.cc	2026-12-29 03:41:31.654346007 +0100
++++ b/src/sym2poly.cc	2026-12-29 03:41:42.287224290 +0100
+@@ -5984,7 +5984,11 @@
+     return res;
+   }
+ 
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen _recursive_normal(const gen & e,GIAC_CONTEXT){
++    gen held; // N62 patch 0110 (G929)
++    if (piecewise_held(e,_recursive_normal,held,contextptr))
++      return held;
+     if (e.is_symb_of_sommet(at_unit))
+       return _usimplify(e,contextptr);
+     gen var,res;
+--- a/src/lin.cc	2026-12-29 03:41:31.664842648 +0100
++++ b/src/lin.cc	2026-12-29 03:41:42.289560067 +0100
+@@ -1097,8 +1097,12 @@
+   }
+ 
+   // "unary" version
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen _texpand(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0110 (G929)
++    if (piecewise_held(args,_texpand,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_texpand(res,contextptr)));
+@@ -2252,7 +2256,14 @@
+   symbolic symb_expand(const gen & args){
+     return symbolic(at_expand,args);
+   }
+-  static define_unary_function_eval (__expand,&expand,_expand_s);
++  // N62 patch 0110 (G929): the command only, so the internal expand walks nothing more
++  static gen _expand_held(const gen & e,GIAC_CONTEXT){
++    gen held;
++    if (piecewise_held(e,_expand_held,held,contextptr))
++      return held;
++    return expand(e,contextptr);
++  }
++  static define_unary_function_eval (__expand,&_expand_held,_expand_s);
+   define_unary_function_ptr( at_expand ,alias_at_expand ,&__expand);
+ 
+   gen expexpand(const gen & e,GIAC_CONTEXT){
+--- a/src/subst.cc	2026-12-29 03:41:31.669004934 +0100
++++ b/src/subst.cc	2026-12-29 03:41:42.288166129 +0100
+@@ -3001,8 +3001,12 @@
+   static define_unary_function_eval (__expln2trig,&expln2trig,_expln2trig_s);
+   define_unary_function_ptr5( at_expln2trig ,alias_at_expln2trig,&__expln2trig,0,true);
+ 
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen _simplify(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0110 (G929)
++    if (piecewise_held(args,_simplify,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_simplify(res,contextptr)));

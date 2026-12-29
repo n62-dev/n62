@@ -435,6 +435,14 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G928, patch 0109: mpfr_asinh has no overflow branch, so asinh(10^(2*10^8)) was ln x; in doubles x*x is inf
   ["0109-asinh-huge-no-square.patch", "giac-2.1.0/src/gen.cc", /mpfr_asinh\(res\.inf,res\.inf,MPFR_RNDN\);/, "gen real_object::asinh() const {"],
   ["0109-asinh-huge-no-square.patch", "giac-2.1.0/src/usual.cc", /if \(e\.type==_DOUBLE_\)\s*return asinhasln\(e,contextptr\);\s*if \(e\.type==_REAL\)\s*return e\._REALptr->asinh\(\);/, "gen asinh(const gen & e0,GIAC_CONTEXT){"],
+  // G929, patch 0110: piecewise turns = into == and evaluates it (false with a free name), and evaluates the kept conditions
+  ["0110-piecewise-open-test.patch", "giac-2.1.0/src/prog.cc", /test=equaltosame\(test\.eval\(eval_level\(contextptr\),contextptr\)\)\.eval\(eval_level\(contextptr\),contextptr\);/, "gen _piecewise(const gen & g,GIAC_CONTEXT){"],
+  ["0110-piecewise-open-test.patch", "giac-2.1.0/src/prog.cc", /return symbolic\(at_piecewise,g\.eval\(eval_level\(contextptr\),contextptr\)\);\s*if \(is_zero\(test\)\)/, "gen _piecewise(const gen & g,GIAC_CONTEXT){"],
+  // subst leaves the piecewise it filled in
+  ["0110-piecewise-open-test.patch", "giac-2.1.0/src/usual.cc", /gen res=subst\(v\.front\(\),vin,vout,qs,contextptr\);\s*return res;/, "gen _subst(const gen & args,GIAC_CONTEXT){"],
+  // normal and expand rebuild every operator, so a kept x==2 is evaluated false
+  ["0110-piecewise-open-test.patch", "giac-2.1.0/src/sym2poly.cc", /res=recursive_normal\(e,true,contextptr\);\s*return res;/, "gen _recursive_normal(const gen & e,GIAC_CONTEXT){"],
+  ["0110-piecewise-open-test.patch", "giac-2.1.0/src/lin.cc", /define_unary_function_eval \(__expand,&expand,_expand_s\);/, "static const char _expand_s []"],
 ];
 
 const tar = tarball(SOURCES.giac);
