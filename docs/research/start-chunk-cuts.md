@@ -67,7 +67,7 @@ Base: 62,793 B gzip with hashes held (64,165 B real, 177,632 B raw), pin 62,840 
 | `keyboard/userKeys.svelte.ts` | 507 B (2,102 B raw) | no: only the setters could go |
 
 - `route.ts` keeps the queue and the start's keys (`plain`): a digit, the point or a space, a key on a line with text (not Store ▶), Enter and Esc, in Home, CAS or Units with nothing picked, open or asked. The rest is `routeMore.ts`: a history pick's keys, the dead press's rule, `special()`, an empty line's own jobs, every key in an app.
-- `routeMore.ts` hands itself in when it loads: when idle after the engine's start, with the sheet's keys, or for the first press that needs it. That press runs as soon as it is in, before the keys behind it.
+- `routeMore.ts` hands itself in when it loads: when idle after the engine's start, with the sheet's keys, or for the first press that needs it. That press runs as soon as it is in, before the keys behind it. Desktop, median of 5: at most 4.6 ms slower then (`+` on an empty line), 0.2 ms once it is in.
 - Result: **61,279 B** (172,943 B raw), **−1,514 B**, glue included; pin 61,330 B. The unit view's entries grow +0.03 kB raw (55.01 of 55.04 kB).
 - Left: `userKeys`' setters, the flick and drag part of `keypadPointer`.
 
