@@ -330,12 +330,16 @@ function doubleScripts(line: string): number {
   for (const m of line.matchAll(/\^/g)) if (/^\s*\^/.test(line.slice(argEnd(line, m.index + 1)))) n++;
   return n;
 }
+/** A one-line caret with nothing before it that could be its base: NO_BASE's places, another caret, `→` or `▶` (R1100). */
+const BARE_CARET = /(?<=(?:^|[{+\-=<>,;:&([]|\\\\|\\char"5E|\\(?:times|div|cdot|pm|mp|lt|gt|le|leq|ge|geq|ne|neq|to|rightarrow|lbrack|lbrace|\{|blacktriangleright|measuredangle)(?![A-Za-z])|\\mathbin\{[^{}]*\}|\\left(?:[(|.[]|\\\{))\s*)\\char"5E/g;
 /** b9 (R1094, F668): a key that inserts, no node selected before it, leaves no two exponents in a row and no exponent without
- *  a base. A key typed where the caret stood between a digit and its exponent did both: `3‸²` then + was `3+^2`, then x² `3^2^2`. */
+ *  a base. A key typed where the caret stood between a digit and its exponent did both: `3‸²` then + was `3+^2`, then x² `3^2^2`.
+ *  R1100 (F675): nor a one-line caret without one (x² after − was `2-^2`). */
 export function badScript(prev: Snap, now: Snap): string | undefined {
   if (selectsNode(prev)) return undefined;
   if (doubleScripts(now.value) > doubleScripts(prev.value)) return `two exponents in a row: ${prev.value} → ${now.value}`;
-  return count(now.value, NO_BASE) > count(prev.value, NO_BASE) ? `an exponent without a base: ${prev.value} → ${now.value}` : undefined;
+  const bare = (line: string): number => count(line, NO_BASE) + count(line, BARE_CARET);
+  return bare(now.value) > bare(prev.value) ? `an exponent without a base: ${prev.value} → ${now.value}` : undefined;
 }
 
 // ---- b6g: ⌫ after a key, the G2 way (R957) --------------------------------------------------------------------------

@@ -12,6 +12,15 @@ type Field = Pick<MathfieldElement, "getElementInfo" | "lastOffset">;
 /** The one-line caret atom (delete.ts reads it so too). */
 const LINE_CARET = /^\\char"5E/;
 
+/** R1100: atoms termRange takes for a term that are no base: the caret, `→`, store's `▶`, `∡` and an opening bracket. */
+const NO_LINE_BASE = /^(?:[([]|\\char"5E|\\mathbin|\\(?:blacktriangleright|measuredangle|rightarrow|lbrack|lbrace|\{)(?![A-Za-z]))/;
+
+/** R1100 (F675): no term ends at `end` (a box's start, or after an operator, a sign, a separator or a caret): a one-line
+ *  caret there would have no base. */
+export function noLineBase(mf: Field, end: number): boolean {
+  return !termRange(mf, end) || NO_LINE_BASE.test(latexAt(mf, end));
+}
+
 /** The caret before the term that starts at `s` on depth `d` (a sign of the exponent, 2^-1, goes with it): its offset. */
 function caretBefore(mf: Field, s: number, d: number): number | undefined {
   const at = (o: number): string => (o > 0 && depthAt(mf, o) === d ? latexAt(mf, o) : "");
