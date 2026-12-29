@@ -7,10 +7,10 @@
 #
 #   tools/probes/fdroid-dryrun.sh start meta|build   a new scratch checkout and container (paused); meta: every job before
 #                                                    `fdroid build`; build: `fdroid build`, then `check apk`
-#   tools/probes/fdroid-dryrun.sh step <job>         one slice (build group: under host-cpu, the container paused between
-#                                                    slices; meta jobs are light and take no lock); exit 75 = not finished, call again
+#   tools/probes/fdroid-dryrun.sh step <job>         one slice (`build`: under host-cpu, the container paused between
+#                                                    slices; the other jobs are light and take no lock); exit 75 = not finished, call again
 #   tools/probes/fdroid-dryrun.sh run <job>          slices until the job ends; exit = the job's
-#       jobs (container): env readmeta rewritemeta redirect lint checkupdates tagged schema source (meta); env build apk (build)
+#       jobs (container): env readmeta rewritemeta redirect lint tools checkupdates tagged schema source (meta); build apk (build)
 #   tools/probes/fdroid-dryrun.sh report             results and active minutes
 #   tools/probes/fdroid-dryrun.sh clean              remove both containers and the work folder
 # The recipe's `commit:` becomes a full hash (the CI template wants one): COMMIT, default origin's phase-1. LOCAL_REF=<ref>
@@ -30,7 +30,7 @@ SLICE="${DRYRUN_SLICE:-500}"
 PD=/builds/fdroid/fdroiddata   # CI_PROJECT_DIR
 
 die() { echo "fdroid-dryrun: $*" >&2; exit 1; }
-group_of() { case "$1" in build|apk) echo build ;; env) cat "$WORK/group" 2>/dev/null || die "run 'start' first" ;; *) echo meta ;; esac; }
+group_of() { case "$1" in build|apk) echo build ;; *) echo meta ;; esac; }
 cname() { echo "n62-fdroid-dryrun-$1"; }
 
 # The job scripts, written into the container. $1 = out folder.
@@ -97,7 +97,7 @@ fresh
 cijob "fdroid rewritemeta"
 EOF
   local j name
-  for j in redirect:"git redirect" lint:"fdroid lint" checkupdates:checkupdates; do
+  for j in redirect:"git redirect" lint:"fdroid lint" tools:"tools check scripts" checkupdates:checkupdates; do
     name="${j#*:}"
     printf 'set -eo pipefail\n. /jobs/common.sh\nfresh\ncijob "%s"\n' "$name" > "$d/${j%%:*}.sh"
   done
@@ -196,7 +196,6 @@ start() {
     "$CE" exec "$n" bash -c "set -e; git clone -q --mirror /builds/local.bundle /builds/local.git; git -C /builds/local.git update-ref refs/heads/phase-1 $commit; chmod -R a+rX /builds/local.git; git config --system url.file:///builds/local.git.insteadOf $url; git config --system --add safe.directory '*'"
   fi
   "$CE" pause "$n" >/dev/null
-  echo "$group" > "$WORK/group"
   : > "$WORK/$group/active"
   echo "$commit" > "$WORK/$group/commit"
 }
@@ -224,8 +223,8 @@ step() {
   group="$(group_of "$job")"
   [[ -e "$WORK/$group/active" ]] || die "no container for '$group': run 'start $group'"
   [[ -e "$WORK/$group/jobs/$job.sh" ]] || die "unknown job $job"
-  # the meta jobs only read and lint metadata: no lock. `fdroid build` and `check apk` run under host-cpu, in slices
-  if [[ "$group" == meta ]]; then "$SELF" _wait "$group" "$job" || rc=$?
+  # only `fdroid build` is heavy: host-cpu, in slices. The other jobs read and check metadata or the finished APK: no lock
+  if [[ "$job" != build ]]; then "$SELF" _wait "$group" "$job" || rc=$?
   else N62_SLICE_MAX=$(( SLICE + 90 )) "$ROOT/tools/devlock.sh" slice fdroid-dryrun "$SELF" _wait "$group" "$job" || rc=$?; fi
   if [[ $rc -eq 75 || $rc -eq 124 ]]; then echo "$group/$job: still running ($(active "$group" "$job") s active)"; tail -n 3 "$WORK/logs/$job.log" 2>/dev/null | cut -c1-200; return 75; fi
   [[ $rc -eq 0 ]] || return "$rc"
