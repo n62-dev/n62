@@ -104,6 +104,35 @@ for (const [name, size, scale] of [
       await fits(page);
     });
 
+// a number wider than the whole line wraps inside its own box: cut off at the panel's edge it would read as a smaller one
+for (const [name, size, scale] of [
+  ["393 × 851, text scale 1.5", { width: 393, height: 851 }, 1.5],
+  ["360 × 640", { width: 360, height: 640 }, 1],
+] as const)
+  test(`a σ result wider than the line wraps, none of it is cut off (${name})`, async ({ page }) => {
+    await evaluated(page, "314159265359000000000000000000\\pm3", size, scale);
+    const at = await page.evaluate(() => {
+      const below = document.querySelector("[data-testid=unit-view] .below")!;
+      const value = below.querySelector(".result .value")!;
+      // the right end of the digit furthest to the right: a cut one stands past the panel's edge
+      const walk = document.createTreeWalker(value, NodeFilter.SHOW_TEXT);
+      let right = 0, digits = "";
+      for (let n = walk.nextNode(); n; n = walk.nextNode())
+        for (const [i, c] of [...(n.textContent ?? "")].entries()) {
+          if (!/[0-9]/.test(c)) continue;
+          const r = document.createRange();
+          r.setStart(n, i);
+          r.setEnd(n, i + 1);
+          right = Math.max(right, r.getBoundingClientRect().right);
+          digits += c;
+        }
+      return { digits, right, edge: below.getBoundingClientRect().right, over: below.scrollWidth - below.clientWidth };
+    });
+    expect(at.digits, "the number is drawn in full").toContain("314159265359000000000000000000");
+    expect(at.over, "nothing to pan to sideways").toBeLessThanOrEqual(0);
+    expect(at.right, "the last digit is inside the panel").toBeLessThanOrEqual(at.edge + 0.5);
+  });
+
 /** A finger's drag from `from` up by `dy`. */
 async function dragUp(page: Page, from: { x: number; y: number }, dy: number): Promise<void> {
   const cdp = await page.context().newCDPSession(page);

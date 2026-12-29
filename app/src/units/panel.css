@@ -26,11 +26,12 @@
 /* R62: the result (units/result.ts). Colours are theme tokens (R50): --approx, --warn, --muted, --chip-bg, --focus. */
 .unitview .result { font-size: var(--fs-input); font-variant-numeric: tabular-nums; }
 .unitview .result.verdict { display: block; } /* R348: words, which wrap */
-/* R1106: a σ result breaks between its numbers only: each is one box as wide as its number (one wider than the line
-   still wraps); the value is as wide as the widest one at least, and what does not fit beside that goes under */
-.unitview .result:has(.num) { flex-wrap: wrap; }
+/* R1106: a σ result breaks between its numbers only: each is one box as wide as its number; the value is as wide as the
+   widest one at least, and what does not fit beside that goes under. One wider than the line wraps inside its box: the
+   cap is the line's width (100cqw), since a percentage counts as none in the value's min-content */
+.unitview .result:has(.num) { flex-wrap: wrap; container-type: inline-size; }
 .unitview .result:has(.num) .value { flex: 1 1 0; min-width: min-content; max-width: max-content; }
-.unitview .result .num { width: max-content; max-width: 100%; }
+.unitview .result .num { width: max-content; max-width: calc(100cqw - 1.2em - 6px); overflow-wrap: anywhere; } /* less the mark and its gap */
 .unitview .result .num, .unitview .sub .val { display: inline-block; }
 .unitview .result .mark { min-width: 1.2em; text-align: center; color: var(--muted); }
 .unitview .result .mark[data-mark="≈"] { color: var(--approx); }
