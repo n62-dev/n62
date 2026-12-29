@@ -3073,3 +3073,27 @@ cases:
   - { id: "g928-keep-acosh-10pow2e8-30", input: "acosh(10^(2*10^8))", settings: { digits: 30 }, oracle: "acosh(mpf(10)**200000000)", expect: "460517019.291956317363543600354", mark: "⚠", source: "oracle", note: "G928 control: MPFR's acosh has the overflow branch; ⚠ unchecked: the exact power is past the cap, so no exact path checks the float one (as before patch 0109)" }
   - { id: "g928-exp-asinh-10pow2e8-30", input: "exp(asinh(10^(2*10^8)))", settings: { digits: 30 }, expect: "2E200000000", mark: "⚠", source: "derived", patch: "0109", note: "F666: showed ⚠ 1E200000000. By hand: exp(asinh(x)) = x+sqrt(x^2+1), which is 2x to every shown digit; still ⚠ unchecked: the exact power is past the cap, so no exact path checks the float one" }
   - { id: "g928-keep-exp-asinh-10pow1e4-30", input: "exp(asinh(10^(10^4)))", settings: { digits: 30 }, expect: "2E10000", mark: "⚠", source: "derived", note: "G928 control: x+sqrt(x^2+1) = 2*10^10000 to 20000 digits (by hand); ⚠ unchecked: the exact form is past the cap (about 30000 characters), so nothing checks the float one (as before patch 0109)" }
+  # --- G933 (backlog F682): CAS shows what `ifactor` answers. The factors by hand (360 = 2^3*3^2*5, 12 = 2^2*3) and
+  # 2^67-1 = 193707721*761838257287 (the product checked in exact integers, both factors prime; F. N. Cole, 1903).
+  - { id: "g933-cas-ifactor-360", kind: "cas", input: "ifactor(360)", expect: "2^3*3^2*5", source: "derived", note: "F682: showed 360" }
+  - { id: "g933-cas-ifactor-12", kind: "cas", input: "ifactor(12)", expect: "2^2*3", source: "derived", note: "F682: showed 12" }
+  - { id: "g933-cas-ifactor-neg360", kind: "cas", input: "ifactor(-360)", expect: "-2^3*3^2*5", source: "derived", note: "F682: showed -360" }
+  - { id: "g933-cas-ifactor-mersenne67", kind: "cas", input: "ifactor(2^67-1)", expect: "193707721*761838257287", source: "derived", note: "F682: showed 147573952589676412927, which reads as a prime" }
+  - { id: "g933-cas-ifactor-list", kind: "cas", input: "ifactor([12,360])", expect: "[2^2*3,2^3*3^2*5]", source: "derived", note: "F682: showed [12,360]" }
+  - { id: "g933-cas-ifactor-gaussian", kind: "cas", input: "ifactor(30+30*i)", expect: "(-i)*(1+i)^3*3*(2+i)*(2-i)", source: "derived", note: "F682 on a Gaussian integer, in Giac's order: (-i)*(1+i)^3 = 2+2i, times 3 and (2+i)(2-i) = 5 is 30+30i; showed 30+30*i" }
+  - { id: "g933-cas-ifactor-12-35", kind: "cas", input: "ifactor(12/35)", expect: "error: engine", source: "derived", note: "control: Giac's ifactor takes no fraction (Bad Argument Value), as before" }
+  - { id: "g933-cas-ifactor-store", kind: "cas", input: "a:=ifactor(360)", own: true, expect: "2^3*3^2*5", source: "derived", note: "F682: a stored ifactor shows its factors too" }
+  - { id: "g933-cas-ans-plus-1", kind: "cas", latex: "\\ans+1", before: ["\\operatorname{ifactor}\\left(360\\right)"], expect: "361", source: "derived", note: "Ans after the factorisation is 360" }
+  - { id: "g933-cas-ans-times-2", kind: "cas", latex: "\\ans\\cdot2", before: ["\\operatorname{ifactor}\\left(360\\right)"], expect: "720", source: "derived", note: "Ans after the factorisation is 360" }
+  - { id: "g933-cas-ans-mersenne67-plus-1", kind: "cas", latex: "\\ans+1", before: ["\\operatorname{ifactor}\\left(2^{67}-1\\right)"], expect: "147573952589676412928", source: "derived", note: "(2^67-1)+1 = 2^67" }
+  - { id: "g933-cas-keep-times-2", kind: "cas", input: "ifactor(360)*2", expect: "720", source: "derived", note: "control: arithmetic on a factorisation shows its value, though Giac prints 2^3*3^2*5*2" }
+  - { id: "g933-cas-keep-plus-1", kind: "cas", input: "ifactor(360)+1", expect: "361", source: "derived", note: "control" }
+  - { id: "g933-cas-keep-stored-times-2", kind: "cas", input: "a*2", before: ["a:=ifactor(360)"], own: true, expect: "720", source: "derived", note: "control: Giac keeps a stored product unmultiplied (2^3*3^2*5*2); the view shows 720" }
+  - { id: "g933-cas-keep-stored-squared", kind: "cas", input: "a^2", before: ["a:=ifactor(360)"], own: true, expect: "129600", source: "derived", note: "control: 360^2; Giac prints 64*81*25" }
+  - { id: "g933-cas-keep-ifactor-7", kind: "cas", input: "ifactor(7)", expect: "7", source: "derived", note: "control: a prime" }
+  - { id: "g933-cas-keep-ifactor-8", kind: "cas", input: "ifactor(8)", expect: "2^3", source: "derived", note: "control" }
+  - { id: "g933-cas-keep-ifactors-360", kind: "cas", input: "ifactors(360)", expect: "[2,3,3,2,5,1]", source: "derived", note: "control: Giac's list of each prime and its exponent" }
+  - { id: "g933-cas-keep-factor-360", kind: "cas", input: "factor(360)", expect: "360", source: "derived", note: "control: Giac's factor of an integer is the integer" }
+  - { id: "g933-cas-keep-factor-poly", kind: "cas", input: "factor(x^2-1)", expect: "(x-1)*(x+1)", source: "derived", note: "control" }
+  - { id: "g933-cas-keep-x-times-x", kind: "cas", input: "x*x", expect: "x^2", source: "derived", note: "control: equal factors still collected" }
+  - { id: "g933-keep-home-ifactor-360", input: "ifactor(360)", expect: "360", mark: "=", source: "derived", note: "control: Home shows a number" }

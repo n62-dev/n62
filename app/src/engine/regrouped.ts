@@ -4,7 +4,7 @@
 // homeEval.ts (G575), which re-exports it. Synchronous, UI-free; runs next to the engine. Only erasable TypeScript syntax.
 import type { GiacValue } from "./bridge.ts";
 import { confirmedDigits, isZero, type ComplexValue } from "./format.ts";
-import { closing, isError, names, namesIn, numbers, walk } from "./giacPrint.ts";
+import { closing, isError, names, namesIn, numbers, unbracket, walk, wholeCall } from "./giacPrint.ts";
 import { angleTooBig } from "./hugeAngle.ts";
 import { hasFloat, isAudited, numbersAt, REGROUP_MAX, type Giac } from "./numericRead.ts";
 
@@ -131,6 +131,13 @@ function sameValue(old: readonly ComplexValue[], v: GiacValue): boolean {
 function readable(giac: Giac, texts: readonly string[]): boolean {
   const P = VALUE_DIGITS[VALUE_DIGITS.length - 1]!;
   return texts.every((t) => !t.includes(TOO_LARGE) && !hasFloat(t) && isAudited(t, "printed") && !angleTooBig(giac, t, P, "printed"));
+}
+
+/** G933 (F682): the typed input (the right side of a store) is one `ifactor(…)` call, so its printed answer is the
+ *  factorisation asked for and is not regrouped: regroup and normal multiply 2^3*3^2*5 back to 360. The input decides, not
+ *  the print: Giac leaves a stored product unmultiplied, so a*2 (a:=ifactor(360)) prints 2^3*3^2*5*2 and must give 720. */
+export function asksFactors(typed: string): boolean {
+  return wholeCall(unbracket(typed, "typed"), "ifactor", "typed") !== null;
 }
 
 /**
