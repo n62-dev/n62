@@ -59,7 +59,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N116 | [R1097](packages/R1097.md) Share, CSV, LaTeX and the Work report write the input as the row computed it (F672) | ron, Sonnet, audit Opus | `p1/ron-exportinput` | R1096 |
-| N117 | [R1098](packages/R1098.md) a measured constant on a user key computes in Home (F673) | ron, Sonnet | `p1/ron-userkeyconst` | – |
 | N118 | [R1099](packages/R1099.md) `=` in an exponent and a unit key after a number refused in words (F674) | ron, Sonnet | `p1/ron-exprefuse` | – |
 | N119 | [R1101](packages/R1101.md) Your units: °C, °F in Made of are refused, not degree × coulomb (F676) | ron, Sonnet | `p1/ron-madeofdeg` | – |
 | N120 | [R1103](packages/R1103.md) the newest result stays whole in view when the line grows, after a restart and after Back (F683) | ron, Sonnet | `p1/ron-newestinview` | – |
@@ -81,8 +80,7 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C111 | [R1094f1](packages/R1094f1.md) finish R1094: textbook, a key after a digit, a letter or a constant in a power's base stays in it, (3+1)², (x+1)² (F668) | ron, Sonnet | `p1/ron-powbasebox` | – |
-| C112 | [R1095](packages/R1095.md) hardware keyboard: `,` `=` `)` leave a typed exponent, solve(x^2=4,x) | ron, Sonnet | `p1/ron-expleave` | R1094f1 |
+| C112 | [R1095](packages/R1095.md) hardware keyboard: `,` `=` `)` leave a typed exponent, solve(x^2=4,x) | ron, Sonnet | `p1/ron-expleave` | R1094 |
 | C113 | [R1100](packages/R1100.md) one-line x² and xʸ after an operator put a box, never a bare ^ (F675) | ron, Sonnet | `p1/ron-linecaretop` | R1095 |
 | C114 | [R1102](packages/R1102.md) a picked negative, sum or a×10ⁿ is drawn in brackets under a power, (−1.5)² (F681; owner 2026-12-28) | ron, Sonnet, audit Opus | `p1/ron-chipbrackets` | R1100, R1096, R1097 |
 
