@@ -199,9 +199,10 @@ export const LAZY_PARTS = ["src/views/sheetKeys.ts", "src/views/tmplSheet.ts", "
  *  docs/04 8.3: to its branch's size after merging phase-1 plus 0.05 kB (build noise and merges in flight), rounded up to
  *  10 B; a cut lowers it. Only the newest raise is written here; every earlier one, with its sizes and reason, is in git
  *  (A161; rules section 10): `git log -L '/^export const START_PIN_GZIP/,+1:app/scripts/size-check.ts'` and the package reports.
- *  62,490 → 62,580 B (R1074, Shift + Enter and Shift + Esc on a pick): the branch merged with phase-1 e445c3e6b measures
- *  62,522 B, phase-1 alone 62,482 B; the 40 B are the keys' routing in keyboard/route.ts. 62,522 B + 0.05 kB, up to 10 B. */
-export const START_PIN_GZIP = 62_580;
+ *  62,580 → 62,840 B (R1103, F683: a history at its end stays there when its box or a row changes size): the branch from
+ *  phase-1 4ff6dc779 measures 62,782 B, phase-1 alone 62,571 B; the 211 B are the observer in History.svelte, which must be there
+ *  as the first rows are drawn (a later chunk cannot know whether they grew). 62,782 B + 0.05 kB, up to 10 B. */
+export const START_PIN_GZIP = 62_840;
 
 /** R103 (vr-4): the classic inline scripts of index.html run before the first paint, outside every chunk: the stored look
  *  (R50e) and the too-old WebView check. Their gzip sizes, each script alone and summed (as the start chunk sums its

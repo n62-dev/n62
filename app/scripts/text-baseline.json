@@ -66,7 +66,7 @@
   "src/entry/grow.ts": 5,
   "src/entry/hwkeys.ts": 13,
   "src/entry/kept.ts": 1,
-  "src/entry/linePower.ts": 2,
+  "src/entry/linePower.ts": 3,
   "src/entry/macros.ts": 4,
   "src/entry/matgrow.ts": 4,
   "src/entry/numberBase.ts": 2,

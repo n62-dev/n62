@@ -5,15 +5,13 @@
   </picture>
 </p>
 
-<p align="center">
-  <b>Graphing calculator</b><br>
-  A graphing calculator with the key layout of the HP Prime G2. It also does units and ± uncertainty.<br>
-  Free, offline and open source.
-</p>
+# n62: a graphing calculator with units and uncertainty
 
-<p align="center">
-  <b><a href="https://n62.dev/">▶ Try it in your browser</a></b> · Android: F-Droid release coming soon
-</p>
+## Abstract
+
+n62 is a free graphing calculator with computer algebra, for Android and the browser. It follows the key layout of the HP Prime G2
+and adds physical units, measurement uncertainty and a mark on each number that states whether it is exact. It works offline.
+The web version runs at <a href="https://n62.dev/">n62.dev</a>; the Android release on F-Droid is in preparation.
 
 <!-- Screenshots: the same files F-Droid shows (backlog R3); taken on the Fairphone 6, 2026-11-23. Retake when the look changes. -->
 <p align="center">
@@ -22,49 +20,63 @@
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="240" alt="The units view: g from a measured pendulum, 9.811 ± 0.053 m/s²">
 </p>
 
-> On iPhone or iPad, add it to your Home Screen, or Safari may delete its data after about a week without a visit.
+## 1. Purpose
 
-## What it does
+Calculators usually show a rounded number in the same way as an exact one, and leave units and measurement errors to the user.
+n62 is intended for everyday engineering calculations in which these three things matter. The familiar key layout is kept so that
+users of such calculators do not have to learn a new one.
 
-- Type a quantity with its unit and convert it; the physical constants are CODATA's.
-- Give a value a ± and it carries through the calculation.
-- `=` means exact, `≈` means rounded, `⚠` means it couldn't be checked. Up to 30 digits.
-- A result you reuse keeps its full value; Copy and Share too.
+## 2. Function
 
-## Testing
+Expressions are entered as they are written in a textbook. The calculator evaluates them numerically or symbolically, plots
+functions and solves equations. Quantities can be entered with their units and converted, and the physical constants carry their
+CODATA values. A value given with a ± passes its uncertainty on to the result.
 
-Every change re-runs the stored answers against values computed independently of the engine. The counts and the open cases: [tests/golden/README.md](tests/golden/README.md). The fixes we send to Giac's author: [engine/giac/patches/README.md](engine/giac/patches/README.md).
+Results are shown with up to 30 digits. The mark `=` means that the number is exact, `≈` that it is rounded, and `⚠` that it could
+not be checked. A result that is reused or copied keeps its full value, not only the digits on the screen.
 
-## Coming next
+## 3. Verification
 
-- A Units app.
-- Use from a PC keyboard.
-- Later: statistics, more plot types, iOS.
+Calculations are performed by the computer algebra system Giac. Changes are tested against a stored set of answers, whose expected
+values are derived by hand or computed independently of the engine. The number of cases and the open ones are listed in
+[tests/golden/README.md](tests/golden/README.md). Corrections to Giac are sent to its author and documented in
+[engine/giac/patches/README.md](engine/giac/patches/README.md).
 
-The details: [the task list](docs/backlog.md).
+## 4. Data and privacy
 
-## Build it yourself
+All calculations run on the device, and nothing about them is sent anywhere. The Android app has no network access. Details are
+in [PRIVACY.md](PRIVACY.md). On an iPhone or iPad, the web version should be added to the Home Screen, because Safari may otherwise
+delete its data after about a week without a visit.
+
+## 5. Status
+
+Version 0.1.0 is in preparation. A separate view for units and input from a PC keyboard are planned next, followed by statistics,
+more plot types and an iOS version. Open work is recorded in [docs/backlog.md](docs/backlog.md).
+
+## 6. Build
+
+The engine is compiled to WebAssembly with Emscripten; the app is written in TypeScript with Svelte and packaged for Android with
+Capacitor. The structure is described in [docs/04-architecture.md](docs/04-architecture.md).
 
 ```bash
 engine/giac/build-wasm.sh          # the maths engine → WebAssembly (needs emsdk)
 cd app && npm ci && npm run dev    # open http://localhost:5173
-./build.sh                         # the Android app → dist/n62.apk
+./build.sh                         # from the repository root: the Android app → dist/n62.apk
 ```
 
-How it works inside: [docs/04-architecture.md](docs/04-architecture.md).
+## 7. Contributing
 
-## Built on
+Bug reports and ideas can be submitted as an [issue](https://github.com/n62-dev/n62/issues/new/choose). Code contributions are
+described in [CONTRIBUTING.md](CONTRIBUTING.md). The project is clean-room: it uses no HP code, firmware or artwork. Every commit
+needs a DCO sign-off (`git commit -s`).
 
-[Giac](https://xcas.univ-grenoble-alpes.fr/), the computer algebra system by Bernard Parisse and Renée De Graeve. Also [GSL](https://www.gnu.org/software/gsl/), [GMP](https://gmplib.org/), [MPFR](https://www.mpfr.org/), [libqalculate](https://qalculate.github.io/), [MathLive](https://mathlive.io/), [JSXGraph](https://jsxgraph.org/), [Svelte](https://svelte.dev/) and [Capacitor](https://capacitorjs.com/). Versions and licences: [THIRD_PARTY.md](THIRD_PARTY.md).
+## 8. Licence and credits
 
-## Contributing
+Copyright © 2026 n62 contributors. [GPL-3.0-or-later](LICENSE). n62 is built on
+[Giac](https://xcas.univ-grenoble-alpes.fr/) by Bernard Parisse and Renée De Graeve, and on
+[GSL](https://www.gnu.org/software/gsl/), [GMP](https://gmplib.org/), [MPFR](https://www.mpfr.org/),
+[libqalculate](https://qalculate.github.io/), [MathLive](https://mathlive.io/), [JSXGraph](https://jsxgraph.org/),
+[Svelte](https://svelte.dev/) and [Capacitor](https://capacitorjs.com/). Versions, licences and notices are listed in
+[THIRD_PARTY.md](THIRD_PARTY.md), the licence texts in [LICENSES/](LICENSES/).
 
-Bug reports and ideas are welcome: [open an issue](https://github.com/n62-dev/n62/issues/new/choose). For code, see [CONTRIBUTING.md](CONTRIBUTING.md). The project is clean-room (no HP code, firmware or artwork), and every commit needs a DCO sign-off (`git commit -s`).
-
-## License
-
-Copyright © 2026 n62 contributors. [GPL-3.0-or-later](LICENSE); the licence texts of the parts it ships are in [LICENSES/](LICENSES/), their notices in [THIRD_PARTY.md](THIRD_PARTY.md). What the app stores and sends (nothing leaves the device): [PRIVACY.md](PRIVACY.md).
-
----
-
-<sub>Not affiliated with HP Inc. or Moravia Consulting. HP and HP Prime are trademarks of HP Inc., named only to describe the key layout.</sub>
+Not affiliated with HP Inc. or Moravia Consulting. HP and HP Prime are trademarks of HP Inc., named only to describe the key layout.
