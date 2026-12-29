@@ -176,6 +176,37 @@ test("Your units: the keypad's ᴇ, a fraction, a function key and a negative fa
   await expect(value("u:zz")).toContainText("1.602176634ᴇ-19 m");
 });
 
+test("Your units: °C and °F in Made of are refused in the words oC gets, never read as degree × coulomb (F676)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await yourUnits(page);
+  await row(page, "new").tap();
+  await fill(page, "name", "Unit name", "zz", "New unit");
+  await fill(page, "factor", "Factor", "1", "New unit");
+  const hint = () => row(page, "save").getByTestId("row-hint");
+  const made = async (text: string): Promise<void> => {
+    await row(page, "of").tap();
+    await expect(label(page)).toHaveText("Made of");
+    await tap(page, ["shift", "esc"]); // (Shift + Esc: Clear)
+    await page.keyboard.type(text); // (° is the key's own \degree)
+    await page.keyboard.press("Enter");
+    await expect(title(page)).toHaveText("New unit");
+  };
+  for (const [typed, plain] of [["°C", "oC"], ["°F", "oF"], ["W/°C", "W/oC"], ["°C^2", "oC^2"]] as const) {
+    await made(plain);
+    await row(page, "save").tap();
+    await expect(hint()).toContainText("has rules of its own");
+    const words = (await hint().textContent()) ?? "";
+    await made(typed);
+    await expect(row(page, "of").getByTestId("sheet-value")).toHaveText(plain);
+    await row(page, "save").tap();
+    await expect(hint()).toHaveText(words);
+    await expect(title(page)).toHaveText("New unit"); // the form stays
+  }
+  await tap(page, ["esc"]);
+  await yourUnits(page);
+  expect(await rowIds(page)).toEqual(["new"]); // nothing stored
+});
+
 test("Your units: Esc in a field, on the keypad or the keyboard, returns to the form with the draft; Esc on the form closes it (R1085)", async ({ page }) => {
   await yourUnits(page);
   await row(page, "new").tap();
