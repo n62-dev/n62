@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # N62 architecture for the precision-engineering goal
 
-*sandra, 2026-10-12. **This document supersedes [02-architecture-plan.md](02-architecture-plan.md) wherever the two differ.** What docs/02 still holds: [README](README.md). Binding inputs: [rules-core.md](rules-core.md), [03-feature-analysis.md](03-feature-analysis.md), [decisions.md](decisions.md) P8. A claim about the code cites the file or a probe (`tools/probes/`; Appendix A); **(to verify)**: not checked yet (Appendix C).*
+**This document supersedes [02-architecture-plan.md](02-architecture-plan.md) wherever the two differ.** What docs/02 still holds: [README](README.md). Binding inputs: [rules-core.md](rules-core.md), [03-feature-analysis.md](03-feature-analysis.md), [decisions.md](decisions.md) P8. A claim about the code cites the file or a probe (`tools/probes/`; Appendix A); **(to verify)**: not checked yet (Appendix C).*
 
-Each area: **state** (verified), **decision** (with the reason), **alternatives**, **budgets and gates**, **risks**, **what would change it**. Section 8: the component diagram, the interfaces, the budgets.
+Each area: **state** (verified), **decision** (with the reason), **alternatives**, **budgets and gates**, **risks**, **what would change it**.
 
 ## 0. The decisions on one page
 
@@ -93,7 +93,7 @@ Num tables, Solve and analysis results show only `⚠` (a mark per cell would be
 **The agreement check** (engine, `homeEval.ts`, `solve.ts` `numericResult`, `analysis.ts`):
 1. An exact rational needs no check: BigInt is exact.
 2. Any other value is evaluated at P = `max(40, digits+10)` and again at P + 20. The confirmed digits are the largest n where both values, widened by their difference (+ 1 ulp), round alike; if fewer than `digits` agree, once more at P + 20 against P + 40. They cover the shown digits: `≈`; else `⚠ n`. An exact integer of n digits, n + 20 > P, starts at n + P; past `MAX_EVAL_DIGITS` the value is `⚠` and a decision refused. A float from a function that is not audited is `⚠` without a count (two Giac routines can agree on wrong digits; `evalf(Gamma(a))` next to a pole: G856). A result that rests on a numeric decision (sign, comparison, floor, abs, max, piecewise; int, sum, limit, solve; a stored function; a root of an even power) is decided again at P + 20, and if the texts differ, at P + 20 against P + 40; one they disagree on, or a tie at a cut Giac cannot prove, is refused (`error.undecided`); one that cannot run again, or a proven tie with no value to put in its place, is `⚠` without a count. In full, with G846 and patch 0071: [archive](archive/04-built-2026-11.md) section 63.
-3. A float Giac's numeric code returned on the "exact" path is re-evaluated once with `Digits` across 14 (double ↔ MPFR), compared alike; `⚠` unless every function in the input is audited (3.3). A float answer of a definite `int` is numeric integration: `⚠` without a count (G904). Past the step or precision cap the input is refused, never guessed. The icdf polish, `round`, a numeric `integrate`, Area's digits (G836), `binomial_icdf` and `poisson_icdf` (G834): [archive](archive/04-built-2026-11.md) sections 57, 59 and 63.
+3. A float Giac's numeric code returned on the "exact" path is re-evaluated once with `Digits` across 14 (double ↔ MPFR), compared alike; `⚠` unless every function in the input is audited (3.3). A float answer of a definite `int` is numeric integration: `⚠` without a count (G904). Past the step or precision cap the input is refused, never guessed. The icdf, `round`, numeric `integrate` and Area cases (G834, G836): [archive](archive/04-built-2026-11.md) sections 57, 59 and 63.
 
 A number for something that does not exist (a principal value, an Abel sum, a series whose closed form its own terms contradict) is refused by the cheapest check (G771, G618, G854); so is Giac's Not invertible of a matrix (`error.notInvertible`, G809, G622f2), and a polynomial equation that shows fewer real solutions than `realroot` counts (`error.rootsLost`, G527). In full: [archive](archive/04-built-2026-11.md) sections 24 and 63.
 
@@ -177,9 +177,8 @@ Giac runs with `angle_radian:=1` in every view and mode, and the degree mode liv
 - each inverse, and `arg`, returns its result over it (`asin(u)/pasdeg`);
 - the polar entry's angle carries it, and the ° template is `u*pi/180/pasdeg`; `polar_coordinates` and `instfreq` answer over it and the one-list `rectangular_coordinates([r,t])` takes its angle times it;
 - the host sets `pasdeg` to π/180 in DEG and 1 in RAD when the mode changes, and every name that starts with `pas` (`pasdeg` among them) is reserved (G341: the parser and the library reader refuse it, `ourNames.ts` isOurName). The rule is one table, `app/src/engine/angles.ts`, shared by the emitter and `rewriteAngles`.
-- G924: an all-caps call Home cannot read (`DET(…)`; CAS reads it) is refused in Home with `Use det(…)`: `app/src/engine/names.ts`.
 
-Every Giac path sees radians; a typed or library function keeps `pasdeg` in its body and follows the mode at call time, and in DEG the CAS view shows results as the mode reads them (`engine/degrees.ts`). There an exact answer that, as shown, has no free name and still holds a trig call is drawn as its value with `approx`'s mark (G918, `engine/degValue.ts`; owner, 2026-12-24: `(−180cos(π)+180)/π` read as 360/π): `approx` of the input when that holds an unaudited function (`int`, `sum`: the mark and reason of ≈; kept only where `approx` of the answer agrees to the digits claimed, else the exact form stays), else of the answer (a part below the other's last digit is read again at more digits: G60's noise is 0, a part that holds stays, any other keeps the exact form). Ans, chips and a stored name keep the exact value; it stays exact too for a formula (`x·sin(1)`), an angle past the cap, a value with no confirmed or checked digit and an answer that still holds `integrate` or `sum`, which is not read at all (its quadrature gives the same digits at every setting, so no digit count could be checked; ≈ gives the number). An open `==` or `≠` is never evaluated by that step: each side is converted alone (G927). The rest: [archive](archive/04-built-2026-11.md) section 6; evidence: [r14](archive/r14-angle-mode.md).
+Every Giac path sees radians; a typed or library function keeps `pasdeg` in its body and follows the mode at call time, and in DEG the CAS view shows results as the mode reads them (`engine/degrees.ts`). There an exact answer that, as shown, has no free name and still holds a trig call is drawn as its value with `approx`'s mark (G918, `engine/degValue.ts`). Ans, chips and a stored name keep the exact value (in radians); the reason line and Copy as › Exact give it as the mode reads it (`exactShown`), and a numeric row has an exact rational only from a value proven exact. Which answers stay exact and how the value is read: [archive](archive/04-built-2026-11.md) sections 6 and 84; evidence: [r14](archive/r14-angle-mode.md).
 
 ---
 
@@ -237,7 +236,7 @@ Budgets: 8.3. Risks: alias quality (only the query test and real use show it); t
 
 ## 4. Units: the unit view (EN2, P3 as amended by P8, P11 and P15)
 
-Units is a place of its own (decisions.md "Owner answers 2026-12-11"; R1008): a session `View` as CAS is, no app, with its own history (`Session.units`, R1007) above its own line. Units are added *after* the formula, in unit slots: it is typed on that line, then Enter, the units key, or from Home or CAS the key's "units on this" opens the unit view over it (behaviour: docs/05 3.7; the bar: 3.2). **P15 (4.1):** Giac does the unit arithmetic in the worker that is already loaded, with the Find index's exact factors.
+Units is a place of its own (decisions.md "Owner answers 2026-12-11"; R1008): a session `View` as CAS is, no app, with its own history (`Session.units`, R1007) above its own line. Units are added *after* the formula, in unit slots (behaviour: docs/05 3.7; the bar: 3.2). **P15 (4.1):** Giac does the unit arithmetic in the worker that is already loaded, with the Find index's exact factors.
 
 ### 4.1 Evidence: units on Giac (G15)
 Exact, median 0.5 ms (`tools/probes/units-giac.mjs`): r12 section 2.
@@ -456,7 +455,7 @@ The types live in the code; this is the map. Views see `Calc` (`app/src/calc/por
 | Find index asset | ≤ 400 kB raw, ≤ 100 kB gzip | 325.7 / 67.1 kB | size test |
 | Unit view chunks | a raw cap on the entries and a pin with shared (`UNIT_VIEW_PIN_RAW`) | size-check.ts | size test |
 | Precache total | ≤ 18 MB | 12.4 MB | size test |
-| Keyboard usable / engine ready (Tab One) | < 1 s / < 1.5 s, with the `defs` replay; wasm compiled before frame 1 (G863) | Home 811 / 1310 ms (5 of 14 at 1.47–1.54 s), CAS last 812 / 1512 ms (A299, 2026-12-15, 0c78ecb38, 14 starts each; CAS 12 ms over the engine bar); with 200 definitions 1489 ms (an older build) | device runs |
+| Keyboard usable / engine ready (Tab One) | < 1 s / < 1.5 s, with the `defs` replay; wasm compiled before frame 1 (G863) | Home 811 / 1310 ms, CAS last 812 / 1512 ms (A299, 2026-12-15, 0c78ecb38, 14 starts each; CAS 12 ms over the engine bar) | device runs |
 | Enter → result p95 (Tab One) | < 150 ms at 12 digits; at 30 digits ≤ 1.3 × the 12-digit p95 | RAD 147.9 ms at 12, 152.6 at 30 | device runs |
 | Find key → list (Tab One) | p95 ≤ 16 ms | 14.1 ms | `?bench=find` (A4b) |
 | Find open | ≤ 100 ms warm, ≤ 300 ms cold | max of 50: 244 ms | device runs |
@@ -486,6 +485,4 @@ The probes are in `tools/probes/` (its README says how to run each); what they f
 
 ## Appendix C: open items (to verify), who, how
 
-| Item | Who | How | Decides |
-|---|---|---|---|
-| Units first result on the Tab One | annabell (m5) | device run of the unit view | the lazy-load bar (4.4) |
+Open: the unit view's first result on the Tab One (annabell, a device run; it decides the lazy-load bar, 4.4).
