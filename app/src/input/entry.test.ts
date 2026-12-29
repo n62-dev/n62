@@ -32,3 +32,14 @@ describe("R353: an exact chip with a unit goes in by name", () => {
     expect(bare.giac).not.toMatch(/pasr_/);
   });
 });
+
+// R1098 (F673): a recalled history row's chips are the history's Svelte proxies; the constants of the entry go to the
+// engine's worker, and postMessage (structuredClone) refuses a proxy
+describe("R1098: the constants of an entry are plain data", () => {
+  it("a chip whose basis leaves are a proxy gives consts that structuredClone takes, the leaves kept", () => {
+    const basisLeaves = { newtonian_constant: { value: "6.67430E-11", unc: "1.5E-15" } };
+    const G = { value: "6.67430E-11", exact: false, unc: "1.5E-15", basis: "pasl_newtonian_constant", basisLeaves: new Proxy(basisLeaves, {}) };
+    const { consts } = giacOfEntry("\\const{G}{G}", "home", { chips: { "const:G": G } });
+    expect(structuredClone(consts)).toEqual({ G: { value: "6.67430E-11", unc: "1.5E-15", basis: "pasl_newtonian_constant", basisLeaves } });
+  });
+});

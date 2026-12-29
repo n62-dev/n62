@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1098 (F673): a measured constant on a free key computes in Home. The key's chip carries the constant's basis leaves (G81), an
-// object that left the store as a Svelte proxy, which postMessage to the engine's worker refuses (DataCloneError). The expected
-// row is what the same line gives with the constant from Find: value, σ and mark alike. Real engine.
+// object that left the store (the key's slots, the history's rows) as a Svelte proxy, which postMessage to the engine's
+// worker refuses (DataCloneError). The expected row is what the same line gives with the constant from Find: value, σ and mark
+// alike. Real engine.
 import { expect, test, type Page } from "@playwright/test";
 import { open, relaunch, tap, waitStored } from "./helpers.ts";
 import type * as Finder from "../src/find/finder.ts";
+import type * as ModeSheet from "../src/views/modeSheet.ts";
 
 const ready = (page: Page) => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 
@@ -34,7 +36,7 @@ async function enter(page: Page): Promise<{ row: Record<string, unknown>; shown:
     const { id: _i, uid: _u, at: _a, startedAt: _s, ms: _m, timings: _t, ...rest } = JSON.parse(JSON.stringify(window.n62.session.home.at(-1))) as Record<string, unknown>;
     return rest;
   });
-  return { row, shown: (await page.locator(".row").last().innerText()).trim() };
+  return { row, shown: (await page.locator("article.item").last().innerText()).trim() };
 }
 
 const two = ["d2", "mul"];
@@ -66,18 +68,26 @@ for (const id of ["const:G", "const:m_e", "const:mu_B", "const:Z_0", "const:c"])
   });
 }
 
-test("control: G from a stored row, recalled after a relaunch, still computes", async ({ page }) => {
+/** A tap on the last row's input picks it, the next puts it on the line again (R832). */
+async function recall(page: Page): Promise<void> {
+  const input = page.locator("article.item").last().locator(".in");
+  await input.tap();
+  await input.tap();
+  await expect.poll(() => page.evaluate(() => window.n62.entry.value)).not.toBe("");
+}
+
+/** A recalled row's chips are the history's `$state` proxies, a second way a constant reaches the worker. */
+test("G tapped from its history row computes again, before and after a relaunch", async ({ page }) => {
   await use(page, "const:G", "line");
   const first = await enter(page);
   expect(first.row["status"]).toBe("done");
-  await waitStored<unknown[]>(page, "history", (v) => (v === undefined ? 0 : 1), 1).catch(() => undefined);
-  await page.waitForTimeout(500);
+  await recall(page);
+  expect(await enter(page)).toEqual(first);
+
+  await waitStored<{ home: unknown[] }>(page, "history", (h) => h.home.length, 2);
   const next = await relaunch(page, "");
   await ready(next);
-  await next.evaluate(() => {
-    const row = window.n62.session.home.at(-1)!;
-    window.n62.entry.set(window.n62.session.input(row), row.chips);
-  });
+  await recall(next);
   expect(await enter(next)).toEqual(first);
 });
 
@@ -94,7 +104,17 @@ test("control: a formula, a text and a unit on a key; a preset and an edit redra
   await use(page, "unit:N", "key");
   await expect(u3).toContainText("N");
   await tap(page, ["d2", "u3"]);
-  await expect(page.locator('[data-testid="units-view"], [data-view="units"]').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.n62.entry.value)).toBe("2\\unit{N}{\\mathrm{N}}");
+  // two presets through the model (the Mode sheet's module, R88): the keys follow the one applied
+  await page.evaluate(async () => {
+    const url = "/src/views/modeSheet.ts";
+    const { session, userKeys } = window.n62;
+    const presets = await ((await import(/* @vite-ignore */ url)) as typeof ModeSheet).presetsFor(session, userKeys);
+    const newton = presets.capture("Newton");
+    userKeys.reset("u3");
+    await presets.apply(newton);
+  });
+  await expect(u3).toContainText("N");
   await page.evaluate(() => window.n62.userKeys.reset("u3"));
   await expect(u3).toHaveAttribute("data-user", "empty");
 });
