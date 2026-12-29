@@ -14,7 +14,6 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **R779, the drag after the arrow keys, on the Fairphone:** not reproduced in Chromium touch emulation (linetouch.spec.ts R779 cases); lineTouch.ts now ends a stale touch. Does the drag work on the Fairphone 6? If not, record `adb` pointer events for the sequence.
 - **A317, `/dev/kvm` and who starts the emulator:** the mode 666 is lost at each distro restart, and no lane starts the emulator (`tools/emulator.sh start` by hand, before them). Recommended: add `command = chmod 666 /dev/kvm` under `[boot]` in win99's `/etc/wsl.conf` (needs root; check it after the next restart), and start by hand until a restart has shown it holds.
 
-
 ## Decided proposals
 
 ### Pipeline and process

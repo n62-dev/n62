@@ -44,6 +44,9 @@ function put(mf: Field, o: Run, letters: string): void {
   else open.delete(mf);
 }
 
+/** True if a letter typed in lock run `run` goes on with the open run (joinWord). */
+export const joins = (mf: Field, run: number): boolean => current(mf, run) !== undefined;
+
 /** A letter typed in lock run `run`: it joins the open run (true), or false and the caller types it, then calls `started`. */
 export function joinWord(mf: Field, text: string, run: number): boolean {
   const o = current(mf, run);

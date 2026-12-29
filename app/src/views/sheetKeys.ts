@@ -306,7 +306,7 @@ export function sheetLetter(c: RouteCtx, ch: string): boolean {
   }
   const grid = sheet.level.grid;
   // (the grid's menu took it, or its read is still to come; R300: a letter as a key whose one action types it)
-  if (grid) return grid.key(c, { id: "letter", row: 0, col: 0, span: 1, cls: "fn", label: { primary: ch }, actions: { primary: { kind: "type", text: ch } } }, "primary") !== false;
+  if (grid) return grid.key(c, { id: "letter", row: 0, col: 0, span: 1, cls: "fn", label: { primary: ch }, actions: { primary: { kind: "type", text: ch, name: true } } }, "primary") !== false;
   const level = sheet.level;
   const why = level.nameField?.refuse(level.filter, ch, true); // R357: a letter no name takes (π, ο) types nothing, R1078: nor a character that is none; the line says why
   if (why !== undefined) {
@@ -403,7 +403,7 @@ export function sheetAct(c: RouteCtx, key: Key, layer: Layer | undefined, mods?:
       // (digits too), so the key meets the line it met before the sheet (x, Shift + space is x_)
       // R357: a name with a Greek letter goes on as one token (the registry's latexOf), as Vars inserts it, so Shift + ␣ subscripts it
       if (level.nameField && /[^\x00-\x7f]/u.test(level.filter)) c.entry.run({ kind: "insert", latex: level.nameField.latex(level.filter) });
-      else for (const ch of level.filter) c.entry.run({ kind: "type", text: ch });
+      else for (const ch of level.filter) c.entry.run({ kind: "type", text: ch, name: true });
       shell.closeSheet();
       return false;
     case "paste": {
