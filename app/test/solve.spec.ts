@@ -95,12 +95,57 @@ test("Solve: polynomial roots of x⁴+x+1=0, complex included (oracle)", async (
   await tap(page, ["@menu", "d2"]); // Polynomial roots
   // oracle mpmath polyroots, our order: solve.yaml poly-quartic-complex
   await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText([
-    "x = −0.727136084491 − 0.43001428833i",
-    "x = −0.727136084491 + 0.43001428833i",
-    "x = 0.727136084491 − 0.934099289461i",
-    "x = 0.727136084491 + 0.934099289461i",
+    "x ≈ −0.727136084491 − 0.43001428833i",
+    "x ≈ −0.727136084491 + 0.43001428833i",
+    "x ≈ 0.727136084491 − 0.934099289461i",
+    "x ≈ 0.727136084491 + 0.934099289461i",
   ]);
   await expect(page.getByTestId("solve-report")).toHaveAttribute("data-warn", "false");
+});
+
+// R1105: a Polynomial root is a rounded number, so the list writes ≈ (docs/04 2.4), by the rule To Home's chip goes by.
+test("Solve: the rounded roots of x²=5 are written with ≈, not = (R1105)", async ({ page }) => {
+  await openSolve(page);
+  await tap(page, ["x", "sq", "shift", "dot", "d5", "enter", "@num"]);
+  await expect(value(page, "x")).toBeVisible();
+  await tap(page, ["@menu", "d2"]); // Polynomial roots
+  // oracle mpmath sqrt(5) = 2.23606797749979
+  await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText(["x ≈ \u22122.2360679775", "x ≈ 2.2360679775"]);
+});
+
+test("Solve: a ⚠ root keeps its ⚠ beside the ≈ (R1105)", async ({ page }) => {
+  await openSolve(page);
+  await tap(page, ["x", "sq", "shift", "dot", "shift", "x", "enter", "@num"]);
+  await expect(value(page, "y")).toBeVisible();
+  // y = 5 as an answer with 5 confirmed digits: the roots of x² = y have no more, fewer than the 12 shown
+  await page.evaluate(() => {
+    const app = window.n62.shell.loaded.solve!.instance as unknown as { values: Record<string, string>; copies: Record<string, string>; confirmed: Record<string, number> };
+    app.values = { ...app.values, y: "5" };
+    app.copies = { y: "5" };
+    app.confirmed = { y: 5 };
+  });
+  await tap(page, ["@menu", "d2"]);
+  const roots = page.locator('[data-testid="solve-roots"] li');
+  await expect(roots).toHaveText([/^x ≈ \u22122\.236\d*⚠$/, /^x ≈ 2\.236\d*⚠$/]);
+});
+
+test("Solve: To Home writes the list's ≈ for the same root of x³=5, complex roots ≈ too (R1105)", async ({ page }) => {
+  await openSolve(page);
+  await tap(page, ["x", "pow", "d3", "right", "shift", "dot", "d5", "enter", "@num"]);
+  await expect(value(page, "x")).toBeVisible();
+  await tap(page, ["@menu", "d2"]);
+  // oracle mpmath polyroots([1,0,0,-5])
+  await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText([
+    "x ≈ 1.70997594668",
+    "x ≈ \u22120.854987973338 \u2212 1.48088260968i",
+    "x ≈ \u22120.854987973338 + 1.48088260968i",
+  ]);
+  await expect.poll(() => page.evaluate(() => "x" in (window.n62.shell.loaded.solve!.instance as unknown as { copies: Record<string, string> }).copies)).toBe(true);
+  await toHome(page);
+  expect(await entryValue(page)).toMatch(/^\\res\{\d+\}\{1\.70997594668\}$/);
+  await tap(page, ["enter"]);
+  await expect(page.locator('[data-status="done"]').last().locator(".result")).toHaveAttribute("data-text", "1.70997594668");
+  await expect(lastMark(page)).toHaveAttribute("data-mark", "≈");
 });
 
 // F595: Polynomial roots puts its one real root on the value line, as Solve does, so Enter keeps it.
@@ -739,8 +784,8 @@ test("Solve: polynomial roots of x³−2x−5=0 are drawn with a true minus and 
   const texts = await roots.allTextContents();
   for (const text of texts) expect(text).not.toMatch(/[*-]/);
   // oracle mpmath polyroots: -1.04727574077116 ∓ 1.13593988908893 i (the digit groups are gaps, not characters)
-  expect(texts).toContain("x = −1.04727574077 − 1.13593988909i");
-  expect(texts).toContain("x = −1.04727574077 + 1.13593988909i");
+  expect(texts).toContain("x ≈ −1.04727574077 − 1.13593988909i");
+  expect(texts).toContain("x ≈ −1.04727574077 + 1.13593988909i");
   expect(await page.getByTestId("solve-info").textContent()).not.toMatch(PLAIN);
 });
 
