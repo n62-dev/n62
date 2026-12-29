@@ -999,6 +999,10 @@ Digits:=40:; pc("g929-keep-int-def",'(int(piecewise(x==2,5,x!=2,x),x,0,3))',(45/
 Digits:=40:; pc("g929-keep-diff",'(diff(piecewise(x==2,5,x!=2,x),x))',1,5/10^12);
 // g929-keep-diff-factor (home.yaml, derived)
 Digits:=40:; pc("g929-keep-diff-factor",'(diff(x*piecewise(x==2,5,3),x))',3,5/10^12);
+// g929-limit-point (home.yaml, derived)
+Digits:=40:; pc("g929-limit-point",'(limit(piecewise(x==2,5,x!=2,x),x,2))',2,5/10^12);
+// g929-limit-sinc (home.yaml, derived)
+Digits:=40:; pc("g929-limit-sinc",'(limit(piecewise(x!=0,sin(x)/x,x==0,1),x,0))',1,5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
