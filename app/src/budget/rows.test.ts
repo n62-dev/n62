@@ -282,6 +282,12 @@ describe("R328: the uncertainty sheet's rows (variant A)", () => {
     expect(typed("5\\pm\\res{2}{0.1}\\times\\left(3\\pm0.1\\right)", "5\\pm\\res{2}{0.1}\\,\\mathrm{m}\\times\\left(3\\pm0.1\\,\\mathrm{m}\\right)", chips)).toEqual(["5 ± 0.1 m", "3 ± 0.1 m"]);
   });
 
+  it("an a×10ⁿ chip as σ keeps both its brackets under the raised exponent (F672)", () => {
+    const chip = "\\res{2}{2.5\\times10^{-7}}";
+    const chips = { "res:2": { value: "0.00000025", exact: true } };
+    expect(typed(`5\\pm${chip}`, `5\\pm${chip}\\,\\mathrm{m}`, chips)).toEqual(["5 ± (2.5×10⁻⁷) m"]);
+  });
+
   it("a stored name with a unit (R315) keeps its slot, so the units after it still find theirs; the end slot drawn", () => {
     const row = unitRow("F\\times2\\pm0.1", "F\\,\\mathrm{N}\\times2\\pm0.1\\,\\mathrm{m}\\to\\mathrm{J}", "J", {}, { chips: {} });
     row.units!.slotNames = ["F"];

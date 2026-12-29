@@ -252,6 +252,18 @@ test("R584: √2 by keys: Share session, the work report and the CSV write sqrt(
   expect(report?.text).not.toContain("\\");
 });
 
+// F672: a picked chip is written as the row computed it: 3 − 4.5 is −1.5, and its square 2.25, never −1.5^2
+test("F672: a picked negative result, squared, is shared with its brackets", async ({ page }) => {
+  await tap(page, ["d3", "sub", "d4", "dot", "d5", "enter"]);
+  await done(page, 1);
+  await tap(page, ["up", "enter", "sq", "enter"]);
+  await done(page, 2);
+  await expect(lastResult(page)).toHaveAttribute("data-text", "2.25");
+  await pickMenu(page, "Share session");
+  await expect(page.getByTestId("notice")).toHaveText("This device cannot share: copied instead");
+  expect((await clipboard(page)).split("\n")).toEqual(["3-4.5 = -1.5", "(-1.5)^2 = 2.25"]);
+});
+
 test("Menu: Clear history empties the view", async ({ page }) => {
   await thirds(page);
   await pickMenu(page, "Clear history");
