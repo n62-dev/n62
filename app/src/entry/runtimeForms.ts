@@ -36,10 +36,11 @@ export function wrapForm(rest: string, bare: boolean): string {
   return (bare ? "#@" : "\\left(#@\\right)") + rest;
 }
 
-/** R1069 (F603): one-line x² and xʸ on an empty line with no Ans: no base, so a bracketed box as x⁻¹'s one-line form; xʸ's
- *  bare caret gets a box for its exponent too, `(□)^□`. */
-export function emptyLineForm(latex: string): string {
-  return wrapForm(latex, false) + (latex === CARET ? "#?" : "");
+/** R1069 (F603), R1100 (F675): one-line x² and xʸ on an empty line with no Ans, or with no term before the caret: no base,
+ *  so a bracketed box as x⁻¹'s one-line form; xʸ's bare caret gets a box for its exponent too, `(□)^□`. `box`: `#?` on a
+ *  line with text, where `#@` would take a `^` before the caret, `(2^)^2`. */
+export function emptyLineForm(latex: string, box: "#@" | "#?" = "#@"): string {
+  return wrapForm(latex, false).replace("#@", box) + (latex === CARET ? "#?" : "");
 }
 
 /** R27a (F22): after a digit the 10ˣ key's 10 would join the number (5 10ˣ 2 was 510²), so the line says 5×10². */
