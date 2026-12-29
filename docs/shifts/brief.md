@@ -79,7 +79,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C112 | [R1095](packages/R1095.md) hardware keyboard: `,` `=` `)` leave a typed exponent, solve(x^2=4,x) | ron, Sonnet | `p1/ron-expleave` | R1094 |
 | C113 | [R1100](packages/R1100.md) one-line x² and xʸ after an operator put a box, never a bare ^ (F675) | ron, Sonnet | `p1/ron-linecaretop` | R1095 |
 | C114 | [R1102](packages/R1102.md) a picked negative, sum or a×10ⁿ is drawn in brackets under a power, (−1.5)² (F681; owner 2026-12-28) | ron, Sonnet, audit Opus | `p1/ron-chipbrackets` | R1100, R1096, R1097 |
 
