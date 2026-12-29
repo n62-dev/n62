@@ -7,7 +7,8 @@
 #
 #   tools/probes/fdroid-dryrun.sh start meta|build   a new scratch checkout and container (paused); meta: every job before
 #                                                    `fdroid build`; build: `fdroid build`, then `check apk`
-#   tools/probes/fdroid-dryrun.sh step <job>         one slice under host-cpu; exit 75 = not finished, call again
+#   tools/probes/fdroid-dryrun.sh step <job>         one slice (build group: under host-cpu, the container paused between
+#                                                    slices; meta jobs are light and take no lock); exit 75 = not finished, call again
 #   tools/probes/fdroid-dryrun.sh run <job>          slices until the job ends; exit = the job's
 #       jobs (container): env readmeta rewritemeta redirect lint checkupdates tagged schema source (meta); env build apk (build)
 #   tools/probes/fdroid-dryrun.sh report             results and active minutes
@@ -119,10 +120,9 @@ EOF
 set -eo pipefail
 . /jobs/common.sh
 fresh
-export PATH=/opt/jsonschema/bin:$PATH
 # the CI's `pip install check-jsonschema` is the venv of the env job
 python3 /jobs/ci.py .gitlab-ci.yml "schema validation" | grep -v '^pip install' > /tmp/ci-job.sh
-bash /tmp/ci-job.sh
+PATH=/opt/jsonschema/bin:$PATH bash /tmp/ci-job.sh
 EOF
   cat > "$d/source.sh" <<'EOF'
 set -eo pipefail
@@ -203,15 +203,15 @@ start() {
 
 # _wait <group> <job>: inside one host-cpu slice: unpause, start the job if it is not running, wait, pause
 _wait() {
-  local group="$1" job="$2" n t0
+  group="$1" job="$2"   # not local: the EXIT trap reads them
   n="$(cname "$group")"
   t0=$(date +%s)
-  "$CE" unpause "$n" >/dev/null
+  "$CE" unpause "$n" >/dev/null 2>&1 || true   # not paused after an interrupted slice
   trap '"$CE" cp "$n:/logs/." "$WORK/logs/" >/dev/null 2>&1 || true; "$CE" cp "$n:/out/." "$WORK/out/" >/dev/null 2>&1 || true; "$CE" pause "$n" >/dev/null 2>&1 || true; echo "$job $(( $(date +%s) - t0 ))" >> "$WORK/$group/active"' EXIT
   trap 'exit 143' TERM HUP INT
   if ! "$CE" exec "$n" test -e "/logs/$job.started"; then
     "$CE" exec "$n" touch "/logs/$job.started"
-    "$CE" exec -d "$n" bash -c "taskset -c 0-3 bash -l /jobs/$job.sh </dev/null >/logs/$job.log 2>&1; echo \$? >/logs/$job.rc"
+    "$CE" exec -d "$n" bash -c "taskset -c 0-3 bash -l /jobs/$job.sh </dev/null >/logs/$job.log 2>&1; echo \$? >/logs/$job.rc" >/dev/null
   fi
   while ! "$CE" exec "$n" test -s "/logs/$job.rc"; do
     (( $(date +%s) - t0 < SLICE )) || return 75
@@ -224,7 +224,9 @@ step() {
   group="$(group_of "$job")"
   [[ -e "$WORK/$group/active" ]] || die "no container for '$group': run 'start $group'"
   [[ -e "$WORK/$group/jobs/$job.sh" ]] || die "unknown job $job"
-  N62_SLICE_MAX=$(( SLICE + 90 )) "$ROOT/tools/devlock.sh" slice fdroid-dryrun "$SELF" _wait "$group" "$job" || rc=$?
+  # the meta jobs only read and lint metadata: no lock. `fdroid build` and `check apk` run under host-cpu, in slices
+  if [[ "$group" == meta ]]; then "$SELF" _wait "$group" "$job" || rc=$?
+  else N62_SLICE_MAX=$(( SLICE + 90 )) "$ROOT/tools/devlock.sh" slice fdroid-dryrun "$SELF" _wait "$group" "$job" || rc=$?; fi
   if [[ $rc -eq 75 || $rc -eq 124 ]]; then echo "$group/$job: still running ($(active "$group" "$job") s active)"; tail -n 3 "$WORK/logs/$job.log" 2>/dev/null | cut -c1-200; return 75; fi
   [[ $rc -eq 0 ]] || return "$rc"
   rc="$(cat "$WORK/logs/$job.rc")"
@@ -250,5 +252,5 @@ case "${1:-}" in
   clean)
     for g in meta build; do "$CE" rm -f -t 0 "$(cname "$g")" >/dev/null 2>&1 || true; done
     rm -rf "${WORK:?}" ;;
-  *) sed -n '3,22p' "$SELF" >&2; exit 2 ;;
+  *) sed -n '3,23p' "$SELF" >&2; exit 2 ;;
 esac
