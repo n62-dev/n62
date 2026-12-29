@@ -28,8 +28,13 @@ async function result(page: Page, latex: string, n: number, home: boolean): Prom
   if (home) await tap(page, ["frac"]);
   if (home) await expect(lastResult(page)).toHaveAttribute("data-text", latex.startsWith("-") ? /^-\d+\/\d+$/ : /^\d+\/\d+$/);
 }
-/** Two taps on the n-th row's result: it goes on the line at the cursor. */
-const insert = (page: Page, n: number): Promise<void> => tapTwice(page.locator('[data-testid="result"] .result').nth(n - 1));
+/** Two taps on the n-th row's result: it goes on the line at the cursor. The insert waits for the clipboard code (R832,
+ *  App.svelte withClip), so the line's change is waited for before it is read. */
+async function insert(page: Page, n: number): Promise<void> {
+  const before = await entryValue(page);
+  await tapTwice(page.locator('[data-testid="result"] .result').nth(n - 1));
+  await expect.poll(() => entryValue(page)).not.toBe(before);
+}
 
 for (const home of [false, true]) {
   const where = home ? "Home, drawn as a fraction" : "CAS";

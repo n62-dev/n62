@@ -320,6 +320,24 @@ export function powerTaken(prev: Snap, now: Snap): string | undefined {
   return powers(now.value) < powers(prev.value) ? `a box lost its power: ${prev.value} → ${now.value}` : undefined;
 }
 
+// ---- b9: one exponent, on a base (R1094) ------------------------------------------------------------------------------
+/** A power with nothing before it that could be its base: at the start of the line, a box or a cell, or after an operator, a
+ *  relation, a separator or an opening bracket. A □ base is one. */
+const NO_BASE = /(?:^|[{+\-=<>,;:&]|\\\\|\\(?:times|div|cdot|pm|lbrace)(?![A-Za-z])|\\left(?:[(|.[]|\\\{))\s*\^/g;
+/** The powers of a line that stand right after another's exponent (`3^2^2`). */
+function doubleScripts(line: string): number {
+  let n = 0;
+  for (const m of line.matchAll(/\^/g)) if (/^\s*\^/.test(line.slice(argEnd(line, m.index + 1)))) n++;
+  return n;
+}
+/** b9 (R1094, F668): a key that inserts, no node selected before it, leaves no two exponents in a row and no exponent without
+ *  a base. A key typed where the caret stood between a digit and its exponent did both: `3‸²` then + was `3+^2`, then x² `3^2^2`. */
+export function badScript(prev: Snap, now: Snap): string | undefined {
+  if (selectsNode(prev)) return undefined;
+  if (doubleScripts(now.value) > doubleScripts(prev.value)) return `two exponents in a row: ${prev.value} → ${now.value}`;
+  return count(now.value, NO_BASE) > count(prev.value, NO_BASE) ? `an exponent without a base: ${prev.value} → ${now.value}` : undefined;
+}
+
 // ---- b6g: ⌫ after a key, the G2 way (R957) --------------------------------------------------------------------------
 /** A matrix's empty cells written alike: a grown cell holds nothing, a cell ⌫ emptied holds □ (rule 1); the field draws both as □. */
 const emptyCells = (v: string): string =>

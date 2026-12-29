@@ -522,7 +522,7 @@ export function typeLetter(c: RouteCtx, ch: string): void {
   c.picked = null;
   c.session.clearModifiers();
   if (c.shell.app !== null && !c.shell.showsEntry) return c.dead();
-  c.entry.run({ kind: "type", text: ch });
+  c.entry.run({ kind: "type", text: ch, name: true });
 }
 
 /** Shift and Alpha: a tap is the G2's one-shot (L3's double taps lock), counted for P7 point 4; a flick locks
