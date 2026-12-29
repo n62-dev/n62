@@ -46,6 +46,20 @@ describe("F-Droid recipe pins the release Emscripten (A96)", () => {
   });
 });
 
+describe("F-Droid recipe takes a Node that can build the app (A324)", () => {
+  it("installs nodejs and npm from forky, after the trixie packages (trixie's Node 20 runs no .ts script)", () => {
+    const steps = sudo();
+    const trixie = steps.findIndex((s) => /^apt-get install -y emscripten=/.test(s));
+    const source = steps.findIndex((s) => /^echo "deb https:\/\/deb\.debian\.org\/debian forky main" > /.test(s));
+    const node = steps.indexOf("apt-get install -y -t forky nodejs npm");
+    expect(trixie).toBeGreaterThan(-1);
+    expect(source).toBeGreaterThan(trixie);
+    expect(steps.slice(source + 1, node)).toContain("apt-get update");
+    expect(node).toBeGreaterThan(source);
+    expect((steps[trixie] as string).split(/\s+/)).not.toContain("npm");
+  });
+});
+
 describe("build-wasm.sh with EMSDK_DIR=system checks the compiler version (A96)", () => {
   const pin = pinnedEmscripten();
   /** Runs `build-wasm.sh nosuch` (the stage fails only after the compiler check) with a fake emcc printing `ver`. */
