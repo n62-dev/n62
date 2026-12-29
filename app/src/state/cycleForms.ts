@@ -170,7 +170,7 @@ export function fmtStep(s: Session, item: HistoryItem): { mode: FmtMode | undefi
   return null;
 }
 
-/** G785: Fmt (`cycleFormat`) or a b/c (`cycleForm`) on `item` changes nothing (fmtStep, nextForm): a dead press (route.ts deadPress). */
+/** G785: Fmt (`cycleFormat`) or a b/c (`cycleForm`) on `item` changes nothing (fmtStep, nextForm): a dead press (routeMore.ts deadPress). */
 export const formDead = (s: Session, item: HistoryItem, key: "cycleFormat" | "cycleForm"): boolean =>
   (key === "cycleFormat" ? fmtStep(s, item) : nextForm(item.form, formFacts(item), item.view === "cas")) === null;
 

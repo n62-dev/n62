@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R777f1: the route's one rule of a dead press (route.ts deadPress). For each branch: where it says true, route.run calls the context's
+// R777f1: the route's one rule of a dead press (routeMore.ts deadPress). For each branch: where it says true, route.run calls the context's
 // dead and nothing else; where it says false, the key acts. The real route.run over a stub context, as recallKey.test.ts.
 import { describe, expect, test } from "vitest";
 import { targetRow } from "../state/pickRows.ts";
 import type { HistoryItem } from "../state/session.svelte.ts";
 
 const route = await import("./route.ts");
+const more = await import("./routeMore.ts"); // (R1113: in, as after the idle load)
 const { keyboard } = await import("./keyboard.ts");
 const { sheetChunk } = await import("../views/sheetView.svelte.ts");
 const sheetKeys = await import("../views/sheetKeys.ts");
@@ -94,7 +95,7 @@ function ctx(opts: { statuses?: string[]; app?: boolean; view?: string; showsEnt
     if (!k) throw new Error(`no key ${id}`);
     return k;
   };
-  const dead = (id: string, mods = PLAIN): boolean => route.deadPress(c as never, key(id), mods);
+  const dead = (id: string, mods = PLAIN): boolean => more.deadPress(c as never, key(id), mods);
   /** run the key and return what happened (the log after it). */
   const run = (id: string, mods = PLAIN): string[] => {
     log.length = 0;

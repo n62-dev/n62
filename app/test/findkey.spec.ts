@@ -165,7 +165,7 @@ test("R865: the wide layout, main and unit view: the lens and the bar, nothing m
 });
 
 // R777, R820: a key drawn dead (data-dead) dims its lens and bar with its text, to --key-text-dead. In Plot no key is drawn dead (its
-// dead presses are quiet ones, route.ts deadPress); over the Apps sheet, a short list that takes no letters, the Find key is
+// dead presses are quiet ones, routeMore.ts deadPress); over the Apps sheet, a short list that takes no letters, the Find key is
 test("R865: drawn dead (the Apps sheet open), the lens and the bar take --key-text-dead", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page);

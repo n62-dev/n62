@@ -148,7 +148,7 @@ const SHEET_TAPS: Readonly<Record<string, string>> = { format: "list:Settings", 
 /** Opens the view again as the test first opened it (on the typed line; on the picked row). */
 type Reopen = () => Promise<void>;
 
-/** The keys a picked history row takes (keyboard/route.ts historyKey): fired after a tap on a row under the view (R918: it picks nothing). */
+/** The keys a picked history row takes (keyboard/routeMore.ts historyKey): fired after a tap on a row under the view (R918: it picks nothing). */
 const PICK_KEYS = ["up", "down", "left", "right", "bksp", "select", "deselect"] as const;
 
 /** The channels both tests fire at the view: every key of the keypad (Esc last), the bar's controls, the tabs and APP▾,

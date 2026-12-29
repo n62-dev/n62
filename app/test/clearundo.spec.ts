@@ -205,7 +205,7 @@ for (const combo of ["Control+y", "Control+Shift+z"]) {
     await expect.poll(() => entryValue(page)).toBe("");
     await page.keyboard.press("ArrowUp"); // picks the row (P4), as the keypad's Up does
     await expect(rowBar(page)).toBeVisible();
-    await page.keyboard.press(combo); // any key but the row's own drops the pick, then does its job (route.ts historyKey)
+    await page.keyboard.press(combo); // any key but the row's own drops the pick, then does its job (routeMore.ts historyKey)
     await expect(rowBar(page)).toHaveCount(0);
     await expect.poll(() => entryValue(page)).toBe("5");
   });

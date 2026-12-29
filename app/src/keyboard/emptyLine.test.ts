@@ -14,6 +14,7 @@ vi.mock("../units/open.ts", () => ({ openUnits }));
 
 const { EntryController } = await import("../entry/controller.ts");
 const route = await import("./route.ts");
+await import("./routeMore.ts"); // (R1113: in, as after the idle load)
 const { keyboard, actionFor } = await import("./keyboard.ts");
 const { ANS_CHIP } = await import("../entry/macros.ts");
 

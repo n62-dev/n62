@@ -52,6 +52,7 @@ vi.mock("./namemarks.ts", () => ({ NameMarks: class { setNames(): void {} } }));
 
 const { EntryController } = await import("./controller.ts");
 const route = await import("../keyboard/route.ts");
+await import("../keyboard/routeMore.ts"); // (R1113: in, as after the idle load)
 const { keyboard } = await import("../keyboard/keyboard.ts");
 const { resChip, constChip } = await import("./macros.ts");
 
