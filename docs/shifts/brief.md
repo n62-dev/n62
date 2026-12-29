@@ -61,6 +61,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | N116 | [R1097](packages/R1097.md) Share, CSV, LaTeX and the Work report write the input as the row computed it (F672) | ron, Sonnet, audit Opus | `p1/ron-exportinput` | R1096 |
 | N120 | [R1103](packages/R1103.md) the newest result stays whole in view when the line grows, after a restart and after Back (F683) | ron, Sonnet | `p1/ron-newestinview` | – |
 | N121 | [R1104](packages/R1104.md) a hold on the entry line selects and no longer copies (F684; owner 2026-12-28) | ron, Sonnet | `p1/ron-holdselects` | – |
+| N122 | [R1107](packages/R1107.md) Ctrl+C, X, V and Z work on the line | ron, Sonnet | `p1/ron-ctrlclip` | R1102, R1104 |
+| N123 | [R1108](packages/R1108.md) hardware keyboard: the comma key in comma mode, and `_` in a name | ron, Sonnet | `p1/ron-hwchars` | R1107 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
@@ -71,6 +73,10 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | B131 | [G933](packages/G933.md) CAS ifactor(360) shows 2³·3²·5, not 360 (F682) | gorge, Sonnet, audit Opus | `p1/gorge-ifactorkept` | – |
 | B129 | [G931](packages/G931.md) Share, CSV and .tex state a CAS result as it is, ≈ for a cut decimal (F678) | gorge, Sonnet, audit Opus | `p1/gorge-exportmark` | G930 |
 | B130 | [G932](packages/G932.md) Store ▶ in Units keeps the unit in its row and in Ans (F679) | gorge, Sonnet | `p1/gorge-unitstorerow` | G931 |
+| B132 | [G934](packages/G934.md) a distribution with an impossible parameter refuses, and Find states the order | gorge, Sonnet, audit Opus | `p1/gorge-distparams` | G931 |
+| B133 | [G935](packages/G935.md) sqrfree and froot: the right factor, and no engine stop | gorge, Sonnet, audit Opus | `p1/gorge-sqrfree` | G934 |
+| B134 | [G936](packages/G936.md) angle, convexhull and isolve take their arguments as meant | gorge, Sonnet, audit Opus | `p1/gorge-threeargs` | G935 |
+| B135 | [G937](packages/G937.md) a matrix with a trig cell can be edited in DEG | gorge, Sonnet, audit Opus | `p1/gorge-griddeg` | G936 |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
@@ -78,6 +84,8 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| C115 | [R1105](packages/R1105.md) Solve Num writes a rounded polynomial root with ≈ | ron, Sonnet, audit Opus | `p1/ron-rootsmark` | – |
+| C116 | [R1106](packages/R1106.md) the Units panel never covers the app bar | ron, Sonnet | `p1/ron-unitpanelfit` | – |
 | C114 | [R1102](packages/R1102.md) a picked negative, sum or a×10ⁿ is drawn in brackets under a power, (−1.5)² (F681; owner 2026-12-28) | ron, Sonnet, audit Opus | `p1/ron-chipbrackets` | R1100, R1096, R1097 |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag (release mode, owner 2026-12-24): R503, R516, R515, R523, R517, G503, G508, G528, G516, G395, G630, G631, G515, G512, G513, G526, G525, G859, G860, G501, A207, [A323](packages/A323.md). Also after the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
