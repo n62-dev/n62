@@ -63,7 +63,8 @@ describe("the name is written n62 (R1030)", () => {
     expect(WHOLE.flatMap(under).flatMap((p) => hits(p, read(p)))).toEqual([]);
   });
 
-  it("in every other string of app/src", () => {
+  // Run 2586: it parses every source file and ran past the default 5 s on a loaded host.
+  it("in every other string of app/src", { timeout: 60_000 }, () => {
     const found = src.flatMap((p) => {
       if (p.endsWith(".ts")) return hits(p, literals(p).join("\n"));
       if (p.endsWith(".svelte")) return hits(p, bare(p));
