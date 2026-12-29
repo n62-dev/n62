@@ -152,11 +152,21 @@ const LETTER_ROWS: readonly [string, string[], string][] = [
   ["x², x, y is (xy)²", ["sq", "x", "shift", "x"], "\\left(xy\\right)^2"],
   ["x², x, π is (xπ)²", ["sq", "x", "shift", "d3"], "\\left(x\\pi\\right)^2"],
 ];
+// Shift + Vars, then 1, picks α from Chars. The sheet's code loads on first use and the presses after it wait for it, so the line is
+// polled until it shows the pick, before the next key (at the end alone, α² is also a state on the way).
+const tapPick = async (page: Page, keys: string[]): Promise<void> => {
+  const at = keys.indexOf("vars");
+  if (at < 0) return tap(page, keys);
+  await tap(page, keys.slice(0, at + 2));
+  await expect.poll(() => entryValue(page)).toBe(`${A}^2`);
+  await tap(page, keys.slice(at + 2));
+};
+
 for (const place of ["@home", "@cas"]) {
   for (const [what, keys, line] of LETTER_ROWS) {
     test(`${place}: ${what} stays in the base`, async ({ page }) => {
-      await tap(page, [place, ...keys]);
-      expect(await entryValue(page)).toBe(line);
+      await tapPick(page, [place, ...keys]);
+      await expect.poll(() => entryValue(page)).toBe(line);
     });
   }
 }
@@ -164,10 +174,10 @@ for (const place of ["@home", "@cas"]) {
 for (const [what, keys, base] of [["x", ["x"], "x"], ["π", ["shift", "d3"], "\\pi"], ["α", ["shift", "vars", "d1"], A]] as const) {
   for (const [key, taps] of [["+", ["add"]], ["x²", ["sq"]], ["y", ["shift", "x"]]] as const) {
     test(`x², ${what}, ${key}, ⌫ gives the base back with the caret in it`, async ({ page }) => {
-      await tap(page, ["sq", ...keys, ...taps, "bksp"]);
-      expect(await entryValue(page)).toBe(`${base}^2`);
+      await tapPick(page, ["sq", ...keys, ...taps, "bksp"]);
+      await expect.poll(() => entryValue(page)).toBe(`${base}^2`);
       await tap(page, ["add"]);
-      expect(await entryValue(page)).toBe(`\\left(${base}+\\right)^2`);
+      await expect.poll(() => entryValue(page)).toBe(`\\left(${base}+\\right)^2`);
     });
   }
 }
