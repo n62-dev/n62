@@ -69,7 +69,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B127 | [G929](packages/G929.md) a cases row with = or ≠ over a free letter stays open, never decided unmarked (F669; pass 369) | gorge, Sonnet, audit Opus | `p1/gorge-caseseq` | – |
 | B128 | [G930](packages/G930.md) a Home list stays a list after a restart (F677) | gorge, Sonnet, audit Opus | `p1/gorge-storedbraces` | G929 |
 | B129 | [G931](packages/G931.md) Share, CSV and .tex state a CAS result as it is, ≈ for a cut decimal (F678) | gorge, Sonnet, audit Opus | `p1/gorge-exportmark` | G930 |
 | B130 | [G932](packages/G932.md) Store ▶ in Units keeps the unit in its row and in Ans (F679) | gorge, Sonnet | `p1/gorge-unitstorerow` | G931 |
@@ -77,6 +76,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | B133 | [G935](packages/G935.md) sqrfree and froot: the right factor, and no engine stop | gorge, Sonnet, audit Opus | `p1/gorge-sqrfree` | G934 |
 | B134 | [G936](packages/G936.md) angle, convexhull and isolve take their arguments as meant | gorge, Sonnet, audit Opus | `p1/gorge-threeargs` | G935 |
 | B135 | [G937](packages/G937.md) a matrix with a trig cell can be edited in DEG | gorge, Sonnet, audit Opus | `p1/gorge-griddeg` | G936 |
+| B136 | [G938](packages/G938.md) a kept cases test survives unapply, evalc, trigexpand and the other rewrite commands (F669's rest; pass 374) | gorge, Sonnet, audit Opus | `p1/gorge-casesrewrite` | G937 |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
