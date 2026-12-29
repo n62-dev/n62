@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Settings › Counters as rows of the one sheet (docs/05 3.4): export, Results mode, the Angle chip and the reset that asks once.
 // Split from modeSheet.test.ts (R969): the Counters blocks moved whole.
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import { FakeCalc } from "../calc/fake.ts";
 import { fakeKv } from "../state/fakeKv.ts";
@@ -24,6 +24,29 @@ const byId = (s: Sheet, id: string) => s.level.items.find((r) => r.id === id);
 beforeEach(() => {
   lastPicks.clear();
   session = new Session(new FakeCalc(), fakeKv());
+});
+
+describe("Settings › Counters › Removal tests shows in developer builds only (R1111)", () => {
+  afterEach(() => void vi.unstubAllEnvs());
+  const ids = async () => {
+    await session.taps.load();
+    return settings(5).level.items.map((x) => x.id);
+  };
+
+  it("a release build has no such row; the other counters stay", async () => {
+    vi.stubEnv("DEV", false);
+    expect(await ids()).toEqual(["presses", "taps", "presets", "since", "reset"]);
+  });
+
+  it("the dev server keeps the row", async () => {
+    expect(await ids()).toEqual(["presses", "taps", "presets", "uses", "since", "reset"]);
+  });
+
+  it("a developer APK (build.sh --dev, --test, --measure) keeps the row", async () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("VITE_DEV_BUILD", "1");
+    expect(await ids()).toContain("uses");
+  });
 });
 
 describe("Settings › Counters › Export the counts (R127)", () => {

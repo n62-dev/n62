@@ -4,7 +4,8 @@ A tag `vX.Y.Z` pushed to GitHub runs [`.github/workflows/release.yml`](../.githu
 libqalculate in the pinned container (P2), the golden gate on that engine, then the APK signed with your key (`./build.sh --release`, A7,
 which checks its certificate against [`android/release-cert.sha256`](../android/release-cert.sha256)) and a GitHub release with
 `n62-X.Y.Z.apk` and its `.sha256`. Only a tag that holds a `-` makes a pre-release; `vX.Y.Z` is a normal release.
-The same tag deploys the website ([`pages.yml`](../.github/workflows/pages.yml)); a tag with a `-` does not (below). The bar for v0.1.0:
+The same tag deploys the website ([`pages.yml`](../.github/workflows/pages.yml)); a tag with a `-` does not, except a preview before the
+first release (below). The bar for v0.1.0:
 [release-0.1.0.md](release-0.1.0.md).
 
 The four secrets (Settings → Secrets and variables → Actions, set once; A7): `KEYSTORE_BASE64` (`base64 -w0 release.jks`),
@@ -46,10 +47,14 @@ commit, the certificate and both `SHA256SUMS`.
 `adb install -r n62-X.Y.Z.apk` keeps the app's data when the last install was signed with the same key (a release). Over a dev build
 (the throwaway key) Android refuses: uninstall first, which deletes the app's data.
 
-## 6. A test tag (`vX.Y.Z-test`)
-The release run makes a pre-release; the pages run skips its build and deploy (a tag push with a `-`). To put the test build on the website
-anyway: Actions → **pages** → Run workflow, ref the tag (it stays until the next release tag deploys). Afterwards delete the test release
-in the web UI and the tag: `git push origin :refs/tags/vX.Y.Z-test && git tag -d vX.Y.Z-test`.
+## 6. A test tag (`vX.Y.Z-test`) and a preview tag (`vX.Y.Z-preview.N`)
+The release run makes a pre-release; for a test tag the pages run skips its build and deploy (a tag push with a `-`). To put the test build
+on the website anyway: Actions → **pages** → Run workflow, ref the tag (it stays until the next release or preview tag deploys). Afterwards
+delete the test release in the web UI and the tag: `git push origin :refs/tags/vX.Y.Z-test && git tag -d vX.Y.Z-test`.
+
+A preview tag deploys https://n62.dev/ by itself until the first release. Once origin has a release tag `vX.Y.Z`, a preview's pages run stops
+before the build, so users keep the released version; Run workflow on the preview tag still deploys it. Pushing a tag needs the owner's yes,
+each time.
 
 ## 7. A failed run
 Nothing is published: the release is the last step, and the keystore step runs `if: always()`. Only `gh release create` itself can leave

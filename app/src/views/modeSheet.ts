@@ -550,7 +550,7 @@ function tapsItems(session: Session, env: SettingsEnv): MenuItem[] {
     // P7 point 4's two counts share a row (R53: the level keeps docs/05 3.4's seven rows with Results mode in it)
     { id: "taps", label: keyFeelText("settings.taps.shiftAlpha"), keep: true, get value() { return `${taps.counts.shift} / ${taps.counts.alpha}`; } },
     switchedRow(session), // R88, R89: the presets applied
-    testsRow(session), // R53, R722: the removal tests' counts (results mode, the angle chip), one row so the level keeps seven
+    ...(developerBuild() ? [testsRow(session)] : []), // R53, R722: the removal tests' counts (results mode, the angle chip), one row so the level keeps seven; ours, not the user's (R1111)
     { id: "since", label: keyFeelText("settings.taps.since"), keep: true, get value() { return taps.counts.since || "—"; } },
     // R127: the counts per key and layer as a file (R128 writes the same text into the sync folder); only where the app gives the file port
     ...(env.data ? [{ id: "export", label: keyFeelText("settings.taps.export"), run: () => env.data?.((c) => c.saveCounts(taps.counts)) }] : []),
@@ -573,7 +573,10 @@ function resetRow(since: () => string, run: () => void): MenuItem {
   };
 }
 
-/** "Removal tests ›" (R722): one row in Counters, its value the folds (P16), its level a row per counted removal test, each
+/** R1111: the dev server, or an APK of build.sh --dev, --test or --measure. */
+const developerBuild = (): boolean => import.meta.env.DEV || import.meta.env.VITE_DEV_BUILD === "1";
+
+/** "Removal tests ›" (R722, developer builds only): one row in Counters, its value the folds (P16), its level a row per counted removal test, each
  *  with its own level, counts, since and reset: Results mode (R53) and the bar's angle chip (R722). */
 function testsRow(session: Session): MenuItem {
   const folds = () => String(session.useCounters.uses?.folds ?? 0);
