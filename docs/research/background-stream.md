@@ -144,7 +144,7 @@
 - **F567 (G533's `pending` row, pass 335; no package):** `floor(asin(1)*2/pi)` is refused as undecided (the value is 1; raw Giac says 0).
 
 ## Lines without a package filed by Opus pass 361 (after the tag)
-- **Nightly 360 (`1eb35ac30`, `.tasks/nightly-2026-12-26-360.md`, seed 1798311332):** sweep 9 new; casback and the later tools skipped (host-cpu). Six huge-argument hangs (`((0.2−1.05)^cosh(10!))^…`, `cosh((2−10)^(1.5ᴇ8−5))`, `asin(cos(e^(1.5ᴇ8)))` RAD and DEG, `cos(e^([[π,1],[3.7,10!]]))` RAD and DEG); `rank(e^M)` ≈ 1, right 3 (F548's kind); `linsolve` with an `approx()` matrix of 2ᴇ22 beside 10^-9 shows ⚠14 with 10 right digits (F533's row).
+- **Nightly 360 (`1eb35ac30`, `.tasks/nightly-2026-12-26-360.md`, seed 1798311332):** sweep 9 new; casback and the later tools skipped (host-cpu). Six huge-argument hangs (F145); `rank(e^M)` ≈ 1, right 3 (F548's kind); `linsolve` with an `approx()` matrix of 2ᴇ22 beside 10^-9 shows ⚠14 with 10 right digits (F533's row).
 - **F652 (same run; reproduced on `b34a49c93`):** DEG `sin(cos([[5,1.5ᴇ-3],[10,π]]))` ends in "memory access out of bounds" at 12 digits; RAD answers, and so do the nearby matrices tried (`[[5,1.5ᴇ-3],[10,3]]`, `[[1,2],[3,π]]`). Cause not looked into. Family 6.
 
 ## Opus pass 362
@@ -158,7 +158,7 @@
 - **F657 (R1080's rest):** in a `.tex` export a line-entry row keeps its one-line `^` as `\char"5E`, and an ᴇ exponent after it gets no bracket: `3^2ᴇ1` (Home: 3^20) is written `3\char"5E 2\times10^{1}`, which reads as 3²·10; the value beside it is right. An ᴇ base before a one-line `^` is refused by the parser, so only an error row has it. Fix: `\char"5E` before the number counts as `÷` does in E_NUMBER (`app/src/clipboard/plaintext.ts`). Family 7.
 - **Nightly 362 (`dc787b137`, `.tasks/nightly-2026-12-27-362.md`; seeds 1798355018, 1798355753, 20814; pass 363).**
   - Sweep, 8 new: F658 (G926); four huge-argument hangs at 30 digits (F145: `(24-12e)^(asin(10)-e^(2ᴇ8))`, `cos(e^([[π,0],[0,2ᴇ8]]))`, RAD and DEG); `rank(e^(10^3·M))` ≈ 1, right 3 (F548's kind); `linsolve(sin(approx(M)),b)` with a dependent row in M, RAD and DEG: ⚠ unaudited, entries to 1E44 (night 296's kind).
-  - View sweep, 23 new: CAS hangs on `1.05^(10!)·log(x)` (F145), where Home answers ≈ and CAS ⚠ with the same digits; `(2ᴇ-15)^(10!)/√x` is 0 in one view, refused in the other; Area of `cos(e^(7!))` is ⚠ with no digit. By hand beside it: Area 0 to 1 of `x·cos(e^200)` shows -0.493634712347 (right 0.289309780364), ⚠ with "Romberg and Gauss quadrature disagree"; family 4.
+  - View sweep, 23 new: CAS hangs on `1.05^(10!)·log(x)` (F145), where Home answers ≈ and CAS ⚠ with the same digits; Area of `cos(e^(7!))` is ⚠ with no digit. By hand beside it: Area 0 to 1 of `x·cos(e^200)` shows -0.493634712347 (right 0.289309780364), ⚠ with "Romberg and Gauss quadrature disagree"; family 4.
   - Entry sweep, left of 5: line entry `∂/∂`, 0, xʸ, ◀, ⌫ ⌫ leaves a bare `^` (F571's kind); a two-script atom with no base loses four digits to one ⌫ (F586); `8`, x⁻¹, ⌫, ▶ ◀ does not come back to its place, as ◀ steps over a key's exponent (R1068, the owner's Q4): the c2 check should know that rule.
 
 ## Opus pass 364 (reports of G905, G906, G916, G918; `84b4e21b3`; no package)
@@ -179,7 +179,7 @@
 ## Filed by Opus pass 366 (seen on `d729fd021`; no package, after the tag)
 - **F664 (nightly 363's sweep):** a sine or cosine of a long rational angle (its exact form past 2 kB) is noise, and a sum counts the noise's agreement as digits: Home `sin(1.05^5500)+1000` is ⚠ 5 1000.2 (right 999.639035677), `sin(1.05^(7!))+12·ln(5)` ⚠ 2 19 (right 20.2916768065); `sin(10^107)+20` is right. Family 4, F462's rest.
 - **F665 (G925's report; decisions.md):** past Home's 2 s the underflow check is skipped (`!late() && underflow(…)` in homeEval.ts, doubleElements.ts, novalue.ts): DEG `exp(cosh(asin(π)))` reads ⚠ 0 from a clock ×10 on, Underflow before. Of seven like inputs to ×160 each one that reached 0 was ⚠, never ≈. Fix: the stop. Family 6.
-- **Nightly 363:** entry b6g: `tmpl:dms alpha+tan d0`, the second ⌫ removes the DMS (nightly 347's kind; not replayed). The rest repeated 362's.
+- **Nightly 363:** entry b6g: `tmpl:dms alpha+tan d0`, the second ⌫ removes the DMS (nightly 347's kind; not replayed).
 
 ## Filed by Opus pass 367 (nightly 366, `.tasks/nightly-2026-12-28-366.md`; after the tag)
 - **Marked:** DEG CAS `cos([[0.001,1.05],[1,10!]])·[0.3;3]` ⚠ 0.3 (Home ≈ 0.299999999954, right); Home `sin(e^(approx(M)))`, entries to 2000, at 30 ⚠ 1 -0.02, oracle 0.012 (family 4). Three hangs (F145). CAS and Home with x stored show Giac's "Exponent overflow" text for `sqrt(x)^(2ᴇ8)`.
@@ -187,3 +187,6 @@
 
 ## Filed by Opus pass 369 (`ba387d4d5`; after the tag)
 - **F670 (G926's report):** Home `sign(√(10^520+1)−10^260)` is an exact -1, unmarked (right 1; 10^500 is right): below 1E-250 `sign` reads a cancelled float, and `arg` of such an imaginary part takes it. `>`, `max` and `abs` are right. Family 3.
+
+## Filed by Opus pass 374 (nightly 373, `.tasks/nightly-2026-12-29-373.md`; after the tag)
+- Six hangs (F145) and an engine crash, DEG `sin((12-e)^(2ᴇ8))`; node gives "Polynomial exponent overflow" there. View sweep: DEG `7+7!+tan(x)` and `sin(M)` ≈ in Home, ⚠ in CAS, same digits (not by hand: 38 digits confirmed). Entry b9: ∂ ⌫ x² ◀ ◀ ÷ leaves a bare `^2`.
