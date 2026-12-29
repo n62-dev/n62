@@ -12,7 +12,7 @@
 #   tools/probes/fdroid-dryrun.sh run <job>          slices until the job ends; exit = the job's
 #       jobs (container): env readmeta rewritemeta redirect lint tools checkupdates tagged schema source (meta); build apk (build)
 #   tools/probes/fdroid-dryrun.sh report             results and active minutes
-#   tools/probes/fdroid-dryrun.sh clean              remove both containers and the work folder
+#   tools/probes/fdroid-dryrun.sh clean              remove both containers and what the probe wrote in the work folder
 # The recipe's `commit:` becomes a full hash (the CI template wants one): COMMIT, default origin's phase-1. LOCAL_REF=<ref>
 # tries a commit that is not on GitHub (a fix): the container fetches the repo's URL from a bare copy of this checkout.
 # Env: N62_DRYRUN_DIR (default ${TMPDIR:-/tmp}/n62-fdroid-dryrun; logs/ and out/ there), DRYRUN_SLICE (seconds a slice waits, 500),
@@ -250,6 +250,6 @@ case "${1:-}" in
     done ;;
   clean)
     for g in meta build; do "$CE" rm -f -t 0 "$(cname "$g")" >/dev/null 2>&1 || true; done
-    rm -rf "${WORK:?}" ;;
+    rm -rf "${WORK:?}/meta" "${WORK:?}/build" "${WORK:?}/logs" "${WORK:?}/out"; rmdir "$WORK" 2>/dev/null || true ;;
   *) sed -n '3,23p' "$SELF" >&2; exit 2 ;;
 esac
