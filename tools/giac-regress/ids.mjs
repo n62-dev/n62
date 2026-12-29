@@ -681,6 +681,8 @@ export const WHOLE_TEXT_LEFT_OUT = new Set([
   // G857: the file is full (920 pc lines), so none of patch 0103's rows is a line of it
   ...["ci-1e-20", "ei-1e-20", "ei-neg-1e-20", "ci-1e-40", "psi-1p1e-20-gamma", "psi-1p1e-20"].flatMap((k) => [`g857-${k}-12`, `g857-${k}-30`]),
   ...["psi-1m1e-20-gamma-12", "psi-101-100-gamma-30", "ci-neg-1e-20-12", "ci-i-1e-20-12", "ei-neg-1e-20-i-1e-20-12", "ei-1e-20-minus-ln-12"].map((k) => `g857-${k}`),
+  // G929: as G857's, none of patch 0110's rows is a line of it
+  ...["subst-raw", "proved", "subst-gt", ...["simplify", "normal", "expand", "texpand"].flatMap((k) => [k, `cas-${k}`])].map((k) => `g929-${k}`),
   // G902: as G857's, none of patch 0105's rows is a line of it
   ...["1e-13", "5e-13", "neg-1e-13", "i-1e-13", "1e-13-1i-13"].map((k) => `g902-si-${k}-30`),
   // G856f1: as G857's, none of patch 0104's rows is a line of it

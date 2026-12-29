@@ -24,6 +24,11 @@ function el(tag: string, cls: string, testid?: string, text?: string): HTMLEleme
   return e;
 }
 
+const span = (cls: string, testid?: string, text?: string): HTMLElement => el("span", cls, testid, text);
+
+/** `e`'s spoken name. */
+const label = (e: Element, key: UnitMessageKey): void => e.setAttribute("aria-label", unitText(key));
+
 /** `b` runs `run` on a tap. R159: the pick is made when the finger lifts on the button it went down on (as the keypad's
  *  keys are), not on the click the browser makes from it: under load Chromium now and then gave a chip or More…
  *  pointerdown, touchstart, pointerup and touchend and no click, and the tap was lost. A click that follows a pointer
@@ -68,6 +73,8 @@ function tapped(b: HTMLElement, run: () => void): HTMLElement {
  *  (the formula), a message's text, or the result's Home row. */
 export type PanelCopy = { on: "reading" } | { on: "slot"; x: number; y: number } | { on: "message"; text: string } | { on: "result" };
 
+const onResult = (): PanelCopy => ({ on: "result" });
+
 /** R797: a hold (apps/longpress.ts, 500 ms) on `node` asks `copy` for `what` at the point it went down; a hold begun on a
  *  button (Store ▶) copies nothing, since the button acts on its own lift. */
 function held(node: HTMLElement, copy: ((w: PanelCopy) => void) | undefined, what: (x: number, y: number) => PanelCopy): HTMLElement {
@@ -88,18 +95,24 @@ function held(node: HTMLElement, copy: ((w: PanelCopy) => void) | undefined, wha
 
 /** The value line, σ's lines, the note and the alternatives row of a result (`docs/mockups/unit-result.html` at `b1c44ee4`). */
 function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, store?: () => void, copy?: (w: PanelCopy) => void): HTMLElement[] {
-  const r = held(el("div", "result", "unit-result"), copy, () => ({ on: "result" }));
+  const r = held(el("div", "result", "unit-result"), copy, onResult);
   r.dataset["text"] = s.display;
   r.dataset["unit"] = s.unit;
-  const mark = el("span", "mark", "unit-mark", s.markText);
+  const mark = span("mark", "unit-mark", s.markText);
   mark.dataset["mark"] = s.mark;
   // σ's ⚠ after the value, before ± σ; with no σ after the value
-  const value = el("span", "value", "", s.sigma?.head ?? s.text);
-  if (s.warn) value.append(el("span", "warn", "unit-warn", "⚠"));
-  if (s.sigma) value.append(s.sigma.tail);
+  const value = span("value", "", s.sigma ? undefined : s.text);
+  let end = value;
+  if (s.sigma) {
+    // R1106: the two numbers are a box each (panel.css), so the line breaks only between them, at the space before ±
+    end = span("num", "", "± ");
+    value.append(span("num", "", s.sigma.head.slice(0, -3)), " ", end);
+  }
+  if (s.warn) end.append(span("warn", "unit-warn", "⚠"));
+  if (s.sigma) end.append(s.sigma.tail);
   r.append(mark, value);
   if (s.unit) r.append(unitEl(s.unit));
-  if (s.dim) r.append(el("span", "dim", "unit-dim", s.dim));
+  if (s.dim) r.append(span("dim", "unit-dim", s.dim));
   // R353: Store ▶ beside the result (the key's job: the result's chip into "Store in")
   if (store) r.append(tapped(el("button", "store", "unit-store", unitText("units.store.button")), store));
   const out = [r];
@@ -107,8 +120,8 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
     // R883: the value in the text colour (`.val`), its digits past σ in R40's muted span inside it, as Home's row draws
     // them; the rest of the line (· σ …) muted
     const t = s.sub, [a, b, c, d] = s.subCut ?? [0, 0, 0, 0];
-    const sub = el("div", "sub", "unit-sub"), val = el("span", "val", "", t.slice(a, b));
-    if (c > b) val.append(el("span", "unc", "", t.slice(b, c)), t.slice(c, d));
+    const sub = el("div", "sub", "unit-sub"), val = span("val", "", t.slice(a, b));
+    if (c > b) val.append(span("unc", "", t.slice(b, c)), t.slice(c, d));
     sub.append(t.slice(0, a), val, t.slice(d));
     out.push(sub);
   }
@@ -121,7 +134,7 @@ function resultRows(s: UnitShown, v: UnitView, fit: (row: HTMLElement) => void, 
 
 /** R583: the unit as its symbol (ton, gal with US lowered), never qalc's id (s_ton, gal_US). */
 function unitEl(unit: string): HTMLElement {
-  const u = el("span", "unit", "unit-unit");
+  const u = span("unit", "unit-unit");
   u.append(...unitRuns(unit).map((x) => (x.sub ? el("sub", "", "", x.t) : x.t)));
   return u;
 }
@@ -130,7 +143,7 @@ function unitEl(unit: string): HTMLElement {
 function altsRow(alts: readonly Alternative[], v: UnitView, fit: (row: HTMLElement) => void): HTMLElement {
   const row = el("div", "alts", "unit-alts");
   row.setAttribute("role", "toolbar");
-  row.setAttribute("aria-label", unitText("units.result.alts"));
+  label(row, "units.result.alts");
   const chip = (text: string, i: number, testid: string, cls: string): HTMLElement => {
     const b = el("button", `alt ${cls}`, testid, text);
     b.dataset["i"] = `${i}`;
@@ -138,7 +151,7 @@ function altsRow(alts: readonly Alternative[], v: UnitView, fit: (row: HTMLEleme
   };
   alts.forEach((a, i) => row.append(chip(a.text, i, "unit-alt", "")));
   const more = chip(unitText("units.result.more"), alts.length, "unit-more", "more");
-  more.setAttribute("aria-label", unitText("units.result.moreLabel"));
+  label(more, "units.result.moreLabel");
   row.append(more);
   queueMicrotask(() => fit(row));
   return row;
@@ -170,9 +183,9 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
   const check = tapped(el("button", "check", "unit-check"), () => view()?.setChecking(!view()?.checking));
   // R853: ← and → step one whole slot, as a tap on it (R801); dim and dead at the ends (the focus comes back to the view
   // as after any tap, units/open.ts)
-  const step = (by: -1 | 1, testid: string, face: UnitMessageKey, label: UnitMessageKey): HTMLElement => {
+  const step = (by: -1 | 1, testid: string, face: UnitMessageKey, name: UnitMessageKey): HTMLElement => {
     const b = tapped(el("button", "step", testid, unitText(face)), () => view()?.step(by));
-    b.setAttribute("aria-label", unitText(label));
+    label(b, name);
     return b;
   };
   const prev = step(-1, "unit-prev", "units.step.prev", "units.step.prevLabel");
@@ -211,6 +224,7 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
     });
     more.toggleAttribute("data-focus", v.row === n);
     row.dataset["fit"] = `${n}`;
+    if (v.row >= 0) row.scrollIntoView({ block: "nearest" }); // R1106: ▼ entered the row, which the capped panel may hide
   };
   /** The state `below` was built from: a draw with the same state (▼, ▲, a new width) keeps its elements and refits the
    *  row, since a chip replaced under a finger drops its tap (G153 fix round 1: a tap on the knot chip did nothing). */
@@ -222,11 +236,11 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
     element.dataset["marks"] = marks();
     check.hidden = !v.canCheck;
     check.textContent = unitText(v.checking ? "units.check.off" : "units.check.on");
-    check.setAttribute("aria-label", unitText(v.checking ? "units.check.offLabel" : "units.check.onLabel"));
+    label(check, v.checking ? "units.check.offLabel" : "units.check.onLabel");
     check.setAttribute("aria-pressed", `${v.checking}`);
     prev.setAttribute("aria-disabled", `${v.active === 0}`);
     next.setAttribute("aria-disabled", `${v.active === v.ids.length - 1}`);
-    reading.replaceChildren(...v.reading.parts.flatMap((p, i) => [...(i ? [" "] : []), el("span", p.marked ? "rare" : "", undefined, p.text)])); // (R852: a flex box draws no " ": panel.css's gap)
+    reading.replaceChildren(...v.reading.parts.flatMap((p, i) => [...(i ? [" "] : []), span(p.marked ? "rare" : "", undefined, p.text)])); // (R852: a flex box draws no " ": panel.css's gap)
     const why = store?.said();
     said.hidden = why === undefined;
     said.textContent = why ?? "";
@@ -246,12 +260,12 @@ export function makePanel(view: () => UnitView | undefined, marks: () => MarkSty
     else if (s.kind === "result") out.push(...resultRows(s, v, fitRow, store?.run, copy));
     // R348: an equation's verdict: a result of words alone, held to copy as one
     else if (s.kind === "verdict") {
-      const r = held(el("div", "result verdict", "unit-result", s.text), copy, () => ({ on: "result" }));
+      const r = held(el("div", "result verdict", "unit-result", s.text), copy, onResult);
       Object.assign(r.dataset, { text: s.text, kind: "check" });
       out.push(r);
     }
     // R347: a formula result (units/formulaShown.ts), with the panel's parts
-    else if (s.kind === "formula") out.push(...formulaRows(s, { el, unit: unitEl, alts: () => altsRow(s.alts, v, fitRow), held: (n) => held(n, copy, () => ({ on: "result" })) }));
+    else if (s.kind === "formula") out.push(...formulaRows(s, { el, unit: unitEl, alts: () => altsRow(s.alts, v, fitRow), held: (n) => held(n, copy, onResult) }));
     below.replaceChildren(...out);
   };
   // a new width changes how many chips fit (the first callback is the size at the start: the draws measure it themselves)

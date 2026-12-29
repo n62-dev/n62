@@ -53,11 +53,17 @@ export interface SwipeEnv {
 /** Listen on `el` (the entry line's box); returns the remover. */
 export function foldSwipe(el: HTMLElement, env: SwipeEnv): () => void {
   // `done`: the pointer was recognized as a swipe (the field no longer gets it); `armed`: it still counts, so the lift acts
-  let track: { id: number; x: number; y: number; t: number; snap: unknown; done: boolean; armed: Swipe | undefined } | undefined;
+  // `scrolls` (R1106): the pointer is on a part of the line that scrolls up and down (the unit view's capped panel): its drag is that scroll
+  let track: { id: number; x: number; y: number; t: number; snap: unknown; done: boolean; armed: Swipe | undefined; scrolls: boolean } | undefined;
+  const scrolls = (e: PointerEvent): boolean => {
+    for (let n = e.target instanceof Element ? e.target : null; n && n !== el; n = n.parentElement)
+      if (n.scrollHeight > n.clientHeight + 1 && getComputedStyle(n).overflowY === "auto") return true; // (panel.css's)
+    return false;
+  };
   const down = (e: PointerEvent): void => {
     track = undefined;
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
-    if (env.on()) track = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, snap: env.snapshot(), done: false, armed: undefined };
+    if (env.on()) track = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, snap: env.snapshot(), done: false, armed: undefined, scrolls: scrolls(e) };
   };
   const move = (e: PointerEvent): void => {
     const t = track;
@@ -69,7 +75,7 @@ export function foldSwipe(el: HTMLElement, env: SwipeEnv): () => void {
     }
     const s = swipeOf(e.clientX - t.x, e.clientY - t.y, e.timeStamp - t.t);
     if (s === undefined) return;
-    if (s === "drop") return void (track = undefined);
+    if (s === "drop" || t.scrolls) return void (track = undefined);
     t.done = true;
     t.armed = s;
     e.stopPropagation();
@@ -108,7 +114,7 @@ export function foldSwipe(el: HTMLElement, env: SwipeEnv): () => void {
   const touchMove = (e: TouchEvent): void => {
     const t = track;
     const p = e.touches[0];
-    if (!t || !p || !e.cancelable) return;
+    if (!t || !p || !e.cancelable || t.scrolls) return;
     if (t.done || Math.abs(p.clientY - t.y) > 2 * Math.abs(p.clientX - t.x)) e.preventDefault();
   };
   const opts = { capture: true };

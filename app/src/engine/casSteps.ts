@@ -30,6 +30,7 @@ import { EQ_INEXACT_FLAG, EQ_VERDICT, testSides } from "./ourNames.ts";
 import { putBack } from "./assumed.ts";
 import { plainRowsText, soleMatrixLatexOfText } from "./matrixType.ts";
 import { casSequence, nameBack } from "./sequences.ts";
+import { decidedCasesText } from "./storedCases.ts";
 import { assumeAnswer } from "./assumeWords.ts";
 import { rootofDrawn } from "./rootofDecimals.ts";
 import { icdfAnswer, type IcdfAnswer } from "./icdf.ts";
@@ -201,6 +202,8 @@ export function casDecide<P extends CasPost>(r: CasRun<P>): CasDecided {
       r.text = d.text;
     }
   }
+  // G929: stored cases read back with a test still open are decided, after every run of the input, as in Home
+  r.text = withDigits(giac, valuePrecision(digitsSet), digitsSet, () => decidedCasesText(giac, "pcasans", r.text));
   return { decided, floatInput, asg, undecided, refusedCut, icdfDecided };
 }
 

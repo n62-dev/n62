@@ -991,6 +991,18 @@ Digits:=40:; pc("g928-keep-exp-asinh-10pow1e4-12",'(exp(asinh(10^(10^4))))',(2*1
 Digits:=40:; pc("g928-keep-asinh-neg2-12",'(asinh(-2))',-(144363547518/10^11),5/10^12);
 // g928-keep-asinh-10pow20-12 (home.yaml, oracle)
 Digits:=40:; pc("g928-keep-asinh-10pow20-12",'(asinh(10^20))',(467448490404/10^10),5/10^11);
+// g929-keep-same (home.yaml, derived)
+Digits:=40:; pc("g929-keep-same",'(piecewise(x==x,5,x))',5,5/10^12);
+// g929-keep-int-def (home.yaml, derived)
+Digits:=40:; pc("g929-keep-int-def",'(int(piecewise(x==2,5,x!=2,x),x,0,3))',(45/10^1),5/10^12);
+// g929-keep-diff (home.yaml, derived)
+Digits:=40:; pc("g929-keep-diff",'(diff(piecewise(x==2,5,x!=2,x),x))',1,5/10^12);
+// g929-keep-diff-factor (home.yaml, derived)
+Digits:=40:; pc("g929-keep-diff-factor",'(diff(x*piecewise(x==2,5,3),x))',3,5/10^12);
+// g929-limit-point (home.yaml, derived)
+Digits:=40:; pc("g929-limit-point",'(limit(piecewise(x==2,5,x!=2,x),x,2))',2,5/10^12);
+// g929-limit-sinc (home.yaml, derived)
+Digits:=40:; pc("g929-limit-sinc",'(limit(piecewise(x!=0,sin(x)/x,x==0,1),x,0))',1,5/10^12);
 // prec-20-sqrt2 (precision.yaml, oracle)
 Digits:=40:; pc("prec-20-sqrt2",'(sqrt(2))',(14142135623730950488/10^19),5/10^20);
 // prec-20-third (precision.yaml, oracle)
