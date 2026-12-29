@@ -84,7 +84,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C118 | [R1114](packages/R1114.md) the KEYS/TYPE panel hides the round pad's shadow too (owner 2026-12-29) | ron, Sonnet | `p1/ron-panelshadow` | – |
 | C121 | [R1115](packages/R1115.md) a step forward in the browser is no back press (deck-atlas; owner 2026-12-29) | ron, Sonnet, audit Opus | `p1/ron-forwardstep` | – |
 | C122 | [R1116](packages/R1116.md) an iPhone does not zoom the page by a pinch or a double tap (deck-atlas; owner 2026-12-29) | ron, Sonnet | `p1/ron-nopinch` | – |
 | C120 | [A326](packages/A326.md) a weekly npm audit on GitHub (owner 2026-12-29) | annabell, Sonnet | `p1/annabell-weeklyaudit` | – |
