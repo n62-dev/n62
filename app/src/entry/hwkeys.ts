@@ -32,6 +32,8 @@
 //   back what Clear or Delete took first (R98), which MathLive's own undo never did.
 // - Counting (R127, R131's removal test): a key the table adds (an Alt chord, Home, F1, Shift+Enter, `{`, `[`) goes to
 //   onDesk with its desktop name, counted `hw:<name>`; the keys R31, R45 and R119 had before it keep onKey (`<key id>:hw`).
+// R1095 (the owner, 2026-12-28): `=` and the argument separator typed directly in a power's exponent leave it first
+// (`leaveExponent`), so `solve(x^2=4,x)` can be typed.
 // Loaded with MathLive (EntryController.load), outside the start chunk; R198's names load on the first letter (askIndex).
 // R1014: in keys mode (a desktop's start mode; Tab switches) a key presses the keypad key at its place instead, and a physical
 // Esc's last step depends on the mode (keyboard/keysMode.ts): what this header says of typed characters is type mode.
@@ -47,7 +49,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
-import { depthAt, latexAt, PLACEHOLDER } from "./boxes.ts";
+import { depthAt, latexAt, nodeAt, PLACEHOLDER } from "./boxes.ts";
 import { closeEmptyPair } from "./closeEmpty.ts";
 import { EMARK } from "./macros.ts";
 import { scriptsEnd } from "./stops.ts";
@@ -262,6 +264,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     else tg.onDead(ev.repeat);
     return true;
   }
+  if (!sheet && (ch === "=" || ch === (tg.decimalComma ? ";" : ","))) leaveExponent(mf); // R1095
   // R57: with the decimal comma both `.` and `,` type the decimal mark (the keypad's `.` key); `;` stays the separator
   const k = KEYS.get(tg.decimalComma && ch === "," ? "." : ch);
   const sym = PALETTE[ch];
@@ -412,6 +415,25 @@ function afterNumber(mf: MathfieldElement): boolean {
     o > 0 && (mf.getElementInfo(o)?.depth ?? 0) === d && re.test(mf.getElementInfo(o)?.latex ?? "");
   let k = numberRunStart(mf, p, d); // digits, a point or the decimal comma (R57)
   return k < p && !at(k, /^\p{L}$/u);
+}
+
+/** R1095: with the caret directly in a power's exponent (no bracket, call or template between) put it after the power, out
+ *  of every power it is nested in. An empty exponent keeps the caret. The character typed next is the one Undo step. */
+function leaveExponent(mf: MathfieldElement): void {
+  if (!mf.selectionIsCollapsed) return;
+  let pos = mf.position;
+  for (let d = depthAt(mf, pos); d > 0; d = depthAt(mf, pos)) {
+    let o = pos + 1; // the parent atom (as in `leave`)
+    while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
+    const power = o <= mf.lastOffset ? nodeAt(mf, o) : undefined;
+    if (power?.kind !== "power") break;
+    // the exponent is the power's last box; after a `_` the atom has one only with a second script (base, sub, sup)
+    const exp = power.boxes.at(-1);
+    if (!exp || (latexAt(mf, o).startsWith("_") && (power.boxes.length < 3 || pos < exp.from))) break;
+    if (pos === mf.position && (exp.e === exp.s || (exp.e === exp.s + 1 && latexAt(mf, exp.e) === PLACEHOLDER))) return;
+    pos = o;
+  }
+  if (pos !== mf.position) mf.position = pos;
 }
 
 /** `)`, `|`, `}` or `]`: put the cursor after the innermost pair (or `)`: box) around it whose LaTeX `open`
