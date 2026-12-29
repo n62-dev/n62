@@ -12,6 +12,7 @@ vi.mock("../views/sheetView.svelte.ts", () => ({ sheetChunk: { C: {}, pad: null,
 
 const { EntryController } = await import("../entry/controller.ts");
 const route = await import("./route.ts");
+await import("./routeMore.ts"); // (R1113: in, as after the idle load)
 const { actionFor, keyboard, labelFor, OPENS_SHEET, SPECIALS } = await import("./keyboard.ts");
 const { opensSheet } = await import("./opens.ts");
 const { desktop } = await import("./desktopKeys.ts");

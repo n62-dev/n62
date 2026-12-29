@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1074: ≈ on a pick. A lit input while a load is under way (App.svelte tapped holds the input until it is in, as the
 // clipboard code's own first load does): ≈ comes after the input, and not at all when the input does not go on the line.
-// The real route.historyKey, a stub context.
+// The real historyKey (routeMore.ts), a stub context.
 import { describe, expect, test } from "vitest";
 import type { RouteCtx } from "./route.ts";
 
 const route = await import("./route.ts");
+const more = await import("./routeMore.ts"); // (R1113: in, as after the idle load)
 
 function ctx(goesOn: boolean) {
   const log: string[] = [];
@@ -37,7 +38,7 @@ describe("≈ on a lit input behind a load (R1074)", () => {
     test(goesOn ? "the input goes on, then ≈" : "a refused input: no ≈", async () => {
       const { c, log, load, loaded } = ctx(goesOn);
       // ≈ itself runs in a chunk of its own (lazy): it shows as the next load
-      expect(route.historyKey(c as unknown as RouteCtx, { kind: "special", name: "approxLine" })).toBe(true);
+      expect(more.historyKey(c as unknown as RouteCtx, { kind: "special", name: "approxLine" })).toBe(true);
       expect(log).toEqual([]);
       loaded();
       await load;
@@ -63,7 +64,7 @@ test("a formula row: the request goes back, no ≈", () => {
     insertResult: () => void ((line = "m\\cdot v"), log.push("request")),
     withClip: (run: (x: object) => void) => run({}),
   };
-  expect(route.historyKey(c as unknown as RouteCtx, { kind: "special", name: "approxLine" })).toBe(true);
+  expect(more.historyKey(c as unknown as RouteCtx, { kind: "special", name: "approxLine" })).toBe(true);
   expect(log).toEqual(["request"]);
   expect(c.sheetLoad).toBeNull(); // ≈ would load its chunk
 });
@@ -80,6 +81,6 @@ test("plain Enter on a pick does not wait for the clipboard code", () => {
     insertResult: () => void log.push("insert"),
     withClip: () => void log.push("waits"),
   };
-  expect(route.historyKey(c as unknown as RouteCtx, { kind: "special", name: "enter" })).toBe(true);
+  expect(more.historyKey(c as unknown as RouteCtx, { kind: "special", name: "enter" })).toBe(true);
   expect(log).toEqual(["insert"]);
 });

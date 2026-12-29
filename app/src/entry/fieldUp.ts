@@ -6,6 +6,7 @@ import type { MathfieldElement } from "mathlive";
 import type { EntryController } from "./controller.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { showDesk } from "../keyboard/deskDraw.svelte.ts";
+import "../keyboard/routeMore.ts"; // R1113: the keys beyond the start's own, in before the field is up: on a live line each acts in its own press
 import { makeField, putText } from "./field.ts";
 import { lineEdited } from "../units/kept.ts";
 export { Grown, putText, runOnField, SelectChain } from "./field.ts";

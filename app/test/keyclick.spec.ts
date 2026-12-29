@@ -204,7 +204,7 @@ test.describe("a key drawn dead: no click, no look, the double pulse", () => {
     expect(await press(page, "help"), "Help").toMatchObject(LIVE);
     await expect(page.getByTestId("find")).toBeVisible();
   });
-  // route.ts deadPress: every command the route turns dead in Plot is quiet, not the four arrows (the shell may take them)
+  // routeMore.ts deadPress: every command the route turns dead in Plot is quiet, not the four arrows (the shell may take them)
   test("in Plot ⌫, Undo and Shift + ⌫ are dead presses (no look, no click, the double pulse); on Home with text they are live", async ({ page }) => {
     await tap(page, ["d1", "d2"]);
     for (const id of ["bksp", "undo"]) expect(await press(page, id), id).toMatchObject(LIVE);

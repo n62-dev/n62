@@ -60,7 +60,7 @@
     oncount: (touch: FinishedTouch, layer: { shift: boolean; alpha: boolean }) => void;
     /** A finger went down on the pad: the key vibration, one pulse per touch (R112). A drag step or an armed flick makes none. */
     ontouch: () => void;
-    /** A tap on this key would be a dead press where it lands (route.ts deadPress, R777): no look, pop or click, as a key drawn dead; keys the sheet
+    /** A tap on this key would be a dead press where it lands (routeMore.ts deadPress, R777): no look, pop or click, as a key drawn dead; keys the sheet
      *  takes for a job of its own answer false for `drawnDead`. R340: aria-disabled only where this says so (and not on a unit pad's user cell: Find, R24d). */
     quiet: (key: Key, drawnDead: boolean) => boolean;
   } = $props();

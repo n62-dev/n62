@@ -52,7 +52,7 @@ const rows: Row[] = [
 ];
 
 for (const r of rows)
-  // ▲ picks only on an empty line (route.ts historyKey): a row with keys before the pick has two taps alone
+  // ▲ picks only on an empty line (routeMore.ts historyKey): a row with keys before the pick has two taps alone
   for (const [how, pick] of Object.entries(PICK).filter(([how]) => !r.before || how === "two taps"))
     // the two "before" rows are one-line cases; the others hold in both entries
     for (const line of r.line ? [true] : [false, true]) {

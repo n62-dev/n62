@@ -72,3 +72,10 @@
    with "⚠ + reason" only. */
 .unitview[data-marks="muted"] .result .mark, .unitview[data-marks="muted"] .warn { color: var(--muted); }
 .unitview[data-marks="muted"] .why, .unitview[data-marks="colour"] .why { display: none; }
+/* R1106f1: on a low screen the capped panel leaves `.below` one line, and a σ result may take two: the entry line's top
+   padding and the gaps around `.below` go. The bottom padding stays: the ← → tap area is in it, off the bar. (`div` wins
+   over EntryLine's scoped `.entry`.) */
+@media (max-height: 660px) {
+  div.entry:has(> .unitview) { padding-top: 0; }
+  .unitview .below { margin-block: -4px; }
+}
