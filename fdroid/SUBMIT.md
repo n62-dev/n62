@@ -17,6 +17,69 @@ Application id `dev.n62.calc`; the recipe is `fdroid/dev.n62.calc.yml` (draft, n
 - `fdroid lint`, `fdroid rewritemeta`, schema validation: field order, the category "Calculator" (the template asks for narrow ones), `AuthorName`, the links.
 - **`fdroid build`**: the first real build of everything in the recipe. Open points: `apt-get install emscripten=3.1.69+dfsg-3` finds that version in trixie and `build-wasm.sh` accepts the compiler (A96); the `--fetch-only` downloads in `prebuild` and the offline-or-not state of `build` (the reference says nothing on network in either phase, A97); the engine and Find-index steps within the job's time; `refresh-factors.mjs` reporting no difference (A60); Gradle's offline resolution; the system-emscripten wasm matching the release engine (measured, A145: it does not; [README.md](README.md)).
 
+### The recipe as `rewritemeta` writes it (ready to paste)
+`metadata/dev.n62.calc.yml`, from `tools/probes/fdroid-dryrun.sh` (2026-12-29). Put the tag's hash for `FULL-COMMIT-HASH-OF-THE-TAG`; for a later release its `versionName`, `versionCode` and `CurrentVersion…` too. The reasons for each line are comments in `fdroid/dev.n62.calc.yml`; `app/scripts/fdroid-recipe.test.ts` fails when the two differ.
+
+```yaml
+Categories:
+  - Calculator
+License: GPL-3.0-or-later
+AuthorName: n62 contributors
+WebSite: https://n62.dev/
+SourceCode: https://github.com/n62-dev/n62
+IssueTracker: https://github.com/n62-dev/n62/issues
+
+AutoName: n62
+
+RepoType: git
+Repo: https://github.com/n62-dev/n62.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: FULL-COMMIT-HASH-OF-THE-TAG
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y emscripten=3.1.69+dfsg-3 make patch gcc g++ m4 perl xz-utils
+        bzip2 curl python3 pkg-config
+      - echo "deb https://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
+      - apt-get update
+      - apt-get install -y -t forky nodejs npm
+    gradle:
+      - yes
+    prebuild:
+      - cd ../..
+      - export N62_DL_DIR=/tmp/n62-dl
+      - export N62_QALC_DL_DIR=/tmp/n62-qalc-dl
+      - engine/giac/build-wasm.sh --fetch-only
+      - engine/qalc/build-wasm.sh dev --fetch-only
+      - cd app
+      - npm ci
+    scanignore:
+      - app/node_modules/@capacitor/cli/assets/capacitor-cordova-android-plugins.tar.gz
+    scandelete:
+      - app/node_modules/
+    build:
+      - cd ../..
+      - export N62_DL_DIR=/tmp/n62-dl
+      - export N62_QALC_DL_DIR=/tmp/n62-qalc-dl
+      - export EMSDK_DIR=system
+      - export EMSCRIPTEN_PKG_VERSION=3.1.69+dfsg-3
+      - engine/giac/build-wasm.sh
+      - engine/qalc/build-wasm.sh dev
+      - cd app
+      - node ../tools/find-index/refresh-factors.mjs
+      - npm run index
+      - GIAC_OUT=../engine/giac/_out/gsl npm run build
+      - npx cap sync android
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1
+```
+
 ## 2. No IzzyOnDroid request (owner, 2026-12-29)
 Its App Inclusion Policy (https://izzyondroid.org/docs/general/AppInclusionPolicy/, read 2026-12-29) rejects apps whose code is written in full or in part by generative AI; ours is, and the commits say so. Until F-Droid has the app, people get it from the GitHub release (Obtainium can follow it) or as the web app at https://n62.dev/.
 
