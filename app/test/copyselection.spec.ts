@@ -137,7 +137,7 @@ test("Function, Symb line: x^2 selected, Shift + Select copies x^2; with nothing
   await tap(page, ["@symb"]);
   await expect(page.locator('[data-app="function"]')).toBeVisible();
   await tap(page, ["x", "pow", "d2"]);
-  expect(await entryValue(page)).toBe("x^2");
+  await expect.poll(() => entryValue(page)).toBe("x^2"); // (keys pressed while the app's code loads wait for it, R8)
   await setClipboard(page, "untouched");
   await tap(page, KEYCOPY);
   await page.waitForTimeout(300);
