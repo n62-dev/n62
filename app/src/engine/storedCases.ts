@@ -24,7 +24,7 @@ export function decidedCases(giac: Giac, slot: string, v: GiacValue, at: readonl
 /** decidedCases for a slot whose run gave its text alone (the CAS view): the tree is asked for a piecewise only. */
 export function decidedCasesText(giac: Giac, slot: string, text: string): string {
   if (!text.includes("piecewise(")) return text;
-  const v = giac.value(slot, []);
+  const v = giac.value(slot, [], true);
   const d = decidedCases(giac, slot, v, []);
   if (d === v) return text;
   return d.cut ? giac.eval(slot) : d.text;
