@@ -18,7 +18,6 @@ import { loadForms, loadRemoved, loadTidy, Session } from "./state/session.svelt
 import { putBoxes, takeBoxes, type Boxes } from "./units/kept.ts";
 import { AppShell } from "./apps/shell.svelte.ts";
 import { idbKv } from "./state/storage.ts";
-import { loadMore } from "./keyboard/route.ts";
 import { UserKeys } from "./keyboard/userKeys.svelte.ts";
 import { loadNative } from "./input/haptics.ts";
 import { plotHook } from "./apps/function/plotHook.ts";
@@ -153,7 +152,6 @@ requestAnimationFrame(() =>
     idleAfterEngine(() => void loadTidy().catch(() => {})); // the result tidy-up (R91), likewise
     idleAfterEngine(() => void loadForms()); // the Format and a b/c keys (R135), likewise
     idleAfterEngine(() => void loadRemoved()); // the Undo copy of Clear and Delete (R98), likewise
-    idleAfterEngine(() => void loadMore().catch(() => {})); // the keys beyond the start's own (R1113), likewise: a press before it waits for it
     idleAfterEngine(() => void loadBackLayer()); // Android back's layers (R782), likewise
     // The history is read after the keypad is up, so it does not compete with the first paint. The kept line comes
     // after it (an Ans on it is the restored last result) and only into the view it was typed in.

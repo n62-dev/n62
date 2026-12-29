@@ -20,8 +20,8 @@ export type Mods = { shift: boolean; alpha: boolean };
 /** A key (or a hardware letter, R45; Android back on a sheet, R991: its `back`) waiting for an app's or a sheet's code. R991:
  *  an Enter replayed while the row a queued Enter before it started runs would be refused (docs/05 3.5): it waits once more,
  *  for that row (`row`; at most HOLD_MS, so an Esc behind it still stops a long job), with the keys after it, and is not lost (R8).
- *  (Shift + Enter, an app's or a sheet's Enter waits too.) */
-export type Waiting = { key: Key; mods: Mods; layer?: Layer; line?: boolean; row?: boolean } | { letter: string } | { back: () => void };
+ *  (Shift + Enter, an app's or a sheet's Enter waits too.) `view` (R1113): it has waited for the sheet's view (sheetFirst), once. */
+export type Waiting = { key: Key; mods: Mods; layer?: Layer; line?: boolean; row?: boolean; view?: boolean } | { letter: string } | { back: () => void };
 
 /** What the routing reads and calls: the models, the App-owned state (as accessors) and the App-owned actions. */
 export interface RouteCtx {
@@ -189,6 +189,7 @@ function replay(c: RouteCtx): void {
     else if ("letter" in w) typeLetter(c, w.letter);
     else if ("back" in w) w.back(); // (R991: no sheet open then, as after a load that failed: it closes nothing, the page stays)
     else if (c.session.job && !w.row && w.key.id === "enter") void holdKeys(c, c.session.job), (w.row = true), wait(c, w); // R991: see Waiting
+    else if (!w.view && sheetFirst(c, w.key, w.mods)) (w.view = true), wait(c, w); // (it waited for another load: the keys behind it must not overtake its sheet)
     else if (!(c.shell.sheet && sheetPress(c, w.key, w.layer, w.mods)) && !sheetChunk.pad?.route(c, w.key, w.mods)) run(c, w.key, w.mods); // a sheet or the unit pad opened meanwhile takes its keys
 }
 
@@ -197,6 +198,15 @@ const SHEET_KEYS: readonly string[] = OPENS_SHEET.slice(3); // all but settings,
 function opensSheet(key: Key, mods: Mods): boolean {
   const a = actionFor(key, mods.shift, mods.alpha);
   return a?.kind === "special" && SHEET_KEYS.includes(a.name);
+}
+
+/** The press of a key that opens a sheet before the sheet's view is in: load it, and the key waits for it with the keys behind it (R8). True: it does. */
+function sheetFirst(c: RouteCtx, key: Key, mods: Mods): boolean {
+  if (c.sheetLoad !== null || sheetChunk.C !== null || !opensSheet(key, mods)) return false;
+  c.sheetLoad = loadSheetView()
+    .catch(() => {})
+    .finally(() => (c.sheetLoad = null)); // if it fails, the queued keys run without a sheet
+  return true;
 }
 
 /** F42: a sheet is open but its chunk is not in (a long press on a history row opens one before the idle load), so
@@ -239,12 +249,8 @@ export function press(c: RouteCtx, key: Key, layer?: Layer): void {
   const mods = modsFor(c, layer);
   if (sheetChunk.pad?.route(c, key, mods)) return; // the unit pad's cell (R24b)
   c.session.clearModifiers(); // a one-shot Shift or Alpha is used up by this key, a tap or a flick
-  if (c.sheetLoad === null && sheetChunk.C === null && opensSheet(key, mods)) {
-    c.sheetLoad = loadSheetView()
-      .catch(() => {})
-      .finally(() => (c.sheetLoad = null)); // if it fails, the queued keys run without a sheet
-  }
-  if (c.sheetLoad !== null) return wait(c, { key, mods, layer });
+  const view = sheetFirst(c, key, mods);
+  if (c.sheetLoad !== null) return wait(c, { key, mods, layer, view });
   const a = actionFor(key, mods.shift, mods.alpha);
   // R255: before the field is up, Enter and every key after it wait for it (R8): Enter then sends what the queued keys
   // typed, and a key after it meets the empty line as live; so does the units key, which reads the line (R255f1)
@@ -282,7 +288,7 @@ function modifier(c: RouteCtx, name: "shift" | "alpha", layer: Layer | undefined
  *  key a sheet takes: the field ends it, as they carry no run). A name prompt (R89: the device's, a preset's) types text: no word. */
 export const wordKey = (s: Session, a: ActionBody, on: boolean): ActionBody => (on && s.alphaLock && a.kind != "special" ? ({ ...a, word: s.wordRun } as ActionBody) : (s.wordRun++, a));
 
-/** R1113: keyboard/routeMore.ts, handed in by itself when it loads, whoever loads it (main.ts when idle, the sheet's keys, a press). */
+/** R1113: keyboard/routeMore.ts, handed in by itself when it loads, whoever loads it (the entry field's set-up, the sheet's keys, a press). */
 type More = Pick<typeof import("./routeMore.ts"), "run" | "deadPress">;
 let more: More | undefined;
 export const setMore = (m: More): void => void (more = m);

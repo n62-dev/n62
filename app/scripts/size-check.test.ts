@@ -280,8 +280,8 @@ describe("size-check", () => {
     expect(checkSplits(fakeDist(atStart, { ...files, "assets/sheet.js": 1000 }))[0]).toContain("loaded at start");
   });
 
-  it("pins the start chunk at 61,330 B gzip with hashed names held fixed, under the budget of 63 kB (R1113, the keys beyond the start's own go lazy: 61,279 B; the earlier pins: git log -L)", () => {
-    expect(START_PIN_GZIP).toBe(61_330); // R1113, a cut on R1103's 62_840
+  it("pins the start chunk at 61,370 B gzip with hashed names held fixed, under the budget of 63 kB (R1113, the keys beyond the start's own go lazy: 61,320 B; the earlier pins: git log -L)", () => {
+    expect(START_PIN_GZIP).toBe(61_370); // R1113, a cut on R1103's 62_840
     const { manifest } = base(0);
     const at = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 59_400 }, "assets/mathlive.js": 1000 }));
     expect(at.failures).toEqual([]); // inside the budget of 63 kB ...

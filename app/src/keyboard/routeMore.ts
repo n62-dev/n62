@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1113 (a start-chunk cut): what a key press does beyond the start's own keys (keyboard/route.ts `plain`: a digit, text on
 // the line, Enter, Esc): the picked history row, the presses that do nothing by the state they land in, every key that opens,
-// switches or copies something, and every key in an app. A lazy chunk, fetched when idle after the start (main.ts) and with the
-// sheet's keys (views/sheetKeys.ts); it hands itself in to route.ts when it loads. A press that needs it first waits for it with
-// the keys behind it (route.ts run). Plain functions over RouteCtx, as route.ts: no state of its own.
+// switches or copies something, and every key in an app. A lazy chunk, loaded with the entry field (entry/fieldUp.ts) and with the
+// sheet's keys (views/sheetKeys.ts); it hands itself in to route.ts when it loads. A press that needs it before the field is up
+// waits for it with the keys behind it (route.ts run). Plain functions over RouteCtx, as route.ts: no state of its own.
 import { isHomePlace } from "../apps/registry.ts";
 import type { NavDir } from "../apps/types.ts";
 import { startsWithAns } from "../entry/ans.ts";

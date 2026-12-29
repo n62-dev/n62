@@ -119,6 +119,40 @@ describe("before routeMore.ts is in", () => {
     await settle(a.c);
     expect(a.acts()).toEqual(["names", "run 7"]);
   });
+  test("a key that opens a sheet, queued behind such a press, holds the keys behind it until the sheet's view is in: x², Shift + Vars, 1 picks from Chars", async () => {
+    let end = (): void => {};
+    const chunk = { C: null as unknown, pad: null, keys: null, palette: null };
+    const loadSheetView = vi.fn(() => new Promise<void>((done) => (end = () => ((chunk.C = {}), done()))));
+    vi.doMock("../views/sheetView.svelte.ts", () => ({ sheetChunk: chunk, loadSheetView }));
+    vi.resetModules();
+    route = await import("./route.ts"); // (over a sheet's view still to come)
+    const a = ctx();
+    a.press("sq");
+    a.press("vars", "shift"); // Chars
+    a.press("d1");
+    await vi.waitFor(() => expect(loadSheetView).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(a.acts()).not.toContain("palette");
+    expect(a.acts()).not.toContain("run 1"); // it went on the line, before the sheet
+    end();
+    await settle(a.c);
+    expect(a.acts().slice(-2)).toEqual(["palette", "run 1"]);
+    vi.doUnmock("../views/sheetView.svelte.ts");
+  });
+  test("a queued key whose sheet's view does not load runs once without it, and the keys behind it too", async () => {
+    const loadSheetView = vi.fn(() => Promise.reject(new Error("gone")));
+    vi.doMock("../views/sheetView.svelte.ts", () => ({ sheetChunk: { C: null, pad: null, keys: null, palette: null }, loadSheetView }));
+    vi.resetModules();
+    route = await import("./route.ts");
+    const a = ctx();
+    a.press("sq");
+    a.press("vars", "shift");
+    a.press("d1");
+    await settle(a.c);
+    expect(a.acts().slice(-2)).toEqual(["palette", "run 1"]);
+    expect(loadSheetView).toHaveBeenCalledTimes(1);
+    vi.doUnmock("../views/sheetView.svelte.ts");
+  });
   test("a place key during an app's load still runs before that load ends (AT_ONCE)", async () => {
     const a = ctx();
     a.c.shell.loading = "solve";
