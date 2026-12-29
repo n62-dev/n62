@@ -212,6 +212,36 @@
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   });
 
+  // R1103 (F683): a history at its end stays at its end when its box shrinks (the line grows, Back brings the keys back, a turn) or
+  // a drawn row grows (MathLive's markup after a restart); a picked row that was in view stays in view. A size change scrolls nothing
+  // itself, so `atEnd` is what the last scroll left; only a move up ends it (rows can grow before our own scroll's event is in), and
+  // not a clamp: that lands at the end of the box `resized` last saw (a fold, then Back before the fold's scroll event).
+  let atEnd = true;
+  let lastTop = 0;
+  let height = 0;
+  function scrolled(): void {
+    const { scrollTop, scrollHeight, clientHeight } = scroller!;
+    if (scrollHeight - clientHeight - scrollTop < 2) atEnd = true;
+    else if (scrollTop < lastTop && scrollTop < scrollHeight - height - 1) atEnd = false;
+    lastTop = scrollTop;
+  }
+  function resized(): void {
+    if (!scroller) return;
+    const was = height;
+    height = scroller.clientHeight;
+    const row = scroller.querySelector('[data-selected="true"]');
+    const at = row ? row.getBoundingClientRect().top - scroller.getBoundingClientRect().top : was;
+    // (under 2 px is the end still: a first digit makes the line 1 px higher, and a plain digit scrolls nothing)
+    if (atEnd && scroller.scrollHeight - height - scroller.scrollTop >= 2) scroller.scrollTop = scroller.scrollHeight;
+    if (at < was) row?.scrollIntoView({ block: "nearest" });
+  }
+  const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(resized);
+  /** The history's box and each row, under the one observer (R1103). */
+  function sized(node: Element): { destroy: () => void } {
+    sizes?.observe(node);
+    return { destroy: () => sizes?.unobserve(node) };
+  }
+
   // Keep the picked row in view (drawing earlier rows first if it is above the drawn page).
   $effect(() => {
     if (selected === null || !scroller) return;
@@ -233,7 +263,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (R147: a tap on the empty part drops a pick; Esc does it by keys) -->
-<section class="history" aria-label={t("history.label")} data-marks={marks} bind:this={scroller} onclick={tapHistory}>
+<section class="history" aria-label={t("history.label")} data-marks={marks} bind:this={scroller} use:sized onscroll={scrolled} onclick={tapHistory}>
   {#if items.length === 0 && historyRead}
     <!-- R157: the faint N62 mark, decoration only; R924 (owner, 2026-11-23): it takes no tap (the credits are N62 then Enter).
          R860: also above an Undo note, which stays the last row; .empty is its room, the space left up to --mark-h -->
@@ -247,12 +277,12 @@
   {/if}
   {#each shown as item, k (item.id)}
     {#if item.status === "note"}
-      <div class="item note" data-status="note" data-testid="safe-start" role="status">{item.text}</div>
+      <div class="item note" use:sized data-status="note" data-testid="safe-start" role="status">{item.text}</div>
     {:else}
     {@const r = reason(item)}
     {@const at = k + items.length - shown.length}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (R40: the σ line is a touch extra; a picked row's why-line, R36, serves the keys) -->
-    <article class="item" data-status={item.status} data-count={item.app && (item.app.kind === "solve" ? "solve-row" : "plot-row")}
+    <article class="item" use:sized data-status={item.status} data-count={item.app && (item.app.kind === "solve" ? "solve-row" : "plot-row")}
       use:rowSwipe={{ enabled: onswipe !== undefined && item.status !== "pending", onswipe: () => onswipe?.(item) ?? false }}
       onclick={(e) => tapRowBody(e, item, at)}
       oncontextmenu={(e) => e.preventDefault()}
