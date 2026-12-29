@@ -280,8 +280,8 @@ describe("size-check", () => {
     expect(checkSplits(fakeDist(atStart, { ...files, "assets/sheet.js": 1000 }))[0]).toContain("loaded at start");
   });
 
-  it("pins the start chunk at 62,840 B gzip with hashed names held fixed, under the budget of 63 kB (R1103, the history stays at its end: 62,782 B; the earlier pins: git log -L)", () => {
-    expect(START_PIN_GZIP).toBe(62_840); // R1103, the history stays at its end, on R1074's 62_580
+  it("pins the start chunk at 61,370 B gzip with hashed names held fixed, under the budget of 63 kB (R1113, the keys beyond the start's own go lazy: 61,320 B; the earlier pins: git log -L)", () => {
+    expect(START_PIN_GZIP).toBe(61_370); // R1113, a cut on R1103's 62_840
     const { manifest } = base(0);
     const at = checkSizes(fakeDist(manifest, { ...FINDER_FILE, "assets/index.js": { random: 59_400 }, "assets/mathlive.js": 1000 }));
     expect(at.failures).toEqual([]); // inside the budget of 63 kB ...
@@ -351,6 +351,14 @@ describe("size-check", () => {
     for (const src of parts) expect(LAZY_PARTS).toContain(src);
     const reach = startReach(readSources(join(import.meta.dirname, "..")));
     expect(reach.has("src/state/fmtModes.ts")).toBe(true); // the walk sees the start: the modes, their checks and the mark's text stay
+    expect(parts.filter((src) => reach.has(src))).toEqual([]);
+  });
+
+  it("holds the keys beyond the start's own among the lazy parts, and no static import from main.ts reaches them (R1113)", () => {
+    const parts = ["src/keyboard/routeMore.ts", "src/entry/ans.ts"];
+    for (const src of parts) expect(LAZY_PARTS).toContain(src);
+    const reach = startReach(readSources(join(import.meta.dirname, "..")));
+    expect(reach.has("src/keyboard/route.ts")).toBe(true); // the walk sees the start: the queue, a digit, Enter and Esc stay
     expect(parts.filter((src) => reach.has(src))).toEqual([]);
   });
 

@@ -7,6 +7,7 @@ import type { HistoryItem } from "../state/session.svelte.ts";
 import type { Layer } from "./keyboard.ts";
 
 const route = await import("./route.ts");
+await import("./routeMore.ts"); // (R1113: in, as after the idle load)
 const { keyboard } = await import("./keyboard.ts");
 
 function ctx(statuses: string[] = ["done", "done", "done"]) {

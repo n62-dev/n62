@@ -71,3 +71,18 @@ test("before ready: a key lands and the Mode sheet opens (its code on demand)", 
   expect(s.state).toBe("starting");
   expect(asked(s)).toContain("modeSheet");
 });
+
+// R1113: the keys beyond the start's own (keyboard/routeMore.ts) come with the entry field, so on a live line each acts in its own
+// press, the engine up or not: the line and the place are read right after the tap, never polled.
+test("before ready: once the field is up every key acts in its own press (x², −, a place)", async ({ page }) => {
+  await launch(page, 8000);
+  await page.evaluate(() => window.n62.entry.ready);
+  await tap(page, ["sq"]);
+  expect(await entryValue(page)).toBe("\\placeholder{}^2");
+  await page.evaluate(() => window.n62.entry.clear());
+  await tap(page, ["sub"]);
+  expect(await entryValue(page)).toBe("-");
+  await tap(page, ["@cas"]);
+  expect(await page.evaluate(() => window.n62.session.view)).toBe("cas");
+  expect((await seen(page)).state).toBe("starting");
+});
