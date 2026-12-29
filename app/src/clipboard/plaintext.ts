@@ -7,9 +7,11 @@ import { GREEK } from "../find/insertSymbol.ts";
 import { drawLatex } from "../input/products.ts";
 import type { TextOptions } from "./text.ts";
 
+/** In the text: a chip that needs its one pair where `group` writes it (the bare argument of `^` or `_`, R1097f1). */
+const PAIR = "\uE003";
 /** A fraction part or exponent: bare when it is one token (a bound may still be one command, `\pi`), else in brackets.
  *  The decimal comma's `{,}` is a character of its number (F672), here and in the group rules below. */
-const group = (s: string): string => (/^-?(?:(?:[\w.]|\{,\})+|\\[A-Za-z]+)$/.test(s) ? s : `(${s})`);
+const group = (s: string): string => (s.startsWith(PAIR) ? `(${s.slice(1)})` : /^-?(?:(?:[\w.]|\{,\})+|\\[A-Za-z]+)$/.test(s) ? s : `(${s})`);
 /** The function names a fraction part may start with and stay bare (`sin(x)/2`): COMMANDS' names and `sqrt`. Any other
  *  letters before a bracket are an implied product (`x(x+1)`), which keeps its brackets: `1/x(x+1)` reads as (1/x)·(x+1). */
 const FUNCTIONS = new Set(
@@ -93,45 +95,53 @@ const ONE_TERM = /^(?:\d+(?:(?:\.|\{,\})\d*)?|(?:\.|\{,\})\d+|\p{L}|\\[A-Za-z]+|
 function inBrackets(v: string): boolean {
   if (/^\\begin\{[a-z]*matrix\}(?:(?!\\end\{)[\s\S])*\\end\{[a-z]*matrix\}$/.test(v)) return true;
   const t = v.replace(/\\(?:left|right)(?![A-Za-z])/g, "");
-  const pair = /^(?:\(([\s\S]*)\)|\[([\s\S]*)\]|\\\{([\s\S]*)\\\}|\uE000([\s\S]*)\uE001)$/.exec(t);
+  const pair = /^(?:\(([\s\S]*)\)|\[([\s\S]*)\]|\\\{([\s\S]*)\\\})$/.exec(t);
   return pair !== null && balanced(pair.slice(1).join(""), "printed"); // `(1)+(2)` is two pairs, not one
 }
 
-/** The commands that bind to a chip standing beside them: a product, a quotient or another factor. */
-const BESIDE = ["times", "cdot", "div", "pi", "imaginaryI", "exponentialE", "infty", "ans", "degree", "prime", "doubleprime", ...Object.keys(GREEK)];
-const BEFORE_WORDS = new Set([...BESIDE, ...FUNCTIONS]);
-const AFTER_WORDS = new Set([...BESIDE, ...FUNCTIONS, "res", "const", "unit", "pfx", "sqrt", "frac", "tfrac", "dfrac", "mathrm", "operatorname", "begin"]);
+/** The LaTeX beside a chip as its commands and characters, the spacing left out (`\\` is a row's end, never half of `\ `). */
+const pieces = (s: string): string[] => (s.match(/\\[A-Za-z]+|\\[\s\S]|[\s\S]/g) ?? []).filter((t) => !/^(?:\\[,;:!\s]|[\s~])$/.test(t));
 
-/** Whether something before a chip binds to it: a minus, a ÷, or a factor of a product. */
-function boundBefore(s: string): boolean {
-  const word = /\\([A-Za-z]+)$/.exec(s)?.[1];
-  if (word !== undefined) return BEFORE_WORDS.has(word);
-  return !/\\begin\{[a-z]*\}$/.test(s) && /[-/\dA-Za-z)\]}!%\uE001\uE002]$/.test(s);
+/** R1097f1: what binds to nothing on either side: a relation, a separator, a cell's or a row's end, ±, an arrow, Store. */
+const NEUTRAL = /^(?:[=<>≤≥≠≈≡,;:&±→▶]|\\\\|\\(?:lt|gt|leq?|geq?|neq?|approx|equiv|pm|to|[A-Za-z]*arrow|blacktriangleright))$/;
+/** Neutral before a chip only: a plus, an opening bracket or brace (a minus is not: `5-(-1.5)`). */
+const OPENS = /^(?:[+([{]|\\(?:\{|lbrace|lbrack|lfloor|lceil))$/;
+/** Neutral after a chip only: a plus or minus, a closing bracket or brace, `\right` and its delimiter, an environment's end. */
+const CLOSES = /^(?:[-+)\]}]|\\(?:\}|rbrace|rbrack|rfloor|rceil|right|end))$/;
+
+/** Whether nothing before a chip binds to it. A bar opens only after `\left`: a closing one is a factor. */
+function neutralBefore(s: string): boolean {
+  const p = pieces(s);
+  const last = p.at(-1);
+  return last === undefined || NEUTRAL.test(last) || OPENS.test(last) || p.at(-2) === "\\left" || /\\begin\{[a-z]*\}\s*$/.test(s);
 }
 
-/** Whether something after a chip binds to it: a power, `!`, `%`, a ÷ or a factor of a product. */
-function boundAfter(s: string): boolean {
-  if (s.startsWith('\\char"5E')) return true; // the one-line caret is a power (exportLatex keeps it as typed)
-  const word = /^\\([A-Za-z]+)/.exec(s)?.[1];
-  if (word === "left") return /^\\left\s*(?:\(|\[|\\\{)/.test(s);
-  if (word !== undefined) return AFTER_WORDS.has(word);
-  return /^(?:\\%|[\^!%/\dA-Za-z([\uE000\uE002])/.test(s);
+/** Whether nothing after a chip binds to it. */
+function neutralAfter(s: string): boolean {
+  const next = pieces(s)[0];
+  return next === undefined || NEUTRAL.test(next) || CLOSES.test(next);
 }
 
-/** `s` with each `\res{k}{shown}` as its value (F672): in `open`…`close` where something binds to it, so what is written
- *  reads as the row computed it; as a brace group where it is the bare argument of `^`, `_` or `\sqrt`. */
-function chips(s: string, open: string, close: string, decimalComma?: boolean): string {
+/** `s` with each `\res{k}{shown}` as its value (F672, R1097f1): in brackets unless it is one term, has its own, or stands
+ *  between neutral neighbours, so what is written reads as the row computed it: a construct this module does not know costs
+ *  a pair too many, never one too few. The bare argument of `^`, `_` or `\sqrt` stays a brace group. */
+function chips(s: string, o: { text: boolean; decimalComma?: boolean }): string {
   return macroCalls(s, "res", 2).reduceRight((out, c) => {
     const value = c.args[1] ?? "";
-    const v = noGapsOf(value, decimalComma);
-    let text = value;
-    if (!ONE_TERM.test(v)) {
-      const before = s.slice(0, c.start).replace(/(?:\\[,;:! ]|[\s~])+$/, "");
-      const after = s.slice(c.end).replace(/^(?:\\[,;:! ]|[\s~])+/, "");
-      if (/(?:[\^_]|\\sqrt)$/.test(before)) text = `{${value}}`;
-      else if (!inBrackets(v) && (boundBefore(before) || boundAfter(after))) text = `${open}${value}${close}`;
-    }
-    return out.slice(0, c.start) + text + out.slice(c.end);
+    const v = noGapsOf(value, o.decimalComma);
+    const before = s.slice(0, c.start);
+    const after = s.slice(c.end);
+    const bare = ONE_TERM.test(v) || inBrackets(v);
+    const pair = o.text ? `(${value})` : `\\left(${value}\\right)`;
+    const derived = o.text && /\\partial\s*$/.test(before) && /^\s*\}/.test(after); // `∂/∂x (f)`: `derivatives` writes f through `group`
+    let shown: string;
+    if (/(?:(?<!\\)[\^_]|\\sqrt(?:\[[^[\]]*\])?)\s*$/.test(before)) shown = `{${bare || neutralAfter(after) ? value : o.text ? PAIR + value : pair}}`;
+    else if (derived) shown = bare ? value : PAIR + value;
+    else shown = bare || (neutralBefore(before) && neutralAfter(after)) ? value : pair;
+    // a command and a letter after it stay two (`\leq` and `a+b`, `\pi` and `x`)
+    if (/\\[A-Za-z]+$/.test(before) && /^[A-Za-z]/.test(shown)) shown = ` ${shown}`;
+    if (/\\[A-Za-z]+$/.test(shown) && /^[A-Za-z]/.test(out.slice(c.end))) shown += " ";
+    return out.slice(0, c.start) + shown + out.slice(c.end);
   }, s);
 }
 
@@ -252,13 +262,14 @@ const ansValueText = (shown: string, decimalComma?: boolean): string => {
  *  read as `\to` and `m`, never `\tom`. */
 export function entryText(latex: string, o: TextOptions = {}): string {
   const sep = o.decimalComma === true ? ";" : ","; // the decimal comma setting: `;` between elements, as Copy writes a list (R100)
-  let s = evaluateAt(mapAnsv(drawLatex(latex, PRODUCT), (v) => ansValueText(v, o.decimalComma === true)).replace(/\\char"5E\s?/g, "^")); // the one-line caret; R836: Ans as the value it had
+  let s = mapAnsv(drawLatex(latex, PRODUCT), (v) => ansValueText(v, o.decimalComma === true)).replace(/\\char"5E\s?/g, "^"); // the one-line caret; R836: Ans as the value it had
+  s = chips(unwrap(unwrap(s, "class", 2, 1), "htmlStyle", 2, 1), { text: true, decimalComma: o.decimalComma === true }); // before `\left` goes: it tells an opening bar from a closing one
+  s = evaluateAt(s);
   s = s.replace(/\\(?:left|right)(?![A-Za-z])/g, "");
   s = environments(s, sep).replace(/\\\{/g, OPEN).replace(/\\\}/g, CLOSE); // a list's braces, R306
   s = s.replace(/(\d)\\tfrac(?![A-Za-z])/g, "$1 \\tfrac"); // the mixed number: `2\tfrac12` is "2 1/2", not "21/2"
   s = derivatives(nthRoots(bigOperators(unwrap(unwrap(s, "mathbin", 1, 0), "mathrel", 1, 0))));
-  s = unwrap(unwrap(s, "class", 2, 1), "htmlStyle", 2, 1);
-  s = unwrap(unwrap(chips(unwrap(s, "const", 2, 1), "(", ")", o.decimalComma === true), "unit", 2, 1), "pfx", 2, 1);
+  s = unwrap(unwrap(unwrap(s, "const", 2, 1), "unit", 2, 1), "pfx", 2, 1);
   s = s.replace(/\\([_&%])/g, "$1").replace(/\\([A-Za-z]+)/g, (m, name: string) => COMMANDS[name] ?? m);
   // \mathrm after the commands (so `\to\mathrm{m}` is not `\tom`); a symbol like `deg^{2}` holds braces
   // R354: a name entered as one (`\operatorname{\Delta T}`) is one word, its space dropped
@@ -272,7 +283,7 @@ export function entryText(latex: string, o: TextOptions = {}): string {
       .replace(/\\(?:t|d)?frac\{((?:[^{}]|\{,\})*)\}\{((?:[^{}]|\{,\})*)\}/g, (_m, a: string, b: string) => `${fracPart(a)}/${fracPart(b)}`)
       .replace(/\\sqrt\{((?:[^{}]|\{,\})*)\}/g, "sqrt($1)")
       .replace(/\^\{((?:[^{}]|\{,\})*)\}/g, (_m, a: string) => `^${group(a)}`)
-      .replace(/_\{((?:[^{}]|\{,\})*)\}/g, "_$1");
+      .replace(/_\{((?:[^{}]|\{,\})*)\}/g, (_m, a: string) => `_${a.startsWith(PAIR) ? group(a) : a}`);
     if (s === was) break;
   }
   return s
@@ -286,7 +297,7 @@ export function entryText(latex: string, o: TextOptions = {}): string {
     .replace(/\\[,;:! ]/g, " ")
     .replace(/\s*\uE002\s*/g, "·") // PRODUCT
     .replace(/\\ans(?![A-Za-z])/g, "Ans")
-    .replace(/[{}]/g, "")
+    .replace(/[{}\uE003]/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .replaceAll(OPEN, "{")
@@ -311,7 +322,7 @@ const tenPowers = (s: string): string =>
  *  `\mathrm{E}`); a product of names takes its `\cdot` (R354). */
 export function exportLatex(latex: string): string {
   let s = unwrap(unwrap(mapAnsv(drawLatex(latex, "\\cdot "), (v) => (/^\d[\d.\\,;:! ]*$/.test(v) ? v : `\\left(${v}\\right)`)), "class", 2, 1), "htmlStyle", 2, 1); // R836: a frozen Ans as its value
-  s = unwrap(unwrap(chips(s, "\\left(", "\\right)"), "unit", 2, 1), "pfx", 2, 1);
+  s = unwrap(unwrap(chips(s, { text: false }), "unit", 2, 1), "pfx", 2, 1);
   return tenPowers(unwrap(s, "const", 2, 1, (b) => `\\mathrm{${b}}`))
     .replace(/\\ans(?![A-Za-z])/g, "\\mathrm{Ans}")
     .replace(/\\exponentialE(?![A-Za-z])/g, "\\mathrm{e}")
