@@ -52,6 +52,8 @@ export interface SolveReport {
   roots?: string[];
   /** Per root: fewer digits are confirmed than shown (⚠, docs/04 2.4). */
   rootWarns?: boolean[];
+  /** R1105: per root, the sign the list writes: `=` only when To Home's chip of it is exact (answerChip), else `≈`. */
+  rootSigns?: ("=" | "≈")[];
 }
 
 interface Stored {
@@ -651,6 +653,7 @@ export class SolveApp implements AppInstance {
       ...this.line(r),
       roots: r.roots.map((x) => confirmedText(x.result, s) ?? x.result.display),
       rootWarns: r.roots.map((x) => isWarned(x.result, s)),
+      rootSigns: r.roots.map((x) => (answerChip(x.result.full ?? x.result.display, x.result.facts).exact ? "=" : "≈")),
     };
     // A single real root becomes the value, like a solve.
     const real = r.roots.filter((x) => x.result.value && x.result.value.im.digits === "");

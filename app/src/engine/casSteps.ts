@@ -9,6 +9,7 @@ import type { DefChange, DefEntry, NameFacts } from "./defs.ts";
 import type { InputForm } from "./stores.ts";
 import type { InputReads } from "./stateRead.ts";
 import { decideFloatTest, latexShown, onceUndecided, resultFromFacts, symbolicWhy, toExactLiterals } from "./homeEval.ts";
+import { asksFactors } from "./regrouped.ts";
 import { floatsAtView, shownOf } from "./shownText.ts";
 import { degValue, type DegValue } from "./degValue.ts";
 import { isDimensionError, shapeRefusal, type nonSquarePower } from "./nonsquare.ts";
@@ -373,7 +374,8 @@ function casText<P extends CasPost>(r: CasRun<P>, d: CasDecided, c: CasChecked, 
   // G38: a float in a non-number prints with the precision it was computed at (P). pcasans keeps the P result; the
   // text prints its floats at the setting (floatsShown), never by running the input again (that redid decisions).
   // G317: shownText.ts, the one path a side name's CAS preview takes too
-  const { text: atView, slot, atN } = floatsAtView(giac, r.text, "pcasans", digitsSet);
+  // G933: an ifactor's answer stays as printed (regrouped.ts asksFactors)
+  const { text: atView, slot, atN } = asksFactors(r.asg0 ? r.asg0.rhs : exactInput) ? { text: r.text, slot: "pcasans", atN: false } : floatsAtView(giac, r.text, "pcasans", digitsSet);
   r.text = atView;
   const text = atView;
   // An == or ≠ test on a side with a float in it (input/emit.ts equalityTest): its true or false is approximate.
