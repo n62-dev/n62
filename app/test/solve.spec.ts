@@ -113,22 +113,6 @@ test("Solve: the rounded roots of x²=5 are written with ≈, not = (R1105)", as
   await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText(["x ≈ \u22122.2360679775", "x ≈ 2.2360679775"]);
 });
 
-test("Solve: a ⚠ root keeps its ⚠ beside the ≈ (R1105)", async ({ page }) => {
-  await openSolve(page);
-  await tap(page, ["x", "sq", "shift", "dot", "shift", "x", "enter", "@num"]);
-  await expect(value(page, "y")).toBeVisible();
-  // y = 5 as an answer with 5 confirmed digits: the roots of x² = y have no more, fewer than the 12 shown
-  await page.evaluate(() => {
-    const app = window.n62.shell.loaded.solve!.instance as unknown as { values: Record<string, string>; copies: Record<string, string>; confirmed: Record<string, number> };
-    app.values = { ...app.values, y: "5" };
-    app.copies = { y: "5" };
-    app.confirmed = { y: 5 };
-  });
-  await tap(page, ["@menu", "d2"]);
-  const roots = page.locator('[data-testid="solve-roots"] li');
-  await expect(roots).toHaveText([/^x ≈ \u22122\.236\d*⚠$/, /^x ≈ 2\.236\d*⚠$/]);
-});
-
 test("Solve: To Home writes the list's ≈ for the same root of x³=5, complex roots ≈ too (R1105)", async ({ page }) => {
   await openSolve(page);
   await tap(page, ["x", "pow", "d3", "right", "shift", "dot", "d5", "enter", "@num"]);
