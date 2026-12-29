@@ -90,3 +90,16 @@ test("a root with fewer confirmed digits than shown stays ⚠, and its chip is n
   await expect(page.locator('[data-status="done"]')).toHaveCount(2);
   await expect(lastMark(page)).not.toHaveAttribute("data-mark", "=");
 });
+
+test("Polynomial roots: a ⚠ root keeps its ⚠ beside the ≈ (R1105)", async ({ page }) => {
+  await openSolve(page, "x^2=y", 2);
+  // y = 5 as an answer with 5 confirmed digits: the roots of x² = y have no more, fewer than the 12 shown
+  await page.evaluate(() => {
+    const app = window.n62.shell.loaded.solve!.instance as unknown as { values: Record<string, string>; copies: Record<string, string>; confirmed: Record<string, number> };
+    app.values = { ...app.values, y: "5" };
+    app.copies = { y: "5" };
+    app.confirmed = { y: 5 };
+  });
+  await tap(page, ["@menu", "d2"]);
+  await expect(page.locator('[data-testid="solve-roots"] li')).toHaveText([/^x ≈ \u22122\.236\d*⚠$/, /^x ≈ 2\.236\d*⚠$/]);
+});

@@ -85,7 +85,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| C115 | [R1105](packages/R1105.md) Solve Num writes a rounded polynomial root with ≈ | ron, Sonnet, audit Opus | `p1/ron-rootsmark` | – |
 | C118 | [A324](packages/A324.md) the F-Droid recipe built end to end once, as fdroiddata's CI does it (owner 2026-12-29) | annabell, Sonnet, audit Opus | `p1/annabell-fdroiddry` | – |
 | C116 | [R1106](packages/R1106.md) the Units panel never covers the app bar | ron, Sonnet | `p1/ron-unitpanelfit` | – |
 | C117 | [R1111](packages/R1111.md) Counters shows no "Removal tests" (owner 2026-12-29) | ron, Sonnet | `p1/ron-hideremoval` | – |
