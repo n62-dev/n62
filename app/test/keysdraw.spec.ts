@@ -7,6 +7,7 @@ import { devices, expect, test, type BrowserContext, type Page } from "@playwrig
 import { entryValue, open } from "./helpers.ts";
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false };
+const KEY_SHADOW = / 0px 2px 0px 0px$/; // Key shadows on (R156): the line under a key
 const base = (): string => `http://localhost:${Number(process.env["PW_PORT"] ?? 5181)}`;
 
 const focus = (page: Page): Promise<void> => page.evaluate(() => window.n62.entry.focus());
@@ -118,6 +119,22 @@ test.describe("R1015: a desktop draws the keyboard on the keypad", () => {
     await expect(cap(page, "sin")).toHaveAttribute("data-cap", "A");
   });
 
+  test("R1114: with the panel up the round pad draws no key shadow below it; the keys keep theirs and none moves", async () => {
+    await page.setViewportSize({ width: 1440, height: 650 }); // (the circle fills its rows: its bottom edge is the panel's)
+    await open(page);
+    await expect(page.locator("html")).toHaveAttribute("data-shadow", "on");
+    const before = await boxes(page);
+    await focus(page);
+    await page.keyboard.press("Digit1");
+    for (const mode of ["KEYS", "TYPE"]) {
+      if (mode === "TYPE") await page.keyboard.press("Tab");
+      await expect(panel(page).getByTestId("desk-mode")).toHaveText(mode);
+      await expect(page.locator(".trackpad"), mode).toHaveCSS("box-shadow", "none");
+      await expect(page.locator('[data-key="sin"]'), mode).toHaveCSS("box-shadow", KEY_SHADOW);
+      expect(await boxes(page), mode).toBe(before);
+    }
+  });
+
   for (const [name, viewport] of [["wide 1366 × 768", { width: 1366, height: 768 }], ["narrow 360 × 740", { width: 360, height: 740 }]] as const)
     test(`no Shift legend runs into its corner, and no key moves (${name})`, async () => {
       await page.setViewportSize(viewport);
@@ -140,6 +157,7 @@ test.describe("R1015: a touch device", () => {
     await start(page);
     await expect(cap(page, "sin")).toHaveCount(0);
     await expect(panel(page)).toHaveCount(0);
+    await expect(page.locator(".trackpad")).toHaveCSS("box-shadow", KEY_SHADOW); // (R1114: no panel, the pad keeps its shadow)
     await page.keyboard.type("12");
     await expect(cap(page, "sin")).toBeVisible();
     await expect(panel(page).getByTestId("desk-mode")).toHaveText("TYPE");
@@ -148,6 +166,7 @@ test.describe("R1015: a touch device", () => {
     await page.touchscreen.tap(left.x + left.width / 2, left.y + left.height / 2);
     await expect(panel(page)).toHaveCount(0);
     await expect(cap(page, "sin")).toHaveCount(0);
+    await expect(page.locator(".trackpad")).toHaveCSS("box-shadow", KEY_SHADOW);
     await page.keyboard.type("3");
     await expect.poll(() => entryValue(page)).toBe("132");
     await expect(panel(page)).toBeVisible();
