@@ -61,6 +61,31 @@ for (const approx of [false, true])
     expect(await product(page, 0, 1)).toBe("{3,8}");
   });
 
+// Under load the two tests above lost this race: the code a row tap needs comes after the taps, here held back on purpose
+test("rows picked while the tap's code still loads after a reload multiply in the keys' order", async ({ page }) => {
+  await start(page);
+  await enter(page, list(1, 2));
+  await enter(page, list(3, 4));
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let held = 0;
+  await page.route(/\/clipboard\/actions\.svelte\.ts/, async (route) => {
+    held++;
+    await gate;
+    await route.continue();
+  });
+  await reload(page);
+  await expect(results(page)).toHaveCount(2);
+  await tapTwice(results(page).nth(0));
+  await tap(page, ["mul"]);
+  await tapTwice(results(page).nth(1));
+  await tap(page, ["enter"]);
+  expect(held).toBeGreaterThan(0);
+  release();
+  await expect(page.locator('[data-status="done"]')).toHaveCount(3);
+  expect(await results(page).last().getAttribute("data-text")).toBe("{3,8}");
+});
+
 test("controls: a vector, a matrix, a list of lists, Ans and a CAS list are drawn the same after a reload", async ({ page }) => {
   test.setTimeout(120_000);
   await start(page);
