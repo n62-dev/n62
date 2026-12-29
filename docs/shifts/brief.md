@@ -58,7 +58,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N116 | [R1097](packages/R1097.md) Share, CSV, LaTeX and the Work report write the input as the row computed it (F672) | ron, Sonnet, audit Opus | `p1/ron-exportinput` | R1096 |
+| N126 | [R1113](packages/R1113.md) room in the start chunk, at least 1 kB gzip cut (pass 373) | ron, Opus | `p1/ron-startroom2` | – |
 | N121 | [R1104](packages/R1104.md) a hold on the entry line selects and no longer copies (F684; owner 2026-12-28) | ron, Sonnet | `p1/ron-holdselects` | – |
 | N122 | [R1107](packages/R1107.md) Ctrl+C, X, V and Z work on the line | ron, Sonnet | `p1/ron-ctrlclip` | R1102, R1104 |
 | N123 | [R1108](packages/R1108.md) hardware keyboard: the comma key in comma mode, and `_` in a name | ron, Sonnet | `p1/ron-hwchars` | R1107 |
