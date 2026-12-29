@@ -59,7 +59,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N116 | [R1097](packages/R1097.md) Share, CSV, LaTeX and the Work report write the input as the row computed it (F672) | ron, Sonnet, audit Opus | `p1/ron-exportinput` | R1096 |
-| N117 | [R1098](packages/R1098.md) a measured constant on a user key computes in Home (F673) | ron, Sonnet | `p1/ron-userkeyconst` | – |
 | N118 | [R1099](packages/R1099.md) `=` in an exponent and a unit key after a number refused in words (F674) | ron, Sonnet | `p1/ron-exprefuse` | – |
 | N119 | [R1101](packages/R1101.md) Your units: °C, °F in Made of are refused, not degree × coulomb (F676) | ron, Sonnet | `p1/ron-madeofdeg` | – |
 | N120 | [R1103](packages/R1103.md) the newest result stays whole in view when the line grows, after a restart and after Back (F683) | ron, Sonnet | `p1/ron-newestinview` | – |
