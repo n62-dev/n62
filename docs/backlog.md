@@ -62,6 +62,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F667 (G918's report; pass 368; no package, after the tag):** the name list's preview of a name that holds a DEG CAS integral still shows the exact form, e.g. `(-180*cos(pi)+180)/pi`, where the row draws the value.
 - **F669 ([G929](shifts/packages/G929.md), G927's report, pass 369):** a cases row with `=` or `≠` over a free letter is decided at once, unmarked: {5 if x=2; x if x≠2} shows `x`, and stored with w free, then w:=2, gives 2 (right 5).
 - **F668's rest (R1094f1; after the tag):** a chip, a several-letter name, or a digit after a letter or π in a power's base still lets the ² move (`ab+1²`, `x(2+1)²`; sweep b9 may report it); decisions.md.
+- **R1100's rest (after the tag):** ∡, ▶ or AND typed on a one-line power's empty base may still leave a bare `^` (not tried; sweep b9 would report it).
 - **F494 (G403f2, run 1690).** Flaky vitest: rainbow.test.ts bw light "every key face against its texts", 5094 ms of 5000 under load: bar its growth. So does flags.test.ts G102, a wasm Exception (runs 2058, 2283, 2357). Also (after the tag): name.test.ts "every other string", pipeline.test.sh A303 D3, A309 E7, golden steps g325f2, g340, g360.
 
 ### Background stream (extreme inputs; at night, by reach)
