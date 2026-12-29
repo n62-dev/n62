@@ -99,7 +99,7 @@ The same web build (`dist/`) is shipped in different wrappers:
 | Channel | How | Notes |
 |---|---|---|
 | **Web / PWA (all platforms)** | Static hosting (e.g. Codeberg/GitHub Pages) + service worker for offline use + web app manifest | **Android:** Chrome installs it as an app, works offline. **iOS/iPadOS:** "Add to Home Screen" in Safari works offline, but there's no install prompt and storage/memory limits are stricter, so test with the full Giac + Python download. **Desktop:** installable from Chrome/Edge. |
-| **Android APK/AAB** | Capacitor wraps `dist/` into a native app | Google Play, F-Droid, IzzyOnDroid, GitHub Releases |
+| **Android APK/AAB** | Capacitor wraps `dist/` into a native app | Google Play, F-Droid, GitHub Releases |
 | **iOS App Store** | Capacitor iOS | **Problematic because of GPLv3** (11.4). Use the PWA for iOS unless the Giac authors grant an exception. |
 | **Desktop app** (optional) | Capacitor/Electron or just the PWA | PWA is usually enough |
 
@@ -114,7 +114,7 @@ The same web build (`dist/`) is shipped in different wrappers:
 
 **Steps** (built: the recipe and its notes are in `fdroid/`; the six steps are in git at `82b261f9`): a public repo with release tags and `versionCode`/`versionName` in `android/app/build.gradle`; fastlane metadata; one `build.sh` from clean source; the fdroiddata recipe with Debian's emscripten (P2); a local `fdroid build`; reproducible builds.
 
-**Faster first step:** **IzzyOnDroid** (an F-Droid-compatible third-party repo) accepts the APK we build ourselves from GitHub Releases. Ship there first, while the main F-Droid recipe is being reviewed.
+**First step:** the APK on GitHub Releases and the web app; the F-Droid request follows about 2027-04-10 ([fdroid/SUBMIT.md](../fdroid/SUBMIT.md)). No IzzyOnDroid: its policy rejects AI-written code.
 
 ---
 

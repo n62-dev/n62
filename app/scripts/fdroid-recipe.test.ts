@@ -266,11 +266,10 @@ describe("fdroid/SUBMIT.md (A98)", () => {
     expect(text()).toContain(`fdroid/${appId}.yml`);
   });
 
-  it("names the tag the recipe builds, the size limit and the CI job that builds first", () => {
+  it("names the tag the recipe builds and the CI job that builds first", () => {
     const tag = /^\s+commit:\s*(\S+)\s*$/m.exec(recipe)?.[1];
     expect(tag).toMatch(/^v\d/);
     expect(text()).toContain(tag as string);
-    expect(text()).toMatch(/30 MB/);
     expect(text()).toContain("fdroid build");
   });
 });
@@ -287,7 +286,7 @@ describe("F-Droid signs its own build (A158)", () => {
     expect(has("AllowedAPKSigningKeys")).toBe(false);
   });
 
-  it("control: the release certificate stays (GitHub and IzzyOnDroid use it): 32 colon-separated hex pairs", () => {
+  it("control: the release certificate stays (the GitHub release uses it): 32 colon-separated hex pairs", () => {
     const cert = readFileSync(join(repo, "android/release-cert.sha256"), "utf8").trim();
     expect(cert).toMatch(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/i);
   });

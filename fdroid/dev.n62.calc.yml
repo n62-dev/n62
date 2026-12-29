@@ -4,7 +4,7 @@
 # Status: untested in fdroidserver (see fdroid/README.md). commit: v0.1.0 is the tag the owner pushes (tools/check-version.sh checks it against the versions).
 # Privacy statement: PRIVACY.md in the repository root.
 Categories:
-  - Science & Education
+  - Calculator
 License: GPL-3.0-or-later
 AuthorName: n62 contributors
 WebSite: https://n62.dev/
