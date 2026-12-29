@@ -60,6 +60,10 @@
   line-height: 1.25;
   pointer-events: none;
 }
+/* R1114: the covered pad has no key shadow (R156): where the circle fills its rows, it showed under the panel */
+.pad[data-desk] > .trackpad {
+  box-shadow: none;
+}
 /* the mode's chip and, at the other end, R1016's "Keys" link: the only target on the panel */
 .pad > .deskpanel .deskhead {
   display: flex;
