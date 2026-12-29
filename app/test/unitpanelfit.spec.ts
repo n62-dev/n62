@@ -181,3 +181,19 @@ test("▼ to the alternatives row brings it into the capped panel's view", async
     }))
     .toBe(true);
 });
+
+// R1106f1: a σ result whose value needs a second line for its ± part is seen whole, without a scroll
+for (const [name, latex] of Object.entries({ "G × 2": LINES["G × 2"], "G × 2 over 3": "\\frac{\\const{G}{G}\\times2}{3}" }))
+  test(`${name} at 360 × 640: every number of the result is in view without a scroll`, async ({ page }) => {
+    await evaluated(page, latex, { width: 360, height: 640 });
+    const at = await page.evaluate(() => {
+      const below = document.querySelector("[data-testid=unit-view] .below")!;
+      const b = below.getBoundingClientRect();
+      const nums = [...below.querySelectorAll(".result .num")].map((n) => n.getBoundingClientRect());
+      return { scroll: below.scrollTop, count: nums.length, out: nums.filter((r) => r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5).map((r) => [r.top, r.bottom, b.top, b.bottom]) };
+    });
+    expect(at.count, "the value and σ").toBeGreaterThanOrEqual(2);
+    expect(at.scroll).toBe(0);
+    expect(at.out, "numbers cut by .below's box").toEqual([]);
+    await fits(page);
+  });
