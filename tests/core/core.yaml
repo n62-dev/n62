@@ -403,7 +403,7 @@ cases:
     area: solve
     title: "Solve: polynomial roots of x²−5x+6 = 0"
     keys: ["@place", d4, "@symb", x, sq, sub, d5, x, add, d6, shift, dot, d0, enter, "@num", "@menu", d2]
-    expect: { text: { '[data-testid="solve-roots"] li': ["x = 2", "x = 3"] } }
+    expect: { text: { '[data-testid="solve-roots"] li': ["x ≈ 2", "x ≈ 3"] } }
     value: "[2,3]"
     source: derived
 
