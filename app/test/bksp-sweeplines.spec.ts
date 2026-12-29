@@ -24,7 +24,11 @@ async function lines(page: Page, id: string): Promise<[string, string][]> {
   await reset(page, s);
   const out: [string, string][] = [];
   for (const p of s.presses) {
-    await pressOn(page, p);
+    if (p.key === "^") {
+      // (R1100: typed on a hardware keyboard, the caret as typed: no key leaves a bare ^ after `2+`)
+      await page.locator("math-field").first().focus();
+      await page.keyboard.type("^");
+    } else await pressOn(page, p);
     out.push(await page.evaluate((src) => {
       const u = window.n62.unitView?.line;
       if (u) return [u.line(), ""] as [string, string];
@@ -132,16 +136,16 @@ for (const [rule, id, line, sel] of LINES) {
 }
 
 // ---- R1020 (F542, seed 1796676366): in line entry, ⌫ right after a function key put before a ^ takes the function only -----------
-// (after 2+: on an empty line xʸ and x² bracket a box since R1069, so no key leaves a bare ^ there)
+// (the ^ after 2+ is typed on a hardware keyboard: xʸ and x² bracket a box there since R1100, as on an empty line since R1069)
 const CARET_LINE = '\\char"5E ';
 /** What stands before the ^, the presses that put a key before it, then ⌫; the line the last press must leave. */
 const BEFORE_CARET: [string, string, string][] = [
-  ["asin", "d2 add pow left shift+sin bksp", `2+${CARET_LINE}`],
-  ["sin", "d2 add pow left sin bksp", `2+${CARET_LINE}`],
-  ["ln", "d2 add pow left ln bksp", `2+${CARET_LINE}`],
-  ["√", "d2 add pow left shift+sq bksp", `2+${CARET_LINE}`],
+  ["asin", "d2 add ^ left shift+sin bksp", `2+${CARET_LINE}`],
+  ["sin", "d2 add ^ left sin bksp", `2+${CARET_LINE}`],
+  ["ln", "d2 add ^ left ln bksp", `2+${CARET_LINE}`],
+  ["√", "d2 add ^ left shift+sq bksp", `2+${CARET_LINE}`],
   ["asin after a letter", "alpha+vars pow left shift+sin bksp", `a${CARET_LINE}`],
-  ["asin, the ^ with an exponent", "d2 add sq left left shift+sin bksp", `2+${CARET_LINE}2`],
+  ["asin, the ^ with an exponent", "d2 add ^ d2 left left shift+sin bksp", `2+${CARET_LINE}2`],
 ];
 for (const view of ["home", "cas"]) {
   for (const comma of ["", " comma"]) {

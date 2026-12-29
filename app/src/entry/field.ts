@@ -8,9 +8,10 @@ import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
-import { endWord, isWordLetter, joinWord, started, wordBack } from "./alphaWord.ts";
+import { bracketBack, emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
+import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alphaWord.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
+import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
 import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
@@ -22,7 +23,7 @@ import { GROW_MATRIX, toCellEnd, type Grown } from "./matgrow.ts";
 import { PLACEHOLDER, atomStart, depthAt, isOperator, isPair, latexAt } from "./boxes.ts";
 import { termRange } from "./term.ts";
 import { undoStep } from "./undoStep.ts";
-import { linePowerStart } from "./linePower.ts";
+import { linePowerStart, noLineBase } from "./linePower.ts";
 import { baseForm, CARET, emptyLineForm, infixForm, isDmsInsert, isExpKeyInsert, isPowerInsert, keyBaseForm, TEN_POW, tenPowAfterDigit, wrapForm, wrapRest } from "./runtimeForms.ts";
 
 export { isInfixWord } from "./boxes.ts"; // R197: for the Help key's chunk (cursorFn.ts FnWords), from the chunk that holds boxes.ts
@@ -39,13 +40,17 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
   if (!mf || l === undefined) return;
-  if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
-  else if (!kind) Object.assign(c.table, consts);
-  // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
-  const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
-  if (at === undefined) return void c.onDead(false);
   c.grown?.fixed.refresh(mf); // R1068: a line cleared since the last key holds no key's exponent
-  mf.insert(at, { format: "latex", selectionMode: "after" });
+  const put = l;
+  fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's base goes into it too
+    let l = put;
+    if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
+    else if (!kind) Object.assign(c.table, consts);
+    // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
+    const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
+    if (at === undefined) return void c.onDead(false);
+    mf.insert(at, { format: "latex", selectionMode: "after" });
+  });
   mf.focus();
 }
 
@@ -329,7 +334,8 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
   // R185: the matrices are found again after what changed the line since the last key (a result put on it, a character
   // MathLive typed itself) and after this key
   grown?.refresh(mf);
-  onField(mf, a, grown, decimalComma);
+  const joining = a.kind === "type" && a.word !== undefined && isWordLetter(a.text) && joins(mf, a.word); // (a word stays one atom)
+  fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma)); // R1094: a key in a power's base
   grown?.refresh(mf, a.kind === "cmd" && (a.name === "undo" || a.name === "redo"));
 }
 
@@ -355,7 +361,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   if (a.kind === "cmd" && (a.name === "deleteBackward" || a.name === "deleteForward")) {
     const dir = a.name === "deleteBackward" ? -1 : 1;
     let back = false; // R358: ⌫ inside the Alpha-lock word takes its last letter
-    if (dir < 0 && word !== undefined) undoStep(mf, () => void (back = wordBack(mf, word)));
+    if (dir < 0 && word !== undefined && !bracketBack(mf)) undoStep(mf, () => void (back = wordBack(mf, word)));
     if (back) return void mf.focus();
     // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
     // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step
@@ -371,9 +377,10 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     // R1002: a sign typed on a power's selected □ base goes into it, bracketed; ⌫ right after takes it back to the □. Its two
     // edits (an insert, then a delete of the □ after the sign) are one Undo step: the delete's own snapshot held (−□)²
     let into: number | undefined;
+    const [hole, last] = [lineHole(mf), mf.lastOffset]; // (R1100: a one-line base's □ too, ⌫ shows it again)
     undoStep(mf, () => void (into = signIntoBase(mf, op)));
     if (into !== undefined) {
-      keyDone(mf, { base: into });
+      keyDone(mf, hole === undefined ? { base: into } : { hole, end: hole + 1 + mf.lastOffset - last });
       mf.focus();
       return;
     }
@@ -480,10 +487,11 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   } else if (isDivide(a) && selectCompound(mf)) {
     // L9: with the term selected, #@ takes all of it as the numerator: \frac{\frac12}{□}
     apply(mf, a);
-  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && (!mf.value || (a.typed !== true && selectLinePower(mf)))) {
+  } else if (a.kind === "insert" && a.latex.startsWith(CARET) && (!mf.value || (a.typed !== true && (noLineBase(mf, mf.position) || selectLinePower(mf))))) {
     // R986: one-line x² and xʸ after a base that ends in a power bracket it, as x⁻¹ does ((2²)² = 16, not 2^2^2); a typed ^ does
-    // not. R1069: on an empty line (Ans, where there is one, is on it by now) they and a typed ^ bracket a box, not a bare ^
-    apply(mf, { ...a, latex: mf.value ? wrapForm(a.latex, false) : emptyLineForm(a.latex) });
+    // not. R1069: on an empty line (Ans, where there is one, is on it by now) they and a typed ^ bracket a box, not a bare ^;
+    // R1100: so do x² and xʸ wherever no term ends before the caret (2−, 2×, `=`, `,`)
+    apply(mf, { ...a, latex: mf.selectionIsCollapsed ? emptyLineForm(a.latex, mf.value ? "#?" : "#@") : wrapForm(a.latex, false) });
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
   if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter

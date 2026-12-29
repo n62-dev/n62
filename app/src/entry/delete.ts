@@ -51,6 +51,7 @@ import {
   isInfixWord,
 } from "./boxes.ts";
 import { eNumberStart, numberRunStart } from "./numberRun.ts";
+import { nextOn } from "./stops.ts";
 import { level } from "./term.ts";
 import { fracTimes } from "./oneTerm.ts";
 
@@ -482,8 +483,9 @@ function soleOfScript(mf: Field, r0: number, r1: number): boolean {
 // ---- R973f1, R989: ⌫ right after a key that went into a box of another node takes the key back ---------------------------
 
 /** What ⌫ takes back right after a key (keyDone): DMS on a pair or before a script, a template in a power's □ base from `base`, a sign typed before it
- *  at `sign`, an empty template from `before` put before a one-line caret, anything a key put from `hole` to `end` into a one-line base's □. */
-export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number } | { hole: number; end: number };
+ *  at `sign`, an empty template from `before` put before a one-line caret, anything a key put from `hole` to `end` into a one-line base's □,
+ *  the bracket from `bracket` that a key put round a power's base `atoms` (numberBase.ts). */
+export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number } | { hole: number; end: number } | { bracket: number; atoms: string };
 /** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
 const afterKey = new WeakMap<object, { state: string; back: KeyBack }>();
 const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
@@ -496,6 +498,7 @@ const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.se
  * ( ), the key typed last (b6g).
  * R1056 (b6g): and DMS put before a power or a subscript: the script, typed before the key, is the DMS's from then on, so rule 3
  * selected the base and the power with it; ⌫ right after takes °□′□″ only.
+ * R1094: and a key that bracketed a power's base: ⌫ right after gives the base back, the caret in it.
  * F596: and what a key put into a one-line base's selected □ (x² there puts `(□)^2`): ⌫ swaps all of it for the □ again.
  * R1020 (F542): and an empty template the key put right before a one-line caret that stood there (xʸ, ◀, then asin): rule 3 took
  * that `^` as the template's own (F502: the line `(□)^` that xʸ makes of an empty box), so ⌫ right after takes the key only.
@@ -505,7 +508,9 @@ export function keyDone(mf: Field, key?: KeyBack): void {
     key !== undefined &&
     ("dms" in key
       ? dmsPair(mf) !== undefined || dmsBeforeScript(mf) !== undefined
-      : "base" in key
+      : "bracket" in key
+        ? true
+        : "base" in key
         ? baseTemplate(mf, key.base) !== undefined
         : "hole" in key
           ? key.end > key.hole
@@ -516,13 +521,19 @@ export function keyDone(mf: Field, key?: KeyBack): void {
   else afterKey.delete(mf);
 }
 
+/** True if ⌫ now takes a base's bracket back (R1094): it goes before a word's last letter (field.ts). */
+export function bracketBack(mf: Field): boolean {
+  const k = afterKey.get(mf);
+  return k !== undefined && "bracket" in k.back && k.state === stateOf(mf);
+}
+
 /**
  * R989: a sign or an operator (`text`) typed on a selected □ that is a power's empty base goes before the base, the □ staying selected
  * (MathLive's typing put it in the □'s place, `-^{-1}`: a sign as the base). Returns the sign's offset (keyDone's `sign`), or
  * undefined when the selection is no such □ (the caller types as usual).
  */
 export function signBeforeBase(mf: Field, text: string): number | undefined {
-  const s = emptyBase(mf);
+  const s = emptyBase(mf) ?? lineHole(mf);
   if (s === undefined) return undefined;
   mf.insert(`${text}${PLACEHOLDER}`, { format: "latex", selectionMode: "placeholder" });
   return s;
@@ -532,10 +543,11 @@ export function signBeforeBase(mf: Field, text: string): number | undefined {
  * R1002 (owner, 2026-12-09): a sign (`-`, `+`) typed on a selected □ that is a power's empty base goes into it, drawn bracketed, the
  * caret after the sign: `□²` then (−) is `(−)²`, and the base's later digits join it, `(−3)²` = 9. Returns the base's offset (keyDone's
  * `base`: ⌫ right after takes the bracket back to the selected □), or undefined when the selection is no such □.
+ * R1100 (F675): a one-line base's □ (`□^2`, lineHole) is one too: typed over, it left a `^` with no base, `−^2`.
  */
 export function signIntoBase(mf: Field, text: string): number | undefined {
   if (text !== "-" && text !== "+") return undefined;
-  const s = emptyBase(mf);
+  const s = emptyBase(mf) ?? lineHole(mf);
   if (s === undefined) return undefined;
   mf.insert(`\\left(${text}${PLACEHOLDER}\\right)`, { format: "latex", selectionMode: "placeholder" });
   mf.executeCommand("deleteBackward"); // (the □ after the sign goes: the caret stays after it)
@@ -544,7 +556,7 @@ export function signIntoBase(mf: Field, text: string): number | undefined {
 
 /** R989: the atom at `s` + 1 is an operator typed right before a power's empty base, selected. */
 function signAt(mf: Field, s: number): boolean {
-  return isOperator(latexAt(mf, s + 1)) && latexAt(mf, s + 1) !== "" && emptyBase(mf) === s + 1;
+  return isOperator(latexAt(mf, s + 1)) && latexAt(mf, s + 1) !== "" && (emptyBase(mf) ?? lineHole(mf)) === s + 1;
 }
 
 /** R989: the offset of the selected □ that is a power's empty base (a key typed now goes into it), or undefined. */
@@ -599,6 +611,14 @@ function keyBack(mf: Field): boolean {
   afterKey.delete(mf);
   if (!k || k.state !== stateOf(mf)) return false;
   if ("dms" in k.back) return dmsBack(mf);
+  if ("bracket" in k.back) {
+    // (R1094: the bracket, the next atom on the level after `bracket`, gives way to the base again)
+    const q = nextOn(mf, k.back.bracket);
+    if (q === undefined) return false;
+    mf.selection = { ranges: [[k.back.bracket, q]] };
+    mf.insert(k.back.atoms, { format: "latex", selectionMode: "after" });
+    return true;
+  }
   if ("before" in k.back) {
     // (R1020: the template's own atoms go, the ^ after them stays, the caret before it)
     const n = beforeCaret(mf, k.back.before);

@@ -5,7 +5,7 @@
 // checks.ts: Vitest reads src/ and scripts/, and Playwright would take a *.test.ts under test/ for one of its own.)
 import { describe, expect, it } from "vitest";
 import {
-  deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, walkBack, gluedDigits, lineProblem, looseSeparators, pasteGlued, powerTaken, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
+  badScript, deadPress, digitsDropped, drainLimit, drainProblem, enterProblem, g2Walk, bracketKept, walkBack, gluedDigits, lineProblem, looseSeparators, pasteGlued, powerTaken, separatorLeft, strayLeft, straysOf, sweepDigitsDropped, sweepTyped,
   type Snap,
 } from "../test/entrysweep/checks.ts";
 import { CLIPS, generate, keysOf, PALETTE, pressName, pressOf, tapsOf } from "../test/entrysweep/gen.ts";
@@ -175,6 +175,29 @@ describe("b7: a typed comma next to a bracket is no lost box (R1050)", () => {
     expect(strayLeft(at(EQ("1,2"), 8), at(EQ(","), 8))).toMatch(/EQ without a box/);
     expect(strayLeft(at(EQ("1,2"), 8), at(`${EQ(",")}+\\left(1,\\right)`, 8))).toMatch(/EQ without a box/);
     expect(straysOf(EQ(`${PH},${PH}`))).toEqual([]);
+  });
+});
+
+describe("b9: one exponent, on a base (R1094)", () => {
+  it("fails on a key typed between a digit and its exponent (F668)", () => {
+    expect(badScript(at("3^2", 1), at("3+^2", 2))).toMatch(/without a base/);
+    expect(badScript(at("3^2", 1), at("3\\times^2", 2))).toMatch(/without a base/);
+    expect(badScript(at("3^2", 1), at("3^2^2", 2))).toMatch(/two exponents/);
+    expect(badScript(at("3^{-1}", 1), at("3^{2}^{-1}", 2))).toMatch(/two exponents/);
+  });
+  it("passes a bracketed base, a □ base, a power in an exponent, the one-line caret with a base and a line that had it", () => {
+    expect(badScript(at("3^2", 1), at("\\left(3+1\\right)^2", 3))).toBeUndefined();
+    expect(badScript(at("", 0), at("\\times\\placeholder{}^2", 1))).toBeUndefined();
+    expect(badScript(at("3^2", 1), at("3^{2^2}", 2))).toBeUndefined();
+    expect(badScript(at("3{,}^2", 1), at("3{,}5^2", 2))).toBeUndefined();
+    expect(badScript(at("+^2", 1), at("+^21", 2))).toBeUndefined();
+  });
+  it("fails on a key that leaves a one-line caret with no base, and passes one with a base (R1100, F675)", () => {
+    const C = '\\char"5E ';
+    for (const line of [`2-${C}2`, `${C}2`, `2+${C}`, `2\\times${C}2`, `2\\div${C}2`, `2=${C}2`, `2,${C}2`, `2${C}${C}2`, `\\left(${C}2\\right)`, `x\\rightarrow${C}2`, `5\\mathbin{\\blacktriangleright}${C}2`])
+      expect(badScript(at("", 0), at(line, 1)), line).toMatch(/without a base/);
+    for (const line of [`2${C}2`, `2-\\left(${PH}\\right)${C}2`, `${PH}${C}2`, `a${C}`, `5!${C}2`, `30\\degree${C}2`, `\\pi${C}2`, `\\sin\\left(2\\right)${C}2`, `3{,}${C}2`, `\\frac12${C}2`])
+      expect(badScript(at("", 0), at(line, 1)), line).toBeUndefined();
   });
 });
 

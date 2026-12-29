@@ -30,5 +30,5 @@ export default defineConfig(({ command }) => ({
   worker: { plugins: () => [giacLoaderPlugin(), yamlPlugin()] }, // golden.worker.ts reads the golden YAML files (A20)
   // spec/keyboard.yaml lives one level above app/
   server: { host: true, fs: { allow: [".."] } },
-  test: { include: ["src/**/*.test.ts", "scripts/**/*.test.ts"], environment: "node", setupFiles: ["src/testSetup.ts"] },
+  test: { include: ["src/**/*.test.ts", "scripts/**/*.test.ts"], environment: "node", setupFiles: ["src/testSetup.ts"], alias: { "vitest-environment-node-client": new URL("./src/testClientEnv.ts", import.meta.url).pathname } },
 }));
