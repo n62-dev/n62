@@ -8,6 +8,8 @@
 # The version check and the golden gate (release engine) run before the upload, so only a gated build is deployed (a kill run skips the golden gate).
 # A8: a tag push whose name holds a - (the test tag vX.Y.Z-test) skips the build job, and with it the deploy, so a test build never reaches
 # https://n62.dev/ by itself; Run workflow on that tag (a dispatch) still builds and deploys it, and the kill run is unchanged.
+# A325: a preview tag (vX.Y.Z-preview.N) is the exception: its push deploys, so the latest fixes can be tried on the web. Only until the
+# first release: once origin has a tag vX.Y.Z with no suffix, a preview's push stops before the build; a run by hand is not stopped.
 # A63: a kill run skips the golden gate because its tag passed it, so its first step refuses any ref that is not a tag.
 name: pages
 
@@ -30,7 +32,7 @@ concurrency:
 
 jobs:
   build:
-    if: ${{ github.event_name != 'push' || !contains(github.ref_name, '-') }}
+    if: ${{ github.event_name != 'push' || !contains(github.ref_name, '-') || contains(github.ref_name, '-preview.') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -42,6 +44,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # A325: the listing is taken first, so a failed one is never read as "no release".
+      - name: A preview never replaces a release
+        if: ${{ github.event_name == 'push' && contains(github.ref_name, '-preview.') }}
+        run: |
+          if ! tags=$(git ls-remote --tags origin); then
+            echo "::error::Cannot list the tags of origin, so a release cannot be ruled out: this preview is not deployed"
+            exit 1
+          fi
+          release=$(printf '%s\n' "$tags" | sed -nE 's|^[0-9a-f]+[[:space:]]+refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)$|\1|p')
+          if [ -n "$release" ]; then
+            echo "::error::origin has the release tag ${release%%$'\n'*}: a preview does not replace a release (Run workflow deploys it anyway)"
+            exit 1
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "22"

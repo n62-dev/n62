@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // A45: the GitHub Pages workflow stays small and pinned: commit-SHA actions, two triggers, three permissions, one build command;
 // A8: a test tag (a - in its name) is never deployed by its push;
+// A325: a preview tag (-preview.) is, until origin has a release tag;
 // A63: a kill run refuses any ref but a tag, in the job's first step.
-import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -32,6 +35,34 @@ interface Workflow {
 }
 const wf = parse(text) as Workflow;
 const steps = (job: string): Step[] => wf.jobs[job]?.steps ?? [];
+
+// an `if:` of github context comparisons and contains(), evaluated as the runner would for one event and ref name
+const holds = (cond: string | undefined, event: string, ref: string): boolean => {
+  const expr = (cond ?? "").replace(/^\$\{\{\s*|\s*\}\}$/g, "");
+  return new Function("github", "contains", `return (${expr});`)({ event_name: event, ref_name: ref }, (s: string, t: string) =>
+    s.includes(t),
+  ) as boolean;
+};
+
+// runs a step's shell as the runner does (bash -e), with a stub `git` that answers `ls-remote --tags origin`
+const runWithTags = (script: string, tags: string[], gitExit = 0): { status: number | null; out: string } => {
+  const dir = mkdtempSync(join(tmpdir(), "pages-tags-"));
+  try {
+    writeFileSync(join(dir, "tags"), tags.map((t) => `0123456789012345678901234567890123456789\trefs/tags/${t}\n`).join(""));
+    writeFileSync(
+      join(dir, "git"),
+      `#!/bin/sh\n[ "$*" = "ls-remote --tags origin" ] || exit 99\ncat "${join(dir, "tags")}"\nexit ${gitExit}\n`,
+    );
+    chmodSync(join(dir, "git"), 0o755);
+    const r = spawnSync("bash", ["-e", "-c", script], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}${delimiter}${process.env["PATH"] ?? ""}` },
+    });
+    return { status: r.status, out: `${r.stdout}${r.stderr}` };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
 
 describe(".github/workflows/pages.yml", () => {
   it("pins every action by a 40-hex commit SHA", () => {
@@ -109,11 +140,66 @@ describe(".github/workflows/pages.yml", () => {
   });
 
   it("A8: a tag push whose name holds a - (the test tag vX.Y.Z-test) skips the build job, and so the deploy; a dispatch never skips", () => {
-    expect(wf.jobs["build"]?.if).toBe("${{ github.event_name != 'push' || !contains(github.ref_name, '-') }}");
+    const cond = wf.jobs["build"]?.if;
+    for (const t of ["v0.1.0-test", "v0.1.0-rc.1"]) expect(holds(cond, "push", t), t).toBe(false);
+    expect(holds(cond, "push", "v0.1.0")).toBe(true);
+    for (const t of ["v0.1.0", "v0.1.0-test", "v0.1.0-rc.1", "v0.1.0-preview.8", "phase-1"])
+      expect(holds(cond, "workflow_dispatch", t), t).toBe(true);
     // the deploy job runs only after a build: no if of its own that could run it past a skipped build (always(), !cancelled())
     expect(wf.jobs["deploy"]?.needs).toBe("build");
     expect(wf.jobs["deploy"]).not.toHaveProperty("if");
     expect(text).toMatch(/#.*test tag.*-/i);
+  });
+
+  it("A325: a pushed preview tag (-preview.) runs the build job", () => {
+    for (const t of ["v0.1.0-preview.8", "v0.2.0-preview.10"]) expect(holds(wf.jobs["build"]?.if, "push", t), t).toBe(true);
+    expect(text).toMatch(/#.*A325/);
+  });
+
+  describe("A325: a preview never replaces a release", () => {
+    const guard = (): Step => {
+      const s = steps("build").find((x) => (x.run ?? "").includes("ls-remote"));
+      expect(s).toBeDefined();
+      return s as Step;
+    };
+    const before = ["phase-0-done", "keep/eve-gestures", "deps-giac-2.1.0-1d9536e0", "v0.1.0-test", "v0.1.0-preview.7", "v0.1.0-preview.7^{}"];
+
+    it("the step runs for a pushed preview tag only: a release push and a run by hand are not stopped", () => {
+      const cond = guard().if;
+      expect(holds(cond, "push", "v0.1.0-preview.8")).toBe(true);
+      expect(holds(cond, "push", "v0.1.0")).toBe(false);
+      expect(holds(cond, "workflow_dispatch", "v0.1.0-preview.8")).toBe(false);
+      expect(holds(cond, "workflow_dispatch", "v0.1.0")).toBe(false);
+    });
+
+    it("comes after the checkout and before the fetch and the build", () => {
+      const s = steps("build");
+      const i = s.indexOf(guard());
+      expect(i).toBeGreaterThan(s.findIndex((x) => (x.uses ?? "").startsWith("actions/checkout@")));
+      expect(i).toBeLessThan(s.findIndex((x) => /stage_fetch/.test(x.run ?? "")));
+      expect(i).toBeLessThan(s.findIndex((x) => /\.\/build\.sh --web/.test(x.run ?? "")));
+    });
+
+    it("passes without a release tag on origin", () => {
+      expect(runWithTags(guard().run ?? "", before).status).toBe(0);
+    });
+
+    it.each(["v0.1.0", "v1.10.12"])("stops with one clear line when origin has the release tag %s", (tag) => {
+      const r = runWithTags(guard().run ?? "", [...before, tag, `${tag}^{}`, "v0.2.0-preview.1"]);
+      expect(r.status).toBe(1);
+      const lines = r.out.trim().split("\n");
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toMatch(/^::error::.*release/);
+      expect(lines[0]).toContain(tag);
+    });
+
+    it("stops when the tags cannot be listed, even with a partial list", () => {
+      for (const tags of [[], before]) {
+        const r = runWithTags(guard().run ?? "", tags, 128);
+        expect(r.status).toBe(1);
+        expect(r.out).toMatch(/::error::.*list/);
+      }
+    });
   });
 
   it("A52: top-level permissions are contents: read only; only the deploy job has pages: write and id-token: write", () => {
