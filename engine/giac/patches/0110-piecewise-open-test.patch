@@ -1,7 +1,7 @@
-# Upstream: giac 2.1.0 prog.cc _piecewise (G929, backlog F669). a==b of two unlike texts is false and a!=b true, also with a free name in a side, and piecewise took that as decided: {5 if x=2; x if x!=2} was x. It also evaluated the conditions of the piecewise it kept, so (x==2) became false in it. Now a condition that is ==, = or != with a free name in a side stays open (unless the sides are the same or simplify(a-b) is 0), and the kept piecewise holds the test, so it is decided once the name holds a value. diff and the indefinite int drop a single-point test in their variable from every piecewise of their argument first, as they took it before (a free parameter's test stays); subst fills a tested piecewise unevaluated and then evaluates it (another free name in the test keeps it open), and evaluates any other piecewise again. when, ifte, a program's if and a bare == are unchanged.
-# Changed by Pascaline contributors, 2026-12-28
---- a/src/prog.cc	2026-12-28 16:38:14.987184865 +0100
-+++ b/src/prog.cc	2026-12-28 17:35:11.189568940 +0100
+# Upstream: giac 2.1.0 prog.cc _piecewise (G929, backlog F669). a==b of two unlike texts is false and a!=b true, also with a free name in a side, and piecewise took that as decided: {5 if x=2; x if x!=2} was x. It also evaluated the conditions of the piecewise it kept, so (x==2) became false in it. Now a condition that is ==, = or != with a free name in a side stays open (unless the sides are the same or simplify(a-b) is 0), and the kept piecewise holds the test, so it is decided once the name holds a value. diff and the indefinite int drop a single-point test in their variable from every piecewise of their argument first, as they took it before (a free parameter's test stays); normal, simplify, expand and texpand hold such a test under a name of its own while they rebuild the expression; subst fills a tested piecewise unevaluated and then evaluates it (another free name in the test keeps it open), and evaluates any other piecewise again. when, ifte, a program's if and a bare == are unchanged.
+# Changed by Pascaline contributors, 2026-12-29
+--- a/src/prog.cc	2026-12-29 03:41:31.674046497 +0100
++++ b/src/prog.cc	2026-12-29 03:41:42.285588717 +0100
 @@ -14646,6 +14646,65 @@
      return res+" END";
  #endif
@@ -96,7 +96,7 @@
        if (is_zero(test))
  	continue;
        if (2*i+1<s)
-@@ -14809,6 +14881,55 @@
+@@ -14809,6 +14881,89 @@
      */
    }
  
@@ -149,11 +149,45 @@
 +    return subst(g,piecewise_tab,piecewise_again_tab,false,contextptr);
 +  }
 +
++  // N62 patch 0110 (G929): normal, simplify, expand and texpand rebuild every operator of their argument, which makes a
++  // kept x==a false (x!=a true) again. So each == or != condition of a piecewise goes through them under a name of its own.
++  static void piecewise_tests_in(const gen & e,vecteur & tests){
++    if (e.type==_VECT){
++      for (const_iterateur it=e._VECTptr->begin();it!=e._VECTptr->end();++it)
++        piecewise_tests_in(*it,tests);
++      return;
++    }
++    if (e.type!=_SYMB)
++      return;
++    const gen & f=e._SYMBptr->feuille;
++    if (e._SYMBptr->sommet==at_piecewise && f.type==_VECT){
++      const vecteur & v=*f._VECTptr;
++      for (int j=0;j+1<int(v.size());j+=2){
++        if ((v[j].is_symb_of_sommet(at_same) || v[j].is_symb_of_sommet(at_different)) && !equalposcomp(tests,v[j]))
++          tests.push_back(v[j]);
++      }
++    }
++    piecewise_tests_in(f,tests);
++  }
++  // False where e has no such condition. Otherwise res is command(e) with the conditions held: the call with the names
++  // finds none, so it runs as stock.
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT){
++    vecteur tests,names;
++    piecewise_tests_in(e,tests);
++    if (tests.empty())
++      return false;
++    for (int i=0;i<int(tests.size());++i)
++      names.push_back(identificateur(" n62test"+print_INT_(i)));
++    res=command(subst(e,tests,names,true,contextptr),contextptr);
++    res=subst(res,names,tests,true,contextptr);
++    return true;
++  }
++
    gen whentosign(const gen & g,GIAC_CONTEXT){
      if (g.type!=_VECT || g._VECTptr->size()!=3)
        return gensizeerr(contextptr);
---- a/src/derive.cc	2026-12-28 16:44:17.840658935 +0100
-+++ b/src/derive.cc	2026-12-28 16:49:51.060676589 +0100
+--- a/src/derive.cc	2026-12-29 03:41:31.680444913 +0100
++++ b/src/derive.cc	2026-12-29 03:41:31.639438154 +0100
 @@ -579,6 +579,7 @@
      f=subst(f,xx,var,false,contextptr);
      return f;
@@ -173,8 +207,8 @@
      case _VECT:
        return _VECTderive(e,*vars._VECTptr,contextptr);
      case _SYMB:
---- a/src/intg.cc	2026-12-28 16:44:17.837458118 +0100
-+++ b/src/intg.cc	2026-12-28 16:49:51.061543270 +0100
+--- a/src/intg.cc	2026-12-29 03:41:31.681310519 +0100
++++ b/src/intg.cc	2026-12-29 03:41:31.644874314 +0100
 @@ -3657,8 +3657,10 @@
      return res;
    }
@@ -196,8 +230,8 @@
      ee=normalize_sqrt(ee,contextptr);
      gen res=linear_apply(ee,tt,remains_to_integrate,intmode,contextptr,integrate_gen_rem);
      step_infolevel(contextptr)=step_infolevelsave;
---- a/src/usual.cc	2026-12-28 16:44:17.843348186 +0100
-+++ b/src/usual.cc	2026-12-28 17:38:09.292290315 +0100
+--- a/src/usual.cc	2026-12-29 03:41:31.683518289 +0100
++++ b/src/usual.cc	2026-12-29 03:41:31.651548925 +0100
 @@ -9183,6 +9183,17 @@
    define_unary_function_ptr( at_ampersand_times ,alias_at_ampersand_times ,&__ampersand_times);
    
@@ -242,3 +276,63 @@
    }
    static define_unary_function_eval (__subst,&_subst,_subst_s);
    define_unary_function_ptr5( at_subst ,alias_at_subst,&__subst,0,true);
+--- a/src/sym2poly.cc	2026-12-29 03:41:31.654346007 +0100
++++ b/src/sym2poly.cc	2026-12-29 03:41:42.287224290 +0100
+@@ -5984,7 +5984,11 @@
+     return res;
+   }
+ 
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen _recursive_normal(const gen & e,GIAC_CONTEXT){
++    gen held; // N62 patch 0110 (G929)
++    if (piecewise_held(e,_recursive_normal,held,contextptr))
++      return held;
+     if (e.is_symb_of_sommet(at_unit))
+       return _usimplify(e,contextptr);
+     gen var,res;
+--- a/src/lin.cc	2026-12-29 03:41:31.664842648 +0100
++++ b/src/lin.cc	2026-12-29 03:41:42.289560067 +0100
+@@ -1097,8 +1097,12 @@
+   }
+ 
+   // "unary" version
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen _texpand(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0110 (G929)
++    if (piecewise_held(args,_texpand,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_texpand(res,contextptr)));
+@@ -2252,7 +2256,14 @@
+   symbolic symb_expand(const gen & args){
+     return symbolic(at_expand,args);
+   }
+-  static define_unary_function_eval (__expand,&expand,_expand_s);
++  // N62 patch 0110 (G929): the command only, so the internal expand walks nothing more
++  static gen _expand_held(const gen & e,GIAC_CONTEXT){
++    gen held;
++    if (piecewise_held(e,_expand_held,held,contextptr))
++      return held;
++    return expand(e,contextptr);
++  }
++  static define_unary_function_eval (__expand,&_expand_held,_expand_s);
+   define_unary_function_ptr( at_expand ,alias_at_expand ,&__expand);
+ 
+   gen expexpand(const gen & e,GIAC_CONTEXT){
+--- a/src/subst.cc	2026-12-29 03:41:31.669004934 +0100
++++ b/src/subst.cc	2026-12-29 03:41:42.288166129 +0100
+@@ -3001,8 +3001,12 @@
+   static define_unary_function_eval (__expln2trig,&expln2trig,_expln2trig_s);
+   define_unary_function_ptr5( at_expln2trig ,alias_at_expln2trig,&__expln2trig,0,true);
+ 
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
+   gen _simplify(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0110 (G929)
++    if (piecewise_held(args,_simplify,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_simplify(res,contextptr)));

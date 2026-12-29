@@ -73,6 +73,9 @@ export interface Case {
   beforeHome?: string[];
   /** precision.yaml, Home cases: inputs run first in CAS on the same engine (a value stored there, G50f1). */
   beforeCas?: string[];
+  /** precision.yaml, kind cas: inputs run in CAS after `before`, whose Ans stays the case's (G929: a name the Ans
+   *  holds gets its value after the Ans was made). */
+  afterAns?: string[];
   /** precision.yaml (G67): after the `before…` inputs, the definitions log they left is replayed into a fresh engine (a
    *  relaunch), and the case's input runs there. */
   relaunch?: boolean;
@@ -166,6 +169,7 @@ export function typed(c: Case): Case {
     ...(raw && c.before ? { before: c.before.map(one) } : {}),
     ...(raw && c.beforeHome ? { beforeHome: c.beforeHome.map(one) } : {}),
     ...(raw && c.beforeCas ? { beforeCas: c.beforeCas.map(one) } : {}),
+    ...(raw && c.afterAns ? { afterAns: c.afterAns.map(one) } : {}),
     ...(c.steps ? { steps: c.steps.map((st) => (st.input !== undefined ? { ...st, input: one(st.input) } : st)) } : {}),
     ...(c.eq !== undefined ? { eq: many(c.eq) } : {}),
     ...(c.f !== undefined ? { f: many(c.f) } : {}),
@@ -297,6 +301,7 @@ export async function runPrecisionCase(c: Case, shared: EngineHost, fresh: () =>
       const chip = chipOf({ status: out.result.ok ? "done" : "error", ...casItem(out.result, false) });
       ans = chip ? { [ANS_KEY]: chip } : {};
     }
+    for (const b of c.afterAns ?? []) defs.push(...host.cas(giacOf(b), cs).defs);
     await relaunched();
     // a `latex` input with Ans goes through the parser as the CAS view sends it, with that chip
     if (casAns) input = giacOfEntry(c.latex!, "cas", { chips: ans }).giac;

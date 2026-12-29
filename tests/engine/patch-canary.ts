@@ -440,6 +440,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0110-piecewise-open-test.patch", "giac-2.1.0/src/prog.cc", /return symbolic\(at_piecewise,g\.eval\(eval_level\(contextptr\),contextptr\)\);\s*if \(is_zero\(test\)\)/, "gen _piecewise(const gen & g,GIAC_CONTEXT){"],
   // subst leaves the piecewise it filled in
   ["0110-piecewise-open-test.patch", "giac-2.1.0/src/usual.cc", /gen res=subst\(v\.front\(\),vin,vout,qs,contextptr\);\s*return res;/, "gen _subst(const gen & args,GIAC_CONTEXT){"],
+  // normal and expand rebuild every operator, so a kept x==2 is evaluated false
+  ["0110-piecewise-open-test.patch", "giac-2.1.0/src/sym2poly.cc", /res=recursive_normal\(e,true,contextptr\);\s*return res;/, "gen _recursive_normal(const gen & e,GIAC_CONTEXT){"],
+  ["0110-piecewise-open-test.patch", "giac-2.1.0/src/lin.cc", /define_unary_function_eval \(__expand,&expand,_expand_s\);/, "static const char _expand_s []"],
 ];
 
 const tar = tarball(SOURCES.giac);

@@ -2016,3 +2016,9 @@ cases:
   - { id: "g929-keep-diff", input: "diff(piecewise(x==2,5,x!=2,x),x)", expect: "1", source: "derived", note: "control: diff takes the single point as before" }
   - { id: "g929-keep-diff-factor", input: "diff(x*piecewise(x==2,5,3),x)", expect: "3", source: "derived", note: "control: the same in a product" }
   - { id: "g929-diff-param", input: "diff(piecewise(a==1,x,x^2),x)", expect: "piecewise((a==1),1,2*x)", source: "derived", patch: "0110", note: "a test on a free parameter is no point of x: both cases are differentiated (stock showed 2*x)" }
+  - { id: "g929-simplify", input: "simplify(piecewise(x==2,5,x!=2,x))", expect: "piecewise((x==2),5,x<>2,x)", patch: "0110", source: "derived", note: "F669: simplify showed x, wrong at x=2 (stock rebuilds every operator, so x==2 became false)" }
+  - { id: "g929-normal", input: "normal(piecewise(x==2,5,x!=2,x))", expect: "piecewise((x==2),5,x<>2,x)", patch: "0110", source: "derived", note: "F669: normal showed x, wrong at x=2 (stock rebuilds every operator, so x==2 became false)" }
+  - { id: "g929-expand", input: "expand(piecewise(x==2,5,x!=2,x))", expect: "piecewise((x==2),5,x<>2,x)", patch: "0110", source: "derived", note: "F669: expand showed x, wrong at x=2 (stock rebuilds every operator, so x==2 became false)" }
+  - { id: "g929-texpand", input: "texpand(piecewise(x==2,5,x!=2,x))", expect: "piecewise((x==2),5,x<>2,x)", patch: "0110", source: "derived", note: "F669: texpand showed x, wrong at x=2 (stock rebuilds every operator, so x==2 became false)" }
+  - { id: "g929-limit-point", input: "limit(piecewise(x==2,5,x!=2,x),x,2)", expect: "2", source: "derived", note: "control: the limit at the excluded point, unchanged" }
+  - { id: "g929-limit-sinc", input: "limit(piecewise(x!=0,sin(x)/x,x==0,1),x,0)", expect: "1", source: "derived", note: "control: the same of the sinc cases" }
