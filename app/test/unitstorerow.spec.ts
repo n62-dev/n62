@@ -98,6 +98,48 @@ test.describe("G932: a Units store row keeps the unit", () => {
     await ansTwice(page, 3, "19.620 ± 0.020 m/s²");
   });
 
+  test("Shift + 1 on a store row shows the share table: of the stored chip, then of the stored name", async ({ page }) => {
+    const rows = page.getByTestId("menu").locator('[role="menuitem"]:not([data-id="copy"])');
+    const oneInput = async (): Promise<void> => {
+      await tap(page, ["shift", "d1"]);
+      await expect(rows.getByTestId("unc-share")).toHaveText(["100.0 %"]);
+      await expect(rows.getByTestId("unc-uy")).toHaveText(["0.010 m/s²"]);
+      await tap(page, ["esc"]);
+    };
+    await tap(page, ["d9", "dot", "d8", "d1", "shift", "comma", "d0", "dot", "d0", "d1"]);
+    await unitsKey(page);
+    await tap(page, ["d9", "div", "d3", "sq"]);
+    await flick(page, "enter", "up");
+    await expect(done(page)).toHaveCount(1);
+    await storeIn(page, "A", 2);
+    await oneInput();
+    await tap(page, ["alpha", "vars"]); // A on the line
+    await storeIn(page, "C", 3);
+    await oneInput();
+  });
+
+  // (the source row: (0 ± 0.1 m)², whose σ is the second order's alone, so ⚠ with "first order does not hold here")
+  test("a σ with ⚠: the store row keeps the ⚠ and its reason, as the row it stores; after a reload, and A ▶ C, too", async ({ page }) => {
+    await page.evaluate(() => window.n62.entry.insert("(0\\pm0.1)^2"));
+    await unitsKey(page);
+    await tap(page, ["d9"]); // m
+    await flick(page, "enter", "up");
+    await expect(done(page)).toHaveCount(1);
+    const shown = (await lastResult(page).getAttribute("data-text")) as string;
+    expect(shown).toMatch(/± ⚠0\.014 m²$/);
+    await page.waitForTimeout(800); // as below: the row is read back, and its chip with it
+    await page.reload();
+    await ready(page);
+    await expect(done(page)).toHaveCount(1);
+    await storeIn(page, "A", 2);
+    await expect(lastResult(page)).toHaveAttribute("data-text", shown);
+    await expect(page.getByTestId("mark-reason").last()).toContainText("first order does not hold here");
+    await tap(page, ["alpha", "vars"]); // A on the line
+    await storeIn(page, "C", 3);
+    await expect(lastResult(page)).toHaveAttribute("data-text", shown);
+    await expect(page.getByTestId("mark-reason").last()).toContainText("first order does not hold here");
+  });
+
   test("after a reload the store row still reads = 1 km and Ans × 2 is 2 km", async ({ page }) => {
     await oneKm(page);
     await storeIn(page, "A", 2);

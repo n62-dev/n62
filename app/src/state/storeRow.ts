@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // G932 (F679): the unit part of a store from Units (▶, :=), whose row the Home path makes: what units/row.ts unitRow gives a
 // unit view's row (UnitRow), from the unit the stored name now holds (HomeResult.storedUnit) and the row's own facts. With it
-// the row draws "± σ unit" and Ans and a tap give the chip with its unit. No slot: the line reads no box (R1009). In the item
-// chunk, with jobRun.ts.
+// the row draws "± σ unit" and Ans and a tap give the chip with its unit. No slot: the line reads no box (R1009). A σ with ⚠
+// keeps it, and its reason (R886), from the stored unit (ChipUnit.uncWhy). In the item chunk, with jobRun.ts.
 import { decimalToString, isZero } from "../engine/format.ts";
 import { chipUnit, unitLatex } from "../input/chipUnit.ts";
 import { expandedText, relativeSigma, shortForm, shownWithUncertainty, uncertaintyText } from "../units/uncertainty.ts";
+import { unitWhyText } from "../units/messages.ts";
 import type { UnitRow } from "../units/types.ts";
 import type { NameUnit } from "../engine/defs.ts";
 import { chipOf } from "./results.ts";
@@ -31,16 +32,21 @@ function uncOf(row: HistoryItem, unit: string): UnitRow["unc"] {
 export function storeRow(row: HistoryItem, stored: NameUnit): UnitRow | undefined {
   const unit = chipUnit({ value: "", exact: true, unit: stored as { text: string; dim: string; slot: never } });
   if (!unit) return undefined;
-  const unc = uncOf(row, unit.text);
+  let unc = uncOf(row, unit.text);
+  const why = unc && unit.uncWhy; // σ's reason, as the view gave it
+  if (unc && why) unc = { ...unc, why };
+  const sigma = unc ? (why ? "⚠" : "") + unc.text : ""; // as units/row.ts unitRow writes it
   const chip = chipOf(row);
   return {
     slots: {},
+    stored: true,
     unit: unit.text,
     dim: unit.dim,
     dimText: null,
     ...(unc ? { unc } : {}),
-    latex: (unc ? `\\pm${unc.text}` : "") + unitLatex(unit.text),
-    text: (unc ? ` ± ${unc.text}` : "") + ` ${unit.text}`,
+    ...(why ? { why: unitWhyText(why) } : {}),
+    latex: (sigma && `\\pm${sigma}`) + unitLatex(unit.text),
+    text: (sigma && ` ± ${sigma}`) + ` ${unit.text}`,
     input: row.latex,
     ...(chip ? { chip: { ...chip, unit } } : {}),
   };
