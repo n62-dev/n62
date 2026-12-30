@@ -66,10 +66,11 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B132 | [G934](packages/G934.md) a distribution with an impossible parameter refuses, and Find states the order | gorge, Sonnet, audit Opus | `p1/gorge-distparams` | G931 |
-| B133 | [G935](packages/G935.md) sqrfree and froot: the right factor, and no engine stop | gorge, Sonnet, audit Opus | `p1/gorge-sqrfree` | G934 |
-| B134 | [G936](packages/G936.md) angle, convexhull and isolve take their arguments as meant | gorge, Sonnet, audit Opus | `p1/gorge-threeargs` | G935 |
-| B135 | [G937](packages/G937.md) a matrix with a trig cell can be edited in DEG | gorge, Sonnet, audit Opus | `p1/gorge-griddeg` | G936 |
-| B136 | [G938](packages/G938.md) a kept cases test survives unapply, evalc, trigexpand and the other rewrite commands (F669's rest; pass 374) | gorge, Sonnet, audit Opus | `p1/gorge-casesrewrite` | G937 |
+| B137 | [G939](packages/G939.md) a list in a distribution parameter's place gives one value per element (pass 381) | gorge, Sonnet, audit Opus | `p1/gorge-listparams` | G934 |
+| B133 | [G935](packages/G935.md) sqrfree and froot: the right factor, and no engine stop | gorge, Sonnet, audit Opus | `p1/gorge-sqrfree` | – |
+| B134 | [G936](packages/G936.md) angle, convexhull and isolve take their arguments as meant | gorge, Sonnet, audit Opus | `p1/gorge-threeargs` | – |
+| B135 | [G937](packages/G937.md) a matrix with a trig cell can be edited in DEG | gorge, Sonnet, audit Opus | `p1/gorge-griddeg` | – |
+| B136 | [G938](packages/G938.md) a kept cases test survives unapply, evalc, trigexpand and the other rewrite commands (F669's rest; pass 374) | gorge, Sonnet, audit Opus | `p1/gorge-casesrewrite` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
