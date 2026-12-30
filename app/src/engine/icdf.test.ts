@@ -111,10 +111,10 @@ describe.skipIf(!giacAvailable())("icdf polish (real Giac)", () => {
     expect(at40("normald_icdf(2,3,1/2)")).toEqual({ value: "2", failed: false });
     expect(at40("student_icdf(4,1/2)")).toEqual({ value: "0", failed: false });
   });
-  it("refuses what is no distribution, with Giac's value and the flag", () => {
-    // Giac's own double for σ = -1 (2 - z(3/10), as if σ were 1)
-    expect(at40("normald_icdf(2,-1,3/10)")).toMatchObject({ value: expect.stringMatching(/^2\.5244005127/), failed: true });
-    expect(at40("student_icdf(-3,3/10)").failed).toBe(true);
+  it("refuses what is no distribution: Giac's refusal in words, no number", () => {
+    // G934: Giac refuses these itself (normald_icdf(2,-1,3/10) was 2 - z(3/10), as if σ were 1); the polish passes it on
+    expect(at40("normald_icdf(2,-1,3/10)").value).toContain("sigma must be greater than 0");
+    expect(at40("student_icdf(-3,3/10)").value).toContain("the degrees of freedom must be greater than 0");
   });
   it("G44f2: a start that is not a real number is replaced by the centre (oracle: mpmath, g44f2 cases)", () => {
     icdfPolished(giac, "");

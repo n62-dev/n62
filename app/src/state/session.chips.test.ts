@@ -154,10 +154,10 @@ describe.skipIf(!giacAvailable())("marks travel through Ans and chips (R65, real
     }
   });
 
-  it("D2: normald_icdf ×1000 ÷1000 and romberg ×1 ×1 never become = (⚠ through two chips)", async () => {
-    // G44: normald_icdf(0.025) is polished (≈); with σ < 0 the polish refuses and the value stays unaudited (⚠).
+  it("D2: poisson_cdf and normald_icdf ×1000 ÷1000 and romberg ×1 ×1 never become = (⚠ through two chips)", async () => {
+    // G44: normald_icdf(0.025) is polished (≈); poisson_cdf between integers is Giac's long double, unaudited (⚠).
     const s = new Session(calc, fakeKv());
-    await s.submit("x", "normald_icdf(2,-1,0.3)");
+    await s.submit("x", "poisson_cdf(2,2.5)");
     await s.submit("\\ans\\times1000");
     await s.submit("\\ans\\div1000");
     expect([markOf(s, 0), markOf(s, 1), markOf(s, 2)]).toEqual(["⚠", "⚠", "⚠"]);

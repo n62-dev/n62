@@ -443,6 +443,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // normal and expand rebuild every operator, so a kept x==2 is evaluated false
   ["0110-piecewise-open-test.patch", "giac-2.1.0/src/sym2poly.cc", /res=recursive_normal\(e,true,contextptr\);\s*return res;/, "gen _recursive_normal(const gen & e,GIAC_CONTEXT){"],
   ["0110-piecewise-open-test.patch", "giac-2.1.0/src/lin.cc", /define_unary_function_eval \(__expand,&expand,_expand_s\);/, "static const char _expand_s []"],
+  // G934, patch 0111: no distribution checks its parameters (cauchy_cdf(0,-1,1), geometric_icdf(0.2,1.5)), and F's cdf of
+  // an exact x < 0 is the incomplete beta above 1
+  ["0111-distribution-parameters.patch", "giac-2.1.0/src/moyal.cc", /if \(s==3\)\s*return cauchy_cdf\(v\[0\],v\[1\],v\[2\],contextptr\);/, "gen _cauchy_cdf(const gen & g,GIAC_CONTEXT){"],
+  ["0111-distribution-parameters.patch", "giac-2.1.0/src/moyal.cc", /return _ceil\(ln\(1-P,contextptr\)\/ln\(1-p,contextptr\),contextptr\);/, "gen geometric_icdf(const gen & p,const gen & P,GIAC_CONTEXT){"],
+  ["0111-distribution-parameters.patch", "giac-2.1.0/src/moyal.cc", /return symbolic\(at_Beta,makesequence\(ndof\/2,ddof\/2,ndof\*x\/\(ndof\*x\+ddof\),1\)\);/, "gen snedecor_cdf(const gen & ndof,const gen & ddof,const gen & x,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);

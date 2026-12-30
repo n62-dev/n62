@@ -7,9 +7,10 @@
 /** The lists a function gets as its one argument: two and three elements, integers and decimals (an order of tries, the first
  *  that shows the defect decides). Psi, Zeta, Beta and igamma need [2,3]-like values, comb and irem [5,2], a distribution
  *  [0.3,0.6] or [2,0.3,0.6]; diff leaves every number sample unevaluated and needs an expression and its variable (G112f1:
- *  diff(list[x^2,x]) = diff(x^2,x) = 2*x, and diff(list[x^2,x^3]) = 0 in Home). */
+ *  diff(list[x^2,x]) = diff(x^2,x) = 2*x, and diff(list[x^2,x^3]) = 0 in Home). G934: a distribution refuses an impossible
+ *  parameter, so negbinomial needs [3,0.5,2] and uniform_icdf [1,3,0.5] (a < b). */
 export const SAMPLES: readonly (readonly string[])[] = [
-  ["1", "2"], ["2", "3"], ["5", "2"], ["0.3", "0.6"], ["2", "0.3", "0.6"], ["1", "2", "3"], ["5", "2", "1"], ["x^2", "x"],
+  ["1", "2"], ["2", "3"], ["5", "2"], ["0.3", "0.6"], ["2", "0.3", "0.6"], ["1", "2", "3"], ["5", "2", "1"], ["x^2", "x"], ["3", "0.5", "2"], ["1", "3", "0.5"],
 ];
 /** A function that reads a list as its data (sum, gcd, mean, size) answers this list and its reverse alike. */
 const REDUCE = ["3", "1", "4", "2", "5"];
