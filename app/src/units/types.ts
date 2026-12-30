@@ -360,6 +360,9 @@ export function isUnitError<T extends object>(r: T | UnitError): r is UnitError 
 export interface UnitRow {
   /** The request's filled slots and end slot by prompt id (`u2`, `end`): the units key on the row shows them again. */
   slots: Record<string, UnitSlot>;
+  /** G932: a store from Units (state/storeRow.ts), a Home run: its `unc` has no `terms`, the row's own are its σ's
+   *  shares, as Home's (budget/rows.ts). */
+  stored?: true;
   /** Quantity.unit, .dimension and .dimensionText. */
   unit: string;
   dim: string | null;

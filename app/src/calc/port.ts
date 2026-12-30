@@ -81,6 +81,8 @@ export interface HomeOutcome {
   uses?: StoredUse[];
   /** G392: the stored names with a unit the input reached (HomeResult.unitNames): the row says the unit was dropped. */
   unitNames?: string[];
+  /** G932: the unit the stored name now holds (HomeResult.storedUnit). */
+  storedUnit?: HomeResult["storedUnit"];
   /** R552f1: the definitions of the stored functions the input reaches (HomeResult.programs). */
   programs?: string[];
   /** G274: each uncertain input's share of σ² (HomeResult.uncTerms). */

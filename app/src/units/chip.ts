@@ -28,7 +28,7 @@ export function quantityChip(q: Quantity | UnitError): Chip | undefined {
   // the loader keeps a unit text of up to 40 characters (input/chips.ts validChips)
   // G782: a pure number in a unit (%, rev: dimension key "") keeps it too: Home and CAS take a ratio's pure number
   // (input/ratioChip.ts) and say any other unit was dropped
-  if (q.unit !== "" && q.unit.length <= 40 && q.dimension !== null && q.shownSlot) chip.unit = { text: q.unit, dim: q.dimension, slot: q.shownSlot };
+  if (q.unit !== "" && q.unit.length <= 40 && q.dimension !== null && q.shownSlot) chip.unit = { text: q.unit, dim: q.dimension, slot: q.shownSlot, ...(chip.unc !== undefined && q.unc?.why ? { uncWhy: q.unc.why } : {}) };
   return chip;
 }
 

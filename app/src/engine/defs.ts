@@ -21,6 +21,8 @@ export interface NameUnit {
   dim: string;
   /** units/types.ts UnitSlot (the engine imports nothing from units/: G147), checked where it is read (chipUnit.ts). */
   slot: object;
+  /** G932: its σ's ⚠ reason, when it has one (input/chips.ts ChipUnit.uncWhy). */
+  uncWhy?: string;
 }
 
 /** The mark Vars draws for a name that holds no facts (an exact value). */

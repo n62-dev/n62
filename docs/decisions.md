@@ -16,6 +16,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **R779, the drag after the arrow keys, on the Fairphone:** not reproduced in Chromium touch emulation (linetouch.spec.ts R779 cases); lineTouch.ts now ends a stale touch. Does the drag work on the Fairphone 6? If not, record `adb` pointer events for the sequence.
 - **A317, `/dev/kvm` and who starts the emulator:** the mode 666 is lost at each distro restart, and no lane starts the emulator (`tools/emulator.sh start` by hand, before them). Recommended: add `command = chmod 666 /dev/kvm` under `[boot]` in win99's `/etc/wsl.conf` (needs root; check it after the next restart), and start by hand until a restart has shown it holds.
 - **R1105, core case c45 changed (the list changes with the owner):** the roots of x²−5x+6 now read `x ≈ 2`, `x ≈ 3`, not `=`: the list follows To Home, which writes ≈ for every polynomial root until after the tag (your answers 2026-12-26). Recommended: keep it; c45 goes back to `=` with the after-tag package that proves exact roots.
+- **G932, Copy as Python on a Units store row:** it now reads NOT TRANSLATED with `# n62: = 1 km`, where it wrote `A = 1` and dropped the unit, so a later line that reads A is not translated either. Recommended: keep it for the tag, then a small package that writes `A = Q_(1, 'km')`. Would change if: your scripts need such rows now.
 
 ## Decided proposals
 

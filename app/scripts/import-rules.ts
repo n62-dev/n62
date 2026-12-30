@@ -92,6 +92,7 @@ export const MAIN_UNIT_IMPORTS: Readonly<Record<string, string>> = {
   "src/budget/rows.ts -> src/units/uncertainty.ts": "G407: likewise",
   "src/views/helpCard.ts -> src/units/dims.ts": "G407: a unit's dimension for the help card (pure)",
   "src/views/uncSheet.ts -> src/units/uncertainty.ts": "G407: the σ sheet reads units/uncertainty.ts's pure parts",
+  "src/state/storeRow.ts -> src/units/uncertainty.ts": "G932: a Units store row forms its σ texts as the unit view does, with units/uncertainty.ts's pure parts",
   "src/apps/solve/withUnits.ts -> src/units/build.ts": "R521: a Solve row's dimension (slotDim, the chip's unit) with build.ts's pure parts, on the main thread as G500's solveJob.ts",
   "src/apps/solve/withUnits.ts -> src/units/dims.ts": "R521: an answer's SI slot (siSlot) with dims.ts's pure parts",
 };
