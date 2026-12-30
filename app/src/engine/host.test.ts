@@ -176,9 +176,9 @@ describe.skipIf(!giacAvailable())("EngineHost (real Giac)", () => {
     // A polish cut by Home's step budget (300 ms on the desktop) shows the warning (decisions.md, G44f2f1): a test expecting the polished value sets its own.
     const polishBudget = { budgetSteps: 20 * defaultHomeSettings.budgetSteps };
     it("an unaudited function is named", () => {
-      // G44: σ < 0 is no distribution, so the polish refuses it and Giac's number stays unaudited.
-      expect(home("normald_icdf(2,-1,0.3)").facts.why).toEqual({ unaudited: ["normald_icdf"] });
-      expect(host.cas("normald_icdf(2,-1,0.3)", defaultCasSettings).result.numeric?.facts.why).toEqual({ unaudited: ["normald_icdf"] });
+      // Giac sums poisson_cdf in a long double, which nothing here checks.
+      expect(home("poisson_cdf(2,2.5)").facts.why).toEqual({ unaudited: ["poisson_cdf"] });
+      expect(host.cas("poisson_cdf(2,2.5)", defaultCasSettings).result.numeric?.facts.why).toEqual({ unaudited: ["poisson_cdf"] });
     });
     it("G44: a polished inverse distribution function is audited for that input, in Home and CAS", () => {
       const r = home("normald_icdf(10^-10)", 12, polishBudget);

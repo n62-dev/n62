@@ -1797,6 +1797,26 @@ Digits:=40:; pc("g926-arg-small-plus-30",'(arg(-2+i*sin(10^-300)))',(31415926535
 Digits:=40:; pc("g928-keep-exp-asinh-10pow1e4-30",'(exp(asinh(10^(10^4))))',(2*10^10000),5*10^9970);
 // g933-keep-home-ifactor-360 (precision.yaml, derived)
 Digits:=40:; pc("g933-keep-home-ifactor-360",'(ifactor(360))',360,5/10^10);
+// g934-fisher_cdf-x-zero (precision.yaml, oracle)
+Digits:=40:; pc("g934-fisher_cdf-x-zero",'(fisher_cdf(3,5,0))',0,1/10^30);
+// g934-keep-binomial_cdf-0.5-3 (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial_cdf-0.5-3",'(binomial_cdf(10,(5/10^1),3))',(171875/10^6),5/10^13);
+// g934-keep-binomial_cdf-p0 (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial_cdf-p0",'(binomial_cdf(10,0,3))',1,5/10^12);
+// g934-keep-binomial_cdf-p1 (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial_cdf-p1",'(binomial_cdf(10,1,3))',0,1/10^30);
+// g934-keep-binomial_cdf-p1-k0.5 (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial_cdf-p1-k0.5",'(binomial_cdf(10,1,(5/10^1)))',0,1/10^30);
+// g934-keep-binomial_cdf-n0 (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial_cdf-n0",'(binomial_cdf(0,(5/10^1),0))',1,5/10^12);
+// g934-keep-binomial-n0 (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial-n0",'(binomial(0,(5/10^1),0))',1,5/10^12);
+// g934-keep-binomial-nkp (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial-nkp",'(binomial(10,3,(5/10^1)))',(1171875/10^7),5/10^13);
+// g934-keep-binomial-npk (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-binomial-npk",'(binomial(10,(5/10^1),3))',(1171875/10^7),5/10^13);
+// g934-keep-normald_cdf-tiny-sigma (precision.yaml, oracle)
+Digits:=40:; pc("g934-keep-normald_cdf-tiny-sigma",'(normald_cdf(0,10^-20,0))',(5/10^1),5/10^13);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g553-keep-floor-pythagoras-minus-2-40 (derived: sin(1)^2+cos(1)^2 = 1)
