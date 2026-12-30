@@ -12,7 +12,7 @@ import { ANS_CHIP, constChip, resChip } from "./macros.ts";
 import { clearLeft, dropLeft, lineEdited } from "../units/kept.ts"; // R1009: the unit view's boxes follow the line
 
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
-type Term = boolean | Chip | "pick" | "paste";
+type Term = boolean | Chip | "pick" | "paste" | "part";
 
 export class EntryController {
   /** The field once it is up (set by field.ts fieldFor; `field` reads it). */
@@ -214,9 +214,9 @@ export class EntryController {
   }
   /** A previous entry at the caret, with the values of its chips (R832: a lit input put on a line that has text): the chips are taken
    *  into the table first and renumbered as `set` does, so a `\res{k}` in it never reads another value. R1107: a `part` of a
-   *  line, pasted back from Ctrl+X or Ctrl+C, is no term of its own (`+4`): it goes in as it was cut. */
+   *  line, pasted back from Ctrl+X or Ctrl+C, is no term of its own (`+4`): it goes in as it was cut (oneTerm.ts asPart). */
   insertRecalled(latex: string, chips: ChipTable = {}, part = false): void {
-    this.insert(this.adopt(latex, chips), part ? false : "pick"); // R937: a whole entry is one term on a line that has text
+    this.insert(this.adopt(latex, chips), part ? "part" : "pick"); // R937: a whole entry is one term on a line that has text
   }
   private put(latex: string, term: Term = false, consts?: ChipTable): void {
     this.onLine?.(this, latex, term, consts);

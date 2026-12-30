@@ -21,6 +21,7 @@ import { copiedNotice, drawnDigits } from "./noticeText.ts";
 import { frozenInput } from "../entry/ansForm.ts";
 import { entryText } from "./plaintext.ts";
 import { readOwn } from "./ownType.ts";
+import { appText } from "../entry/appValue.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
@@ -389,6 +390,11 @@ export class ClipActions {
   private async pasteNow(text?: string, own?: string): Promise<boolean> {
     const mine = own ? readOwn(own, !!this.opts.decimalComma) : null; // R1107: our own Ctrl+C or Ctrl+X, the line as it was
     if (mine && this.shell.showsEntry) {
+      // an app's line takes no result and no Ans (appValue.ts): said, not nothing
+      if (appText(mine.latex, this.shell, { ...this.entry.table, ...mine.chips }, true) === undefined) {
+        this.say(tc("clip.chipToHome"));
+        return false;
+      }
       this.entry.insertRecalled(mine.latex, mine.chips, mine.part);
       return true;
     }

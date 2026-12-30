@@ -58,8 +58,9 @@ function tell(w: Where | undefined): void {
 }
 
 /** What an app's line takes of `latex`: each `\const{id}{symbol}` as the value `table` holds for it, and nothing else of a
- *  chip's kind (a `\const` the table has no value for, `\res`, `\ans`): then undefined. Home and CAS: `latex` as it is. */
-export function appText(latex: string, w: Where | undefined, table: ChipTable): string | undefined {
+ *  chip's kind (a `\const` the table has no value for, `\res`, `\ans`): then undefined. Home and CAS: `latex` as it is.
+ *  `ask` (R1107): only whether the line takes it; no note. */
+export function appText(latex: string, w: Where | undefined, table: ChipTable, ask = false): string | undefined {
   const kind = kindOf(w);
   if (!kind) return latex;
   let out = "";
@@ -78,7 +79,7 @@ export function appText(latex: string, w: Where | undefined, table: ChipTable): 
   }
   out += latex.slice(i);
   if (unvalued(out, kind)) return undefined;
-  if (valued) tell(w); // (only for a line that goes in: a refused one says nothing and keeps the note)
+  if (valued && !ask) tell(w); // (only for a line that goes in: a refused one says nothing and keeps the note)
   return out;
 }
 

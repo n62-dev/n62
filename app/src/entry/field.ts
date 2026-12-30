@@ -15,7 +15,7 @@ import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alp
 import { contentBase, inBaseForm } from "./expBase.ts";
 import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
-import { asOneTerm, asPick, beforeFraction, chipNeedsBrackets, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPart, asPick, beforeFraction, chipNeedsBrackets, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -37,7 +37,7 @@ export { Grown } from "./matgrow.ts"; // R185: the matrices Shift + 5 made, load
 /** `latex` at the cursor (EntryController.put): R747, on an app's line a constant as its value (one term: a × beside a number,
  *  as for a result) and any chip refused; R746, a history result (`term`) as it goes on the line, maths or chip, one term
  *  (oneTerm.ts). `consts`: chips the text brings (insertConst), in the line's table once the line takes them. Nothing before the field is up. */
-export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick" | "paste", consts?: ChipTable): void {
+export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick" | "paste" | "part", consts?: ChipTable): void {
   const mf = c.field;
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
@@ -46,10 +46,11 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   const put = l;
   fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's base goes into it too
     let l = put;
-    if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
+    if (kind === "expr" && l !== latex && typeof term !== "string") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×; a part: asPart)
     else if (!kind) Object.assign(c.table, consts);
     // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
-    const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
+    const at =
+      term === "part" ? asPart(mf, latex, l) : term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
     if (at === undefined) return void c.onDead(false);
     mf.insert(at, { format: "latex", selectionMode: "after" });
   });

@@ -254,3 +254,97 @@ test("a whole line pasted onto a line with text is one term (R937): 2+3 after 5�
   await press(page, "Enter");
   await resultIs(page, "25");
 });
+
+/** Put the caret at the line's start (`true`) or end. */
+const caret = (page: Page, start: boolean): Promise<void> =>
+  page.evaluate((first) => void (window.n62.entry.field!.position = first ? 0 : window.n62.entry.field!.lastOffset), start);
+
+// R985: a pasted part never looks like a mixed number: ½ after 3 is 3×½ = 1.5, and 3 before ½ is 3×½ too
+test("a cut ½ pasted after 3 is 3×½, never drawn like 3½", async ({ page }) => {
+  await typed(page, ["d1", "div", "d2", "right", "add", "d1"]);
+  await select(page, "\\frac12");
+  await setClipboard(page, "untouched");
+  await press(page, "ControlOrMeta+c");
+  await expect.poll(() => clipboard(page)).not.toBe("untouched");
+  await clearLine(page);
+  await tap(page, ["d3"]);
+  await focusLine(page);
+  await press(page, "ControlOrMeta+v");
+  await expect.poll(() => entryValue(page)).toBe("3\\times\\frac12");
+  await press(page, "Enter");
+  await resultIs(page, "1.5");
+});
+
+test("a cut 3 pasted before ½ gets a × too", async ({ page }) => {
+  await typed(page, ["d3", "add", "d1"]);
+  await select(page, "3");
+  await press(page, "ControlOrMeta+x");
+  await clearLine(page);
+  await tap(page, ["d1", "div", "d2"]);
+  await focusLine(page);
+  await caret(page, true);
+  await press(page, "ControlOrMeta+v");
+  await expect.poll(() => entryValue(page)).toBe("3\\times\\frac12");
+  await press(page, "Enter");
+  await resultIs(page, "1.5");
+});
+
+// R1102: a part that is a result chip is bracketed where a power would bind into its drawn value
+/** A result of −1.5, then its chip on the line. */
+async function negativeChip(page: Page): Promise<string> {
+  await tap(page, ["neg", "d1", "dot", "d5", "enter"]);
+  await resultIs(page, "-1.5");
+  await tap(page, ["up", "enter"]);
+  await focusLine(page);
+  await expect.poll(() => entryValue(page)).toContain("\\res{");
+  return entryValue(page);
+}
+
+test("a negative result's chip, a part, pasted over the base of a power is squared whole", async ({ page }) => {
+  const chip = await negativeChip(page);
+  await tap(page, ["add", "d1"]);
+  await focusLine(page);
+  await select(page, chip);
+  await press(page, "ControlOrMeta+c");
+  await clearLine(page);
+  await tap(page, ["d3", "sq"]);
+  await focusLine(page);
+  await select(page, "3");
+  await press(page, "ControlOrMeta+v");
+  await expect.poll(() => entryValue(page)).toBe(`\\left(${chip}\\right)^2`);
+  await press(page, "Enter");
+  await resultIs(page, "2.25", 2);
+});
+
+test("a power, a part, pasted after a negative result's chip squares it whole", async ({ page }) => {
+  await tap(page, ["d3", "sq"]);
+  await focusLine(page);
+  await select(page, "^2");
+  await setClipboard(page, "untouched");
+  await press(page, "ControlOrMeta+c");
+  await expect.poll(() => clipboard(page)).not.toBe("untouched");
+  await clearLine(page);
+  const chip = await negativeChip(page);
+  await press(page, "ControlOrMeta+v");
+  await expect.poll(() => entryValue(page)).toBe(`\\left(${chip}\\right)^2`);
+  await press(page, "Enter");
+  await resultIs(page, "2.25", 2);
+});
+
+// An app's line takes no result and no Ans: the paste says so
+for (const app of ["solve", "function"] as const) {
+  test(`${app}: our own paste of Ans+1 says that it goes to Home`, async ({ page }) => {
+    await tap(page, ["d2", "enter"]);
+    await resultIs(page, "2");
+    await tap(page, ["shift", "add", "add", "d1"]);
+    await focusLine(page);
+    await setClipboard(page, "untouched");
+    await press(page, "ControlOrMeta+a", "ControlOrMeta+x");
+    await expect.poll(() => clipboard(page)).not.toBe("untouched");
+    await page.evaluate((id) => window.n62.shell.open(id), app);
+    await focusLine(page);
+    await press(page, "ControlOrMeta+v");
+    await expect(page.getByTestId("notice")).toHaveText("Paste: a result goes to Home's line");
+    expect(await entryValue(page)).toBe("");
+  });
+}
