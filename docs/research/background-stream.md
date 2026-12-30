@@ -190,3 +190,8 @@
 
 ## Filed by Opus pass 374 (nightly 373, `.tasks/nightly-2026-12-29-373.md`; after the tag)
 - Six hangs (F145) and an engine crash, DEG `sin((12-e)^(2ᴇ8))`; node gives "Polynomial exponent overflow" there. View sweep: DEG `7+7!+tan(x)` and `sin(M)` ≈ in Home, ⚠ in CAS, same digits (not by hand: 38 digits confirmed). Entry b9: ∂ ⌫ x² ◀ ◀ ÷ leaves a bare `^2`.
+
+## Filed by Opus pass 378 (nightly 377, `.tasks/nightly-2026-12-30-377.md`; casback and the later tools skipped, host-cpu; after the tag)
+- **F687, no package: a count that claims 14 digits, none right.** DEG, 30 digits: `cos(e^(approx(M)))`, M = `[[5!,2,9.81],[0.001,7,1],[1,6.02ᴇ3,0.1]]`, shows ⚠ 14 -0.64011124199388 in [1,1]; right 0.650780601177 (mpmath, the same at 60, 130 and 220 digits; 30 gives -0.885). The other elements are wrong too. As the nightly ran it (b5ae1a9b4), Home not replayed; cause not traced. G809's family, but no count for the whole matrix (F73) explains it. Family 4.
+- Sweep's other new row: `linsolve(sin(approx([[e,0],[12,π]])),[3.7;5])` shows [[9.007, 2E42]] for a singular matrix (night 296's kind). Entry sweep, neither replayed: b6g ⌫ takes °′″ (nightly 347's kind); b2, two typed digits gone in one press in a subscript template after two Shift + Select and acos.
+

@@ -73,18 +73,7 @@ The six S1 lines (nr1208-bu-1, -vr-1, -vg-2, -be-1, -be-2, -be-3) are in the bac
 
 ## 6. Questions for the owner
 
-Answered 2026-12-09, all as recommended except 2 (the owner: a sign typed into the box goes into it, R1002); the answers: decisions.md "Night review 2026-12-08". The questions as asked:
-
-1. **bu-2, name pairs from rows that store nothing:** seed rows (`T_1`, `rate`, `ΔT`) add pairs, and `names` is a made part (R964), so such a row on B turns A's silent start into an offer. Recommended: only a store allocates a pair; R964's rule stays for real stores. Cost: one ron Opus package. Alternative: count only the pairs a store made.
-2. **vr-5, x², neg, 3:** R989's reading gives `-3^2` = −9. Recommended: keep R989 (decided) and pin the reading with a golden and a core row. Would change it: you want (−3)².
-3. **fh-2, fh-6:** Copy "input = result" for chosen rows; a history search. Recommended: wait for a tester.
-4. **lo-3, A250–A253:** no queue row; A253.md:2 says before the tag, release-0.1.0.md:35 lists all four for v0.1.1. Recommended: A253 before the tag (the F-Droid recipe reads tags: `UpdateCheckMode: Tags`, 8 tags and none a release), A250–A252 after it; the coord rows A253 in lane C and fixes release-0.1.0.md:35. Would change it: `fdroid checkupdates` shows the tag count does not matter.
-5. **lo-6, a stop:** A293, A288 (then A290, A91, G406, S33) wait for "a stop the owner calls"; the lanes have no `--until` to 12-20. Recommended: one stop this week for A293 then A288 (they change the scripts the lanes run); the rest in the next stop or on 12-21.
-6. **be-5, poles:** extend 12-04's decision 2 ("a double at a zero draws the mark alone") to a double next to a pole of Γ, ψ or Beta (`Gamma(-2+10^-10)` ⚠ 4999429146.68, oracle 5000000000.46139). Recommended: yes. G856 step 2a (Γ on MPFR, a patch at the cause) runs either way; its step 2b waits for this.
-7. **be-6/vg-1, the icdf cap (G834's open "Needs a decision"):** `binomial_icdf(250000,0.4,0.5)` (right 100000: n·p is the median) and `poisson_icdf(200000,0.5)` (right 200000, exact walk) refuse with Giac's English; pass 310 put the second in the background stream (F540). Recommended: a gorge package that starts the walk at the mode, our own refusal line meanwhile; minted after your yes.
-8. **Email 9 (lo-1):** undrafted; the Status column has 31 patches not sent (0059–0089), the backlog names 0078–0085. Recommended: a sandra session checks his newest tarball for 0052–0058, then drafts email 9 with every not-sent patch it lacks, by `../outreach/parisse-recipe/`; you send it.
-9. **The six S1 rows ahead of queued rows:** step 5 put them at their lanes' ends (lane A behind N35–N45, lane B behind B72–B91). Recommended: move them up (after the running N35; after B70p), as lane B's heading "wrong answers first" and principle 3 ask: each is a wrong number or mark a user can reach today.
-10. **Backlog room:** the backlog is 19,602 B and the six S1 lines (1,282 B) don't fit. Recommended: move its six lines for extreme inputs with no package (Nightly 259, Casback 268, F462, F480, F492, F514; 1,690 B) word for word to research/background-stream.md, as passes 303 and 305 did; then the S1 lines go in and about 1 kB stays free.
+Answered 2026-12-09; questions and answers: [decisions-2026-12.md](../archive/decisions-2026-12.md) "Night review 2026-12-08". The wording as asked is in this file's history.
 
 ## 7. Budget
 
