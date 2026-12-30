@@ -3282,3 +3282,4 @@ cases:
   - { id: "g939-cas-poisson-list", kind: "cas", input: "poisson(list[1,2],1)", oracle: "Braces(exp(-1),2*exp(-2))", expect: "{0.367879441171,0.270670566473}", source: "oracle", note: "CAS: a double as the scalar poisson(1,1) is; the answer keeps the list's type" }
   - { id: "g939-cas-uniform_cdf-a", kind: "cas", input: "uniform_cdf([1,2],4,3)", expect: "[2/3,1/2]", source: "derived", note: "CAS: (x-a)/(b-a) each" }
   - { id: "g939-cas-letters", kind: "cas", input: "exponential([qa,qb],1)", expect: "[qa*exp(-qa),qb*exp(-qb)]", source: "derived", note: "a letter in the list is never refused; λ·e^-λ each" }
+  - { id: "g939-binomial-p-list", input: "binomial(10,[0.5,0.3])", expect: "error: noValue", source: "derived", note: "two arguments with a p between 0 and 1 name a distribution, no value, as the scalar binomial(10,0.5); was ≈ 1.94E-13+1.94E-13*i" }

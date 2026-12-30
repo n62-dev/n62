@@ -43,8 +43,7 @@
 +	return true;
 +      }
 +      i=int(j);
-     }
--    return gen(res,L.subtype);
++    }
 +    if (i<0)
 +      return false;
 +    const gen L=args[i];
@@ -58,7 +57,8 @@
 +	return true;
 +      }
 +      r.push_back(t);
-+    }
+     }
+-    return gen(res,L.subtype);
 +    res=gen(r,L.subtype);
 +    return true;
    }
@@ -99,7 +99,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return normal_icdf(g,contextptr);
-@@ -767,9 +786,9 @@
+@@ -767,9 +786,18 @@
      }
      return comb(n,k,contextptr)*pow(p,k,contextptr)*pow(1-p,n-k,contextptr);
    }
@@ -107,11 +107,20 @@
 -  static gen pas_map_last(const vecteur & v,gen (*f)(const gen &,GIAC_CONTEXT),GIAC_CONTEXT);
    gen _binomial(const gen & g,GIAC_CONTEXT){
 +    gen pas_r;
-+    if (pas_map_list(g,2,_binomial,pas_r,contextptr)) return pas_r;
++    if (pas_map_list(g,2,_binomial,pas_r,contextptr)){
++      // two arguments with a p between 0 and 1 name a distribution: the call stays whole, as the scalar's does
++      if (pas_r.type==_VECT){
++	for (size_t i=0;i<pas_r._VECTptr->size();++i){
++	  if ((*pas_r._VECTptr)[i].is_symb_of_sommet(at_binomial))
++	    return symbolic(at_binomial,g);
++	}
++      }
++      return pas_r;
++    }
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -783,9 +802,6 @@
+@@ -783,9 +811,6 @@
  	return _factorial(v[0],contextptr)/(_factorial(v[1],contextptr)*_factorial(v[0]-v[1],contextptr));
        return comb(v[0],v[1],contextptr);
      }
@@ -121,7 +130,7 @@
      if (s==3){
        // patch 0111: the probability is the argument binomial() reads as one, the second when it is between 0 and 1 or a
        // number off the integers (the order (n,p,k)), else the third (the order (n,k,p))
-@@ -892,29 +908,15 @@
+@@ -892,29 +917,15 @@
    define_unary_function_ptr5( at_randmultinomial ,alias_at_randmultinomial,&__randmultinomial,0,true);
  
    // Pascaline patch 0007 (G111): a density or a cdf outside its support. pas_below(x,lo): x is provably below lo (the
@@ -154,7 +163,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -923,8 +925,6 @@
+@@ -923,8 +934,6 @@
      if (s==2) return symbolic(at_negbinomial,g); // for random
      if (s==3 && pas_le0(v[0],contextptr))
        return gensizeerr(gettext("negbinomial: r must be greater than 0"));
@@ -163,7 +172,7 @@
      if (s==3){
        gen r=v[0],p=v[1],k=v[2];
        gen tmp=evalf_double(k,1,contextptr);
-@@ -955,7 +955,8 @@
+@@ -955,7 +964,8 @@
    define_unary_function_ptr5( at_negbinomial ,alias_at_negbinomial,&__negbinomial,0,true);
  
    gen _negbinomial_cdf(const gen & g,GIAC_CONTEXT){
@@ -173,7 +182,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -965,8 +966,6 @@
+@@ -965,8 +975,6 @@
        return gensizeerr(gettext("negbinomial_cdf(r, p, k): r must be greater than 0"));
      if ((s==3 || s==4) && pas_bad_prob(v[1],contextptr))
        return gensizeerr(gettext("negbinomial_cdf(r, p, k): p must be between 0 and 1"));
@@ -182,7 +191,7 @@
      if (s==3){
        gen n=v[0],p=v[1],k=v[2];
        if (pas_below(k,0,contextptr))
-@@ -1003,7 +1002,8 @@
+@@ -1003,7 +1011,8 @@
    static const int PAS_NEGBINOMIAL_ICDF_STEPS=100000;
  
    gen _negbinomial_icdf(const gen & g,GIAC_CONTEXT){
@@ -192,7 +201,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -1157,7 +1157,8 @@
+@@ -1157,7 +1166,8 @@
      return res;
    }
    gen _binomial_cdf(const gen & g,GIAC_CONTEXT){
@@ -202,7 +211,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -1573,7 +1574,8 @@
+@@ -1573,7 +1583,8 @@
      return g.type==_STRNG && g.subtype==-1;
    }
    gen _binomial_icdf(const gen & g,GIAC_CONTEXT){
@@ -212,7 +221,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -1658,6 +1660,8 @@
+@@ -1658,6 +1669,8 @@
      return exp(-m,contextptr)*pow(m,k,contextptr)/_factorial(k,contextptr);
    }
    gen _poisson(const gen & g,GIAC_CONTEXT){
@@ -221,7 +230,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return symbolic(at_poisson,g);
-@@ -1734,7 +1738,8 @@
+@@ -1734,7 +1747,8 @@
      //return sum(poisson(n,k,contextptr),k,0,_floor(x,contextptr),contextptr);
    }
    gen _poisson_cdf(const gen & g,GIAC_CONTEXT){
@@ -231,7 +240,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -1977,7 +1982,8 @@
+@@ -1977,7 +1991,8 @@
      return poisson_icdf(l,t,contextptr);
    }
    gen _poisson_icdf(const gen & g,GIAC_CONTEXT){
@@ -241,7 +250,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2011,6 +2017,8 @@
+@@ -2011,6 +2026,8 @@
      return Gamma(rdiv(n+1,2,contextptr),contextptr)/Gamma(rdiv(n,2,contextptr),contextptr)/sqrt(n*cst_pi,contextptr)*pow((1+pow(x,2)/n),-rdiv(n+1,2,contextptr),contextptr);
    }
    gen _student(const gen & g,GIAC_CONTEXT){
@@ -250,7 +259,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT){
        if (abs_calc_mode(contextptr)==38)
-@@ -2147,7 +2155,8 @@
+@@ -2147,7 +2164,8 @@
      }
    }
    gen _UTPT(const gen & args,GIAC_CONTEXT){
@@ -260,7 +269,7 @@
      if ( args.type==_STRNG && args.subtype==-1) return  args;
      if (args.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2184,7 +2193,8 @@
+@@ -2184,7 +2202,8 @@
      return UTPT(dof,X1,contextptr)-UTPT(dof,X2,contextptr);
    }
    gen _student_cdf(const gen & g,GIAC_CONTEXT){
@@ -270,7 +279,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2228,7 +2238,8 @@
+@@ -2228,7 +2247,8 @@
      return x0;
    }
    gen _student_icdf(const gen & g,GIAC_CONTEXT){
@@ -280,7 +289,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2274,6 +2285,8 @@
+@@ -2274,6 +2294,8 @@
      return rdiv(pow(x,n2-1,contextptr)*exp(-x/2,contextptr),Gamma(n2,contextptr)*pow(2,n2,contextptr),contextptr);
    }
    gen _chisquare(const gen & g,GIAC_CONTEXT){
@@ -289,7 +298,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT){
        if (abs_calc_mode(contextptr)==38)
-@@ -2356,7 +2369,8 @@
+@@ -2356,7 +2378,8 @@
        return res;
    }
    gen _UTPC(const gen & args,GIAC_CONTEXT){
@@ -299,7 +308,7 @@
      if ( args.type==_STRNG && args.subtype==-1) return  args;
      if (args.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2374,7 +2388,8 @@
+@@ -2374,7 +2397,8 @@
      return UTPC(dof,x1,contextptr)-UTPC(dof,x2,contextptr);
    }
    gen _chisquare_cdf(const gen & g,GIAC_CONTEXT){
@@ -309,7 +318,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2427,7 +2442,8 @@
+@@ -2427,7 +2451,8 @@
      return newton(1-UTPC(m,x,contextptr)-t,x,x0,NEWTON_DEFAULT_ITERATION,1e-5,1e-12,true,1,0,1,0,.5,contextptr);   
    }
    gen _chisquare_icdf(const gen & g,GIAC_CONTEXT){
@@ -319,7 +328,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2466,6 +2482,8 @@
+@@ -2466,6 +2491,8 @@
      return pow(a/b,a/2,contextptr)/Beta(a/2,b/2,contextptr) * pow(x,a/2-1,contextptr) * pow(1+a/b*x,-(a+b)/2,contextptr);
    }
    gen _snedecor(const gen & g,GIAC_CONTEXT){
@@ -328,7 +337,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2560,7 +2578,8 @@
+@@ -2560,7 +2587,8 @@
      }
    }
    gen _UTPF(const gen & args,GIAC_CONTEXT){
@@ -338,7 +347,7 @@
      if ( args.type==_STRNG && args.subtype==-1) return  args;
      if (args.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2594,7 +2613,8 @@
+@@ -2594,7 +2622,8 @@
      return 1-UTPF(ndof,ddof,x,contextptr);
    }
    gen _snedecor_cdf(const gen & g,GIAC_CONTEXT){
@@ -348,7 +357,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2653,7 +2673,8 @@
+@@ -2653,7 +2682,8 @@
      return newton(1-UTPF(num,den,x,contextptr)-t,x,x0,NEWTON_DEFAULT_ITERATION,1e-5,1e-12,true,0,1.79769313486e+308,1,0,.5,contextptr);   
    }
    gen _snedecor_icdf(const gen & g,GIAC_CONTEXT){
@@ -358,7 +367,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2696,6 +2717,8 @@
+@@ -2696,6 +2726,8 @@
      return plus_one/cst_pi*a/(pow(x-x0,2,contextptr)+pow(a,2,contextptr));
    }
    gen _cauchy(const gen & g,GIAC_CONTEXT){
@@ -367,7 +376,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return cauchy(0,1,g,contextptr);
-@@ -2721,7 +2744,8 @@
+@@ -2721,7 +2753,8 @@
      return plus_one_half+atan((x-x0)/a,contextptr)/cst_pi;
    }
    gen _cauchy_cdf(const gen & g,GIAC_CONTEXT){
@@ -377,7 +386,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return cauchy_cdf(0,1,g,contextptr);
-@@ -2747,7 +2771,8 @@
+@@ -2747,7 +2780,8 @@
      return tan(cst_pi*(x-plus_one_half),contextptr)*a+x0;
    }
    gen _cauchy_icdf(const gen & g,GIAC_CONTEXT){
@@ -387,7 +396,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT){
        if (pas_bad_prob(g,contextptr))
-@@ -2781,6 +2806,8 @@
+@@ -2781,6 +2815,8 @@
      return k/lambda*pow(tmp,k-1,contextptr)*exp(-pow(tmp,k,contextptr),contextptr);
    }
    gen _weibull(const gen & g,GIAC_CONTEXT){
@@ -396,7 +405,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2792,8 +2819,6 @@
+@@ -2792,8 +2828,6 @@
        return gensizeerr(gettext("weibull: the scale must be greater than 0"));
      if (s==2)
        return symbolic(at_weibulld,g);
@@ -405,7 +414,7 @@
      if (s==3)
        return weibull(v[0],v[1],0,v[2],contextptr);
      if (s==4)
-@@ -2815,7 +2840,8 @@
+@@ -2815,7 +2849,8 @@
      return 1-exp(-pow(tmp,k,contextptr),contextptr);
    }
    gen _weibull_cdf(const gen & g,GIAC_CONTEXT){
@@ -415,7 +424,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2825,8 +2851,6 @@
+@@ -2825,8 +2860,6 @@
        return gensizeerr(gettext("weibull_cdf: the shape must be greater than 0"));
      if ((s>=3 && s<=5) && pas_le0(v[1],contextptr))
        return gensizeerr(gettext("weibull_cdf: the scale must be greater than 0"));
@@ -424,7 +433,7 @@
      if (s==3)
        return weibull_cdf(v[0],v[1],0,v[2],contextptr);
      if (s==4)
-@@ -2849,7 +2873,8 @@
+@@ -2849,7 +2882,8 @@
      return lambda*pow(-ln(1-y,contextptr),plus_one/k,contextptr)+theta;
    }
    gen _weibull_icdf(const gen & g,GIAC_CONTEXT){
@@ -434,7 +443,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -2905,6 +2930,8 @@
+@@ -2905,6 +2939,8 @@
      return pow(x,alpha-1,contextptr)*pow(1-x,beta-1,contextptr)/Beta(alpha,beta,contextptr);
    }
    gen _betad(const gen & g,GIAC_CONTEXT){
@@ -443,7 +452,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return betad(0,1,g,contextptr);
-@@ -2914,8 +2941,6 @@
+@@ -2914,8 +2950,6 @@
        return gensizeerr(gettext("betad: the shape parameters must be greater than 0"));
      if (s==2)
        return symbolic(at_betad,g);
@@ -452,7 +461,7 @@
      if (s==3)
        return betad(v[0],v[1],v[2],contextptr);
      return gensizeerr(contextptr);
-@@ -2926,7 +2951,8 @@
+@@ -2926,7 +2960,8 @@
  
    // beta_cdf=Beta regularized
    gen _betad_cdf(const gen & g,GIAC_CONTEXT){
@@ -462,7 +471,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -3139,7 +3165,8 @@
+@@ -3139,7 +3174,8 @@
      return gen(left?v:1-v);
    }
    gen _betad_icdf(const gen & g,GIAC_CONTEXT){
@@ -472,7 +481,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -3189,6 +3216,8 @@
+@@ -3189,6 +3225,8 @@
      return pow(x,alpha-1,contextptr)*exp(-beta*x,contextptr)*pow(beta,alpha,contextptr)/Gamma(alpha,contextptr);
    }
    gen _gammad(const gen & g,GIAC_CONTEXT){
@@ -481,7 +490,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gammad(0,1,g,contextptr);
-@@ -3200,8 +3229,6 @@
+@@ -3200,8 +3238,6 @@
        return gensizeerr(gettext("gammad: the rate must be greater than 0"));
      if (s==2)
        return symbolic(at_gammad,g);
@@ -490,7 +499,7 @@
      if (s==3)
        return gammad(v[0],v[1],v[2],contextptr);
      return gensizeerr(contextptr);
-@@ -3212,7 +3239,8 @@
+@@ -3212,7 +3248,8 @@
  
    // beta_cdf=Gamma regularized
    gen _gammad_cdf(const gen & g,GIAC_CONTEXT){
@@ -500,7 +509,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -3222,8 +3250,6 @@
+@@ -3222,8 +3259,6 @@
        return gensizeerr(gettext("gammad_cdf: the shape must be greater than 0"));
      if ((s==3 || s==4) && pas_le0(v[1],contextptr))
        return gensizeerr(gettext("gammad_cdf: the rate must be greater than 0"));
@@ -509,7 +518,7 @@
      if (s==3){
        if (pas_below(v[2],0,contextptr))
  	return 0;
-@@ -3277,7 +3303,8 @@
+@@ -3277,7 +3312,8 @@
      return newton(symbolic(at_lower_incomplete_gamma,makesequence(alpha,x))-y*Gamma(alpha,contextptr),x,x0,NEWTON_DEFAULT_ITERATION,1e-5,1e-12,true,1,0,1,0,prefactor,contextptr)/beta; 
    }
    gen _gammad_icdf(const gen & g,GIAC_CONTEXT){
@@ -519,7 +528,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -3505,13 +3532,6 @@
+@@ -3505,13 +3541,6 @@
      }
      if (s==3 && pas_le0(v[1]-v[0],contextptr))
        return gensizeerr(gettext("uniform: a must be less than b"));
@@ -533,7 +542,7 @@
      if (s==3){
        if (pas_below(v[2],v[0],contextptr) || pas_below(v[1],v[2],contextptr))
  	return 0;
-@@ -3520,12 +3540,16 @@
+@@ -3520,12 +3549,16 @@
      return gensizeerr(contextptr);
    }
    gen _uniform(const gen & g,GIAC_CONTEXT){
@@ -550,7 +559,7 @@
      return uniform(g,false,contextptr);
    }
    static const char _uniformd_s []="uniformd";
-@@ -3533,7 +3557,8 @@
+@@ -3533,7 +3566,8 @@
    define_unary_function_ptr5( at_uniformd ,alias_at_uniformd,&__uniformd,0,true);
  
    gen _uniform_cdf(const gen & g,GIAC_CONTEXT){
@@ -560,7 +569,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return g;
-@@ -3541,8 +3566,6 @@
+@@ -3541,8 +3575,6 @@
      int s=int(v.size());
      if ((s==3 || s==4) && pas_le0(v[1]-v[0],contextptr))
        return gensizeerr(gettext("uniform_cdf: a must be less than b"));
@@ -569,7 +578,7 @@
      if (s==3){
        if (pas_below(v[2],v[0],contextptr))
  	return 0;
-@@ -3569,7 +3592,8 @@
+@@ -3569,7 +3601,8 @@
    define_unary_function_ptr5( at_uniformd_cdf ,alias_at_uniformd_cdf,&__uniformd_cdf,0,true);
  
    gen _uniform_icdf(const gen & g,GIAC_CONTEXT){
@@ -579,7 +588,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT){
        if (pas_bad_prob(g,contextptr))
-@@ -3596,6 +3620,8 @@
+@@ -3596,6 +3629,8 @@
    define_unary_function_ptr5( at_uniformd_icdf ,alias_at_uniformd_icdf,&__uniformd_icdf,0,true);
  
    gen _exponential(const gen & g,GIAC_CONTEXT){
@@ -588,7 +597,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return symbolic(at_exponentiald,g);
-@@ -3603,8 +3629,6 @@
+@@ -3603,8 +3638,6 @@
      int s=int(v.size());
      if (s==2 && pas_le0(v[0],contextptr))
        return gensizeerr(gettext("exponential: lambda must be greater than 0"));
@@ -597,7 +606,7 @@
      if (s==2){
        if (pas_below(v[1],0,contextptr))
  	return 0;
-@@ -3620,7 +3644,8 @@
+@@ -3620,7 +3653,8 @@
    define_unary_function_ptr5( at_exponentiald ,alias_at_exponentiald,&__exponentiald,0,true);
  
    gen _exponential_cdf(const gen & g,GIAC_CONTEXT){
@@ -607,7 +616,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -3628,8 +3653,6 @@
+@@ -3628,8 +3662,6 @@
      int s=int(v.size());
      if ((s==2 || s==3) && pas_le0(v[0],contextptr))
        return gensizeerr(gettext("exponential_cdf: lambda must be greater than 0"));
@@ -616,7 +625,7 @@
      if (s==2){
        if (pas_below(v[1],0,contextptr))
  	return 0;
-@@ -3654,7 +3677,8 @@
+@@ -3654,7 +3686,8 @@
  
    // 1 - exp(-l*x)=p => exp(-l*x)=1-p => x=-1/l*ln(1-p)
    gen _exponential_icdf(const gen & g,GIAC_CONTEXT){
@@ -626,7 +635,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return gensizeerr(contextptr);
-@@ -3687,6 +3711,8 @@
+@@ -3687,6 +3720,8 @@
      return pow(1-p,k-1,contextptr)*p;
    }
    gen _geometric(const gen & g,GIAC_CONTEXT){
@@ -635,7 +644,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return symbolic(at_geometric,g);
-@@ -3714,7 +3740,8 @@
+@@ -3714,7 +3749,8 @@
      return 1-pow(1-p,K,contextptr);
    }
    gen _geometric_cdf(const gen & g,GIAC_CONTEXT){
@@ -645,7 +654,7 @@
      if ( g.type==_STRNG && g.subtype==-1) return  g;
      if (g.type!=_VECT)
        return symbolic(at_geometric_cdf,g);
-@@ -3741,7 +3768,8 @@
+@@ -3741,7 +3777,8 @@
      return _ceil(ln(1-P,contextptr)/ln(1-p,contextptr),contextptr);
    }
    gen _geometric_icdf(const gen & g,GIAC_CONTEXT){
