@@ -34,12 +34,25 @@ const after = {
 } as const;
 type Key = keyof typeof after;
 
-/** `mark`: the row's, as the key on the bare chip gave it (the brackets change no value and no mark). */
-const chips: { name: string; view: "home" | "cas"; input: string; want: Partial<Record<Key, string>>; mark?: Partial<Record<Key, "=" | "≈">> }[] = [
-  { name: "−1.5", view: "home", input: "3-4.5", want: { "x²": "2.25", "xʸ 3": "-3.375", "x⁻¹": "-0.666666666667", "!": "-3.54490770181" }, mark: { "x²": "=", "xʸ 3": "=", "x⁻¹": "≈", "!": "≈" } },
-  { name: "3+4i", view: "home", input: "1.5\\times2+4\\imaginaryI", want: { "x²": "-7+24*i", "xʸ 3": "-117+44*i", "x⁻¹": "0.12-0.16*i" } },
-  { name: "≈ a×10ⁿ", view: "home", input: "\\sqrt{2}\\times10^{-10}", want: { "x²": "2E-20", "x⁻¹": "7071067811.87" }, mark: { "x²": "≈", "x⁻¹": "≈" } },
-  { name: "CAS abx", view: "cas", input: "\\operatorname{expand}\\left(\\operatorname{ab}\\times x\\right)", want: {} },
+/** The row's value and mark per key, as the key on the bare chip gives them on phase-1 (the brackets change neither); null: a CAS
+ *  row with no mark (a symbolic or exactly written answer). mpmath: (3+4i)! = Γ(4+4i) = 0.705864932591 − 0.496739083997i; (√2·10⁻¹⁰)! = 0.999999999918,
+ *  the cube of √2·10⁻¹⁰ 2.82842712475·10⁻³⁰; (−1.5)! = −2√π. An exact CAS result is picked as maths, so CAS's chips here are approx()'s. */
+type Row = Record<Key, [value: string, mark: "=" | "≈" | "⚠" | null]>;
+const rows = (sq: Row["x²"], cube: Row["xʸ 3"], inv: Row["x⁻¹"], fact: Row["!"]): Row => ({ "x²": sq, "xʸ 3": cube, "x⁻¹": inv, "!": fact });
+const approx = (l: string): string => `\\operatorname{approx}\\left(${l}\\right)`;
+const NEG = "3-4.5";
+const COMPLEX = "1.5\\times2+4\\imaginaryI";
+const TINY = "\\sqrt{2}\\times10^{-10}";
+const TINY_GAMMA = "Gamma(1000000000141421356237309504880168872420969807857/1000000000000000000000000000000000000000000000000)";
+
+const chips: { name: string; view: "home" | "cas"; input: string; want: Row }[] = [
+  { name: "−1.5", view: "home", input: NEG, want: rows(["2.25", "="], ["-3.375", "="], ["-0.666666666667", "≈"], ["-3.54490770181", "≈"]) },
+  { name: "3+4i", view: "home", input: COMPLEX, want: rows(["-7+24*i", "="], ["-117+44*i", "="], ["0.12-0.16*i", "="], ["0.705864932591-0.496739083997*i", "⚠"]) },
+  { name: "≈ a×10ⁿ", view: "home", input: TINY, want: rows(["2E-20", "≈"], ["2.82842712475E-30", "≈"], ["7071067811.87", "≈"], ["0.999999999918", "≈"]) },
+  { name: "CAS −1.5", view: "cas", input: approx(NEG), want: rows(["2.25", "≈"], ["-3.375", "≈"], ["2/-3", null], ["-2*sqrt(pi)", null]) },
+  { name: "CAS 3+4i", view: "cas", input: approx(COMPLEX), want: rows(["-7+24*i", null], ["-117+44*i", null], ["1/(3+4*i)", null], ["Gamma(4+4*i)", null]) },
+  { name: "CAS ≈ a×10ⁿ", view: "cas", input: approx(TINY), want: rows(["2E-20", "≈"], ["2.82842712475E-30", "≈"], ["7071067811.87", "≈"], [TINY_GAMMA, null]) },
+  { name: "CAS abx", view: "cas", input: "\\operatorname{expand}\\left(\\operatorname{ab}\\times x\\right)", want: rows(["(ab*x)^2", null], ["(ab*x)^3", null], ["(ab*x)^-1", null], ["(ab*x)!", null]) },
 ];
 
 for (const c of chips)
@@ -57,10 +70,11 @@ for (const c of chips)
         await tap(page, ["enter"]);
         await expect(done(page)).toHaveCount(2);
         expect(await rowLatex(page)).toMatch(want);
-        const value = c.want[key as Key];
-        if (value !== undefined) await expect(top(page)).toHaveAttribute("data-text", value);
-        const mark = c.mark?.[key as Key];
-        if (mark !== undefined) await expect(page.getByTestId("mark").last()).toHaveAttribute("data-mark", mark);
+        const [value, mark] = c.want[key as Key];
+        await expect(top(page)).toHaveAttribute("data-text", value);
+        const drawn = page.locator("article.item").last().getByTestId("mark");
+        if (mark === null) await expect(drawn).toHaveCount(0);
+        else await expect(drawn).toHaveAttribute("data-mark", mark);
       });
 
 for (const [key, a] of Object.entries(after))
@@ -144,3 +158,25 @@ test("control: ÷ in textbook needs none, the fraction brackets", async ({ page 
   await tap(page, ["div"]);
   expect(await entryValue(page)).toMatch(new RegExp(`^\\\\frac\\{${CHIP}\\}\\{\\\\placeholder\\{\\}\\}$`));
 });
+
+// A unit result picked into Home (Units, then ☰ › 6): its label is no second factor.
+for (const u of [
+  { name: "5 km", keys: ["d5"], line: new RegExp(`^${CHIP}\\^\\{?2\\}?$`) },
+  { name: "−5 km", keys: ["neg", "d5"], line: new RegExp(`^${PAIRED}\\^\\{?2\\}?$`) },
+])
+  test(`a picked unit result ${u.name}: brackets for the minus only`, async ({ page }) => {
+    await tap(page, ["@place", "d5", ...u.keys, "enter", "d4", "d9", "enter"]); // the box's unit: km
+    await expect(page.locator('.history [data-status="done"]')).toHaveCount(1);
+    await tap(page, ["@home"]);
+    await page.waitForFunction(() => window.n62.session.view === "home");
+    await page.evaluate(() => window.n62.entry.clear());
+    await page.evaluate(() => window.n62.session.setView("units"));
+    await page.evaluate(() => window.n62.entry.clear());
+    await tap(page, ["up", "@menu", "d6"]);
+    await page.waitForFunction(() => window.n62.session.view === "home");
+    await expect.poll(() => entryValue(page)).toContain("\\text{km}");
+    await tap(page, ["sq"]);
+    expect(await entryValue(page)).toMatch(u.line);
+    await tap(page, ["enter"]);
+    await expect(top(page)).toHaveAttribute("data-text", "25");
+  });
