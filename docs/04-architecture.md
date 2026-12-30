@@ -128,7 +128,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 | Solve root, analysis value | full value | yes | — | — |
 | Num table | CSV (Menu, Export): a header of the function names, full values, `,` between them (`;` with decimal comma) | — | — | — |
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
-| Session (Menu, Share) | text: one line per entry, `input = result` with the mark, full values ± σ | — | — | — |
+| Session (Menu, Share) | text: one line per entry, `input = result` with the mark (≈ too where the decimal written is cut, as in the CSV, `.tex` and session line), full values ± σ | — | — | — |
 
 **A value with σ** (`render/sigmaForm.ts`): σ at 2 significant digits, the value to σ's last digit and in σ's form, never below its confirmed digits. In full: [archive](archive/04-built-2026-11.md) sections 38, 81.
 
@@ -147,7 +147,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 ### 2.8 Decision: reuse through chips and Ans
 
-- **Result chip `\res40`:** a history result tapped twice (or Up, Enter) goes in at the cursor as one term: an exact fraction, root, power or matrix as its maths, any other as a chip drawn as shown; maths that is more than one term (a sum, a leading minus, a picked product as 2×10⁻⁹ or 3√2) goes in within brackets, so the next key takes all of it; a chip that is not exact reaches the engine by name with its confirmed decimal and facts, as a stored float (M4-7), and an exact chip keeps the result exact (`1/3` tapped `×3` is `= 1`). In full: [archive](archive/04-built-2026-11.md) section 40.
+- **Result chip `\res40`:** a history result tapped twice (or Up, Enter) goes in at the cursor as one term: an exact fraction, root, power or matrix as its maths, any other as a chip drawn as shown; maths that is more than one term (a sum, a leading minus, a picked product as 2×10⁻⁹ or 3√2) goes in within brackets, so the next key takes all of it; a chip is one value and goes in bare, and x², xʸ, x⁻¹ or ! on one drawn as more than one term (and a pick after ÷, − or one-line's ^, or into a power's base) writes real brackets round it, so −1.5² is never read for (−1.5)² (R1102); a chip that is not exact reaches the engine by name with its confirmed decimal and facts, as a stored float (M4-7), and an exact chip keeps the result exact (`1/3` tapped `×3` is `= 1`). In full: [archive](archive/04-built-2026-11.md) section 40.
 - **A unit result's chip (`units/chip.ts`):** Home's chip rule on the number in the unit shown, with `unc` and `unit` (label and the units key's slot, read through `input/chipUnit.ts`); a σ chip is an independent input of σ, as a constant.
 - **Ans:** `\ans` (Shift + `+`) is the view's last result, resolved at Enter from its chip, so it survives a Cancel and a relaunch; a row that read Ans keeps a snapshot of it, a unit-view row too, drawn, copied and spoken in the mark and groups in force (G642, R836, R963). In full: [archive](archive/04-built-2026-11.md) sections 47 and 70.
 - **An app's Num line (R367, `apps/numLine.ts`):** a Solve known or Function's Start and Step typed as an expression, Ans or a stored name goes through Home's path, its confirmed digits kept and shown; in full: [archive](archive/04-built-2026-11.md) sections 49 and 70.

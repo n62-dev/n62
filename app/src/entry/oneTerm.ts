@@ -10,10 +10,11 @@
 // a store's value part only.
 import type { MathfieldElement } from "mathlive";
 import { exactMaths } from "../render/exactMaths.ts";
-import { resultToEntry } from "../render/insertable.ts";
+import { moreThanOneTerm, resultToEntry } from "../render/insertable.ts";
 import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
+import { bareChips } from "../input/unitCarry.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "selection" | "position" | "lastOffset">;
 
@@ -33,6 +34,22 @@ const STARTS_TERM = /^(?:[\d.]|\p{L}|\{,\}|[([]|\\left(?![A-Za-z])|\\(?:res|ans|
 const isNamed = (l: string): boolean => LETTERS.test(l) && !isInfixWord(l) && l !== DIFF;
 const endsTerm = (l: string): boolean => ENDS_TERM.test(l) || isNamed(l);
 const startsTerm = (l: string): boolean => STARTS_TERM.test(l) || isNamed(l) || isName(l);
+
+/** R1102 (F681): a history result's chip (`\res{k}{shown}`, no other chip) whose drawn value is more than one term: `−1.5²`
+ *  reads as −(1.5²), `6.67×10⁻¹⁰` under a power as the power of ten's alone, so what binds to it needs real brackets. A unit
+ *  result's label is no second factor: `5 km` reads as its number does, `−5 km` needs them. */
+export function chipNeedsBrackets(latex: string): boolean {
+  const l = latex.trim();
+  if (!l.startsWith("\\res{")) return false;
+  const one = groupEnd(l, "\\res".length);
+  const two = one > 0 ? groupEnd(l, one) : -1;
+  return two === l.length && moreThanOneTerm(bareChips(l.slice(one + 1, two - 1)));
+}
+
+/** R1102: what binds tighter to a value than its own sum or minus: `−`, ÷ and one-line's `^` before it, a power after it. */
+const LINE_CARET = '\\char"5E';
+const bindsBefore = (l: string): boolean => l === "-" || l === "\\div" || l.startsWith(LINE_CARET);
+const bindsAfter = (l: string): boolean => l.startsWith("^") || l.startsWith(LINE_CARET);
 
 /** R937f1: the text is exactly one chip: `\ans`, or `\res`, `\const`, `\unit` or `\pfx` with its two groups and nothing after
  *  (tokenize.ts's group reader: no second brace walk, P20). `\res{1}{36}+1` starts with a chip but is not one. */
@@ -117,7 +134,9 @@ export function asPick(mf: Field, latex: string, paste = false): string | undefi
   const { prev, next, depth, root } = around(mf);
   const alone = (prev === undefined || prev === "") && next === undefined;
   let l = latex.trim();
-  const body = (): string => (isPlainTerm(l) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
+  // R1102: a chip is one plain term, but in brackets where the line would take part of its drawn value
+  const bound = (): boolean => bindsBefore(prev ?? "") || bindsAfter(next ?? "");
+  const body = (): string => ((isPlainTerm(l) && !(bound() && chipNeedsBrackets(l))) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
   const term = (): string => (isList(l) || isMatrix(l) || l === I ? l : body()); // alone in its box: i, a list and a matrix bare too (R983)
   if (alone && depth === root) return paste ? term() : l; // an empty line: a recall as it is, a store's ▶ name too
   const at = l.indexOf(STORE);

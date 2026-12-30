@@ -319,9 +319,9 @@ const tenPowers = (s: string): string =>
  *  the muted digits, a rare pair) keep only their body; each chip keeps the symbol it draws (its second argument; a
  *  constant's upright, as the field draws it); `\ans` is `\mathrm{Ans}`, and `\exponentialE`, `\imaginaryI` and
  *  `\blacktriangleright` are their plain forms; an ᴇ number is `a\times10^{b}` (F621; a mark with no whole exponent stays
- *  `\mathrm{E}`); a product of names takes its `\cdot` (R354). */
-export function exportLatex(latex: string): string {
-  let s = unwrap(unwrap(mapAnsv(drawLatex(latex, "\\cdot "), (v) => (/^\d[\d.\\,;:! ]*$/.test(v) ? v : `\\left(${v}\\right)`)), "class", 2, 1), "htmlStyle", 2, 1); // R836: a frozen Ans as its value
+ *  `\mathrm{E}`); a product of names takes `dot`, its `\cdot` (R354; "" for a result, which the screen draws without one, G931). */
+export function exportLatex(latex: string, dot = "\\cdot "): string {
+  let s = unwrap(unwrap(mapAnsv(drawLatex(latex, dot), (v) => (/^\d[\d.\\,;:! ]*$/.test(v) ? v : `\\left(${v}\\right)`)), "class", 2, 1), "htmlStyle", 2, 1); // R836: a frozen Ans as its value
   s = unwrap(unwrap(chips(s, { text: false }), "unit", 2, 1), "pfx", 2, 1);
   return tenPowers(unwrap(s, "const", 2, 1, (b) => `\\mathrm{${b}}`))
     .replace(/\\ans(?![A-Za-z])/g, "\\mathrm{Ans}")

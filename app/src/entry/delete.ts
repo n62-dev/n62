@@ -484,8 +484,9 @@ function soleOfScript(mf: Field, r0: number, r1: number): boolean {
 
 /** What ⌫ takes back right after a key (keyDone): DMS on a pair or before a script, a template in a power's □ base from `base`, a sign typed before it
  *  at `sign`, an empty template from `before` put before a one-line caret, anything a key put from `hole` to `end` into a one-line base's □,
- *  the bracket from `bracket` that a key put round a power's base `atoms` (numberBase.ts). */
-export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number } | { hole: number; end: number } | { bracket: number; atoms: string };
+ *  the bracket from `bracket` that a key put round a power's base `atoms` (numberBase.ts), or round a chip it raised, its
+ *  power or `!` too, up to the `tail` offsets that follow (chipBrackets.ts). */
+export type KeyBack = { dms: true } | { base: number } | { sign: number } | { before: number } | { hole: number; end: number } | { bracket: number; atoms: string; tail?: number };
 /** The line and its selection right after a key ⌫ can take back, with what ⌫ then does, by field; any other key forgets it. */
 const afterKey = new WeakMap<object, { state: string; back: KeyBack }>();
 const stateOf = (mf: Field): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
@@ -612,8 +613,8 @@ function keyBack(mf: Field): boolean {
   if (!k || k.state !== stateOf(mf)) return false;
   if ("dms" in k.back) return dmsBack(mf);
   if ("bracket" in k.back) {
-    // (R1094: the bracket, the next atom on the level after `bracket`, gives way to the base again)
-    const q = nextOn(mf, k.back.bracket);
+    // (R1094: the bracket, the next atom on the level after `bracket`, gives way to the base again; R1102: all a key wrote)
+    const q = k.back.tail === undefined ? nextOn(mf, k.back.bracket) : mf.lastOffset - k.back.tail;
     if (q === undefined) return false;
     mf.selection = { ranges: [[k.back.bracket, q]] };
     mf.insert(k.back.atoms, { format: "latex", selectionMode: "after" });

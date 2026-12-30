@@ -521,3 +521,10 @@ describe("R1003: a row's name tokens are read through the registry, as the row r
     expect(out).not.toContain("DeltaT_");
   });
 });
+
+// R1102 (F681)
+it("R1102: a bracketed chip is one pair in Python", () => {
+  const chips = { "res:1": { value: "-3/2", exact: true } };
+  const out = py([row("\\left(\\res{1}{-1.5}\\right)^{2}", { exact: "9/4", chips })]);
+  expect(out).toContain("_1 = (-Rational(3, 2))**2 ");
+});
