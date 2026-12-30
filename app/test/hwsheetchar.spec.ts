@@ -68,6 +68,13 @@ test("control: Store in takes typed letters and digits; _ is the line's subscrip
   await expect.poll(() => entryValue(page)).toMatch(/^9\\blacktriangleright ?Ab1_/);
 });
 
+test("R1110: Store in, pi2 then _ puts the typed letters on the line, not π", async ({ page }) => {
+  await storeNine(page);
+  await page.keyboard.type("pi2_");
+  await expect(store(page)).toBeHidden();
+  await expect.poll(() => entryValue(page)).toMatch(/^9\\blacktriangleright ?pi2_/);
+});
+
 test("control: a keypad tap under Store in and Find types the key's letter", async ({ page }) => {
   await storeNine(page);
   await tap(page, ["paren", "mul"]);

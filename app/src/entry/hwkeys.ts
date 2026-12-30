@@ -24,6 +24,7 @@
 //   bracket): a name of the parser's FUNCS, or of a function or template of Find's index (tier 1 too), which the first
 //   letter loads (finder.ts loadIndex; until it is in, FUNCS alone). One letter (`f(`), pi and the user's own names stay
 //   as before. The keypad's letters and ( ) key are untouched.
+// - R1110: the word `pi` typed alone is π, and an `i` right after a number is the imaginary unit (typedConst.ts).
 // - R1108: `_` after a letter is part of the name (`x_1`, `student_cdf`). A typed subscript holds letters, digits and the
 //   decimal mark: another key ends it first (`x_1+2`), a second `_` stays in it (`number_of_edges`), and a `(` after a
 //   word that names no function stays in it (leaveSubscript). A typed `√` is the √ key.

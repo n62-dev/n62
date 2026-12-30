@@ -8,6 +8,7 @@ import type { ChipTable } from "../input/chips.ts";
 import { showDesk } from "../keyboard/deskDraw.svelte.ts";
 import "../keyboard/routeMore.ts"; // R1113: the keys beyond the start's own, in before the field is up: on a live line each acts in its own press
 import { makeField, putText } from "./field.ts";
+import { setStored } from "./typedConst.ts";
 import { lineEdited } from "../units/kept.ts";
 import { entryText } from "../clipboard/plaintext.ts";
 import { OWN_TYPE, pasted, writeOwn } from "../clipboard/ownType.ts";
@@ -49,6 +50,7 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     dead: () => c.onDead(false),
   });
   c.mf = mf;
+  setStored(mf, () => c.stored); // R1110: a stored pi or i stays letters
   showDesk(mf); // R1015: the keyboard's keys on the keypad while one is in use
   void import("./namemarks.ts").then((n) => (c.marks = new n.NameMarks(mf)).setNames(c.stored));
   void import("./productmarks.ts").then((p) => new p.ProductMarks(mf)); // R355: a product of names drawn with its dot

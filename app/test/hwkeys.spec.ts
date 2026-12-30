@@ -204,9 +204,9 @@ test.describe("on the engine", () => {
     await resultIs(page, "0.00075", 1);
   });
 
-  test("letters stay letters: pi is p·i, and e at the start is a name letter", async ({ page }) => {
+  test("R1110: pi is π, and e at the start is a name letter", async ({ page }) => {
     await page.keyboard.type("pi");
-    expect(await entryValue(page)).toBe("pi");
+    expect(await entryValue(page)).toBe("\\pi");
     await page.evaluate(() => window.n62.entry.clear());
     await page.keyboard.type("e");
     expect(await entryValue(page)).toBe("e");
@@ -276,10 +276,10 @@ test.describe("on the engine", () => {
     await expect(page.locator(".history .ML__error")).toHaveCount(0);
   });
 
-  test("R198: one letter (a user function f), pi and a letter run that names nothing stay letters before (", async ({ page }) => {
+  test("R198: one letter (a user function f) and a letter run that names nothing stay letters before (, π stays π (R1110)", async ({ page }) => {
     for (const [typed, line] of [
       ["f(2)", "f\\left(2\\right)"],
-      ["pi(2)", "pi\\left(2\\right)"],
+      ["pi(2)", "\\pi\\left(2\\right)"],
       ["xsin(2)", "xsin\\left(2\\right)"],
     ] as const) {
       await page.evaluate(() => window.n62.entry.clear());
