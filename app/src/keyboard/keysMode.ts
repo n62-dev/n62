@@ -2,7 +2,8 @@
 // R1014: keys mode. A key of the keyboard presses the keypad key at its grid place (KeyboardEvent.code, R1013's place
 // table), Shift + it the key's Shift layer, through the tap's path (HwTarget.onDesk, counted `hw:<code>`), so the line, a
 // picked row, an app's list and a short sheet take it as a tap. With the decimal comma a typed `,` is the mark instead of
-// its place's key (R1108). The digits and the numpad's digits stay digits by code;
+// its place's key (R1108). R1109: on the line a typed sign (SIGNS) types itself, whatever key it sits on. The digits and
+// the numpad's digits stay digits by code;
 // h j k l are the pad's arrows, and Shift + them (the arrows have no Shift layer) ⇤, Undo, Redo and ⇥. Named keys (Enter, Esc,
 // ⌫, Del, the arrows, the numpad with Num Lock off), the unmapped keys, every chord and AltGr's characters keep their own
 // path (entry/hwkeys.ts). A filtering sheet and a name prompt keep their letters as text. Tab switches the mode
@@ -18,6 +19,15 @@ import type { EscLast } from "./route.ts";
 
 /** The round pad's keys: h j k l press them in their own layer, whatever Shift or Alpha is armed, as the arrows do. */
 const PAD: ReadonlySet<string> = new Set(["up", "down", "left", "right"]);
+
+/** R1109 (the owner, 2026-12-29): signs that type themselves on the line, not the key's place: a US board's Shift + 8 is *,
+ *  not the 8 key's Shift layer (which keeps its Alt chord). `+`: a Swiss board's Shift + 1. */
+const SIGNS: ReadonlySet<string> = new Set("*()^!%/=<>+");
+
+/** R1109: the event's character is typed. Not an unshifted number-row key's (AZERTY's `(` on 5): that stays its digit. */
+function typesSign(ev: KeyboardEvent): boolean {
+  return SIGNS.has(ev.key) && (ev.shiftKey || !ev.code.startsWith("Digit"));
+}
 
 /** The Escape held now began in type mode: its auto-repeat never goes on to clear the line. */
 let escInType = false;
@@ -69,8 +79,9 @@ function typesText(tg: HwTarget): boolean {
   return !!(tg.shell?.prompt || level?.filterable || level?.nameField);
 }
 
-/** A keydown that is no chord: what keys mode, the mode's two keys and the F row do with it. True: used here. */
-export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
+/** A keydown that is no chord: what keys mode, the mode's two keys and the F row do with it. True: used here. `box`: in a
+ *  unit box, which has no line to type a sign on (R1017: the pad's cells by place). */
+export function keysModeKey(ev: KeyboardEvent, tg: HwTarget, box = false): boolean {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.getModifierState?.("AltGraph") || !tg.onDesk) return false;
   if (ev.key === "Tab") {
     // (Shift + Tab: kept from MathLive, so the browser moves the focus off the line)
@@ -95,6 +106,7 @@ export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   if (tg.decimalComma && ev.key === ",") return false;
   const place = desktop.places.byCode.get(ev.code);
   if (!place) return false;
+  if (!box && typesSign(ev)) return false; // R1109: typed below (hwkeys.ts)
   if (/^F\d/.test(ev.code)) return fKey(ev, place, tg);
   if (desk.mode !== "keys" || !("key" in place) || (ev.key.length !== 1 && ev.key !== "Dead")) return false;
   if (typesText(tg)) return false;

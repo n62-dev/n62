@@ -40,7 +40,7 @@ test.describe("R1108: the comma key in comma mode, keys mode", () => {
   });
   test("{2,5} is a list of one number", async () => {
     await comma(page);
-    await keys("Shift+Digit8", "Digit2", "Comma", "Digit5");
+    await keys("Shift+BracketLeft", "Digit2", "Comma", "Digit5"); // (R1109: Shift + 8 is *)
     await line("\\left\\{2{,}5\\right\\}");
   });
   test("controls: the , key's place (V) and the ; key still type the separator", async () => {

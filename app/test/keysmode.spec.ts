@@ -327,6 +327,91 @@ test.describe("R1014: keys mode on a desktop", () => {
   });
 });
 
+// R1109 (decisions.md "Owner answers 2026-12-29"): in keys mode a typed sign types itself, whatever key it sits on. The
+// events are what each layout sends (`[key, code, Shift]`; US ANSI, German and Swiss German boards, the layouts' own
+// facts); `^` of the German and Swiss boards as their no-dead-keys variants send it. 2*(3+4) = 14, 2^10 = 1024 and
+// 5! = 120 are derived (integer arithmetic).
+type Typed = readonly [key: string, code: string, shift?: boolean];
+const d = (n: number): Typed => [`${n}`, `Digit${n}`];
+const LAYOUTS: Readonly<Record<string, Readonly<Record<"paren" | "power" | "fact" | "less", readonly Typed[]>>>> = {
+  US: {
+    paren: [d(2), ["*", "Digit8", true], ["(", "Digit9", true], d(3), ["+", "Equal", true], d(4), [")", "Digit0", true]],
+    power: [d(2), ["^", "Digit6", true], d(1), d(0)],
+    fact: [d(5), ["!", "Digit1", true]],
+    less: [["x", "KeyR"], ["<", "Comma", true], d(3)],
+  },
+  German: {
+    paren: [d(2), ["*", "BracketRight", true], ["(", "Digit8", true], d(3), ["+", "BracketRight"], d(4), [")", "Digit9", true]],
+    power: [d(2), ["^", "Backquote"], d(1), d(0)],
+    fact: [d(5), ["!", "Digit1", true]],
+    less: [["x", "KeyR"], ["<", "IntlBackslash"], d(3)],
+  },
+  Swiss: {
+    paren: [d(2), ["*", "Digit3", true], ["(", "Digit8", true], d(3), ["+", "Digit1", true], d(4), [")", "Digit9", true]],
+    power: [d(2), ["^", "Equal"], d(1), d(0)],
+    fact: [d(5), ["!", "BracketRight", true]],
+    less: [["x", "KeyR"], ["<", "IntlBackslash"], d(3)],
+  },
+};
+
+test.describe("R1109: keys mode, a typed sign types itself", () => {
+  let ctx: BrowserContext;
+  let page: Page;
+  test.beforeEach(async ({ browser }) => {
+    ctx = await browser.newContext({ ...DESKTOP, baseURL: base() });
+    page = await ctx.newPage();
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    await focus(page);
+  });
+  test.afterEach(async () => {
+    await ctx.close();
+  });
+  async function typed(events: readonly Typed[]): Promise<void> {
+    const cdp = await ctx.newCDPSession(page);
+    for (const [key, code, shift] of events) {
+      const modifiers = shift ? 8 : 0;
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key, code, text: key, modifiers });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers });
+    }
+    await cdp.detach();
+  }
+
+  for (const [layout, seqs] of Object.entries(LAYOUTS)) {
+    test(`${layout}: 2*(3+4) is 14, 2^10 is 1024, 5! is 120, x<3 is typed`, async () => {
+      const results = [["paren", "14"], ["power", "1024"], ["fact", "120"]] as const;
+      for (const [i, [name, result]] of results.entries()) {
+        await typed(seqs[name]);
+        await keys(page, "Enter");
+        await done(page, i + 1);
+        await expect(lastResult(page)).toHaveAttribute("data-text", result);
+      }
+      await typed(seqs.less);
+      await line(page, "x<3");
+    });
+  }
+
+  test("controls: Shift + Enter is ≈, the digits' Shift layer keeps its Alt chords, letters and other signs press their place", async () => {
+    await keys(page, "Digit1", "Slash", "Digit3", "Shift+Enter");
+    await done(page, 1);
+    await expect(lastResult(page)).toContainText("0.333333333333");
+    await keys(page, "Alt+Shift+Digit7"); // the 7 key's Shift layer, a sheet
+    await expect(page.getByTestId("menu")).toHaveCount(1);
+    await keys(page, "Escape", "KeyA"); // a letter is its place
+    await line(page, /^\\sin/);
+    await keys(page, "Escape", "Shift+Digit3"); // `#` is no sign of the list: the 3 key's Shift layer
+    await line(page, /^\\#$|^#$/);
+  });
+
+  test("control: type mode types them as before", async () => {
+    await keys(page, "Tab");
+    await typed(LAYOUTS["US"]!.paren);
+    await keys(page, "Enter");
+    await done(page, 1);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "14");
+  });
+});
+
 // R1017: in a unit box, keys mode presses the unit pad's cell at the key's place (the keypad follows the caret); the
 // cells and their legs are spec/unit-pad.yaml's, the walk-through the design note's (archive/desktop-keys-2026-12-12.md 3).
 test.describe("R1017: keys mode in a unit box", () => {
