@@ -128,6 +128,18 @@ describe("a step forward onto an entry the app has no layer for", () => {
     expect(at).toBe(0);
   });
 
+  it("after a reload on an entry with two layers under it, one back closes the layer opened then", async () => {
+    states = [null, { n62Layer: 0 }, { n62Layer: 1 }];
+    at = 2;
+    const front = await freshFront();
+    const closed: string[] = [];
+    front.openLayer(() => closed.push("find"));
+    await front.loadBackLayer();
+    await rest();
+    await back();
+    expect([at, closed]).toEqual([2, ["find"]]);
+  });
+
   it("onto the front's guard entry before the code is in: the load takes the guard back", async () => {
     const front = await freshFront();
     const closed: string[] = [];

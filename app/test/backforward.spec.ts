@@ -67,3 +67,15 @@ test("after a reload, forward onto the entry above goes back to the app's own", 
   await page.goBack();
   await gone(page);
 });
+
+test("after a reload with two layers open, one back closes the layer opened then", async ({ page }) => {
+  await tap(page, ["math", "shift"]);
+  await expect.poll(() => layer(page)).toBe(1);
+  await page.reload();
+  await expect(page.getByTestId("keys")).toHaveAttribute("data-fold-ready", "true");
+  await tap(page, ["math"]);
+  await expect(find(page)).toBeVisible();
+  await expect.poll(() => layer(page)).toBe(0);
+  await step(page, "back");
+  await expect(find(page)).toBeHidden();
+});
