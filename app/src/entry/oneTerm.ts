@@ -15,6 +15,7 @@ import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
 import { bareChips } from "../input/unitCarry.ts";
+import { undoStep } from "./undoStep.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "selection" | "position" | "lastOffset">;
 
@@ -147,6 +148,46 @@ export function asPick(mf: Field, latex: string, paste = false): string | undefi
     return /^-?\d+$/.test(whole) ? whole : undefined;
   }
   return `${prev !== undefined && endsTerm(prev) ? TIMES : ""}${body()}${next !== undefined && startsTerm(next) ? TIMES : ""}`;
+}
+
+/** R1107f1: a history result's chip, also in the brackets mendEdge puts round it (R1102). */
+const isResultChip = (l: string): boolean => {
+  const chip = l.startsWith("\\left(") && l.endsWith("\\right)") ? l.slice("\\left(".length, -"\\right)".length) : l;
+  return chip.startsWith("\\res{") && isWholeChip(chip);
+};
+
+/** R1107: at the caret, where the atoms on its two sides would read as another value: R1102's brackets round a result chip
+ *  that the other side would bind into (a power or `!` after it, `−`, ÷ or `^` before it); R1107f1: a × where one side ends a
+ *  term, the other starts one and one of them is a result chip (√16 then −1.5 is never drawn √16−1.5; none before a unit or
+ *  prefix chip); R985's × where a term would meet a stacked fraction (3 then ½ is 3×½, never drawn like 3½). */
+function mendEdge(mf: MathfieldElement): void {
+  const { prev = "", next = "" } = around(mf);
+  const bracket = (chip: string, to: "moveToPreviousChar" | "moveToNextChar"): void => {
+    const at = mf.position;
+    mf.executeCommand(to); // (a chip is one step)
+    mf.selection = { ranges: [[Math.min(at, mf.position), Math.max(at, mf.position)]] };
+    mf.insert(`\\left(${chip}\\right)`, { format: "latex", selectionMode: "after" });
+  };
+  const unit = next.startsWith("\\unit{") || next.startsWith("\\pfx{");
+  const chipBeside = (): boolean => (isResultChip(prev) || isResultChip(next)) && startsTerm(next) && !unit;
+  if ((bindsAfter(next) || next === "!") && chipNeedsBrackets(prev)) bracket(prev, "moveToPreviousChar");
+  else if (bindsBefore(prev) && chipNeedsBrackets(next)) bracket(next, "moveToNextChar");
+  else if (endsTerm(prev) && (beforeFraction(mf) || chipBeside())) mf.insert(TIMES, { format: "latex", selectionMode: "after" });
+}
+
+/** R1107: a part of a line (cut or copied) pasted back: no term of its own, so it goes in as it was cut (`+4` stays `+4`);
+ *  only its two edges are mended (mendEdge). One Undo step; the caret ends after it. */
+export function pastePart(mf: MathfieldElement, latex: string): void {
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const start = Math.min(a, b);
+  undoStep(mf, () => {
+    mf.insert(latex, { format: "latex", selectionMode: "after" });
+    mendEdge(mf);
+    const after = mf.lastOffset - mf.position;
+    mf.position = start;
+    mendEdge(mf);
+    mf.position = mf.lastOffset - after;
+  });
 }
 
 /** A history result's drawn LaTeX as it goes on the line at the cursor, one term: with `toChip` (an exact result's chip),

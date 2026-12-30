@@ -473,6 +473,7 @@ export const CLIPBOARD_LOCK_FILES: Record<string, string> = {
   "clipboard-lock.spec.ts": "the lock itself, and a real Copy and Paste through the system clipboard",
   "core.spec.ts": "the core list's clipboard cases, on the real clipboard as on the device (P23; A281f1)",
   "hwpaste.spec.ts": "Ctrl+V: the browser's own paste reads the system clipboard",
+  "lineclip.spec.ts": "Ctrl+C, X and V on the line are the browser's own copy and paste of the system clipboard",
   "sheetchannels.spec.ts": "Ctrl+V and Ctrl+X reach the system clipboard",
 };
 

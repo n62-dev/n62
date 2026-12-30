@@ -11,6 +11,8 @@ import { numText } from "../i18n/enNum.ts";
 export interface Where {
   readonly app: string | null;
   readonly view: string;
+  /** R1107: whether the view has the entry line (Plot does not): a paste on the page goes to none that is hidden. */
+  readonly showsEntry?: boolean;
   readonly clip?: { say(note: string): void } | undefined;
   /** R922: the open sheet, if any: under it the line takes nothing that follows the focus (entry/hwkeys.ts, entry/field.ts).
    *  R1014 (keyboard/keysMode.ts): whether its level takes letters; the name prompt that does; and F5's way to Units. */
@@ -56,8 +58,9 @@ function tell(w: Where | undefined): void {
 }
 
 /** What an app's line takes of `latex`: each `\const{id}{symbol}` as the value `table` holds for it, and nothing else of a
- *  chip's kind (a `\const` the table has no value for, `\res`, `\ans`): then undefined. Home and CAS: `latex` as it is. */
-export function appText(latex: string, w: Where | undefined, table: ChipTable): string | undefined {
+ *  chip's kind (a `\const` the table has no value for, `\res`, `\ans`): then undefined. Home and CAS: `latex` as it is.
+ *  `ask` (R1107): only whether the line takes it; no note. */
+export function appText(latex: string, w: Where | undefined, table: ChipTable, ask = false): string | undefined {
   const kind = kindOf(w);
   if (!kind) return latex;
   let out = "";
@@ -76,7 +79,7 @@ export function appText(latex: string, w: Where | undefined, table: ChipTable): 
   }
   out += latex.slice(i);
   if (unvalued(out, kind)) return undefined;
-  if (valued) tell(w); // (only for a line that goes in: a refused one says nothing and keeps the note)
+  if (valued && !ask) tell(w); // (only for a line that goes in: a refused one says nothing and keeps the note)
   return out;
 }
 

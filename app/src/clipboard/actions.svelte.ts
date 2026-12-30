@@ -20,6 +20,8 @@ import { whyLine } from "./whyLine.ts";
 import { copiedNotice, drawnDigits } from "./noticeText.ts";
 import { frozenInput } from "../entry/ansForm.ts";
 import { entryText } from "./plaintext.ts";
+import { readOwn, type Pasted } from "./ownType.ts";
+import { appText, hasChipLatex } from "../entry/appValue.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
@@ -355,7 +357,7 @@ export class ClipActions {
 
   /** ☰ → Paste: the clipboard as one number, onto the entry line. `text`: a system paste's own text
    *  (Ctrl+V, Shift+Insert, the context menu; R114), which takes the same path without reading the clipboard. */
-  paste(text?: string): Promise<boolean> {
+  paste(text?: string | Pasted): Promise<boolean> {
     return this.serial(() => this.pasteNow(text));
   }
   /** R900: the clipboard's text for a sheet's name filter (the Paste key in Find, Vars, Store in); null, said, when it cannot be read. */
@@ -385,7 +387,22 @@ export class ClipActions {
   pasteHeld(): void {
     this.ops.hold?.(this.paste());
   }
-  private async pasteNow(text?: string): Promise<boolean> {
+  private async pasteNow(from?: string | Pasted): Promise<boolean> {
+    const { text, own } = typeof from === "object" ? from : { text: from, own: "" };
+    const mine = own ? readOwn(own, !!this.opts.decimalComma) : null; // R1107: our own Ctrl+C or Ctrl+X, the line as it was
+    if (mine && this.shell.showsEntry) {
+      // an app's line takes no result and no Ans (appValue.ts): said, not nothing
+      if (appText(mine.latex, this.shell, { ...this.entry.table, ...mine.chips }, true) === undefined) {
+        this.say(tc("clip.chipToHome"));
+        return false;
+      }
+      // R937: a whole entry is one term on a line that has text; a part of a line is none (`+4`): it goes in as it was cut
+      // (oneTerm.ts pastePart). (A part with a constant on an app's line is one term: its value's digits would run into a
+      // number beside it.)
+      const part = mine.part && (this.shell.app === null || !hasChipLatex(mine.latex));
+      this.entry.insert(this.entry.adopt(mine.latex, mine.chips), part ? "part" : "pick");
+      return true;
+    }
     const clip = text ?? (await (await this.port()).readText());
     if (clip === null) {
       this.say(tc("clip.unavailable"));

@@ -5,6 +5,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody, TypedCall } from "../keyboard/keyboard.ts";
 import { APPROX_TEMPLATE } from "./approx.ts";
+import { pasted, type Pasted } from "../clipboard/ownType.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
@@ -14,7 +15,7 @@ import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alp
 import { contentBase, inBaseForm } from "./expBase.ts";
 import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
-import { asOneTerm, asPick, beforeFraction, chipNeedsBrackets, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPick, beforeFraction, chipNeedsBrackets, fracTimes, isPlainTerm, resultOnLine, pastePart } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -36,7 +37,7 @@ export { Grown } from "./matgrow.ts"; // R185: the matrices Shift + 5 made, load
 /** `latex` at the cursor (EntryController.put): R747, on an app's line a constant as its value (one term: a × beside a number,
  *  as for a result) and any chip refused; R746, a history result (`term`) as it goes on the line, maths or chip, one term
  *  (oneTerm.ts). `consts`: chips the text brings (insertConst), in the line's table once the line takes them. Nothing before the field is up. */
-export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick" | "paste", consts?: ChipTable): void {
+export function putText(c: EntryController, latex: string, term: boolean | Chip | "pick" | "paste" | "part", consts?: ChipTable): void {
   const mf = c.field;
   const kind = lineKind(c.shell);
   let l = mf && appText(latex, c.shell, consts ? { ...c.table, ...consts } : c.table);
@@ -45,8 +46,9 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   const put = l;
   fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's base goes into it too
     let l = put;
-    if (kind === "expr" && l !== latex && term !== "pick" && term !== "paste") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
+    if (kind === "expr" && l !== latex && typeof term !== "string") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
     else if (!kind) Object.assign(c.table, consts);
+    if (term === "part") return void pastePart(mf, l); // R1107
     // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
     const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
     if (at === undefined) return void c.onDead(false);
@@ -138,8 +140,13 @@ export interface FieldEvents {
   /** A physical Enter or Escape; `repeat` is KeyboardEvent.repeat (a held key's auto-repeat, docs/04 5.2). */
   enter(repeat: boolean): void;
   escape(repeat: boolean): void;
-  /** A system paste on the field (Ctrl+V, Shift+Insert, the context menu), with its text (R114). */
-  paste(text: string): void;
+  /** A system paste on the field (Ctrl+V, Shift+Insert, the context menu), with its text (R114) and our own type (R1107). */
+  paste(text: Pasted): void;
+  /** R1107: a copy or cut of `latex`, the selection or the whole line (`part`: not all of it): writes it on `data`, the
+   *  event's clipboard. */
+  copy(data: DataTransfer, latex: string, part: boolean): void;
+  /** R1107: the cut's delete of the selection. */
+  cut(): void;
   /** R922: a sheet is open: it takes what follows the focus, so a paste, MathLive's own text input and a cut are `dead`. */
   sheet(): boolean;
   /** R922: the dead press (docs/05 3.7), a press all the same (R107). */
@@ -205,18 +212,19 @@ export async function makeField(Field: typeof MathfieldElement, host: HTMLElemen
   );
   // R114 (F157): every system paste takes the Paste key's path (the comma mode, E notation, a refusal with its notice);
   // MathLive read the text as maths (1e-3 was e − 3). The capture on the host runs before MathLive's handler; the
-  // text comes with the event, so no clipboard permission is asked. Copy and cut stay MathLive's.
+  // text comes with the event, so no clipboard permission is asked.
   mf.addEventListener(
     "paste",
     (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       if (on.sheet()) on.dead(); // R922 (F372): never through a sheet to the line
-      else on.paste(ev.clipboardData?.getData("text/plain") ?? "");
+      else on.paste(pasted(ev.clipboardData));
     },
     { capture: true },
   );
   sheetShut(mf, on);
+  copyCut(mf, on);
   mf.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter") return;
     ev.preventDefault();
@@ -254,6 +262,27 @@ function sheetShut(mf: MathfieldElement, on: FieldEvents): void {
   mf.addEventListener("compositionstart", (ev) => void shut(ev), capture);
   mf.addEventListener("compositionupdate", (ev) => void shut(ev), capture);
   mf.addEventListener("compositionend", (ev) => void (shut(ev) && (empty(ev), on.dead())), capture);
+}
+
+/**
+ * R1107: Ctrl+C, Ctrl+X and a menu's Copy and Cut. MathLive wrote `$$ latex $$`, which Paste refused, so a cut line was
+ * gone. As MathLive did, they take the selection, else the whole line, and only a selection is cut. The unit view's field
+ * (read-only) stays MathLive's; a cut under a sheet is sheetShut's dead press (R922).
+ */
+function copyCut(mf: MathfieldElement, on: FieldEvents): void {
+  const take = (ev: ClipboardEvent): void => {
+    if (mf.readOnly || (ev.type === "cut" && on.sheet())) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const selection = !mf.selectionIsCollapsed;
+    const latex = selection ? mf.getValue(mf.selection, "latex") : mf.value;
+    if (!latex || !ev.clipboardData) return; // (an empty line leaves the clipboard as it was)
+    const [a = 0, b = 0] = selection ? (mf.selection.ranges[0] ?? []) : [0, mf.lastOffset];
+    on.copy(ev.clipboardData, latex, Math.min(a, b) > 0 || Math.max(a, b) < mf.lastOffset);
+    if (ev.type === "cut" && selection) on.cut();
+  };
+  mf.addEventListener("copy", take, { capture: true });
+  mf.addEventListener("cut", take, { capture: true });
 }
 
 /**

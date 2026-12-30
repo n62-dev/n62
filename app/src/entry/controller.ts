@@ -2,6 +2,7 @@
 // The MathLive entry line, driven only by our keyboard. Plain TS. MathLive loads lazily (render/mathlive.svelte.ts):
 // keys pressed before it is ready are queued and replayed in order, so the keypad is usable at once. What acts on the
 // field itself (its set-up, and how a key changes it) is entry/field.ts, loaded with MathLive (R70f1).
+import type { Pasted } from "../clipboard/ownType.ts";
 import type { MathfieldElement } from "mathlive";
 import { constKey, pruneChips, resKey, type Chip, type ChipTable } from "../input/chips.ts";
 import type { ActionBody, Key, Layer } from "../keyboard/keyboard.ts";
@@ -12,7 +13,7 @@ import { ANS_CHIP, constChip, resChip } from "./macros.ts";
 import { clearLeft, dropLeft, lineEdited } from "../units/kept.ts"; // R1009: the unit view's boxes follow the line
 
 /** How an insert goes on the field (R746): as given (false), a result as drawn (true), or an exact result's chip (entry/oneTerm.ts resultOnLine). */
-type Term = boolean | Chip | "pick" | "paste";
+type Term = boolean | Chip | "pick" | "paste" | "part";
 
 export class EntryController {
   /** The field once it is up (set by field.ts fieldFor; `field` reads it). */
@@ -69,7 +70,7 @@ export class EntryController {
   /** A hardware `)` or `|` that leaves its pair (R107f1): the cursor moves, App.svelte counts the press. */
   onPress: (repeat: boolean) => void = () => {};
   /** A system paste on the field (Ctrl+V, Shift+Insert, the context menu; R114): App.svelte runs the Paste key's path on its text. */
-  onPaste: (text: string) => void = () => {};
+  onPaste: (text: Pasted) => void = () => {};
   /** The line was edited other than by a key of the keypad (R154): MathLive typing a character itself, a recalled row, an inserted result. */
   onEdit: () => void = () => {};
   /** The line was emptied (Enter, Esc, an app view): main.ts clears the kept line (R34). */
