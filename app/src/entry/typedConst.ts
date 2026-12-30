@@ -6,6 +6,7 @@
 // field (field.ts runOnField).
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody } from "../keyboard/keyboard.ts";
+import { typedName } from "../engine/nameRegistryStart.ts";
 import { atomAfter, depthAt, isPowerNode, isScript, latexAt, nodeAt } from "./boxes.ts";
 import { numberRunStart } from "./numberRun.ts";
 import { undoStep } from "./undoStep.ts";
@@ -20,7 +21,7 @@ const made = new WeakMap<object, { start: number; letters: string; state: string
 const stored = new WeakMap<object, () => readonly string[]>();
 const stateOf = (mf: MathfieldElement): string => `${mf.getValue()}\n${JSON.stringify(mf.selection.ranges)}`;
 
-/** The user's names (EntryController.stored), read at each word. */
+/** The user's names (EntryController.stored: engine names, a stored i is `i_`), read at each word. */
 export const setStored = (mf: MathfieldElement, names: () => readonly string[]): void => void stored.set(mf, names);
 
 /** True if position `o` is in a name's subscript (`x_pi`): not in the exponent of `_{…}^{…}`, not in evaluate-at's bounds. */
@@ -45,7 +46,7 @@ function make(mf: MathfieldElement): void {
   let start = end;
   let letters = "";
   for (; LETTERS.has(at(start)); start--) letters = at(start) + letters;
-  if ((letters !== "pi" && letters !== "i") || stored.get(mf)?.().includes(letters)) return;
+  if ((letters !== "pi" && letters !== "i") || stored.get(mf)?.().some((n) => typedName(n) === letters)) return;
   const next = atomAfter(mf, end); // (a letter or a digit after the caret is the same word, a subscript its name)
   const after = next ? latexAt(mf, next) : "";
   if (LETTERS.has(after) || DIGITS.has(after) || (next && isScript(mf, next)) || inSubscript(mf, end)) return;

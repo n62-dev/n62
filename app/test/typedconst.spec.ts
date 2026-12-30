@@ -131,9 +131,19 @@ test.describe("controls and the word going on", () => {
     await page.evaluate(() => (window.n62.shell.prompt = { label: "Name", aside: { latex: "", chips: {} }, key: () => false, cancel: () => {} }));
     expect(await typed(page, "2i pi")).not.toMatch(/imaginaryI|\\pi/);
   });
-  test("a stored variable i or pi stays the user's", async ({ page }) => {
-    await page.evaluate(() => window.n62.entry.setNames([{ name: "i" }, { name: "pi" }]));
+  // The session holds a stored i under its engine name i_, so the variable is stored for real: 2·7 = 14.
+  test("a stored variable i stays the user's: 2i is 14", async ({ page }) => {
+    expect(await typed(page, "i:=7")).toBe("i:=7");
+    await page.keyboard.press("Enter");
+    await done(page, 1);
+    await expect.poll(() => page.evaluate(() => window.n62.session.userNames.map((n) => n.name))).toContain("i_");
     expect(await typed(page, "2i")).toBe("2i");
+    await page.keyboard.press("Enter");
+    await done(page, 2);
+    await expect(lastResult(page)).toHaveAttribute("data-text", "14");
+  });
+  test("a stored name pi stays the user's", async ({ page }) => {
+    await page.evaluate(() => window.n62.entry.setNames([{ name: "pi" }])); // (the engine stores no pi: by hand)
     expect(await typed(page, "2pi")).toBe("2pi");
   });
   test("Undo takes the π back to the letters", async ({ page }) => {
