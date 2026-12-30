@@ -58,6 +58,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
+| N127 | [R1102](packages/R1102.md) a picked negative, sum or a×10ⁿ is drawn in brackets under a power, (−1.5)² (F681; owner 2026-12-28) | ron, Sonnet, audit Opus | `p1/ron-chipbrackets` | R1100, R1096, R1097 |
 | N122 | [R1107](packages/R1107.md) Ctrl+C, X, V and Z work on the line | ron, Sonnet | `p1/ron-ctrlclip` | R1102, R1104 |
 | N123 | [R1108](packages/R1108.md) hardware keyboard: the comma key in comma mode, and `_` in a name | ron, Sonnet | `p1/ron-hwchars` | R1107 |
 | N124 | [R1109](packages/R1109.md) keys mode: a typed `* ( ) ^ ! % / = < >` types itself (owner 2026-12-29) | ron, Sonnet | `p1/ron-keyschars` | R1108 |
@@ -67,8 +68,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B128 | [G930](packages/G930.md) a Home list stays a list after a restart (F677) | gorge, Sonnet, audit Opus | `p1/gorge-storedbraces` | G929 |
-| B129 | [G931](packages/G931.md) Share, CSV and .tex state a CAS result as it is, ≈ for a cut decimal (F678) | gorge, Sonnet, audit Opus | `p1/gorge-exportmark` | G930 |
+| B129 | [G931](packages/G931.md) Share, CSV and .tex state a CAS result as it is, ≈ for a cut decimal (F678) | gorge, Sonnet, audit Opus | `p1/gorge-exportmark` | – |
 | B130 | [G932](packages/G932.md) Store ▶ in Units keeps the unit in its row and in Ans (F679) | gorge, Sonnet | `p1/gorge-unitstorerow` | G931 |
 | B132 | [G934](packages/G934.md) a distribution with an impossible parameter refuses, and Find states the order | gorge, Sonnet, audit Opus | `p1/gorge-distparams` | G931 |
 | B133 | [G935](packages/G935.md) sqrfree and froot: the right factor, and no engine stop | gorge, Sonnet, audit Opus | `p1/gorge-sqrfree` | G934 |
@@ -85,7 +85,6 @@ Lane C is the device lane (owner, 2026-12-08): only it runs with `ANDROID_SERIAL
 | C121 | [R1115](packages/R1115.md) a step forward in the browser is no back press (deck-atlas; owner 2026-12-29) | ron, Sonnet, audit Opus | `p1/ron-forwardstep` | – |
 | C122 | [R1116](packages/R1116.md) an iPhone does not zoom the page by a pinch or a double tap (deck-atlas; owner 2026-12-29) | ron, Sonnet | `p1/ron-nopinch` | – |
 | C120 | [A326](packages/A326.md) a weekly npm audit on GitHub (owner 2026-12-29) | annabell, Sonnet | `p1/annabell-weeklyaudit` | – |
-| C114 | [R1102](packages/R1102.md) a picked negative, sum or a×10ⁿ is drawn in brackets under a power, (−1.5)² (F681; owner 2026-12-28) | ron, Sonnet, audit Opus | `p1/ron-chipbrackets` | R1100, R1096, R1097 |
 
 **Not queue rows** (henri never starts them; a session moves a row in when its condition is met). [R1112](packages/R1112.md) (MathLive 0.112) after the tag v0.1.0. After the tag too, from deck-atlas's iPhone lessons (owner 2026-12-29), in this order: [A327](packages/A327.md) (WebKit on GitHub), [R225](packages/R225.md) (the home-screen app; needs his iPhone check, whose list it holds), [R1119](packages/R1119.md), [R1120](packages/R1120.md), [R1121](packages/R1121.md), and after the check [R1117](packages/R1117.md) and [R1118](packages/R1118.md). [A310](packages/A310.md) (D8; the Tab One's long task) when the Tab One is back. [R519](packages/R519.md) (pass 298; branch `p1/ron-worstrow` kept at 5fa775fff, the sheet's row done): after G518 merges (G518 waits for G508 and G520, none queued); its rerun: R519.md's last line. [G825](packages/G825.md) on the weekly extreme night after the tag. Waiting for the owner: R225 (the iPhone check), R223 (the measurements), A61 (the Fairphone), A82 (the release candidate on the Fairphone); after the tag S90 and S95 (after A230); A231 queued in lane C (owner, 2026-12-15). By day A91, then G406 (no lane running); R292 on the release candidate. With no lane running (a stop the owner calls): S33. When Parisse publishes a numbered giac_2.1.0-<n> (a session checks his Debian folder): G788, the re-pin. After the tag (release mode, owner 2026-12-24): R503, R516, R515, R523, R517, G503, G508, G528, G516, G395, G630, G631, G515, G512, G513, G526, G525, G859, G860, G501, A207, [A323](packages/A323.md). Also after the tag: G519, G536, G520, G537 and A219 (MPFI; owner, 2026-12-17, the wind-down), G855 and G862 on their kept branches (each NOT MERGED twice; owner, 2026-12-18), G861 on its kept branch (NOT MERGED twice, a feature in the wind-down; pass 348), R254 then R343 (RPN's keys and stack view; owner, 2026-11-16), A76, A133 to A135, A141 to A143, A154 to A156. Top-up 2026-12-12 (sandra), then night review 2026-12-08, queued 2026-12-15 (owner) except G859 and G860, held until their After rows merge (row texts: [its note](../research/night-review-2026-12-08.md) section 2); R518 (decisions.md) after the tag.
 

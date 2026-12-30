@@ -329,7 +329,7 @@ Every press counts 1: a key (Shift, Alpha and Enter too), each letter typed in F
 
 ### 5.5 Decision: the entry line, one key path and one box model
 
-**Decision:** one key path: every key goes through `press()`. One owner per key press (`keyboard/route.ts`: an open sheet, Find, a unit slot, a picked history row or the entry line); the unit view's keys and a sheet's are pure tables (R923; [archive](archive/04-built-2026-11.md) section 58). One box model, `entry/boxes.ts` (pairs and powers too, R943), checked by the cursor and ⌫ grids before a MathLive upgrade merges; a new template brings its parser rule, round trip and, for a new LaTeX shape, a recogniser. **Would change if:** a MathLive upgrade breaks the recognisers twice (then a registry).
+**Decision:** one key path: every key goes through `press()`. One owner per key press (`keyboard/route*.ts`: an open sheet, Find, a unit slot, a picked history row or the entry line); the unit view's keys and a sheet's are pure tables (R923; [archive](archive/04-built-2026-11.md) section 58). One box model, `entry/boxes.ts` (pairs and powers too, R943), checked by the cursor and ⌫ grids before a MathLive upgrade merges; a new template brings its parser rule, round trip and, for a new LaTeX shape, a recogniser. **Would change if:** a MathLive upgrade breaks the recognisers twice (then a registry).
 
 **⌫ and Del (R941–R945; `entry/delete.ts` `press()`):** a leaf in a box, a node from its last box, a bare node at a box's start, a selection; Del mirrors them. In full: [archive](archive/04-built-2026-11.md) section 58.
 
