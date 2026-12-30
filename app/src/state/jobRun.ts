@@ -9,6 +9,7 @@ import type { ChipTable } from "../input/chips.ts";
 import { isOurName, OUR_OTHER_NAMES } from "../engine/ourNames.ts";
 import { homeResultToLatex } from "../render/home.ts";
 import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
+import { storeRow } from "./storeRow.ts";
 import type { HistoryItem, Session } from "./session.svelte.ts";
 import { prefetchTidy, tidyOr } from "./tidyLoad.ts";
 import { readRefusal, startNames } from "./namesStart.ts"; // G394
@@ -47,9 +48,12 @@ export async function runJob(session: Session, live: HistoryItem, view: "home" |
       live.status = r.ok ? "done" : "error";
       live.text = r.ok ? r.display : errorText(r.error, r.display);
       if (r.settingReset) live.settingReset = true;
-      if (r.ok && r.unitNames?.length) live.unitDropped = true; // G392: a stored name with a unit read, as a chip (R63)
       // The value, its facts and the chip text, by the one rule (results.ts, G86)
       Object.assign(live, homeItem(r, live.inexactInput === true, giac, s)); // (G211: with the text sent and the job's settings)
+      // G932 (F679): a store from Units keeps the unit on its row, as any Units row has it (Ans reads it)
+      const units = r.storedUnit && session.units.includes(live) ? storeRow(live, r.storedUnit) : undefined;
+      if (units) live.units = units;
+      else if (r.ok && r.unitNames?.length) live.unitDropped = true; // G392: a stored name with a unit read, as a chip (R63)
       // A result that is not a number is drawn from Giac's latex(), as in CAS (R18f3); numbers from our formatter.
       if (r.ok) live.resultLatex = latex;
     } else {

@@ -4,7 +4,7 @@
 // second argument is only what the chip shows. The value lives in the entry's chip table, which each history
 // item stores beside its entry LaTeX, so the parser never waits for an engine or the Find index.
 import type { ValueFacts } from "../engine/types.ts";
-import type { SigmaFacts, UnitSlot } from "../units/types.ts";
+import type { SigmaFacts, UncWhy, UnitSlot } from "../units/types.ts";
 
 /** R61: the unit a result chip from the unit view was shown in. Home has no units (P8): the unit is the chip's label
  *  ("unit dropped") and the slot the units key fills in again; it never reaches Home's arithmetic. */
@@ -15,6 +15,10 @@ export interface ChipUnit {
   dim: string;
   /** Its tokens (Find unit and prefix ids), as Quantity.shownSlot (R60). */
   slot: UnitSlot;
+  /** G932: the chip's σ carries ⚠, with this reason (Uncertainty.why). It is here, not on the chip, because a stored chip
+   *  and a stored name (engine/nameSigma.ts unitOfStore) keep their `unit` whole: the row of a store from Units draws both
+   *  (state/storeRow.ts). */
+  uncWhy?: UncWhy;
 }
 
 /** The chip's facts are ValueFacts (G76): `exact` false when `value` is not the exact value (a rounded decimal, a

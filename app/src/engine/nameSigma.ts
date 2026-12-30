@@ -87,6 +87,14 @@ export function unitOfStore(rhs: string, chips: ChipFactsTable, byName: Readonly
   return e?.kind === "var" ? e.unit : undefined;
 }
 
+/** unitOfStore for the store's right side `rhs` (none: no store), said on its result too (G932, HomeResult.storedUnit:
+ *  a Units row draws it). */
+export function storedUnitOf(result: { ok: boolean; storedUnit?: NameUnit }, rhs: string | undefined, chips: ChipFactsTable | undefined, byName: ReadonlyMap<string, DefEntry>): NameUnit | undefined {
+  const unit = rhs === undefined ? undefined : unitOfStore(rhs, chips ?? {}, byName);
+  if (unit && result.ok) result.storedUnit = unit;
+  return unit;
+}
+
 /** `defs` with the variable `name`'s entry given the σ the store's result has (`unc`, constUnc.ts) and its `unit`;
  *  `defs` as it is when neither is there or no such entry was set. The facts it had are kept whole (X15's rule). */
 export function withNameFacts(defs: DefChange[], name: string | undefined, unc: Pick<ValueFacts, "uncDigits" | "uncSigma"> | undefined, unit: NameUnit | undefined): DefChange[] {

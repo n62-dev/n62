@@ -72,6 +72,13 @@ describe.skipIf(!giacAvailable())("quantityChip (R61, real Giac)", () => {
     expect(quantityChip(q)).toMatchObject({ value: "66743/1000000000000000", exact: false, unc: "3/2000000000000000" });
   });
 
+  it("G932: a σ with ⚠ goes on the chip with its reason, which a store row draws", () => {
+    // (0 ± 0.1)² m: ∂f/∂x = 0 at 0, so σ is the second order's alone, √2·0.1²: ⚠ order2 (GUM 5.1.2 note)
+    const q = units({ formula: "pasupm(0,0.1)^2*pasu1", slots: [{ tokens: [{ unit: "m" }] }] }) as Quantity;
+    expect(q.unc!.why).toBe("order2");
+    expect(quantityChip(q)).toMatchObject({ unc: q.unc!.value.full, unit: { text: "m", uncWhy: "order2" } });
+  });
+
   it("a refusal gives no chip", () => {
     const q = units({ formula: "1*pasu1+1*pasu2", slots: [{ tokens: [{ unit: "m" }] }, { tokens: [{ unit: "s" }] }] });
     expect(isUnitError(q)).toBe(true);

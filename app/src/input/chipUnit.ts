@@ -2,7 +2,7 @@
 // R61: the check of a result chip's unit (units/chip.ts quantityChip makes it); R63's of a unit row's slots, and the
 // unit's label. The loader keeps a stored unit as it reads it (chips.ts validChips, at start); this check runs where
 // the unit is used, off the start chunk (R91's pin): do not import this file from code loaded at start. Pure; only erasable TypeScript.
-import type { SigmaChip, SigmaFacts, UnitSlot } from "../units/types.ts";
+import type { SigmaChip, SigmaFacts, UncWhy, UnitSlot } from "../units/types.ts";
 import { chipKeysIn, type Chip, type ChipTable, type ChipUnit } from "./chips.ts";
 import { ratioPower } from "./ratioChip.ts";
 import { unitTextLatex } from "../units/symbol.ts";
@@ -15,10 +15,10 @@ const ID = /^[^\s{}\\]{1,32}$/;
  *  optional prefix id and power), else undefined: a stored table keeps the unit unchecked (chips.ts validChips, so the
  *  check is not in the start chunk), and a bad one is dropped here, never thrown. Each field read is checked. */
 export function chipUnit(c: Chip | undefined): ChipUnit | undefined {
-  const { text, dim, slot } = (c?.unit ?? {}) as Partial<Record<keyof ChipUnit, unknown>>;
+  const { text, dim, slot, uncWhy } = (c?.unit ?? {}) as Partial<Record<keyof ChipUnit, unknown>>;
   if (!str(text, /^[^]{1,40}$/) || !str(dim, /^(?=.{1,64}$)(?:[A-Za-z]+-?\d+(?:\/\d+)?)+$/)) return undefined;
   const s = validSlot(slot);
-  return s && { text, dim, slot: s };
+  return s && { text, dim, slot: s, ...(str(uncWhy, /^(?:order2|singular|jump)$/) ? { uncWhy: uncWhy as UncWhy } : {}) };
 }
 
 /** R63: the slot the unit view starts a result chip's slot with: its checked unit's (chipUnit), or G782f1's one ratio
