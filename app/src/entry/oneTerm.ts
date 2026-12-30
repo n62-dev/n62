@@ -10,7 +10,7 @@
 // a store's value part only.
 import type { MathfieldElement } from "mathlive";
 import { exactMaths } from "../render/exactMaths.ts";
-import { resultToEntry } from "../render/insertable.ts";
+import { chipNeedsBrackets, resultToEntry } from "../render/insertable.ts";
 import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
@@ -33,6 +33,10 @@ const STARTS_TERM = /^(?:[\d.]|\p{L}|\{,\}|[([]|\\left(?![A-Za-z])|\\(?:res|ans|
 const isNamed = (l: string): boolean => LETTERS.test(l) && !isInfixWord(l) && l !== DIFF;
 const endsTerm = (l: string): boolean => ENDS_TERM.test(l) || isNamed(l);
 const startsTerm = (l: string): boolean => STARTS_TERM.test(l) || isNamed(l) || isName(l);
+
+/** R1102: what binds tighter to a value than its own sum or minus: `−`, ÷ and one-line's `^` before it, a power after it. */
+const BINDS_BEFORE = /^(?:-|\\div(?![A-Za-z])|\\char"5E)/;
+const BINDS_AFTER = /^(?:\^|\\char"5E)/;
 
 /** R937f1: the text is exactly one chip: `\ans`, or `\res`, `\const`, `\unit` or `\pfx` with its two groups and nothing after
  *  (tokenize.ts's group reader: no second brace walk, P20). `\res{1}{36}+1` starts with a chip but is not one. */
@@ -117,7 +121,9 @@ export function asPick(mf: Field, latex: string, paste = false): string | undefi
   const { prev, next, depth, root } = around(mf);
   const alone = (prev === undefined || prev === "") && next === undefined;
   let l = latex.trim();
-  const body = (): string => (isPlainTerm(l) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
+  // R1102: a chip is one plain term, but in brackets where the line would take part of its drawn value
+  const bound = (): boolean => BINDS_BEFORE.test(prev ?? "") || BINDS_AFTER.test(next ?? "");
+  const body = (): string => ((isPlainTerm(l) && !(bound() && chipNeedsBrackets(l))) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
   const term = (): string => (isList(l) || isMatrix(l) || l === I ? l : body()); // alone in its box: i, a list and a matrix bare too (R983)
   if (alone && depth === root) return paste ? term() : l; // an empty line: a recall as it is, a store's ▶ name too
   const at = l.indexOf(STORE);

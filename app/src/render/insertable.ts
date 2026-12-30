@@ -71,10 +71,22 @@ function orderBack(s: string): string {
 }
 
 export function resultToEntry(latex: string): string {
-  const s = orderBack(latex.trim())
+  const s = typed(latex);
+  return needsBrackets(s) ? `\\left(${s}\\right)` : s;
+}
+
+/** A drawn result's LaTeX with its letters and numbers as our keys write them. */
+function typed(latex: string): string {
+  return orderBack(latex.trim())
     .replace(/\\mathrm\{i\}/g, "\\imaginaryI")
     .replace(/\\mathrm\{e\}/g, "\\exponentialE")
     .replace(/\\mathrm\{(-?\d+)\}/g, "$1"); // R746: Giac's `\frac{\mathrm{-5}}{6}` is the number −5, not a name
-  return needsBrackets(s) ? `\\left(${s}\\right)` : s;
+}
+
+/** R1102 (F681): a history result's chip (`\res{k}{shown}`, no other chip) whose drawn value is more than one term: `−1.5²`
+ *  reads as −(1.5²), `6.67×10⁻¹⁰` under a power as the power of ten's alone, so what binds to it needs real brackets. */
+export function chipNeedsBrackets(latex: string): boolean {
+  const shown = /^\\res\{\d+\}\{([\s\S]*)\}$/.exec(latex.trim())?.[1];
+  return shown !== undefined && needsBrackets(typed(shown));
 }
 
