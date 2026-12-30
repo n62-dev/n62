@@ -224,6 +224,7 @@ export async function makeField(Field: typeof MathfieldElement, host: HTMLElemen
     { capture: true },
   );
   sheetShut(mf, on);
+  typedRoot(mf, on);
   copyCut(mf, on);
   mf.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter") return;
@@ -233,6 +234,21 @@ export async function makeField(Field: typeof MathfieldElement, host: HTMLElemen
   settleClick(mf);
   lineTouch(mf, mf.parentElement ?? mf, (dx) => scrollLine(mf, dx));
   return mf;
+}
+
+/** R1108: a `√` the browser hands the field as text, with no keydown of its own (an Alt code, a character viewer, a Mac's
+ *  Option + V), takes the typed `√`'s path (hwkeys.ts), not MathLive's bare \surd. Under a sheet it is sheetShut's. */
+function typedRoot(mf: MathfieldElement, on: FieldEvents): void {
+  mf.addEventListener(
+    "beforeinput",
+    (ev) => {
+      if (!(ev instanceof InputEvent) || ev.data !== "√" || ev.composedPath()[0] === mf || on.sheet()) return;
+      if (!on.key(new KeyboardEvent("keydown", { key: "√" }))) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    },
+    { capture: true },
+  );
 }
 
 /**
