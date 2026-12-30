@@ -29,6 +29,7 @@ const draw = (n: number, engineState: "starting" | "ready" | "failed"): string[]
       onrecall: () => {},
       oninsert: () => {},
       onpick: () => {},
+      onturn: () => {},
       oncancel: () => {},
     },
   });
@@ -71,6 +72,7 @@ describe("the uses line", () => {
         onrecall: () => {},
         oninsert: () => {},
         onpick: () => {},
+        onturn: () => {},
         oncancel: () => {},
       },
     });
@@ -96,6 +98,7 @@ describe("an app's row", () => {
         onrecall: () => {},
         oninsert: () => {},
         onpick: () => {},
+        onturn: () => {},
         oncancel: () => {},
         onswipe: () => Promise.resolve(true),
       },

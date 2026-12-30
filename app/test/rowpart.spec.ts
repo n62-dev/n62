@@ -200,9 +200,26 @@ for (const width of [412, 360]) {
       await tap(page, KEYSTORE);
       await expect(page.getByTestId("store")).toBeVisible();
       await expect(page.getByTestId("store").getByTestId("sheet-title")).toHaveText("Store 2+3 in");
-      const line = await entryValue(page);
-      expect(line).toContain("2+3");
-      expect(line).toContain("blacktriangleright");
+      expect(await entryValue(page)).toBe("2+3\\blacktriangleright"); // the input first, then ▶, also before the Mode code is in
+    });
+
+    test("input lit: Shift + ᴇ while the Mode code is still to come: the input goes on the line before ▶", async ({ page }) => {
+      let release = (): void => {};
+      const held = new Promise<void>((r) => (release = r));
+      let asked = false;
+      await page.route(/\/src\/views\/modeSheet\.ts/, async (r) => {
+        asked = true;
+        await held;
+        await r.continue();
+      });
+      await ready(page, width); // a fresh start: nothing has loaded the Mode code
+      await enter(page, ["d2", "add", "d3"]);
+      await inputOf(page).tap();
+      await tap(page, KEYSTORE);
+      expect(asked, "the Mode code is asked for and held").toBe(true);
+      release();
+      await expect(page.getByTestId("store").getByTestId("sheet-title")).toHaveText("Store 2+3 in");
+      await expect.poll(() => entryValue(page)).toBe("2+3\\blacktriangleright");
     });
 
     test("input lit: Enter on an empty line recalls it; result lit: Store ▶ stores the result", async ({ page }) => {
