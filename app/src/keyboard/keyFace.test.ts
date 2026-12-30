@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { bindingOf } from "../find/finder.ts";
-import { chipSymbol, constInsert } from "../find/insertSymbol.ts";
+import { chipSymbol, constInsert } from "../input/insertSymbol.ts";
 import { makeIndex } from "../find/testIndex.ts";
 import type { IndexItem } from "../find/types.ts";
 import { faceText, keyFace } from "./keyFace.ts";

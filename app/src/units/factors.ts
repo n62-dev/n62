@@ -2,7 +2,7 @@
 // The factor table of the unit view (P15, docs/04 4.2): from the Find index, each unit's exact SI factor (`si`) and
 // dimension (`dim`), each prefix's power of ten (or of two), each constant's value, uncertainty and dimension. Built
 // once when the unit view first evaluates, never in the start chunk. Plain TS.
-import { chipSymbol } from "../find/insertSymbol.ts";
+import { chipSymbol } from "../input/insertSymbol.ts";
 import type { IndexItem } from "../find/types.ts";
 import type { UnitSlot } from "./types.ts";
 
@@ -42,7 +42,7 @@ export interface FactorTable {
  *  LaTeX in it (Wh: `W\cdot\,h`) gives the first name instead, never the LaTeX (R62: a result reads "Wh"). */
 function symbolOf(it: IndexItem): string {
   const name = it.names[0] ?? it.id.slice(it.id.indexOf(":") + 1);
-  const sym = chipSymbol(it.insert ?? ""); // (G369: % is \% in LaTeX; the rule is in find/insertSymbol.ts)
+  const sym = chipSymbol(it.insert ?? ""); // (G369: % is \% in LaTeX; the rule is in input/insertSymbol.ts)
   return sym !== undefined && !sym.includes("\\") ? sym : name;
 }
 

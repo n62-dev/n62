@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1037 (owner, 2026-12-15): what a free key set from Find draws. A constant or a unit its symbol (σ, Ω, k, μ₀: the symbol
-// of its insert, find/insertSymbol.ts), a function or template its name; a symbol that is LaTeX (Wh, `W\cdot\,h`) its word, as the
+// of its insert, input/insertSymbol.ts), a function or template its name; a symbol that is LaTeX (Wh, `W\cdot\,h`) its word, as the
 // factor table's symbolOf rules. Only the drawing: the stored label stays the word, so the spoken names (keyNames.ts), `labelOf`
 // and the slot rows keep it, and a key stored before this reads the same (no migration). Pure; a chunk of its own, loaded once a free key holds a slot (Keypad.svelte), the word shows until then.
-import { chipSymbol, constInsert, GREEK } from "../find/insertSymbol.ts";
+import { chipSymbol, constInsert, GREEK } from "../input/insertSymbol.ts";
 import { unitRuns, type SymbolRun } from "../units/symbol.ts";
 
 /** A slot's binding as the face needs it (userKeys.svelte.ts UserBinding). */
