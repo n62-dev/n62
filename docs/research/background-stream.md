@@ -195,3 +195,6 @@
 - **F687, no package: a count that claims 14 digits, none right.** DEG, 30 digits: `cos(e^(approx(M)))`, M = `[[5!,2,9.81],[0.001,7,1],[1,6.02ᴇ3,0.1]]`, shows ⚠ 14 -0.64011124199388 in [1,1]; right 0.650780601177 (mpmath, the same at 60, 130 and 220 digits; 30 gives -0.885). The other elements are wrong too. As the nightly ran it (b5ae1a9b4), Home not replayed; cause not traced. G809's family, but no count for the whole matrix (F73) explains it. Family 4.
 - Sweep's other new row: `linsolve(sin(approx([[e,0],[12,π]])),[3.7;5])` shows [[9.007, 2E42]] for a singular matrix (night 296's kind). Entry sweep, neither replayed: b6g ⌫ takes °′″ (nightly 347's kind); b2, two typed digits gone in one press in a subscript template after two Shift + Select and acos.
 
+## Moved from the backlog by Opus pass 379
+
+- **nr1208-vg-2 (G853 ✓).** Left: `(x-1/3)^2+10^(-40)` ∩ `0` reports a crossing (there is none).

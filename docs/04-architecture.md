@@ -141,7 +141,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 ### 2.7 Decision: SI prefix display, and prefix entry
 
-- **Display:** a format `PFX` beside ENG: as ENG, the exponent replaced by f p n µ m (none) k M G T P (10⁻¹⁵…10¹⁵); `µ` is U+00B5. Outside it, ENG. Built: the prefix is `\class{pfx}{\mathrm{k}}` in the accent colour; ENG keeps trailing zeros, PFX drops them; the rest as it stood: [archive](archive/04-built-2026-11.md) section 15.
+- **Display:** a format `PFX` beside ENG: as ENG, the exponent replaced by f p n µ m (none) k M G T P (10⁻¹⁵…10¹⁵); `µ` is U+00B5. Outside it, ENG. Built: [archive](archive/04-built-2026-11.md) sections 15, 85.
 - **FIX:** n decimals; a non-zero value falls back to SCI with n decimals (n + 1 significant digits) when every shown decimal would be 0 (G2 item 60: 4.7ᴇ-6 → 4.7000ᴇ-6) or its integer part is longer than its confirmed digits (G795: `exp(100)` in FIX 4 → `≈ 2.6881E43`).
 - **Entry:** none in Home: a prefix is entered in the unit view's prefix cells (P11, docs/05 §7.2), and Enter in Home refuses a prefix picked in Find. Letters typed with Alpha stay variables (`4.7k` parses as `4.7*k`), so a variable `k` and the prefix k never collide.
 
@@ -149,7 +149,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 
 - **Result chip `\res40`:** a history result tapped twice (or Up, Enter) goes in at the cursor as one term: an exact fraction, root, power or matrix as its maths, any other as a chip drawn as shown; maths that is more than one term (a sum, a leading minus, a picked product as 2×10⁻⁹ or 3√2) goes in within brackets, so the next key takes all of it; a chip is one value and goes in bare, and x², xʸ, x⁻¹ or ! on one drawn as more than one term (and a pick after ÷, − or one-line's ^, or into a power's base) writes real brackets round it, so −1.5² is never read for (−1.5)² (R1102); a chip that is not exact reaches the engine by name with its confirmed decimal and facts, as a stored float (M4-7), and an exact chip keeps the result exact (`1/3` tapped `×3` is `= 1`). In full: [archive](archive/04-built-2026-11.md) section 40.
 - **A unit result's chip (`units/chip.ts`):** Home's chip rule on the number in the unit shown, with `unc` and `unit` (label and the units key's slot, read through `input/chipUnit.ts`); a σ chip is an independent input of σ, as a constant.
-- **Ans:** `\ans` (Shift + `+`) is the view's last result, resolved at Enter from its chip, so it survives a Cancel and a relaunch; a row that read Ans keeps a snapshot of it, a unit-view row too, drawn, copied and spoken in the mark and groups in force (G642, R836, R963). In full: [archive](archive/04-built-2026-11.md) sections 47 and 70.
+- **Ans:** `\ans` (Shift + `+`) is the view's last result, resolved at Enter from its chip, so it survives a Cancel and a relaunch; a row that read Ans keeps a snapshot of it. In full: [archive](archive/04-built-2026-11.md) sections 47, 70 and 85.
 - **An app's Num line (R367, `apps/numLine.ts`):** a Solve known or Function's Start and Step typed as an expression, Ans or a stored name goes through Home's path, its confirmed digits kept and shown; in full: [archive](archive/04-built-2026-11.md) sections 49 and 70.
 - **An index (R630):** a bracket after a list or matrix (stored, Ans, a result chip) gives its element from 1, `L(2)`, `M(1,2)`, `M(2)` a row; after a number it multiplies; one outside or not whole is refused in our words (`engine/listIndex.ts`).
 - **A bound name that a called function reads (G912, G922):** Giac's scope is dynamic: a function that reads a name its caller binds takes the caller's value. A definition or line that would do it is refused (`engine/capture.ts`, `captureFlow.ts`; bridge-2's `binders` and `calls`). Not the variable of `int`, `limit`, `diff` or a sum. In full: [archive](archive/04-built-2026-11.md) section 80.
@@ -189,7 +189,7 @@ Every Giac path sees radians; a typed or library function keeps `pasdeg` in its 
 - Any `\operatorname{name}\left(…\right)` reaches Giac as `name(…)`, so inserting a function needs no new parser rule; a bracket after a stored number multiplies, after a list or matrix (stored, Ans, a result) it indexes from 1, `M(2)` a row (R630).
 
 ### 3.2 Decision: where it runs
-**Main thread** (a worker adds a round trip per key). **Gate:** `?bench=find` replays 50 queries one character at a time, timing key → list rendered; p95 ≤ 16 ms on the Tab One (annabell). Only the hits in view are built, keyed by item; a longer query searches the last one's candidates, first keys are searched when idle (rank.ts).
+**Main thread** (a worker adds a round trip per key). **Gate:** `?bench=find` replays 50 queries one character at a time, timing key → list rendered; p95 ≤ 16 ms on the Tab One (annabell). How it stays there: [archive](archive/04-built-2026-11.md) section 85.
 
 ### 3.3 Decision: the index
 
@@ -202,7 +202,7 @@ Live items (variables, user functions) have the same shape with `kind: "var" | "
 **Format and size:** `find-index.<hash>.json`, a Vite asset outside every chunk; budget: 8.3. **i18n:** English in the index; another language is an overlay file keyed by id (only English ships); in full: [archive](archive/04-built-2026-11.md) section 74.
 
 **Generation, from source at build time** (gorge; `tools/find-index/generate.mjs`, Node, no network; run by `build.sh` after the engines, and by `npm run index` in development; output gitignored under `app/src/find/_gen/`):
-Its sources and steps (Giac's English help and libqalculate's XML, `find/factors.yaml` for the values, our own `find/*.yaml` files) are listed in the header of `generate.mjs` and as they stood in [archive](archive/04-built-2026-11.md) section 4; a unit or constant value comes only from `find/factors.yaml` (P22).
+Its sources and steps are listed in the header of `generate.mjs` and as they stood in [archive](archive/04-built-2026-11.md) section 4; a unit or constant value comes only from `find/factors.yaml` (P22).
 
 **Tier 0** is the audited set: every tier-0 function has a golden case at 12 digits against the oracle, the edges of its domain and, where defined, complex arguments in RAD included (`tools/probes/complex-audit.ts`); complex arguments in DEG are not audited (S14). Tier 1 is everything else Giac documents, ranked below and labelled "not checked" in the preview. In full: [archive](archive/04-built-2026-11.md) sections 8 and 74.
 
