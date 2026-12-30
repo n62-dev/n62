@@ -152,3 +152,110 @@ test.describe("controls and the word going on", () => {
     expect(await entryValue(page)).toBe("pi");
   });
 });
+
+// The rest of R1110 (pass 382): before an exponent the word is still a constant, and an i the line uses as its own name
+// is that letter after a number too. Every result is derived by hand.
+const run = async (page: Page, text: string, result: string | RegExp): Promise<void> => {
+  await page.keyboard.press("Enter");
+  await done(page, 1);
+  await expect(lastResult(page), text).toHaveAttribute("data-text", result);
+};
+
+for (const entry of ["textbook", "line"] as const) {
+  test.describe(`a power's base and the line's own i, ${entry} entry`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.evaluate((m) => window.n62.session.setEntry(m), entry);
+    });
+
+    /** x² on an empty line, then `text` typed into its base. */
+    const inBase = async (page: Page, text: string): Promise<string> => {
+      await tap(page, ["sq"]);
+      await page.evaluate(() => window.n62.entry.focus());
+      await page.keyboard.type(text);
+      return entryValue(page);
+    };
+
+    test("x² then pi is π²", async ({ page }) => {
+      expect(await inBase(page, "pi")).toBe(entry === "textbook" ? "\\pi^2" : "\\left(\\pi\\right)\\char\"5E 2"); // (line entry's ^ is a character)
+    });
+    for (const text of ["pin", "pi2"]) {
+      test(`x² then ${text} keeps its letters`, async ({ page }) => {
+        const line = await inBase(page, text);
+        expect(line).toContain(text);
+        expect(line).not.toContain("\\pi");
+      });
+    }
+    test("pi typed over the x of x_1 stays pi_1", async ({ page }) => {
+      expect(await typed(page, "x_1")).toBe("x_1");
+      await page.evaluate(() => {
+        const mf = document.querySelector("math-field") as unknown as { selection: { ranges: [number, number][] } };
+        mf.selection = { ranges: [[0, 1]] };
+      });
+      await page.keyboard.type("pi");
+      expect(await entryValue(page)).toBe("pi_1");
+    });
+
+    // [typed, result]: 2+4+6+8 = 20; 1+3+5+7 = 16; (2·1)²+(2·2)² = 20; 2^(2·1)+2^(2·2) = 4+16 = 20 (line: 4+8 = 12); 2,4,6
+    const letter: readonly (readonly [string, string | RegExp])[] = [
+      ["sum(2i,i,1,4)", "20"],
+      ["sum(2i+1,i,0,3)", "16"],
+      ["sum((2i)^2,i,1,2)", "20"],
+      ["sum(2^2i,i,1,2)", entry === "textbook" ? "20" : "12"], // (line entry: 2^2 times i)
+      ["seq(2i,i,1,3)", /^\[2,4,6\]$/],
+    ];
+    for (const [text, result] of letter) {
+      test(`${text} keeps the letter i`, async ({ page }) => {
+        expect(await typed(page, text)).not.toContain("imaginaryI");
+        await run(page, text, result);
+      });
+    }
+    // 5+4i twice is 10+8i; (3+4i)(1−2i) = 11−2i
+    const unit: readonly (readonly [string, RegExp])[] = [
+      ["sum(5+4i,k,1,2)", /^10\+8\*?i$/],
+      ["(3+4i)*(1-2i)", /^11-2\*?i$/],
+    ];
+    for (const [text, result] of unit) {
+      test(`${text} keeps the imaginary unit`, async ({ page }) => {
+        expect(await typed(page, text)).toContain("imaginaryI");
+        await run(page, text, result);
+      });
+    }
+    test("with the decimal comma the ; names the i as the comma does: sum(2i;i;1;4) is 20", async ({ page }) => {
+      await page.evaluate(() => window.n62.session.setDecimalMark("comma"));
+      expect(await typed(page, "sum(2i;i;1;4)")).not.toContain("imaginaryI");
+      await run(page, "sum(2i;i;1;4)", "20");
+    });
+    test("max(2i,k) keeps the imaginary unit", async ({ page }) => {
+      expect(await typed(page, "max(2i,k)")).toContain("2\\imaginaryI");
+    });
+    test("f(i):=2i, then f(3) is 6", async ({ page }) => {
+      expect(await typed(page, "f(i):=2i")).not.toContain("imaginaryI");
+      await page.keyboard.press("Enter");
+      await done(page, 1);
+      await typed(page, "f(3)");
+      await page.keyboard.press("Enter");
+      await done(page, 2);
+      await expect(lastResult(page)).toHaveAttribute("data-text", "6");
+    });
+    test("Σ from i=1 to 4 with 2i typed in its body keeps the letter i", async ({ page }) => {
+      await tap(page, ["tmpl"]);
+      await page.getByTestId("menu").locator('[data-id="sum"]').tap();
+      await expect(page.getByTestId("menu")).toBeHidden();
+      await page.evaluate(() => window.n62.entry.focus());
+      for (const [i, box] of ["i", "1", "4", "2i"].entries()) {
+        if (i > 0) await page.keyboard.press("ArrowRight");
+        await page.keyboard.type(box);
+      }
+      expect(await entryValue(page)).not.toContain("imaginaryI");
+      await run(page, "Σ", "20");
+    });
+    test("the i that turns the earlier 2i into a letter is one Undo step", async ({ page }) => {
+      expect(await typed(page, "sum(2i,i")).toContain("2i,i");
+      await page.keyboard.press("Control+z");
+      expect(await entryValue(page)).toContain("2\\imaginaryI,i");
+    });
+    test("a word that goes on after the comma leaves the imaginary units, and the caret: max(2i+3i,4i,im", async ({ page }) => {
+      expect(await typed(page, "max(2i+3i,4i,im")).toContain("2\\imaginaryI+3\\imaginaryI,4\\imaginaryI,im\\right)");
+    });
+  });
+}
