@@ -34,10 +34,11 @@ const after = {
 } as const;
 type Key = keyof typeof after;
 
-const chips: { name: string; view: "home" | "cas"; input: string; want: Partial<Record<Key, string>> }[] = [
-  { name: "−1.5", view: "home", input: "3-4.5", want: { "x²": "2.25", "xʸ 3": "-3.375", "x⁻¹": "-0.666666666667", "!": "-3.54490770181" } },
+/** `mark`: the row's, as the key on the bare chip gave it (the brackets change no value and no mark). */
+const chips: { name: string; view: "home" | "cas"; input: string; want: Partial<Record<Key, string>>; mark?: Partial<Record<Key, "=" | "≈">> }[] = [
+  { name: "−1.5", view: "home", input: "3-4.5", want: { "x²": "2.25", "xʸ 3": "-3.375", "x⁻¹": "-0.666666666667", "!": "-3.54490770181" }, mark: { "x²": "=", "xʸ 3": "=", "x⁻¹": "≈", "!": "≈" } },
   { name: "3+4i", view: "home", input: "1.5\\times2+4\\imaginaryI", want: { "x²": "-7+24*i", "xʸ 3": "-117+44*i", "x⁻¹": "0.12-0.16*i" } },
-  { name: "≈ a×10ⁿ", view: "home", input: "\\sqrt{2}\\times10^{-10}", want: { "x²": "2E-20", "x⁻¹": "7071067811.87" } },
+  { name: "≈ a×10ⁿ", view: "home", input: "\\sqrt{2}\\times10^{-10}", want: { "x²": "2E-20", "x⁻¹": "7071067811.87" }, mark: { "x²": "≈", "x⁻¹": "≈" } },
   { name: "CAS abx", view: "cas", input: "\\operatorname{expand}\\left(\\operatorname{ab}\\times x\\right)", want: {} },
 ];
 
@@ -58,6 +59,8 @@ for (const c of chips)
         expect(await rowLatex(page)).toMatch(want);
         const value = c.want[key as Key];
         if (value !== undefined) await expect(top(page)).toHaveAttribute("data-text", value);
+        const mark = c.mark?.[key as Key];
+        if (mark !== undefined) await expect(page.getByTestId("mark").last()).toHaveAttribute("data-mark", mark);
       });
 
 for (const [key, a] of Object.entries(after))
