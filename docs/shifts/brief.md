@@ -64,7 +64,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B132 | [G934](packages/G934.md) a distribution with an impossible parameter refuses, and Find states the order | gorge, Sonnet, audit Opus | `p1/gorge-distparams` | G931 |
 | B137 | [G939](packages/G939.md) a list in a distribution parameter's place gives one value per element (pass 381) | gorge, Sonnet, audit Opus | `p1/gorge-listparams` | G934 |
 | B133 | [G935](packages/G935.md) sqrfree and froot: the right factor, and no engine stop | gorge, Sonnet, audit Opus | `p1/gorge-sqrfree` | – |
 | B134 | [G936](packages/G936.md) angle, convexhull and isolve take their arguments as meant | gorge, Sonnet, audit Opus | `p1/gorge-threeargs` | – |
