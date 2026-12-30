@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// R903 (owner-style hunt 2026-11-23, h2 #16): a hold on the entry line copies it, as a hold on a history row's input
-// does (R276): the line's plain text, or the selection it had, with the "Copied: …" notice. R277's hold still selects
-// the term under the finger, and a drag still scrolls the line and copies nothing (linetouch.spec.ts holds the rest).
-// Synthetic touches through CDP; the fake engine.
+// R1104 (F684; owner, 2026-12-28): a hold on the entry line selects the term under the finger (R277) and copies nothing
+// (R903 ended): Android 13 and later draws a preview over Shift, Fmt, 1 and 0 after every clipboard write, and the hold
+// replaced what the user had copied. Shift + Select copies (R727), a hold on a history row's input or result still does
+// (R276). Synthetic touches through CDP; the fake engine.
 import { expect, test, type Page } from "@playwright/test";
-import { open, setClipboard, tap } from "./helpers.ts";
+import { finger as holdOn } from "./core-lib.ts";
+import { KEYCOPY, entryValue, open, setClipboard, tap } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 test.describe.configure({ mode: "serial" });
 
 const clipboard = (page: Page): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
 const ranges = (page: Page) => page.evaluate(() => JSON.stringify(window.n62.entry.field?.selection.ranges));
+const notice = (page: Page) => page.getByTestId("notice");
 
 /** One finger at (x, y): down, `ms` still, then a slide by `dx` in ten steps, then up. */
 async function finger(page: Page, x: number, y: number, how: { ms?: number; dx?: number }): Promise<void> {
@@ -38,10 +40,23 @@ const atomAt = (page: Page, o: number): Promise<{ x: number; y: number }> =>
     return { x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 };
   }, o);
 
+const fieldBox = async (page: Page) => {
+  const box = await page.locator('[data-testid="entry"] math-field').boundingBox();
+  if (!box) throw new Error("no field");
+  return box;
+};
+
 /** A hold (700 ms, still) on the atom at offset `o`. */
 async function holdAt(page: Page, o: number): Promise<void> {
   const p = await atomAt(page, o);
   await finger(page, p.x, p.y, { ms: 700 });
+}
+
+/** A copy would come after the lift (its code is a lazy chunk): wait for one that must not. */
+async function nothingCopied(page: Page): Promise<void> {
+  await page.waitForTimeout(500);
+  await expect(notice(page)).toHaveCount(0);
+  expect(await clipboard(page)).toBe("before");
 }
 
 test.beforeEach(async ({ page }) => {
@@ -50,31 +65,78 @@ test.beforeEach(async ({ page }) => {
   await setClipboard(page, "before");
 });
 
-test("a hold on the line copies its plain text, with the notice; R277's term is still selected", async ({ page }) => {
+/** 1+2 on the line, its atoms drawn. */
+async function sum(page: Page): Promise<void> {
   await tap(page, ["d1", "add", "d2"]);
+  await expect.poll(() => entryValue(page)).toBe("1+2");
   await page.waitForTimeout(150);
+}
+
+test("a hold on a term selects it: no notice, the clipboard as it was", async ({ page }) => {
+  await sum(page);
   await holdAt(page, 1);
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 1+2");
-  await expect.poll(() => clipboard(page)).toBe("1+2");
-  expect(await ranges(page)).toBe("[[0,1]]"); // the hold on 1 selected it (R277)
+  await expect.poll(() => ranges(page)).toBe("[[0,1]]");
+  await nothingCopied(page);
+  expect(await entryValue(page)).toBe("1+2");
 });
 
-test("a hold on empty space or an operator copies the whole line too", async ({ page }) => {
-  await tap(page, ["d1", "add", "d2"]);
-  await page.waitForTimeout(150);
+test("a hold on an operator or on empty space changes nothing", async ({ page }) => {
+  await sum(page);
+  const before = await ranges(page);
   await holdAt(page, 2);
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 1+2");
-  await expect.poll(() => clipboard(page)).toBe("1+2");
+  await nothingCopied(page);
+  expect(await ranges(page)).toBe(before);
+  const box = await fieldBox(page);
+  await finger(page, box.x + box.width - 12, box.y + box.height / 2, { ms: 700 });
+  await nothingCopied(page);
+  expect(await ranges(page)).toBe(before);
+  expect(await entryValue(page)).toBe("1+2");
 });
 
-test("with a selection on the line, the hold copies the selection and keeps it", async ({ page }) => {
-  await tap(page, ["d1", "add", "d2", "select"]); // R279: Select takes the term before the caret, the 2
+test("with a selection on the line, the hold leaves it", async ({ page }) => {
+  await sum(page);
+  await tap(page, ["select"]); // R279: Select takes the term before the caret, the 2
   await expect.poll(() => ranges(page)).toBe("[[2,3]]");
   await holdAt(page, 1);
-  await expect(page.getByTestId("notice")).toHaveText("Copied: 2");
-  await expect.poll(() => clipboard(page)).toBe("2");
-  expect(await ranges(page)).toBe("[[2,3]]"); // the selection the hold copied, not the 1 under the finger
+  await nothingCopied(page);
+  expect(await ranges(page)).toBe("[[2,3]]");
 });
+
+test("control: Shift + Select after a hold copies the held term, with its notice (R727)", async ({ page }) => {
+  await sum(page);
+  await holdAt(page, 1);
+  await expect.poll(() => ranges(page)).toBe("[[0,1]]");
+  await tap(page, KEYCOPY);
+  await expect(notice(page)).toHaveText("Copied: 1");
+  await expect.poll(() => clipboard(page)).toBe("1");
+});
+
+test("control: ⌫ acts on the held term", async ({ page }) => {
+  await sum(page);
+  await holdAt(page, 1);
+  await expect.poll(() => ranges(page)).toBe("[[0,1]]");
+  await tap(page, ["bksp"]);
+  await expect.poll(() => entryValue(page)).toBe("+2");
+});
+
+test("control: x² acts on the held term", async ({ page }) => {
+  await sum(page);
+  await holdAt(page, 1);
+  await expect.poll(() => ranges(page)).toBe("[[0,1]]");
+  await tap(page, ["sq"]);
+  await expect.poll(() => entryValue(page)).toBe("1^2+2");
+});
+
+for (const part of ["input", "result"] as const) {
+  test(`control: a hold on a history row's ${part} copies it, with its notice (R276)`, async ({ page }) => {
+    await sum(page);
+    await tap(page, ["enter"]);
+    await expect(page.locator('[data-status="done"]')).toHaveCount(1);
+    await holdOn(page, `${part}:last`, { ms: 700 });
+    await expect(notice(page)).toContainText("Copied: ");
+    await expect.poll(() => clipboard(page)).toContain("1+2"); // (the fake engine echoes the input as the result)
+  });
+}
 
 test("control: a hold that drags scrolls the line and copies nothing (R277)", async ({ page }) => {
   await page.evaluate(() => {
@@ -85,13 +147,10 @@ test("control: a hold that drags scrolls the line and copies nothing (R277)", as
     mf.executeCommand("moveToMathfieldEnd");
   });
   await page.waitForTimeout(150);
-  const box = await page.locator('[data-testid="entry"] math-field').boundingBox();
-  if (!box) throw new Error("no field");
+  const box = await fieldBox(page);
   const left = () => page.evaluate(() => window.n62.entry.field?.shadowRoot?.querySelector<HTMLElement>("[part=content]")?.scrollLeft ?? 0);
   const before = await left();
   await finger(page, box.x + box.width / 2, box.y + box.height / 2, { dx: 150 });
   await expect.poll(left).toBeLessThan(before - 100);
-  await page.waitForTimeout(700);
-  await expect(page.getByTestId("notice")).toHaveCount(0);
-  expect(await clipboard(page)).toBe("before");
+  await nothingCopied(page);
 });

@@ -40,7 +40,6 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     paste: (text) => c.onPaste(text),
     sheet: () => !!c.shell?.sheet, // R922
     dead: () => c.onDead(false),
-    hold: (latex) => c.onHold?.(latex), // R903
   });
   c.mf = mf;
   showDesk(mf); // R1015: the keyboard's keys on the keypad while one is in use

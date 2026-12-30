@@ -251,8 +251,8 @@ export class ClipActions {
     }
     return this.lineCopy(latex); // the input's plain text, as the entry line's
   }
-  /** R727, R903: the entry line's selection or whole line (`latex`) as plain text, for Shift + Select and a hold on the line;
-   *  counted and named as a hold on a row's input (R832: the notice names it). */
+  /** R727: the entry line's selection (`latex`) as plain text, for Shift + Select, and a row input's for a hold on it;
+   *  counted and named (R832: the notice names it). */
   lineCopy(latex: string): Promise<boolean> {
     this.ops.acted?.("copy");
     const text = entryText(latex, this.opts);
