@@ -26,7 +26,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 24. **`/dev/kvm` for the emulator** (A317; decisions.md): the boot line in win99's `/etc/wsl.conf`; start the emulator by hand until it holds.
 24a. **`=` in a power's base** (decisions.md): should it leave, so x², x, =4 reads x²=4?
 25. **The pre-push hook (A252) is installed in no clone:** run `tools/hooks/install.sh` in the main checkout (at a phase-1 commit) and on lin99; until then a hand push is unguarded.
-26. **R1105, R1111, R1109** (decisions.md): keep c45's ≈; the removal tests' counts in the export; a dead `^` key?
+26. **R1105, R1111** (decisions.md): keep c45's ≈; the removal tests' counts in the export?
 27. **R1102's rest, F688** (decisions.md): brackets round a picked sum beside × too, before the tag?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
