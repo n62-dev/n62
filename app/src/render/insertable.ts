@@ -83,10 +83,5 @@ function typed(latex: string): string {
     .replace(/\\mathrm\{(-?\d+)\}/g, "$1"); // R746: Giac's `\frac{\mathrm{-5}}{6}` is the number −5, not a name
 }
 
-/** R1102 (F681): a history result's chip (`\res{k}{shown}`, no other chip) whose drawn value is more than one term: `−1.5²`
- *  reads as −(1.5²), `6.67×10⁻¹⁰` under a power as the power of ten's alone, so what binds to it needs real brackets. */
-export function chipNeedsBrackets(latex: string): boolean {
-  const shown = /^\\res\{\d+\}\{([\s\S]*)\}$/.exec(latex.trim())?.[1];
-  return shown !== undefined && needsBrackets(typed(shown));
-}
-
+/** R1102: a drawn value that reads as more than one term (the rule above, for a chip's symbol: entry/oneTerm.ts). */
+export const moreThanOneTerm = (latex: string): boolean => needsBrackets(typed(latex));

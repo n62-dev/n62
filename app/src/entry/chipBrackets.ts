@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1102 (F681): a picked chip is one value, but only its tint says so: −1.5 then x² read `−1.5²`, which as written is
-// −2.25, and the row said = 2.25. The key that raises a chip whose value is more than one term (render/insertable.ts
+// −2.25, and the row said = 2.25. The key that raises a chip whose value is more than one term (oneTerm.ts
 // chipNeedsBrackets) puts real brackets round it, so every reader (the line, the row, the exports, speech) sees one form.
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody } from "../keyboard/keyboard.ts";
-import { chipNeedsBrackets } from "../render/insertable.ts";
 import { latexAt } from "./boxes.ts";
 import type { KeyBack } from "./delete.ts";
 import { linePowerStart } from "./linePower.ts";
+import { chipNeedsBrackets } from "./oneTerm.ts";
 import { CARET, isPowerInsert, wrapRest } from "./runtimeForms.ts";
 import { undoStep } from "./undoStep.ts";
 
