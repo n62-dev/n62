@@ -67,7 +67,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B130 | [G932](packages/G932.md) Store ▶ in Units keeps the unit in its row and in Ans (F679) | gorge, Sonnet | `p1/gorge-unitstorerow` | G931 |
 | B132 | [G934](packages/G934.md) a distribution with an impossible parameter refuses, and Find states the order | gorge, Sonnet, audit Opus | `p1/gorge-distparams` | G931 |
 | B133 | [G935](packages/G935.md) sqrfree and froot: the right factor, and no engine stop | gorge, Sonnet, audit Opus | `p1/gorge-sqrfree` | G934 |
 | B134 | [G936](packages/G936.md) angle, convexhull and isolve take their arguments as meant | gorge, Sonnet, audit Opus | `p1/gorge-threeargs` | G935 |
