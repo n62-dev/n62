@@ -180,7 +180,7 @@ The wide layout (R224; owner 2026-11-12, mh-C decision 5, for tablet and desktop
   |---|---|
   | Q W E R T, ⌫ | Vars, Find, Tmpl, x, a b/c, ⌫ |
   | A S D F G | sin, cos, tan, ln, log |
-  | Z X C V, Enter | x², (−), ( ), `,` (also the comma key), Enter |
+  | Z X C V, Enter | x², (−), ( ), `,` (also the comma key; with the decimal comma a typed `,` is the mark, R1108), Enter |
   | Y U I O P | xʸ, ÷, ×, −, + |
   | B, `` ` ``, Escape, Shift | ᴇ, Fmt, Esc, Shift |
   | number row, numpad, `.`, space | the digit keys (Shift + one: that digit key's Shift layer, unless it types a sign), the dot, space |
