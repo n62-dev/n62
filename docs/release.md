@@ -8,6 +8,9 @@ The same tag deploys the website ([`pages.yml`](../.github/workflows/pages.yml))
 first release (below). The bar for v0.1.0:
 [release-0.1.0.md](release-0.1.0.md).
 
+Apart from tags, [`audit.yml`](../.github/workflows/audit.yml) runs `npm audit` in `app/` every Monday and by hand: a finding in what the
+app ships fails the run (GitHub mails you); findings in the build tools are only listed (A326).
+
 The four secrets (Settings → Secrets and variables → Actions, set once; A7): `KEYSTORE_BASE64` (`base64 -w0 release.jks`),
 `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. Only the build step sees them; the keystore is deleted after it, pass or fail.
 
