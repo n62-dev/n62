@@ -146,6 +146,8 @@ requestAnimationFrame(() =>
     mark("keyboard-ready");
     // Key vibration with strength needs @capacitor/core, which stays out of the start chunk (R35): load it when idle.
     idle(() => void loadNative());
+    // R1116: WebKit only (iOS), where the viewport meta does not stop a pinch zoom.
+    if ("ongesturestart" in window) idle(() => void import("./input/noZoom.ts").then((m) => m.noZoom(document), () => {}));
     // The preloads wait for the engine's start (R990, idle.ts): a key that needs one before it loads it on demand.
     idleAfterEngine(() => void import("./views/modeSheet.ts")); // fetched when idle, so the first Mode or Settings open is not slower
     idleAfterEngine(() => void loadSheetView().catch(() => {})); // the sheet's view (R46), likewise (R991: a press before it waits for it); its Base menu brings the forms' code (cycleForms.ts)
