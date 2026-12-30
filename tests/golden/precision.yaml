@@ -3248,5 +3248,5 @@ cases:
   - { id: "g934f1-keep-cauchy_icdf-one", input: "cauchy_icdf(0.75)", oracle: "tan(pi*(F(3,4)-F(1,2)))", expect: "1", mark: "=", source: "oracle", note: "control: the quantile of the standard Cauchy law at 3/4" }
   - { id: "g934f1-keep-uniform_icdf-half", input: "uniform_icdf(0.5)", oracle: "F(1,2)", expect: "0.5", mark: "=", source: "oracle", note: "control: the quantile of the uniform law on [0,1]" }
   - { id: "g934f1-keep-uniform_icdf-one", input: "uniform_icdf(1)", oracle: "F(1)", expect: "1", mark: "=", source: "oracle", note: "control: t = 1 is a probability" }
-  - { id: "g934f1-keep-letter-cauchy_icdf", input: "cauchy_icdf(qp)", expect: "tan(pi*(qp-1/2))", source: "derived", note: "control: a letter is never refused (the form of the stock build)" }
+  - { id: "g934f1-keep-letter-cauchy_icdf", kind: "cas", input: "cauchy_icdf(qp)", expect: "tan(pi*(qp-1/2))", source: "derived", note: "control: a letter is never refused (the form of the stock build). CAS: in Home the tan of the answer follows the angle mode (DEG tan(180*qp-90)), which the invariants stage reads as an angle-free input differing" }
   - { id: "g934f1-keep-letter-uniform_icdf", input: "uniform_icdf(qp)", expect: "qp", source: "derived", note: "control: a letter is never refused (the form of the stock build)" }
