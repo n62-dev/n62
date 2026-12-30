@@ -36,9 +36,9 @@ test("1/4 is exact, 1/3 is rounded and names its exact value", async ({ page }) 
   expect(await picked(page)).toBe("≈ rounded: the exact value is 1/3");
 });
 
-test("an unaudited function names itself (normald_icdf with σ < 0, which the polish refuses)", async ({ page }) => {
-  await run(page, "\\operatorname{normald\\_icdf}\\left(2,-1,0.3\\right)", 1);
-  expect(await picked(page)).toBe("⚠ normald_icdf is not checked");
+test("an unaudited function names itself (poisson_cdf, which Giac sums in a long double)", async ({ page }) => {
+  await run(page, "\\operatorname{poisson\\_cdf}\\left(2,2.5\\right)", 1);
+  expect(await picked(page)).toBe("⚠ poisson_cdf is not checked");
 });
 
 // The brief's example normald_icdf(10^-10) is not a ⚠ any more: since G44 the home stage polishes the inverse

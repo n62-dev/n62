@@ -4,15 +4,15 @@
 // loads with the first ⚠, never in the start chunk; docs/03 rule 8: nothing moves once drawn). ≈ and = rows show none.
 // "⚠ coloured" is the row as before R124; "Muted" draws the mark in --muted. The setting survives a relaunch and goes into
 // a preset's Numbers group; the unit view's result follows it. The two ⚠ cases are why.spec.ts's (G39 differ, G50
-// normald_icdf unaudited) with their texts; the e2e of the backup is backup.spec.ts's.
+// poisson_cdf unaudited) with their texts; the e2e of the backup is backup.spec.ts's.
 import { expect, test, type Page } from "@playwright/test";
 import { flick, open, tap, unitsKey } from "./helpers.ts";
 import type { MarkStyle } from "../src/state/session.svelte.ts";
 
 const DIFFER = "\\operatorname{int}\\left(\\operatorname{abs}\\left(x-\\sin\\left(10^{50}\\right)\\right),x,-1,1\\right)";
 const DIFFER_WHY = "⚠ no digit confirmed · the exact and numeric answers differ";
-const UNAUDITED = "\\operatorname{normald\\_icdf}\\left(2,-1,0.3\\right)";
-const UNAUDITED_WHY = "⚠ normald_icdf is not checked";
+const UNAUDITED = "\\operatorname{poisson\\_cdf}\\left(2,2.5\\right)";
+const UNAUDITED_WHY = "⚠ poisson_cdf is not checked";
 
 const ready = (page: Page) => page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
 const done = (page: Page, n: number) => expect(page.locator('[data-status="done"]')).toHaveCount(n);

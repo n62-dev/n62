@@ -128,11 +128,24 @@ exclude:
 census: [graphics, graphs, strings, debugger]
 
 # G67: Giac commands that change the engine's state on purpose, kept in Find with our own line saying so (replaces
-# Giac's English line). G356: { title, desc } replaces the title (Giac's name) as well, where the name misleads.
+# Giac's English line). G356: { title, desc } replaces the title (Giac's name) as well, where the name misleads. G934:
+# the discrete distributions' lines state the argument order.
 notes:
   purge: "Changes the engine's state: forgets a stored value or function, also after a relaunch."
   assume: "Changes the engine's state: an assumption on a variable (x>0), kept until purge(x), also after a relaunch."
   additionally: "Changes the engine's state: adds an assumption to a variable's, kept until purge(x)."
+  binomial: "Binomial distribution: binomial(n, p, k) is the probability of k successes in n trials, each with probability p."
+  binomial_cdf: "Binomial cumulative: binomial_cdf(n, p, k) is P(X ≤ k); binomial_cdf(n, p, k1, k2) is P(k1 ≤ X ≤ k2)."
+  binomial_icdf: "Inverse binomial: binomial_icdf(n, p, t) is the smallest k with P(X ≤ k) ≥ t."
+  poisson: "Poisson distribution: poisson(λ, k) is the probability of k events when λ are expected."
+  poisson_cdf: "Poisson cumulative: poisson_cdf(λ, k) is P(X ≤ k); poisson_cdf(λ, k1, k2) is P(k1 ≤ X ≤ k2)."
+  poisson_icdf: "Inverse Poisson: poisson_icdf(λ, t) is the smallest k with P(X ≤ k) ≥ t."
+  geometric: "Geometric distribution: geometric(p, k) is the probability that the first success is trial k (k ≥ 1)."
+  geometric_cdf: "Geometric cumulative: geometric_cdf(p, k) is P(X ≤ k); geometric_cdf(p, k1, k2) is P(k1 ≤ X ≤ k2)."
+  geometric_icdf: "Inverse geometric: geometric_icdf(p, t) is the smallest k with P(X ≤ k) ≥ t."
+  negbinomial: "Negative binomial: negbinomial(r, p, k) is the probability of k failures before the r-th success."
+  negbinomial_cdf: "Negative binomial cumulative: negbinomial_cdf(r, p, k) is P(X ≤ k failures before the r-th success)."
+  negbinomial_icdf: "Inverse negative binomial: negbinomial_icdf(r, p, t) is the smallest k with P(X ≤ k) ≥ t."
   lagrange:
     title: "Lagrange polynomial: the polynomial through every point (not a table lookup)"
     desc: "The polynomial through every point (not a table lookup): lagrange(xlist, ylist, x), degree n−1 through n points; between them it can swing past every y."

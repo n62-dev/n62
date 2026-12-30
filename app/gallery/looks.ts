@@ -202,7 +202,7 @@ export function runShots(): LookShot[] {
 /** R124: Settings › Numbers › Marks, the three styles on the same rows: two ⚠ with their reasons (G39 differ, G50
  *  unaudited, as why.spec.ts), a ≈ and an =. */
 export function markShots(): LookShot[] {
-  const rows = ["\\operatorname{int}\\left(\\operatorname{abs}\\left(x-\\sin\\left(10^{50}\\right)\\right),x,-1,1\\right)", "\\operatorname{normald\\_icdf}\\left(2,-1,0.3\\right)", "\\sqrt{2}+0.5", "\\frac{1}{4}"];
+  const rows = ["\\operatorname{int}\\left(\\operatorname{abs}\\left(x-\\sin\\left(10^{50}\\right)\\right),x,-1,1\\right)", "\\operatorname{poisson\\_cdf}\\left(2,2.5\\right)", "\\sqrt{2}+0.5", "\\frac{1}{4}"];
   const titles = {
     reason: "⚠ + reason (the default): each ⚠ row's reason line under it, in the warn colour, one line ellipsed",
     colour: "⚠ coloured: the rows as before R124, the marks in colour, no line",
