@@ -59,6 +59,7 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | N125 | [R1110](packages/R1110.md) typed `pi` is π, `i` right after a number is the imaginary unit (owner 2026-12-29) | ron, Sonnet, audit Opus | `p1/ron-typedpi` | R1109 |
+| N126 | [R1122](packages/R1122.md) a dead `^` key (German, Swiss boards) types `^`: `2^10` read 210 (owner 2026-12-30) | ron, Sonnet, audit Opus | `p1/ron-deadcaret` | R1110 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
