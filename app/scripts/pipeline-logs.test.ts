@@ -271,6 +271,17 @@ describe("golden steps and flags under load (A51)", () => {
     // nor does a stop on the real clock's side
     expect(onlyTiming("golden", steps(1, line(int, "display", `error: ${STOP}`, "1.1780972451")))).toBe(false);
   });
+  // A328: the pages run of v0.1.0-preview.9 (52624883624): F665's underflow case read "0" with ⚠ on the 8× clock, no stop
+  const under = "home g84-underflow-deg-exp-cosh-asin";
+  const UNDERFLOW = "Underflow: the number is too small";
+  const flipped = [line(under, "display", UNDERFLOW, "0"), line(under, "mark", "", "⚠")];
+  it("A328: the F665 underflow case alone is timing without a stop; with an unlisted case it is not", () => {
+    expect(failedItems("golden", steps(1, flipped[0]!))).toEqual([{ file: "steps", title: "home/g84-underflow-deg-exp-cosh-asin" }]);
+    expect(onlyTiming("golden", steps(1, flipped[0]!))).toBe(true);
+    expect(onlyTiming("golden", steps(2, flipped.join("")))).toBe(true);
+    expect(onlyTiming("golden", steps(2, flipped[0]! + finding("prec-3-UTPN-30")))).toBe(false);
+    expect(onlyTiming("golden", steps(2, flipped[0]! + line("home g84-underflow-list", "display", UNDERFLOW, "0")))).toBe(false);
+  });
   const ok = "PASS: 78 context fields | PASS tanh-test: 4 complex tanh values match mpmath";
   const timedOut = (f: string) => `FAIL ${f}: timed out after 120 s`;
   const flags = (...segments: string[]) => `FAIL flags: ${segments.join(" | ")}\nPASS regress: ok\n`;

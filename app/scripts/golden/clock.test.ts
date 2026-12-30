@@ -60,4 +60,10 @@ describe("A283: a wall-clock bar reports only on a GitHub runner", () => {
     expect(stepsClockOnly(runner, "precision", "g331-evalf-simplify-asinh-cbrt2-pow-pi-30", true)).toBe(true);
     expect(stepsClockOnly(runner, "precision", "g331-evalf-simplify-asinh-cbrt2-pow-pi-30")).toBe(false);
   });
+  it("A328: the F665 underflow case is load's on a runner, stop or not; its neighbours are not", () => {
+    expect(stepsClockOnly(runner, "home", "g84-underflow-deg-exp-cosh-asin")).toBe(true);
+    expect(stepsClockOnly(desk, "home", "g84-underflow-deg-exp-cosh-asin")).toBe(false);
+    expect(stepsClockOnly(runner, "home", "g84-underflow-list")).toBe(false);
+    expect(stepsClockOnly(runner, "home", "g926-sqrt-atan-acosh-inv-pi-12")).toBe(false);
+  });
 });
