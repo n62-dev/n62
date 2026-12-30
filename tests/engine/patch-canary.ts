@@ -448,6 +448,10 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0111-distribution-parameters.patch", "giac-2.1.0/src/moyal.cc", /if \(s==3\)\s*return cauchy_cdf\(v\[0\],v\[1\],v\[2\],contextptr\);/, "gen _cauchy_cdf(const gen & g,GIAC_CONTEXT){"],
   ["0111-distribution-parameters.patch", "giac-2.1.0/src/moyal.cc", /return _ceil\(ln\(1-P,contextptr\)\/ln\(1-p,contextptr\),contextptr\);/, "gen geometric_icdf(const gen & p,const gen & P,GIAC_CONTEXT){"],
   ["0111-distribution-parameters.patch", "giac-2.1.0/src/moyal.cc", /return symbolic\(at_Beta,makesequence\(ndof\/2,ddof\/2,ndof\*x\/\(ndof\*x\+ddof\),1\)\);/, "gen snedecor_cdf(const gen & ndof,const gen & ddof,const gen & x,GIAC_CONTEXT){"],
+  // G939, patch 0112: a list in a parameter's place goes into the scalar formula (poisson([1,2],1) = 0.6385500076,
+  // cauchy(0,[1,2],1) halved): a density's and a cdf's entry hand their arguments over with no loop over one
+  ["0112-distribution-list-any-place.patch", "giac-2.1.0/src/moyal.cc", /^gen _poisson\(const gen & g,GIAC_CONTEXT\)\{(?![\s\S]{0,500}(for |pas_map))[\s\S]{0,500}return poisson\(v\[0\],v\[1\],contextptr\);/, "gen _poisson(const gen & g,GIAC_CONTEXT){"],
+  ["0112-distribution-list-any-place.patch", "giac-2.1.0/src/moyal.cc", /^gen _cauchy\(const gen & g,GIAC_CONTEXT\)\{(?![\s\S]{0,500}(for |pas_map))[\s\S]{0,500}return cauchy\(v\[0\],v\[1\],v\[2\],contextptr\);/, "gen _cauchy(const gen & g,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
