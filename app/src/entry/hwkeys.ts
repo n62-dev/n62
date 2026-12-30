@@ -24,6 +24,9 @@
 //   bracket): a name of the parser's FUNCS, or of a function or template of Find's index (tier 1 too), which the first
 //   letter loads (finder.ts loadIndex; until it is in, FUNCS alone). One letter (`f(`), pi and the user's own names stay
 //   as before. The keypad's letters and ( ) key are untouched.
+// - R1108: `_` after a letter is part of the name (`x_1`, `student_cdf`). A typed subscript holds letters, digits and the
+//   decimal mark: another key ends it first (`x_1+2`), a second `_` stays in it (`number_of_edges`), and a `(` after a
+//   word that names no function stays in it (leaveSubscript). A typed `√` is the √ key.
 // - R995: the number pad's decimal key (`code` NumpadDecimal) is the keypad's . key, the decimal mark, whatever character the
 //   layout sends (`,` on a German, French or Nordic layout), on the line and in the unit view (typedChar); every other key is its `ev.key`.
 // - Every other character (`\ ' " $ & ? @ ~` and the backtick) does nothing: no key types it (a dead press, R107).
@@ -49,7 +52,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
-import { depthAt, latexAt, nodeAt, PLACEHOLDER } from "./boxes.ts";
+import { depthAt, isPowerNode, latexAt, nodeAt, PLACEHOLDER } from "./boxes.ts";
 import { closeEmptyPair } from "./closeEmpty.ts";
 import { EMARK } from "./macros.ts";
 import { scriptsEnd } from "./stops.ts";
@@ -248,10 +251,17 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     return true;
   }
   if (sheet && sheetText(ch, tg)) return tg.onLetter(ch, ev.repeat), true; // R1078
+  if (!sheet && ch === "_" && tg.onDesk && subscriptAt(mf)) {
+    tg.onDesk("space:hw", nameUnderscore(), "shift", ev.repeat); // R1108: a second _ of one name
+    return true;
+  }
+  const open = ch === "(";
+  if (!sheet) leaveSubscript(mf, ch, open, tg);
+  if (!sheet && ch === "√") return tg.onKey("sq", "shift", ev.repeat), true; // R1108
   // a character outside ASCII (é, µ, π from a keyboard layout) is left to MathLive, as before; under a sheet a dead press, but a
   // Greek letter (α, π) goes to the sheet (R357: a name field takes it, or refuses it with its line; any other sheet: dead)
   if (ch < " " || ch > "~") return sheet && (/^\p{Script=Greek}$/u.test(ch) ? (tg.onLetter(ch, ev.repeat), true) : dead(ev, tg));
-  if ((ch === "e" || ch === "E") && afterNumber(mf) && !textLevel(tg)) { // (R1078: under a filter e is the letter)
+  if ((ch === "e" || ch === "E") && afterNumber(mf) && !textLevel(tg) && !subscriptAt(mf)) { // (R1078: under a filter e is the letter)
     tg.onKey("emark", "primary", ev.repeat);
     return true;
   }
@@ -268,7 +278,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
   // R57: with the decimal comma both `.` and `,` type the decimal mark (the keypad's `.` key); `;` stays the separator
   const k = KEYS.get(tg.decimalComma && ch === "," ? "." : ch);
   const sym = PALETTE[ch];
-  const call = ch === "(" && tg.onDesk && !sheet ? callKey(mf, tg) : undefined;
+  const call = open && tg.onDesk && !sheet ? callKey(mf, tg) : undefined;
   if (call) tg.onDesk?.("hw:name", call, "primary", ev.repeat); // R198: counted apart from the ( ) key's `paren:hw`
   else if (k && DESK_CHARS.has(ch)) desk({ key: k[0], layer: k[1] }, ch, ev, tg);
   else if (k && ch === "^" && tg.onDesk && !sheet) tg.onDesk(`${k[0]}:hw`, typedCaret(k[0]), k[1], ev.repeat);
@@ -287,6 +297,44 @@ function typedCaret(id: string): Key | undefined {
   const p = key?.actions.primary;
   if (!key || p?.kind !== "insert" || p.line?.kind !== "insert") return key;
   return { ...key, actions: { ...key.actions, primary: { ...p, line: { ...p.line, typed: true } } } };
+}
+
+/** R1108: the typed subscript the caret stands in, an empty one aside: `end`, the position past it; `word`, its base is
+ *  the last letter of a word. None on the line, in an exponent, or in a template's box or a number's subscript. */
+function subscriptAt(mf: MathfieldElement): { end: number; word: boolean } | undefined {
+  if (!mf.selectionIsCollapsed) return undefined;
+  const pos = mf.position;
+  const d = depthAt(mf, pos);
+  if (d === 0) return undefined;
+  let o = pos + 1; // the parent atom (as in `leave`)
+  while (o <= mf.lastOffset && depthAt(mf, o) >= d) o++;
+  const node = o <= mf.lastOffset && latexAt(mf, o).startsWith("_") ? nodeAt(mf, o) : undefined;
+  const script = isPowerNode(node) ? node : undefined;
+  const box = script?.boxes[1];
+  if (!script || !box || pos < box.from || pos > box.e) return undefined;
+  if (box.e === box.s || (box.e === box.s + 1 && latexAt(mf, box.e) === PLACEHOLDER)) return undefined;
+  const b = script.base;
+  const base = latexAt(mf, b);
+  if (!isLetter(base) && !base.startsWith("\\")) return undefined;
+  return { end: o, word: isLetter(base) && depthAt(mf, b - 1) === depthAt(mf, b) && isLetter(latexAt(mf, b - 1)) };
+}
+
+/** R1108: a typed key that no name holds puts the caret after the subscript it stands in, so it is not typed into it. A
+ *  `(` after a word stays there unless the whole name is a function (callKey): no product of its letters. */
+function leaveSubscript(mf: MathfieldElement, ch: string, open: boolean, tg: HwTarget): void {
+  if (isLetter(ch) || NAME_MARKS.includes(ch) || (tg.decimalComma && ch === ",")) return;
+  if (!(KEYS.has(ch) || ch in PALETTE || ch in CLOSES || ch === "√")) return; // (a dead press leaves the caret)
+  const sub = subscriptAt(mf);
+  if (!sub) return;
+  const was = mf.position;
+  mf.position = sub.end;
+  if (open && sub.word && !callKey(mf, tg)) mf.position = was;
+}
+
+/** R1108: the space key's Shift layer (`_`) as a literal underscore, inside the subscript that the name's first opened. */
+function nameUnderscore(): Key | undefined {
+  const key = keyboard.byId.get("space");
+  return key && { ...key, actions: { ...key.actions, shift: { kind: "insert", latex: "\\_" } } };
 }
 
 /** R922: the dead press for a key the line would take by itself under a sheet; true (handled). */
@@ -308,8 +356,10 @@ const NO_CALL = new Set(["pi", "Pi", "do", "od", "fi", "si", "by", "in", "of", "
  *  reads the raw text): they get Find's own insert (callsOf), not a command. Every other FUNCS name has its command
  *  (the e2e case in hwkeys.spec.ts types each one and looks for an error element). */
 const NO_COMMAND = new Set(["lcm"]);
-/** A name the hardware letters type as one run (nameBefore): letters, then digits. */
-const TYPED = /^[A-Za-z]{2,}\d*$/;
+/** A name the hardware letters type as one run (nameBefore): letters, then digits, or parts joined by `_` (R1108). */
+const TYPED = /^[A-Za-z]{2,}(?:\d*|(?:_[A-Za-z0-9]+)+)$/;
+/** What a subscript of a name holds beside letters (R1108): digits, `_`, and the decimal point, which the parser refuses. */
+const NAME_MARKS = "0123456789._";
 /** R198: each typed name's insert: none until the parser's FUNCS is in, FUNCS until Find's index is. */
 let calls: ReadonlyMap<string, string> = new Map();
 let asked = false;
@@ -337,32 +387,56 @@ function callsOf(funcs: ReadonlyMap<string, string>, items: readonly FindItem[])
   return m;
 }
 
+/** R1108: what the subscript atom at `q` adds to a name: its letters, digits and `_`; none with anything else in it, with
+ *  an exponent beside it or with no base. */
+function subscriptName(mf: MathfieldElement, q: number): string | undefined {
+  const node = nodeAt(mf, q);
+  const box = isPowerNode(node) && node.boxes.length === 2 ? node.boxes[1] : undefined;
+  if (!box) return undefined;
+  let name = "";
+  for (let o = box.s + 1; o <= box.e; o++) {
+    const latex = latexAt(mf, o);
+    const c = latex === "\\_" ? "_" : latex;
+    if (c.length !== 1 || (!isLetter(c) && !NAME_MARKS.includes(c)) || c === ".") return undefined;
+    name += c;
+  }
+  return name || undefined;
+}
+
 /** R198: the name typed right before the cursor: a run of letters, then digits (`log10`), each an atom of its own at the
- *  cursor's depth; none with a selection or with no letter there. R312: `eName`, e and the name when a ᴇ stands right
- *  before its letters and a number right before the ᴇ (afterNumber's rule: not a name's digits, x2): the hardware `e`
- *  typed ᴇ there (`2exp` is 2, ᴇ, x, p). */
-function nameBefore(mf: MathfieldElement): { name: string; eName?: string } | undefined {
+ *  cursor's depth, and R1108 the subscript after them (`student_{cdf}` is student_cdf); none with a selection or with no
+ *  letter there. `atoms`: their LaTeX. R312: `eName`, e and the name when a ᴇ stands right before its letters and a
+ *  number right before the ᴇ (afterNumber's rule: not a name's digits, x2): the hardware `e` typed ᴇ there (`2exp` is
+ *  2, ᴇ, x, p). */
+function nameBefore(mf: MathfieldElement): { name: string; atoms: readonly string[]; script: boolean; eName?: string } | undefined {
   if (!mf.selectionIsCollapsed) return undefined;
   const d = mf.getElementInfo(mf.position)?.depth ?? 0;
   const at = (o: number): string => (o > 0 && (mf.getElementInfo(o)?.depth ?? 0) === d ? (mf.getElementInfo(o)?.latex ?? "") : "");
-  let name = "";
   let k = mf.position;
+  const script = at(k);
+  const sub = script.startsWith("_") ? subscriptName(mf, k) : undefined;
+  if (sub !== undefined) for (k--; k > 0 && (mf.getElementInfo(k)?.depth ?? 0) > d; k--);
+  let name = "";
   for (; /^\d$/.test(at(k)); k--) name = at(k) + name;
   const digits = name.length;
   for (; /^[A-Za-z]$/.test(at(k)); k--) name = at(k) + name;
   if (name.length === digits) return undefined;
-  if (at(k) !== EMARK) return { name };
+  const atoms = sub === undefined ? [...name] : [...name, script];
+  if (sub !== undefined) name += `_${sub}`;
+  const plain = { name, atoms, script: sub !== undefined };
+  if (at(k) !== EMARK) return plain;
   // the ᴇ at k; its parts (MathLive lists them one and two levels deeper before it), then the number's last atom
   let b = k - 1;
   while (b > 0 && (mf.getElementInfo(b)?.depth ?? 0) > d) b--;
   const run = numberRunStart(mf, b, d);
-  return run < b && !/^\p{L}$/u.test(at(run)) ? { name, eName: `e${name}` } : { name };
+  return run < b && !/^\p{L}$/u.test(at(run)) ? { ...plain, eName: `e${name}` } : plain;
 }
 
 /** R198: the key a `(` presses after a typed function name: the ( ) key with the function's insert (field.ts puts it in
  *  place of the letters); none where the letters before the cursor name no function, or a name of the user's. R312 (the
  *  owner, 2026-11-14): after a number's ᴇ, e and the letters are tried first (`2exp(` is 2·exp, `3erf(` 3·erf): the
- *  insert replaces the ᴇ and the letters (`typed`); a digit after the ᴇ keeps it ᴇ (nameBefore reads no letter run there). */
+ *  insert replaces the ᴇ and the letters (`typed`); a digit after the ᴇ keeps it ᴇ (nameBefore reads no letter run there).
+ *  R1108: a subscripted name's atoms go as `typed` too (`student_{cdf}` is not one atom per character). */
 function callKey(mf: MathfieldElement, tg: HwTarget): Key | undefined {
   const run = nameBefore(mf);
   const known = (n: string | undefined): string | undefined => (n && !tg.stored?.includes(n) ? calls.get(n) : undefined);
@@ -372,7 +446,7 @@ function callKey(mf: MathfieldElement, tg: HwTarget): Key | undefined {
   const key = keyboard.byId.get("paren");
   const paren = key?.actions.primary;
   if (!run || !name || latex === undefined || !key || !paren) return undefined;
-  const typed = eLatex === undefined ? undefined : [EMARK, ...run.name];
+  const typed = eLatex !== undefined ? [EMARK, ...run.atoms] : run.script ? run.atoms : undefined;
   return { ...key, actions: { primary: { kind: "insert", latex, call: typed ? { name, paren, typed } : { name, paren } } } };
 }
 
