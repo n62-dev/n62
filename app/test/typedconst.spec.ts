@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, lastResult, open } from "./helpers.ts";
+import { entryValue, lastResult, open, tap } from "./helpers.ts";
 
 // R1110 (owner, 2026-12-29): on a hardware keyboard the word `pi` typed alone is π, and an `i` right after a number is
 // the imaginary unit; every other letter stays a letter. What the line shows is what is computed. |3+4i| = 5 and
@@ -91,6 +91,30 @@ test.describe("controls and the word going on", () => {
     expect(await typed(page, "x_i")).toBe("x_{i}");
     expect(await typed(page, "x_pi")).toBe("x_{pi}");
   });
+  test("_ right after gives the letters back: pi_1, 2i_1", async ({ page }) => {
+    expect(await typed(page, "pi_1")).toBe("pi_1");
+    expect(await typed(page, "2i_1")).toBe("2i_1");
+  });
+  test("the exponent of a subscripted name is no subscript: x_1^pi, x_1^2pi, x_1^2i", async ({ page }) => {
+    expect(await typed(page, "x_1^pi")).toBe("x_1^{\\pi}");
+    expect(await typed(page, "x_1^2pi")).toBe("x_1^{2\\pi}");
+    expect(await typed(page, "x_1^2i")).toBe("x_1^{2\\imaginaryI}");
+  });
+  for (const [text, atom] of [["pi", "\\pi"], ["2i", "2\\imaginaryI"]] as const) {
+    test(`evaluate-at's value box is no subscript: ${text}`, async ({ page }) => {
+      await page.evaluate(() => window.n62.entry.clear());
+      await tap(page, ["tmpl"]);
+      await page.getByTestId("menu").locator('[data-id="evalat"]').tap();
+      await expect(page.getByTestId("menu")).toBeHidden();
+      await page.evaluate(() => window.n62.entry.focus());
+      await page.keyboard.type("x");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.type("x");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.type(text);
+      expect(await entryValue(page)).toBe(`\\left.x\\right|_{x=${atom}}`);
+    });
+  }
   test("sum(i,i,1,4): i after ( or , is a letter", async ({ page }) => {
     expect(await typed(page, "sum(i,i,1,4)")).not.toContain("imaginaryI");
     await page.keyboard.press("Enter");

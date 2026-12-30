@@ -6,14 +6,14 @@
 // field (field.ts runOnField).
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody } from "../keyboard/keyboard.ts";
-import { atomAfter, depthAt, isScript, latexAt } from "./boxes.ts";
+import { atomAfter, depthAt, isPowerNode, isScript, latexAt, nodeAt } from "./boxes.ts";
 import { numberRunStart } from "./numberRun.ts";
 import { undoStep } from "./undoStep.ts";
 
 const LETTERS: ReadonlySet<string> = new Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
 const DIGITS: ReadonlySet<string> = new Set("0123456789");
-/** What goes on with a word: a letter typed on a hardware keyboard, a digit, `_`. */
-const goesOn = (a: ActionBody): boolean => a.kind === "type" && (a.name ? LETTERS.has(a.text) : DIGITS.has(a.text) || a.text === "_");
+/** What goes on with a word: a digit, `_` (Store in replays them as a name's too), a letter typed on a hardware keyboard. */
+const goesOn = (a: ActionBody): boolean => a.kind === "type" && (DIGITS.has(a.text) || a.text === "_" || (!!a.name && LETTERS.has(a.text)));
 
 /** The field's last word made a constant: where its atom starts, its letters and the line it left. */
 const made = new WeakMap<object, { start: number; letters: string; state: string }>();
@@ -23,12 +23,14 @@ const stateOf = (mf: MathfieldElement): string => `${mf.getValue()}\n${JSON.stri
 /** The user's names (EntryController.stored), read at each word. */
 export const setStored = (mf: MathfieldElement, names: () => readonly string[]): void => void stored.set(mf, names);
 
-/** True if the atom at `o` is part of a name's subscript (`x_pi`). */
+/** True if position `o` is in a name's subscript (`x_pi`): not in the exponent of `_{…}^{…}`, not in evaluate-at's bounds. */
 function inSubscript(mf: MathfieldElement, o: number): boolean {
   let d = depthAt(mf, o);
   for (let p = o + 1; d > 0 && p <= mf.lastOffset; p++) {
     if (depthAt(mf, p) >= d) continue;
-    if (latexAt(mf, p).startsWith("_")) return true;
+    const n = latexAt(mf, p).startsWith("_") ? nodeAt(mf, p) : undefined; // (evaluate-at's `_` atom is a template's)
+    const box = isPowerNode(n) ? n.boxes[1] : undefined; // (base, subscript, then the exponent's box when it has one)
+    if (box && o >= box.s && o <= box.e) return true;
     d = depthAt(mf, p);
   }
   return false;
