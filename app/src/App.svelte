@@ -485,7 +485,7 @@
           wordTag={(item) => session.wordTag(item)}
           decimalComma={session.decimalComma}
           onpick={pick}
-          onturn={(run) => (sheetLoad || ctx.waiting.length ? route.back(ctx, run) : run())}
+          onturn={(run) => (sheetLoad || ctx.waiting.length ? route.back(ctx, () => sheetChunk.pad || shell.prompt || run()) : run())}
           onrecall={(item) => tapped(item, true)}
           oninsert={(item) => tapped(item, false)}
           oncancel={() => void cancel()}

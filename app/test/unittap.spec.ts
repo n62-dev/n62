@@ -245,3 +245,24 @@ test("R918: a row tap behind a key that waits for the view leaves no pick under 
   await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
   expect(await entryValue(page)).toBe("72");
 });
+
+test("R918: two taps on a row while the view's code is held back: no pick, the line stays", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route(/\/src\/units\/open\.ts/, async (r) => {
+    await gate;
+    await r.continue();
+  });
+  await open(page, "engine=fake");
+  await unitsRow(page);
+  const row = page.locator("article.item").first().locator(".result");
+  await expect(row).toBeVisible();
+  await tap(page, ["d7", "d2", "shift", "tmpl"]);
+  await row.tap();
+  await row.tap();
+  release();
+  await inUnits(page);
+  await expect(page.locator('[data-selected="true"]')).toHaveCount(0);
+  expect(await entryValue(page)).toBe("72");
+});

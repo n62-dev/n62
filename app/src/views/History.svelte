@@ -83,7 +83,8 @@
      *  gives null. */
     onpick: (index: number | null, part?: PickPart) => void;
     /** G930: run a row tap in its turn: behind keys that wait for code (after a restart, the code the tap itself needs) it
-     *  waits with them, so a later key never overtakes it and an earlier one never drops its pick (R8). */
+     *  waits with them, so a later key never overtakes it and an earlier one never drops its pick (R8). A waiting tap whose
+     *  turn finds a unit pad or a name prompt up is dropped: a tap under those layers is dead (R918, R921f1). */
     onturn: (run: () => void) => void;
     oncancel: () => void;
     /** R276: a hold (500 ms) on a finished row's input (`latex`: as drawn) or result copies that part (docs/04 2.6). */

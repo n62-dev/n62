@@ -141,11 +141,13 @@ test("R1088f1: the engine answers after Plot's board is made (a busy engine): F1
   await page.evaluate(() => {
     const calc = window.n62.session.calc;
     const home = calc.home.bind(calc);
-    calc.home = async (...args) => (await new Promise((r) => setTimeout(r, 1500)), home(...args));
+    const held = new Promise<void>((r) => Object.assign(window, { releaseRetry: r }));
+    calc.home = async (...args) => (await held, home(...args));
   });
   await tap(page, ["@plot"]);
   await page.waitForFunction(() => window.n62.plot.board !== undefined);
   expect(await page.evaluate(() => window.n62.plot.curves)).toBe(0);
+  await page.evaluate(() => (window as unknown as { releaseRetry: () => void }).releaseRetry());
   await expect.poll(() => page.evaluate(() => window.n62.plot.curves)).toBe(1);
   await expect(page.getByTestId("plot-notes")).toHaveCount(0);
 });
