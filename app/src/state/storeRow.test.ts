@@ -3,8 +3,8 @@
 // "0.010", U = 2σ = "0.020").
 import { describe, expect, it } from "vitest";
 import { ZERO_VALUE } from "../engine/format.ts";
+import { pythonText } from "../clipboard/pyExport.ts";
 import { unitLatex } from "../input/chipUnit.ts";
-import { sessionLine } from "./sessionLine.ts";
 import { storeRow } from "./storeRow.ts";
 import type { HistoryItem } from "./session.svelte.ts";
 
@@ -31,9 +31,11 @@ describe("storeRow", () => {
   it("is none for a unit that does not read back", () => {
     expect(storeRow(row(), { text: "%", dim: "", slot: { tokens: [{ unit: "percent" }] } })).toBeUndefined();
   });
-  it("its session line has the unit and no slots (Copy as Python refuses it, never a bare number)", () => {
-    const line = JSON.parse(sessionLine(row({ units: storeRow(row(), km)! }), { app: "x", t: new Date(0) })!) as Record<string, unknown>;
-    expect(line["unit"]).toBe("km");
-    expect("slots" in line).toBe(false);
+  it("Copy as Python refuses the row, never writing the bare number", () => {
+    const chips = { "res:1": { value: "1", exact: true, unit: km } };
+    const r = row({ chips, giac: "A:=pasr_1", angle: "rad" });
+    const py = pythonText([{ ...r, units: storeRow(r, km)! }], "x", new Date(0));
+    expect(py).toContain("NOT TRANSLATED (a store in a unit row is not translated)");
+    expect(py).not.toMatch(/^A = /m);
   });
 });

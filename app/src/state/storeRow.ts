@@ -21,7 +21,8 @@ function uncOf(row: HistoryItem, unit: string): UnitRow["unc"] {
   if (text === null || shown === null) return undefined;
   if (text === "0") return { text, shown };
   // no σ/|y| where the zero is arbitrary (°C, °F) or the scale is not linear (dB), as the unit view
-  const [expanded, relative, short] = [expandedText(sigma), /°[CF]|dB/.test(unit) ? null : relativeSigma(value, sigma), shortForm(value, sigma, 30)];
+  const arbitraryZero = ["°C", "°F", "B"].includes(unit) || unit.startsWith("dB") || unit.includes("Np");
+  const [expanded, relative, short] = [expandedText(sigma), arbitraryZero ? null : relativeSigma(value, sigma), shortForm(value, sigma, 30)];
   return { text, shown, ...(expanded !== null ? { expanded } : {}), ...(relative !== null ? { relative } : {}), ...(short !== null ? { short } : {}) };
 }
 
