@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N124 | [R1109](packages/R1109.md) keys mode: a typed `* ( ) ^ ! % / = < >` types itself (owner 2026-12-29) | ron, Sonnet | `p1/ron-keyschars` | R1108 |
 | N125 | [R1110](packages/R1110.md) typed `pi` is π, `i` right after a number is the imaginary unit (owner 2026-12-29) | ron, Sonnet, audit Opus | `p1/ron-typedpi` | R1109 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
