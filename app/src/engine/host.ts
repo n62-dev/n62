@@ -33,7 +33,7 @@ import { casLent, lentFactsOf } from "./casLent.ts";
 import { constUncDigits, inexactConstsIn, withConstValues, type ConstTable } from "./constUnc.ts";
 import { CHIP_PREFIX, CONST_PREFIX, EQ_DIFF, EQ_INEXACT_FLAG } from "./ourNames.ts";
 import { chipCommand, chipNameFacts, chipSigma, chipsIn, literalChip, withChipValues, type ChipFactsTable } from "./chipFacts.ts";
-import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, unitOfStore, withSigmaLost } from "./nameSigma.ts";
+import { nameSigma, nameSigmaInputs, namesChanged, sigmaStart, storedUnitOf, withSigmaLost } from "./nameSigma.ts";
 import type { FormulaResult, Quantity, UnitCheck, UnitDims, UnitError, UnitJob } from "../units/types.ts";
 import { dimsDefinitions, unitDimsEval } from "./unitDims.ts";
 import { unitAnswer } from "../units/equation.ts";
@@ -379,9 +379,7 @@ export class EngineHost implements FactsHost {
     try {
       const ran = consts ? withConstValues(named, consts) : named;
       const out = this.homeRun(ran, s, inexactIn, lent, formIn(form, ran));
-      const unit = asg ? unitOfStore(asg.rhs, chips ?? {}, this.byName) : undefined; // G371: a unit chip's unit
-      out.defs = this.defsLog.nameFacts(out.defs, asg?.name, undefined, unit);
-      if (unit && out.result.ok) out.result.storedUnit = unit; // G932: a Units row draws it
+      out.defs = this.defsLog.nameFacts(out.defs, asg?.name, undefined, storedUnitOf(out.result, asg?.rhs, chips, this.byName)); // G371: a unit chip's unit
       const chipSig = chipSigma(asg ? (formIn(form, named).assignment?.rhs ?? named) : named, chips ?? {}); // R61: σ chips (G26's body without)
       // G371: a name the run set again is left out (its σ and value were read before it, but a call may have set it
       // first); the store's own target is read before it is set, unless its right side stores (a program call)
