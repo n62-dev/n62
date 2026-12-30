@@ -206,7 +206,7 @@ function pressChord(ev: KeyboardEvent, tg: HwTarget, only?: (t: DeskTarget) => b
  *  the table's, as on the line: the Enter cell's Shift layer, and Help's, the view's own (R870); F2 to F4 are dead. */
 export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, paste: () => void, typed?: { key(ev: KeyboardEvent): boolean }): void {
   if (ev.isComposing) return;
-  if ((ev.key !== "Escape" && ev.code !== "F5" && keysModeKey(ev, tg)) || (!sheet && typed?.key(ev))) {
+  if ((ev.key !== "Escape" && ev.code !== "F5" && keysModeKey(ev, tg, true)) || (!sheet && typed?.key(ev))) {
     ev.preventDefault();
     ev.stopPropagation();
     return;

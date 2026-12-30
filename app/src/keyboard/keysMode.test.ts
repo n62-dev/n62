@@ -33,6 +33,21 @@ describe("keys mode's dispatch (R1014)", () => {
     expect(pressed).toEqual([]);
   });
 
+  it("leaves a typed sign to type itself, on any key; an unshifted number-row key stays its digit (R1109)", () => {
+    const { tg, pressed } = target();
+    for (const e of [ev("*", "Digit8", { shift: true }), ev("(", "Digit9", { shift: true }), ev(")", "Digit0", { shift: true }), ev("^", "Digit6", { shift: true }), ev("^", "Backquote"), ev("!", "Digit1", { shift: true }), ev("%", "Digit5", { shift: true }), ev("/", "Digit7", { shift: true }), ev("=", "Digit0", { shift: true }), ev("<", "Comma", { shift: true }), ev(">", "Period", { shift: true }), ev("+", "Digit1", { shift: true })])
+      expect(keysModeKey(e, tg), `${e.code} ${e.key}`).toBe(false);
+    expect(pressed).toEqual([]);
+    expect(keysModeKey(ev("(", "Digit5"), tg)).toBe(true); // AZERTY: the 5 key, unshifted
+    expect(pressed).toEqual([["hw:Digit5", "d5", undefined]]);
+  });
+
+  it("in a unit box the same signs press their place: the pad's cells (R1017)", () => {
+    const { tg, pressed } = target();
+    expect(keysModeKey(ev("(", "Digit9", { shift: true }), tg, true)).toBe(true);
+    expect(pressed).toEqual([["hw:Digit9", "d9", "shift"]]);
+  });
+
   it("opens the help on `?` only from a code with no place: AZERTY's Shift + KeyM stays Paste (R1016)", () => {
     const dispatchEvent = vi.fn();
     vi.stubGlobal("window", { dispatchEvent });

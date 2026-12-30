@@ -22,7 +22,7 @@ export const enDesk = {
   "desk.map.plot": "Plot",
   "desk.map.num": "Num",
   "desk.map.units": "Units app",
-  "desk.map.lead": "Each key presses the keypad key at its place. Shift + a key: its Shift layer (top right).",
+  "desk.map.lead": "Each key presses the keypad key at its place. Shift + a key: its Shift layer (top right). A typed * ( ) ^ ! % / = < > + types itself.",
   "desk.map.move": "{h} {j} {k} {l}: the arrows.",
   "desk.map.modes": "Tab: type mode, for names. Esc or Tab: back to keys. ? shows this again.",
   "desk.map.dashed": "Dashed keys type their character.",
