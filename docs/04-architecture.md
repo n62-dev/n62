@@ -128,7 +128,7 @@ Cost: one `evalf` more (~1 ms, desktop) per irrational or float result.
 | Solve root, analysis value | full value | yes | — | — |
 | Num table | CSV (Menu, Export): a header of the function names, full values, `,` between them (`;` with decimal comma) | — | — | — |
 | Units result (m5) | `20 m/s`, `39.488 ± 1.2 m²`: the value full, then the row's own ` ± σ unit` as drawn (As shown and Share too; R269); Paste reads it back (R325) | yes | `(1397/3125) m/s` | yes |
-| Session (Menu, Share) | text: one line per entry, `input = result` with the mark, full values ± σ | — | — | — |
+| Session (Menu, Share) | text: one line per entry, `input = result` with the mark (≈ too where the decimal written is cut, as in the CSV, `.tex` and session line), full values ± σ | — | — | — |
 
 **A value with σ** (`render/sigmaForm.ts`): σ at 2 significant digits, the value to σ's last digit and in σ's form, never below its confirmed digits. In full: [archive](archive/04-built-2026-11.md) sections 38, 81.
 
