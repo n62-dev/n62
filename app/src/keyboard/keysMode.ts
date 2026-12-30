@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1014: keys mode. A key of the keyboard presses the keypad key at its grid place (KeyboardEvent.code, R1013's place
 // table), Shift + it the key's Shift layer, through the tap's path (HwTarget.onDesk, counted `hw:<code>`), so the line, a
-// picked row, an app's list and a short sheet take it as a tap. The digits and the numpad's digits stay digits by code;
+// picked row, an app's list and a short sheet take it as a tap. With the decimal comma a typed `,` is the mark instead of
+// its place's key (R1108). The digits and the numpad's digits stay digits by code;
 // h j k l are the pad's arrows, and Shift + them (the arrows have no Shift layer) ⇤, Undo, Redo and ⇥. Named keys (Enter, Esc,
 // ⌫, Del, the arrows, the numpad with Num Lock off), the unmapped keys, every chord and AltGr's characters keep their own
 // path (entry/hwkeys.ts). A filtering sheet and a name prompt keep their letters as text. Tab switches the mode
@@ -90,6 +91,8 @@ export function keysModeKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     if (!ev.repeat) globalThis.window?.dispatchEvent(new Event("n62keys")); // (keysHelp.ts listens: no import, no bytes in the unit view's graph)
     return true;
   }
+  // R1108: with the decimal comma a typed `,` is the decimal mark (hwkeys.ts), the comma key's place or not
+  if (tg.decimalComma && ev.key === ",") return false;
   const place = desktop.places.byCode.get(ev.code);
   if (!place) return false;
   if (/^F\d/.test(ev.code)) return fKey(ev, place, tg);

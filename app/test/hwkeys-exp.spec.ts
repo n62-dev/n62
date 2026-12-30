@@ -56,7 +56,7 @@ test.describe("R1095: = and the separator leave a typed exponent", () => {
     await page.keyboard.press("Control+z");
     expect(await entryValue(page)).toBe(before);
   });
-  test("the exponent of a subscripted letter is left, its subscript is not", async ({ page }) => {
+  test("a subscripted letter's exponent is left, and R1108 its subscript", async ({ page }) => {
     const at = async (latexOfAtom: string): Promise<string> => {
       await page.evaluate((a) => {
         const p = window.n62;
@@ -70,7 +70,7 @@ test.describe("R1095: = and the separator leave a typed exponent", () => {
       return entryValue(page);
     };
     expect(await at("2")).toBe("x_1^2,");
-    expect(await at("1")).toBe("x_{1,}^2");
+    expect(await at("1")).toBe("x_1^2,");
   });
 
   test("controls: ) leaves a bracket, and a bracket or call in the exponent keeps the , and =", async ({ page }) => {
