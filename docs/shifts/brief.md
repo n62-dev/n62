@@ -60,6 +60,8 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 |---|---|---|---|---|
 | N125 | [R1110](packages/R1110.md) typed `pi` is π, `i` right after a number is the imaginary unit (owner 2026-12-29) | ron, Sonnet, audit Opus | `p1/ron-typedpi` | R1109 |
 | N126 | [R1122](packages/R1122.md) a dead `^` key (German, Swiss boards) types `^`: `2^10` read 210 (owner 2026-12-30) | ron, Sonnet, audit Opus | `p1/ron-deadcaret` | R1110 |
+| N127 | [R1123](packages/R1123.md) `=`, `<`, `>` leave a power: x², x, =4 read (x=4)² (owner 2026-12-30) | ron, Sonnet, audit Opus | `p1/ron-equalsleaves` | R1122 |
+| N128 | [R1124](packages/R1124.md) a picked sum beside × in brackets: 2×(3+4i) (F688; owner 2026-12-30) | ron, Sonnet, audit Opus | `p1/ron-chiptimes` | R1123 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 
