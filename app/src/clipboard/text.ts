@@ -22,6 +22,7 @@ import {
 import { decimalFromRational } from "../engine/rational.ts";
 import { defaultHomeSettings } from "../engine/homeDefaults.ts";
 import { exactRational, leafTexts } from "../engine/giacPrint.ts";
+import { exactFacts } from "../engine/trust.ts";
 import { mapNames } from "../engine/giacPrintStart.ts";
 import { typedName, writtenAsDisplay } from "../engine/nameRegistry.ts";
 import type { ChipTable } from "../input/chips.ts";
@@ -54,6 +55,8 @@ export interface CopySource {
   facts?: ResultFacts;
   /** An inexact chip went into the input: never `=` (decisions M4-4). */
   inexactInput?: boolean;
+  /** A float is in a result that is no number: never `=`. */
+  approximate?: boolean;
   /** The item's display settings (Format key): the mode and the a b/c form the screen draws it in. */
   fmt?: FmtMode;
   form?: FormStep;
@@ -330,13 +333,25 @@ export function sessionText(items: readonly CopySource[], o: TextOptions, ctx: D
   return lines.join("\n");
 }
 
-/** The glyph of a finished row's mark: Copy's for a number (copyMark), else the facts' (a float in a CAS result), else
- *  `≈` when an inexact chip went in, `=` for the rest; the same rule as the session line (state/sessionLine.ts). */
-function rowMark(i: CopySource, ctx: DisplayContext, asDrawn = false): { mark: Mark; info?: MarkInfo } {
+/** G931 (F678): a row the facts say nothing of (a CAS one) whose written decimal leaves digits out. Share, CSV and the
+ *  session line write valueFull's, a fraction cut at 40 digits (an integer is the engine's text, whole). `asDrawn` (LaTeX):
+ *  the engine's own LaTeX is the value itself; a row drawn in a Format-key mode is cut where the drawn digits end. */
+function decimalCut(i: CopySource, ctx: DisplayContext, asDrawn: boolean): boolean {
+  if (!i.value) return false;
+  if (asDrawn && drawnShown(i)) return markFor({ ...i, facts: exactFacts() }, modeOf(i, ctx), ctx)?.mark === "≈";
+  if ((asDrawn && i.resultLatex) || !i.rational) return false;
+  const [n, d] = [BigInt(i.rational.n), BigInt(i.rational.d)];
+  return decimalFromRational(n, d, DECIMAL_KEEP).sticky && valueFull(i, {}) === realText(decimalFromRational(n, d, DECIMAL_KEEP + 1), DECIMAL_KEEP);
+}
+
+/** The glyph of a finished row's mark, the one rule of Share, CSV, LaTeX and the session line (state/sessionLine.ts):
+ *  Copy's for a number (copyMark), else the facts' (a float in a CAS result), else `≈` when an inexact chip went in, a
+ *  float is in the result or the decimal written is cut (decimalCut), `=` for the rest. */
+export function rowMark(i: CopySource, ctx: DisplayContext, asDrawn = false): { mark: Mark; info?: MarkInfo } {
   // asDrawn (LaTeX): the result is the screen's form, so the mark is the screen's too (an a b/c fraction is exact: `=`)
   const m = i.value && !asDrawn ? copyMark(i, ctx) : markFor(i, modeOf(i, ctx), ctx);
   if (m) return { mark: m.mark, info: m };
-  return { mark: i.inexactInput ? "≈" : "=" };
+  return { mark: i.inexactInput || i.approximate || decimalCut(i, ctx, asDrawn) ? "≈" : "=" };
 }
 
 /** The rows an export writes: finished entries and errors; pending rows and notes are no results. */
@@ -402,7 +417,7 @@ export function sessionLatex(items: readonly CopySource[], o: TextOptions, ctx: 
       return `\\begin{align*}${exportLatex(`${r.request} &\\Rightarrow ${answers}`)}\\end{align*}`;
     }
     const { input, unitRow } = rowInput(i, comma);
-    const { mark, info } = rowMark(i, ctx, drawnShown(i));
+    const { mark, info } = rowMark(i, ctx, true);
     const rel = mark === "=" ? "=" : mark === "≈" ? "\\approx" : "\\mathrel{\\triangle}";
     let result = drawnLatex(i, o, ctx);
     // R886: σ's ⚠ as the file's ⚠ relation (\triangle), not a glyph LaTeX has no font for
@@ -412,7 +427,8 @@ export function sessionLatex(items: readonly CopySource[], o: TextOptions, ctx: 
     if (sigma !== null) result += `\\,\\pm${sigmaLatex(sigma)}`;
     const why = mark === "⚠" && info ? whyLine(i, info, ctx.digits) : null;
     const reason = why ? `\\quad\\text{(${latexText(why.replace(/^⚠\s*/, "").replace(/ · /g, "; "))})}` : "";
-    return `\\begin{align*}${exportLatex(`${input} &${rel} ${result}`)}${reason}\\end{align*}`;
+    // G931: the result has no dots of its own to add, as on the screen (a word, `\mbox{true}`, is one word)
+    return `\\begin{align*}${exportLatex(`${input} &${rel} `)}${exportLatex(result, "")}${reason}\\end{align*}`;
   });
   return lines.length ? [`% n62 ${version} · preview: the form of this file can change`, ...lines].join("\n") + "\n" : "";
 }
