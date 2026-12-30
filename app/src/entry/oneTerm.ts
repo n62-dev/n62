@@ -15,6 +15,7 @@ import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
 import { bareChips } from "../input/unitCarry.ts";
+import { undoStep } from "./undoStep.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "selection" | "position" | "lastOffset">;
 
@@ -149,63 +150,35 @@ export function asPick(mf: Field, latex: string, paste = false): string | undefi
   return `${prev !== undefined && endsTerm(prev) ? TIMES : ""}${body()}${next !== undefined && startsTerm(next) ? TIMES : ""}`;
 }
 
-/** A number's first or last part: a digit, a point or the decimal comma `{,}`; not a script's digit (`x^2`, `\\log_2`). */
-const NUMBER_ATOM = /^(?:[\d.]|\{,\})$/;
-const ENDS_NUMBER = /(?:^|[^_^\d.])[\d.]+$|\{,\}$/;
-/** A chip as it starts a line's LaTeX. */
-const CHIP = /^\\(?:res|ans|const)(?![A-Za-z])/;
-/** A part that starts with what binds to the value before it: a power or `!`. */
-const RAISES = /^(?:\^|!|\\char"5E)/;
-const inBrackets = (l: string): string => `\\left(${l}\\right)`;
-/** The result chip `latex` starts with, and the one it ends with. */
-function firstResult(l: string): string | undefined {
-  if (!l.startsWith("\\res{")) return undefined;
-  const one = groupEnd(l, "\\res".length);
-  const two = one > 0 ? groupEnd(l, one) : -1;
-  return two > 0 ? l.slice(0, two) : undefined;
-}
-function lastResult(l: string): string | undefined {
-  const at = l.lastIndexOf("\\res{");
-  return at >= 0 && firstResult(l.slice(at)) === l.slice(at) ? l.slice(at) : undefined;
+/** R1107: at the caret, where the atoms on its two sides would read as another value: R1102's brackets round a result chip
+ *  that the other side would bind into (a power or `!` after it, `−`, ÷ or `^` before it), R985's × where a term would meet
+ *  a stacked fraction (3 then ½ is 3×½, never drawn like 3½). */
+function mendEdge(mf: MathfieldElement): void {
+  const { prev = "", next = "" } = around(mf);
+  const bracket = (chip: string, to: "moveToPreviousChar" | "moveToNextChar"): void => {
+    const at = mf.position;
+    mf.executeCommand(to); // (a chip is one step)
+    mf.selection = { ranges: [[Math.min(at, mf.position), Math.max(at, mf.position)]] };
+    mf.insert(`\\left(${chip}\\right)`, { format: "latex", selectionMode: "after" });
+  };
+  if ((bindsAfter(next) || next === "!") && chipNeedsBrackets(prev)) bracket(prev, "moveToPreviousChar");
+  else if (bindsBefore(prev) && chipNeedsBrackets(next)) bracket(next, "moveToNextChar");
+  else if (endsTerm(prev) && beforeFraction(mf)) mf.insert(TIMES, { format: "latex", selectionMode: "after" });
 }
 
-const endsChip = (l: string): boolean => {
-  const at = [...l.matchAll(/\\(?:res|ans|const)(?![A-Za-z])/g)].at(-1)?.index;
-  return at !== undefined && isWholeChip(l.slice(at));
-};
-
-/**
- * R1107: a part of a line (cut or copied) pasted back, `latex` as cut and `put` as this line takes it (on an app's line its
- * constants' values, appValue.ts): no term of its own, so it goes in as it was (`+4` stays `+4`), except where it would
- * read as another value. R985: a × where a number (or a chip) would meet a stacked fraction, on either side (3 then ½ is
- * 3×½, never drawn like 3½), and beside an app line's constant value, which else glues to its neighbour. R1102: brackets
- * round a result chip that a neighbour would bind into, the chip before the caret too when the part is its power.
- */
-export function asPart(mf: Field & Pick<MathfieldElement, "executeCommand">, latex: string, put: string): string {
-  let { prev, next } = around(mf);
-  let l = put.trim();
-  let head = "";
-  if (prev !== undefined && RAISES.test(l) && chipNeedsBrackets(prev)) {
-    // (the chip before the caret is one step: it goes into the selection the insert replaces)
-    const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
-    head = inBrackets(prev);
-    mf.position = Math.min(a, b);
-    mf.executeCommand("moveToPreviousChar");
-    mf.selection = { ranges: [[mf.position, Math.max(a, b)]] };
-    prev = undefined;
-  }
-  const first = firstResult(l);
-  if (first && chipNeedsBrackets(first) && (bindsBefore(prev ?? "") || (first === l && bindsAfter(next ?? "")))) l = inBrackets(first) + l.slice(first.length);
-  const last = lastResult(l);
-  if (last && chipNeedsBrackets(last) && bindsAfter(next ?? "")) l = l.slice(0, -last.length) + inBrackets(last);
-  const valued = put !== latex; // (an app's line: a constant went in as its value)
-  const chipFirst = CHIP.test(latex.trim());
-  const chipLast = endsChip(latex.trim());
-  const meets = prev !== undefined && (NUMBER_ATOM.test(prev) || CHIP.test(prev)) && STACKED.test(l);
-  const before = meets || (valued && chipFirst && prev !== undefined && endsTerm(prev)) ? TIMES : "";
-  const met = (ENDS_NUMBER.test(l) || chipLast) && STACKED.test(next ?? "");
-  const after = met || (valued && chipLast && next !== undefined && startsTerm(next)) ? TIMES : "";
-  return `${head}${before}${l}${after}`;
+/** R1107: a part of a line (cut or copied) pasted back: no term of its own, so it goes in as it was cut (`+4` stays `+4`);
+ *  only its two edges are mended (mendEdge). One Undo step; the caret ends after it. */
+export function pastePart(mf: MathfieldElement, latex: string): void {
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const start = Math.min(a, b);
+  undoStep(mf, () => {
+    mf.insert(latex, { format: "latex", selectionMode: "after" });
+    mendEdge(mf);
+    const after = mf.lastOffset - mf.position;
+    mf.position = start;
+    mendEdge(mf);
+    mf.position = mf.lastOffset - after;
+  });
 }
 
 /** A history result's drawn LaTeX as it goes on the line at the cursor, one term: with `toChip` (an exact result's chip),

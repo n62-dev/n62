@@ -15,7 +15,7 @@ import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alp
 import { contentBase, inBaseForm } from "./expBase.ts";
 import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
-import { asOneTerm, asPart, asPick, beforeFraction, chipNeedsBrackets, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPick, beforeFraction, chipNeedsBrackets, fracTimes, isPlainTerm, resultOnLine, pastePart } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -46,11 +46,11 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   const put = l;
   fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's base goes into it too
     let l = put;
-    if (kind === "expr" && l !== latex && typeof term !== "string") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×; a part: asPart)
+    if (kind === "expr" && l !== latex && typeof term !== "string") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
     else if (!kind) Object.assign(c.table, consts);
+    if (term === "part") return void pastePart(mf, l); // R1107
     // R937: a pick (a recalled input, a result's chip, a pasted number) is one term; undefined: refused (after ᴇ); R988: a Paste on the empty line too
-    const at =
-      term === "part" ? asPart(mf, latex, l) : term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
+    const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
     if (at === undefined) return void c.onDead(false);
     mf.insert(at, { format: "latex", selectionMode: "after" });
   });

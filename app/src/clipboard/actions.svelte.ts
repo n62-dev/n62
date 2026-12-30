@@ -21,7 +21,7 @@ import { copiedNotice, drawnDigits } from "./noticeText.ts";
 import { frozenInput } from "../entry/ansForm.ts";
 import { entryText } from "./plaintext.ts";
 import { readOwn } from "./ownType.ts";
-import { appText } from "../entry/appValue.ts";
+import { appText, hasChipLatex } from "../entry/appValue.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
@@ -395,7 +395,8 @@ export class ClipActions {
         this.say(tc("clip.chipToHome"));
         return false;
       }
-      this.entry.insertRecalled(mine.latex, mine.chips, mine.part);
+      // (a part with a constant on an app's line goes in as one term: its value's digits would run into a number beside it)
+      this.entry.insertRecalled(mine.latex, mine.chips, mine.part && (this.shell.app === null || !hasChipLatex(mine.latex)));
       return true;
     }
     const clip = text ?? (await (await this.port()).readText());

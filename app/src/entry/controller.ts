@@ -214,7 +214,7 @@ export class EntryController {
   }
   /** A previous entry at the caret, with the values of its chips (R832: a lit input put on a line that has text): the chips are taken
    *  into the table first and renumbered as `set` does, so a `\res{k}` in it never reads another value. R1107: a `part` of a
-   *  line, pasted back from Ctrl+X or Ctrl+C, is no term of its own (`+4`): it goes in as it was cut (oneTerm.ts asPart). */
+   *  line, pasted back from Ctrl+X or Ctrl+C, is no term of its own (`+4`): it goes in as it was cut (oneTerm.ts pastePart). */
   insertRecalled(latex: string, chips: ChipTable = {}, part = false): void {
     this.insert(this.adopt(latex, chips), part ? "part" : "pick"); // R937: a whole entry is one term on a line that has text
   }
