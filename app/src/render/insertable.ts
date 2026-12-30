@@ -15,8 +15,9 @@ const BETWEEN = new Set(["ne", "le", "ge", "neq", "leq", "geq", "pm", "to", "rig
  * Whether the drawn LaTeX is more than one term, outside every group and bracket: a top-level + or − after the first
  * character or a leading − (R746), or a product (R1096: × or ·, or factors side by side, as 3√2 and 2x²), of which the
  * next key would take the last factor only. Digits and a fraction right after them are a mixed number, one term.
+ * `sigma`: a ± is a sum too (R1102: a chip's value under a power is all of `1.5±0.1`, not its 0.1).
  */
-function needsBrackets(s: string): boolean {
+function needsBrackets(s: string, sigma = false): boolean {
   let depth = 0;
   /** The last thing read outside every group: nothing, a number's digits, a name's command, or another factor. */
   let last: "none" | "number" | "name" | "factor" = "none";
@@ -29,7 +30,7 @@ function needsBrackets(s: string): boolean {
       const name = s.slice(at + 1, i + 1);
       if (!name && !"{}".includes(s[i + 1] ?? "")) i++; // a space (`\,`, a digit group's), `\%` or a row's end
       if (depth === 0) {
-        if (name === "times" || name === "cdot") return true;
+        if (name === "times" || name === "cdot" || (sigma && name === "pm")) return true;
         if (BETWEEN.has(name)) last = "none";
         else if (!NO_FACTOR.has(name)) {
           const argument = last === "name" && name === "left";
@@ -84,4 +85,4 @@ function typed(latex: string): string {
 }
 
 /** R1102: a drawn value that reads as more than one term (the rule above, for a chip's symbol: entry/oneTerm.ts). */
-export const moreThanOneTerm = (latex: string): boolean => needsBrackets(typed(latex));
+export const moreThanOneTerm = (latex: string): boolean => needsBrackets(typed(latex), true);

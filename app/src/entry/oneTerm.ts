@@ -14,6 +14,7 @@ import { moreThanOneTerm, resultToEntry } from "../render/insertable.ts";
 import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
+import { bareChips } from "../input/unitCarry.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "selection" | "position" | "lastOffset">;
 
@@ -35,13 +36,14 @@ const endsTerm = (l: string): boolean => ENDS_TERM.test(l) || isNamed(l);
 const startsTerm = (l: string): boolean => STARTS_TERM.test(l) || isNamed(l) || isName(l);
 
 /** R1102 (F681): a history result's chip (`\res{k}{shown}`, no other chip) whose drawn value is more than one term: `−1.5²`
- *  reads as −(1.5²), `6.67×10⁻¹⁰` under a power as the power of ten's alone, so what binds to it needs real brackets. */
+ *  reads as −(1.5²), `6.67×10⁻¹⁰` under a power as the power of ten's alone, so what binds to it needs real brackets. A unit
+ *  result's label is no second factor: `5 km` reads as its number does, `−5 km` needs them. */
 export function chipNeedsBrackets(latex: string): boolean {
   const l = latex.trim();
   if (!l.startsWith("\\res{")) return false;
   const one = groupEnd(l, "\\res".length);
   const two = one > 0 ? groupEnd(l, one) : -1;
-  return two === l.length && moreThanOneTerm(l.slice(one + 1, two - 1));
+  return two === l.length && moreThanOneTerm(bareChips(l.slice(one + 1, two - 1)));
 }
 
 /** R1102: what binds tighter to a value than its own sum or minus: `−`, ÷ and one-line's `^` before it, a power after it. */

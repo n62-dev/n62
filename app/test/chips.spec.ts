@@ -74,7 +74,7 @@ test("÷, x² and x⁻¹ after a chip take the whole chip", async ({ page }) => 
   await expect(lastResult(page)).toHaveAttribute("data-text", "-0.5");
   await tapTwice(lastResult(page));
   await tap(page, ["sq"]);
-  expect(await entryValue(page)).toBe("\\res{1}{-0.5}^2");
+  expect(await entryValue(page)).toBe("\\left(\\res{1}{-0.5}\\right)^2"); // R1102: a picked negative is bracketed
   await tap(page, ["enter"]);
   await expect(lastResult(page)).toHaveAttribute("data-text", "0.25"); // (−1/2)² = 1/4, not −(1/2)²
   await tapTwice(lastResult(page));
