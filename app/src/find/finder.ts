@@ -17,7 +17,7 @@ import { showStore, storedText } from "../views/storeSheet.svelte.ts";
 import type { UserBinding, UserKeys } from "../keyboard/userKeys.svelte.ts";
 import { placeHits, placeRows, slotName } from "./slotPlaces.ts";
 import { CATEGORIES, categoryItems } from "./categories.ts";
-import { constInsert } from "./insertSymbol.ts";
+import { constInsert } from "../input/insertSymbol.ts";
 import { liveItem } from "./liveItem.ts";
 import { FIRST_KEYS, prepare, search, warmSearch, type PreparedIndex } from "./rank.ts";
 import type { FindItem, IndexItem } from "./types.ts";

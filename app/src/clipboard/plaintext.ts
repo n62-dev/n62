@@ -3,7 +3,7 @@
 // why line (in the tidy chunk) does not pull the copy code of text.ts with it.
 import { balanced } from "../engine/giacPrintStart.ts";
 import { noGapsOf } from "../entry/macros.ts";
-import { GREEK } from "../find/insertSymbol.ts";
+import { GREEK } from "../input/insertSymbol.ts";
 import { drawLatex } from "../input/products.ts";
 import type { TextOptions } from "./text.ts";
 

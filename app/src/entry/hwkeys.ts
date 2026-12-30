@@ -37,8 +37,8 @@
 // Loaded with MathLive (EntryController.load), outside the start chunk; R198's names load on the first letter (askIndex).
 // R1014: in keys mode (a desktop's start mode; Tab switches) a key presses the keypad key at its place instead, and a physical
 // Esc's last step depends on the mode (keyboard/keysMode.ts): what this header says of typed characters is type mode.
-// R867: Ctrl+← → take the round pad's drag step (wordStep). The Ctrl, Alt and Meta combinations the table does not name stay with MathLive and the browser (copy, cut, select
-// all); a paste, Ctrl+V included, is field.ts's paste listener (R114). AltGr characters count as typed, and so do a Mac's Option characters that are ASCII punctuation
+// R867: Ctrl+← → take the round pad's drag step (wordStep). The Ctrl, Alt and Meta combinations the table does not name stay with MathLive and the browser (select
+// all); a paste, Ctrl+V included, is field.ts's paste listener (R114), and copy and cut are its own too (R1107). AltGr characters count as typed, and so do a Mac's Option characters that are ASCII punctuation
 // (Option + 5 is `[` on a German Mac; R131f1, optionChar).
 // R922 (F373): under an open sheet the line takes nothing that follows the focus (docs/05 rule 4): a key goes to the shell as
 // above (the sheet's own keys), and what would act on the line by itself here is the dead press: `<` `>` `!`, a character
