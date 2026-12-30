@@ -58,9 +58,9 @@
 //            of its value before the row ran (radians, as `exact`) and whether it is exact; `[]` when it read none; a
 //            value over 2 kB is left out. Absent on a line written before G213f1: such a line says nothing of its names
 import { DECIMAL_KEEP } from "../engine/format.ts";
-import { copyFull, copyMark, entryText, type CopySource } from "../clipboard/text.ts";
+import { copyFull, entryText, rowMark, type CopySource } from "../clipboard/text.ts";
 import { rowText, type RowAnswer, type RowMark } from "../apps/appRow.ts";
-import { markFor, modeOf, type DisplayContext } from "./displayMode.ts";
+import type { DisplayContext } from "./displayMode.ts";
 import type { HistoryItem } from "./session.svelte.ts";
 import type { Chip } from "../input/chips.ts";
 import { pureChip } from "../input/ratioChip.ts";
@@ -84,15 +84,6 @@ function rowContext(i: HistoryItem): DisplayContext {
   const rd = i.facts?.reliableDigits;
   const own = rd === null || rd === undefined ? DECIMAL_KEEP : Math.max(1, Math.min(rd, DECIMAL_KEEP));
   return { format: "std", digits: i.digits ?? own, fixDecimals: 4, angle: i.angle ?? "rad" };
-}
-
-/** The row's mark: Copy's (copyMark) for a number; for a result without one, its facts' (a float in it: ≈ or ⚠), else
- *  `=` for an exact text, `≈` when an inexact chip went in. */
-function markOfRow(i: HistoryItem): string {
-  const ctx = rowContext(i);
-  const m = i.value ? copyMark(i, ctx) : markFor(i, modeOf(i, ctx), ctx);
-  if (m) return m.mark;
-  return i.inexactInput || i.approximate ? "≈" : "=";
 }
 
 /** `(p/q)/10^n` or `(p)/10^n` (ratioChip.ts overPowerOfTen's quotient) as one quotient in lowest terms, so the line
@@ -143,7 +134,7 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     error: done ? undefined : item.text,
     exact: done && item.fullExact ? item.full : undefined,
     value: a ? (a.answers.length === 1 ? a.answers[0]?.value : undefined) : done ? copyFull(src, { kept: true }) : undefined,
-    mark: a ? worst(a.answers) : done ? markOfRow(item) : undefined,
+    mark: a ? worst(a.answers) : done ? rowMark(item, rowContext(item)).mark : undefined,
     warn: done ? item.facts?.warn : undefined,
     reliableDigits: done ? item.facts?.reliableDigits : undefined,
     unit: str(u?.unit),
