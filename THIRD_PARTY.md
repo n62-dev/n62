@@ -49,12 +49,12 @@ Settings › Help and about (R87) lists every row of these tables with its licen
 | pint | 0.26.2 (pinned there, with flexcache 0.3 and flexparser 0.4 BSD-3-Clause, platformdirs 4.14.5 MIT, typing_extensions 4.16.0 PSF-2.0) | BSD-3-Clause | https://github.com/hgrecco/pint | test-only: the pydiff stage's unit scripts (G216); never in the APK | – |
 | uncertainties | 3.2.3 (pinned there) | BSD-3-Clause | https://github.com/lmfit/uncertainties | test-only: the pydiff stage's σ scripts (G217); never in the APK | – |
 
-## Build and deploy (.github/workflows/pages.yml and release.yml, not shipped)
+## Build and deploy (.github/workflows/pages.yml, release.yml and audit.yml, not shipped)
 
 | Component | Version | Licence | Source | Use | Copyright |
 |---|---|---|---|---|---|
-| actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | MIT | https://github.com/actions/checkout | Pages build, release | – |
-| actions/setup-node | v7.1.0 (`949feb2413d6458794dcd2491c4babbbce0c15c1`) | MIT | https://github.com/actions/setup-node | Pages build, release (Node 22) | – |
+| actions/checkout | v7.0.1 (`3d3c42e5aac5ba805825da76410c181273ba90b1`) | MIT | https://github.com/actions/checkout | Pages build, release, audit | – |
+| actions/setup-node | v7.1.0 (`949feb2413d6458794dcd2491c4babbbce0c15c1`) | MIT | https://github.com/actions/setup-node | Pages build, release, audit (Node 22) | – |
 | actions/setup-java | v6.1.0 (`b843ebf9b913146b38da2eaa7aeddf76074ae1ad`) | MIT | https://github.com/actions/setup-java | Release build (Temurin 21) | – |
 | actions/upload-pages-artifact | v5.0.0 (`fc324d3547104276b827a68afc52ff2a11cc49c9`) | MIT | https://github.com/actions/upload-pages-artifact | Pages build | – |
 | actions/deploy-pages | v5.0.1 (`368f82528645a54fb793d4d04e342629a3f51346`) | MIT | https://github.com/actions/deploy-pages | Pages deploy | – |

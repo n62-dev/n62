@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N127 | [R1102](packages/R1102.md) a picked negative, sum or a×10ⁿ is drawn in brackets under a power, (−1.5)² (F681; owner 2026-12-28) | ron, Sonnet, audit Opus | `p1/ron-chipbrackets` | R1100, R1096, R1097 |
 | N122 | [R1107](packages/R1107.md) Ctrl+C, X, V and Z work on the line | ron, Sonnet | `p1/ron-ctrlclip` | R1102, R1104 |
 | N123 | [R1108](packages/R1108.md) hardware keyboard: the comma key in comma mode, and `_` in a name | ron, Sonnet | `p1/ron-hwchars` | R1107 |
 | N124 | [R1109](packages/R1109.md) keys mode: a typed `* ( ) ^ ! % / = < >` types itself (owner 2026-12-29) | ron, Sonnet | `p1/ron-keyschars` | R1108 |

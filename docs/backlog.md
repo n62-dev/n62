@@ -7,7 +7,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 
 | Stage | State |
 |---|---|
-| Milestones 1–3 (2026-10-11), 4a, 4, 5, 6 | Built (the lists, and the core freeze P23: [archive](archive/backlog-2026-11.md)). Open: the trust features' gate (Find per key on the Tab One: p95 14.1 ms ≤ 16, A74, E3 met), the unit gate (Next, below) |
+| Milestones 1–3 (2026-10-11), 4a, 4, 5, 6 | Built (the lists, and the core freeze P23: [archive](archive/backlog-2026-11.md)). Open: the trust features' gate, the unit gate (Next, below) |
 
 ## Needs the user
 0. **The core list (P23):** cut or extend [tests/core/core.yaml](../tests/core/core.yaml); do the [hand check](../tests/core/MORNING.md) before a release tag (P25; about 10 minutes, 15 cases; tell the next session what failed); keep the automatic runs' device plugged in, unlocked and on the charger (A32, A33). The one-time checks: [ONE-TIME.md](../tests/core/ONE-TIME.md).
@@ -59,11 +59,11 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F650 (A318, after the tag):** font scale 2.0, keys mode: key-cap badges cover the faces, KEYS is cut off.
 - **F627's and F623's rests (pass 365; no package, after the tag):** Android back before the entry field loads ends a Your units field without the form; Made of refuses a fraction power as `m^frac12`; a library line `True:=1` reads "only definitions may stand", `ln(x):={return x;}` a syntax error. R1101's rest: Made of `m·°C` is refused as `mcdotoC` (`ownUnitsText.ts:16`: ° goes before `\cdot`); Shift + 9 there leaves the form.
 - **F647's rests (G924; pass 367; no package, after the tag):** Home shows Giac's syntax error for an operator-name `LOG(…)` or `REVERSE(…)` (not in the refusal's table) and for a CAS-defined `g(x):=DET(x)` called there.
-- **F681 (UI test round 2; before the tag):** [R1102](shifts/packages/R1102.md).
 - **F680 (its rest; after the tag; no package):** a stats pick goes in as text; `e_`, `i_` in Store in, Vars, the Work report; Find's preview of °C, psi; Base ignores the picked row; CAS ∛8; a web reload loses the half-typed line, a new Android navigation mode too; Solve silent when its job throws; split screen hides the line (`App.svelte`, R1089's aspect rule); a job running at a kill is lost; 16 S4s.
 - **F685 (UI test round 3's rest, verified 2026-12-28; after the tag; no package):** CAS forms: `powexpand` merged back, a DEG solve list unsimplified, `texpand(sin(2x))` in DEG, `inv(e^…)`; `makelist(k^2,k,1,5)` is [], Find's `union(` form, `rand(0,1)`, `surd(-16,4)`, `linear_regression` over equal x; `pasdeg` in a copied `mult_c_conjugate(sin(x))`; Find's long titles, Symb labels, sheet titles and the Library clash's names cut; the comma missing in the CAS stored-name note; a mouse drag does not pan the plot; a nightly crash sweep of every Find command (`app/scripts/findcensus.ts`).
 - **F667 (G918's report; pass 368; no package, after the tag):** the name list's preview of a name that holds a DEG CAS integral still shows the exact form, e.g. `(-180*cos(pi)+180)/pi`, where the row draws the value.
 - **F669's rest ([G938](shifts/packages/G938.md); pass 374):** `unapply`, `evalc`, `trigexpand` and about 14 more rewrite commands still drop such a point, unmarked. No package, after the tag: `diff` and the indefinite `int` drop a test that holds on an interval (`floor(x)=1`), unmarked, as stock does.
+- **R1115's rest (web only; after the tag, no package):** after a reload standing on a layer's entry one back does nothing; a long press on back over several entries closes one layer only.
 - **F686 (pass 374; older than G929; after the tag, no package):** a function that calls itself in a cases row with an `=` or `≠` test never answers, only Cancel ends it: `f(n):=piecewise(n==0,1,n*f(n-1))`, then `f(0)` or `f(5)` (raw Giac too, cause not traced). With `n<=0`, or with `when(n==0,…)`, `f(5)` is 120. Families 5, 6.
 - **F668's rest (R1094f1; after the tag):** a chip, a several-letter name, or a digit after a letter or π in a power's base still lets the ² move (`ab+1²`, `x(2+1)²`; sweep b9 may report it); decisions.md.
 - **R1100's rest (after the tag):** ∡, ▶ or AND typed on a one-line power's empty base may still leave a bare `^` (not tried; sweep b9 would report it).
