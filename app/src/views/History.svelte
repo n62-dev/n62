@@ -83,7 +83,8 @@
      *  gives null. */
     onpick: (index: number | null, part?: PickPart) => void;
     /** G930: run a row tap in its turn: behind keys that wait for code (after a restart, the code the tap itself needs) it
-     *  waits with them, so a later key never overtakes it and an earlier one never drops its pick (R8). A waiting tap whose
+     *  waits with them, so a later key never overtakes it and an earlier one never drops its pick (R8; R917: behind the unit
+     *  view's load too, which takes the line as it was). A waiting tap whose
      *  turn finds a unit pad or a name prompt up is dropped: a tap under those layers is dead (R918, R921f1). */
     onturn: (run: () => void) => void;
     oncancel: () => void;
@@ -112,7 +113,6 @@
       return;
     }
     if (target.closest("button.cancel")) return; // Cancel keeps its own tap (D3)
-    if (item.app) return onturn(() => oninsert(item)); // R368: an app's row is never picked: a tap puts its answer on the line, as To Home does
     // R859: the parts are the row's lines, full width: the input's line (its box's height) is the input, the result's line or lines
     // (the mark included) the result; the padding between and around the lines, the extra lines and an error's message are the row
     // (a keyboard click on a button, with no point, is that button's part). R1032: a line is its content box, as a scroller's
@@ -130,6 +130,7 @@
     };
     const tapped: PickPart = (key && target.closest(".in")) || onLine(".in") ? "input" : target.closest(".result") || onLine(".out:has(.result)") ? "result" : "row";
     onturn(() => {
+      if (item.app) return oninsert(item); // R368: an app's row is never picked: a tap puts its answer on the line, as To Home does
       const at = items.indexOf(item); // its place when the turn comes
       if (at < 0) return; // the row or its list has gone
       const next = rowTap(selected, part, at, tapped);
