@@ -399,8 +399,8 @@ test.describe("R1109: keys mode, a typed sign types itself", () => {
     await expect(page.getByTestId("menu")).toHaveCount(1);
     await keys(page, "Escape", "KeyA"); // a letter is its place
     await line(page, /^\\sin/);
-    await keys(page, "Escape", "Shift+Digit3"); // `#` is no sign of the list: the 3 key's Shift layer
-    await line(page, /^\\#$|^#$/);
+    await keys(page, "Escape", "Shift+Digit3"); // `#` is no sign of the list: the 3 key's Shift layer, π
+    await line(page, "\\pi");
   });
 
   test("control: type mode types them as before", async () => {

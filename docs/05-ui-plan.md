@@ -174,7 +174,7 @@ The wide layout (R224; owner 2026-11-12, mh-C decision 5, for tablet and desktop
 
 **A keyboard in use (R1013–R1017, R1031; owner, 2026-12-12 and 2026-12-13; [the mockup](mockups/desktop-keys.html)).** It works at every width; no key moves. A physical keyboard has two modes, shown on the keypad (3.7):
 
-- **Keys mode:** a key of the keyboard presses the keypad key at its grid place (by `KeyboardEvent.code`, so QWERTZ and AZERTY press the same places), Shift + it that key's Shift layer, through the tap's path, so the line, a picked row, an app's list and a short sheet take it as a tap (each counts 1, docs/04 5.2). The places are `spec/keyboard.yaml` `desktop:` (docs/04 5.6):
+- **Keys mode:** a key of the keyboard presses the keypad key at its grid place (by `KeyboardEvent.code`, so QWERTZ and AZERTY press the same places), Shift + it that key's Shift layer, through the tap's path, so the line, a picked row, an app's list and a short sheet take it as a tap (each counts 1, docs/04 5.2). A typed `* ( ) ^ ! % / = < > +` is the exception (below, "Signs"). The places are `spec/keyboard.yaml` `desktop:` (docs/04 5.6):
 
   | Keyboard | Keypad |
   |---|---|
@@ -183,11 +183,12 @@ The wide layout (R224; owner 2026-11-12, mh-C decision 5, for tablet and desktop
   | Z X C V, Enter | x², (−), ( ), `,` (also the comma key), Enter |
   | Y U I O P | xʸ, ÷, ×, −, + |
   | B, `` ` ``, Escape, Shift | ᴇ, Fmt, Esc, Shift |
-  | number row, numpad, `.`, space | the digit keys (Shift + one: that digit key's Shift layer), the dot, space |
+  | number row, numpad, `.`, space | the digit keys (Shift + one: that digit key's Shift layer, unless it types a sign), the dot, space |
   | H J K L (and the arrows) | ◀ ▼ ▲ ▶; Shift + H J K L: ⇤, Undo, Redo, ⇥ |
   | N M | Select, Deselect (Shift: Copy, Paste) |
 
   Enter, Esc, ⌫, Del and the arrows keep their own path, as do every chord, AltGr's characters and the keys with no place (`- = [ ] \ ; ' /`, the ISO key, CapsLock), which type their character. A dead key (a German board's `^`, at Fmt's place) presses its place and types no accent.
+- **Signs (R1109; owner, 2026-12-29):** on the line a typed `* ( ) ^ ! % / = < > +` types itself, whatever key it sits on (a US board's Shift + 8 is ×, not the 8 key's Shift layer; `2^10` is 1024, `2*(3+4)` is 14). The digits' Shift layer keeps its Alt chords (R131). An unshifted number-row key stays its digit (AZERTY's `(` sits on 5). A unit box has no line to type on, so there the places hold.
 - **Type mode:** every key types its own character, as before keys mode (R31, R198): for names. The Alt chords (R131) work in both modes.
 - **Tab** switches (on the Alpha key's place); Shift + Tab still leaves the line for the next control (WCAG 2.1.2).
 - **The start:** keys mode where no coarse pointer exists (a desktop, a laptop), type mode on a touch device with a keyboard. The mode is not stored.
