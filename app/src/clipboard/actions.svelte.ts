@@ -20,6 +20,7 @@ import { whyLine } from "./whyLine.ts";
 import { copiedNotice, drawnDigits } from "./noticeText.ts";
 import { frozenInput } from "../entry/ansForm.ts";
 import { entryText } from "./plaintext.ts";
+import { readOwn } from "./ownType.ts";
 import type { ClipboardPort } from "./port.ts";
 import type { CopySource, NameSeen, TextOptions } from "./text.ts";
 import type { LibrarySource } from "../views/libraryJobs.ts";
@@ -355,8 +356,8 @@ export class ClipActions {
 
   /** ☰ → Paste: the clipboard as one number, onto the entry line. `text`: a system paste's own text
    *  (Ctrl+V, Shift+Insert, the context menu; R114), which takes the same path without reading the clipboard. */
-  paste(text?: string): Promise<boolean> {
-    return this.serial(() => this.pasteNow(text));
+  paste(text?: string, own?: string): Promise<boolean> {
+    return this.serial(() => this.pasteNow(text, own));
   }
   /** R900: the clipboard's text for a sheet's name filter (the Paste key in Find, Vars, Store in); null, said, when it cannot be read. */
   readText(): Promise<string | null> {
@@ -385,7 +386,12 @@ export class ClipActions {
   pasteHeld(): void {
     this.ops.hold?.(this.paste());
   }
-  private async pasteNow(text?: string): Promise<boolean> {
+  private async pasteNow(text?: string, own?: string): Promise<boolean> {
+    const mine = own ? readOwn(own, !!this.opts.decimalComma) : null; // R1107: our own Ctrl+C or Ctrl+X, the line as it was
+    if (mine && this.shell.showsEntry) {
+      this.entry.insertRecalled(mine.latex, mine.chips, mine.part);
+      return true;
+    }
     const clip = text ?? (await (await this.port()).readText());
     if (clip === null) {
       this.say(tc("clip.unavailable"));

@@ -7,6 +7,7 @@ Phase 0 (D1–D9, P1, P2): [the archive](archive/phase-0-decisions.md). This fil
 
 The owner's other open items are in [backlog.md](backlog.md), "Needs the user". Once decided, an entry moves to "Decided proposals".
 
+- **R1107, the Paste key after Ctrl+X or Ctrl+C:** Shift + Deselect (Shift + M in keys mode) reads plain text only, so after cutting 34×2 it says "Paste: not a number"; Ctrl+V pastes it. Recommended: leave it (the Paste key reads numbers; neither Android's plugin nor a web page reads our type on a key press without more permission). Would change if: you use the Paste key on your own cuts.
 - **R1111, reading the removal tests after the tag:** a release install no longer shows their counts (folds, angle chip, mis-taps), and Export the counts holds only the key counts. Recommended: add them to that export (a small package). Would change if: your phone runs a developer APK.
 - **= in a power's base (pass 371, R1094):** textbook x², x, then `=4` typed reads (x=4)², which CAS shows as x²=16 and Solve would solve as that. Recommended: `=` and `<` `>` leave the power as `,` does, so it reads x²=4 (a small package after R1095, before the tag). It would also mend an exponent: since R1095 a typed `x^2>=4` reads `x^{2>}=4` and is refused as an unexpected token (pass 372).
 - **A231, the sync folder in Edge (hand check on win99):** not run (needs a person). Once deployed: install the web app in Edge, Settings › Data › Sync folder › Choose folder, enter `1+2`, reopen, enter `3+4`; expect two lines in the `.jsonl` and no `.crswap`; note Edge's version and whether the folder's name still shows (None: permission dropped, tap Choose folder again).
@@ -49,6 +50,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 The defaults that bind code and tests, one line each. A default changes when its "would change if" happens or the owner says so.
 
 **Entry and keys**
+- **R1107, Ctrl+V of our own Ctrl+C or Ctrl+X:** a whole line onto a line with text is one term, as a recalled input (R937); a part of a line goes in exactly as cut (`+4` back into `12+4`, never `12×(+4)`). Would change if: the owner wants every paste as one term.
 - **R1071, a typed Function line and an empty Home (pass 362):** the line goes into its slot when Symb is left and, as before (R34, `setaside.spec.ts`), still follows to an empty Home line, so it is in both places. Would change if: the owner wants it in the slot only (one line and that test row).
 - **R1083, a stored name Giac has since claimed (pass 363):** Store in reads "is stored" for it, as for any stored name, and says nothing of Giac: only an engine upgrade makes one, and its row in Find and Vars says so (G394). Would change if: a new Giac pin claims a name people store.
 - **R1087, a variant unit's symbol in Help (pass 363):** a Help row is plain text, so it writes the lowered part in brackets: `gal (US)`, `cal (th)`, `kcal (th)/g`. Would change if: the owner wants a real subscript there (the sheet would draw its rows in runs).

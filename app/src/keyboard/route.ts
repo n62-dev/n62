@@ -141,8 +141,8 @@ const runsAtOnce = (c: RouteCtx, name: string): boolean => AT_ONCE.includes(name
 
 /** R114: a system paste's text (Ctrl+V, Shift+Insert, the context menu) takes Paste's own path, and the keys pressed meanwhile
  *  wait for it as they do after Paste. No `text` (Shift + Deselect, R723): the clipboard's. */
-export function pasteText(c: RouteCtx, text?: string): void {
-  c.withClip((x) => holdKeys(c, x.paste(text)));
+export function pasteText(c: RouteCtx, text?: string, own?: string): void {
+  c.withClip((x) => holdKeys(c, x.paste(text, own)));
 }
 
 /** The keys pressed while `job` runs (Paste reads the clipboard asynchronously) wait for it, as for a load (R8), so

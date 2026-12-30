@@ -11,6 +11,8 @@ import { numText } from "../i18n/enNum.ts";
 export interface Where {
   readonly app: string | null;
   readonly view: string;
+  /** R1107: whether the view has the entry line (Plot does not): a paste on the page goes to none that is hidden. */
+  readonly showsEntry?: boolean;
   readonly clip?: { say(note: string): void } | undefined;
   /** R922: the open sheet, if any: under it the line takes nothing that follows the focus (entry/hwkeys.ts, entry/field.ts).
    *  R1014 (keyboard/keysMode.ts): whether its level takes letters; the name prompt that does; and F5's way to Units. */

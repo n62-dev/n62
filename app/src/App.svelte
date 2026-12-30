@@ -112,10 +112,10 @@
     entry.onClear = () => (refused = null, keeperClear()); // R899: a cleared line is no refused line
     entry.onDead = counted(hwOther("dead"), dead);
     entry.onPress = counted(hwOther("other"), () => {}); // R107f1: a leaving ) or | is a press that needs nothing more
-    entry.onPaste = (text) => {
+    entry.onPaste = (text, own) => {
       touch();
       picked = null; // a paste types too: it drops the pick (R147), so its buttons never cover the pasted text
-      route.pasteText(ctx, text); // R114: Ctrl+V and every system paste take Paste's own path
+      route.pasteText(ctx, text, own); // R114: Ctrl+V and every system paste take Paste's own path
     };
     const loadFold = (): void => {
       void import("./keyboard/Fold.svelte").then((m) => (Fold = m), () => {}), session.taps.load(); // R53, R724; R320: the press counters (presses wait in the session's front)
