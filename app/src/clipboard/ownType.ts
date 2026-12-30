@@ -6,6 +6,14 @@ import { ANS_KEY, chipKeysIn, pruneChips, validChips, type ChipTable } from "../
 
 export const OWN_TYPE = "application/x-n62-latex";
 
+/** A system paste's two texts: the plain one and our own type ("" when it is not ours). One value, so the start chunk's
+ *  hand-over (App.svelte, keyboard/route.ts) passes it on as it passes a text. */
+export interface Pasted {
+  readonly text: string;
+  readonly own: string;
+}
+export const pasted = (data: DataTransfer | null): Pasted => ({ text: data?.getData("text/plain") ?? "", own: data?.getData(OWN_TYPE) ?? "" });
+
 /** `latex` (the line, or a `part` of it that is not all of it) as our type holds it: with the chips of `table` it refers to,
  *  and the decimal mark it was written with. */
 export const writeOwn = (latex: string, table: ChipTable, comma: boolean, part: boolean): string =>

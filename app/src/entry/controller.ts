@@ -2,6 +2,7 @@
 // The MathLive entry line, driven only by our keyboard. Plain TS. MathLive loads lazily (render/mathlive.svelte.ts):
 // keys pressed before it is ready are queued and replayed in order, so the keypad is usable at once. What acts on the
 // field itself (its set-up, and how a key changes it) is entry/field.ts, loaded with MathLive (R70f1).
+import type { Pasted } from "../clipboard/ownType.ts";
 import type { MathfieldElement } from "mathlive";
 import { constKey, pruneChips, resKey, type Chip, type ChipTable } from "../input/chips.ts";
 import type { ActionBody, Key, Layer } from "../keyboard/keyboard.ts";
@@ -69,7 +70,7 @@ export class EntryController {
   /** A hardware `)` or `|` that leaves its pair (R107f1): the cursor moves, App.svelte counts the press. */
   onPress: (repeat: boolean) => void = () => {};
   /** A system paste on the field (Ctrl+V, Shift+Insert, the context menu; R114): App.svelte runs the Paste key's path on its text. */
-  onPaste: (text: string, own?: string) => void = () => {};
+  onPaste: (text: Pasted) => void = () => {};
   /** The line was edited other than by a key of the keypad (R154): MathLive typing a character itself, a recalled row, an inserted result. */
   onEdit: () => void = () => {};
   /** The line was emptied (Enter, Esc, an app view): main.ts clears the kept line (R34). */
@@ -213,10 +214,9 @@ export class EntryController {
     this.put(latex, term, consts);
   }
   /** A previous entry at the caret, with the values of its chips (R832: a lit input put on a line that has text): the chips are taken
-   *  into the table first and renumbered as `set` does, so a `\res{k}` in it never reads another value. R1107: a `part` of a
-   *  line, pasted back from Ctrl+X or Ctrl+C, is no term of its own (`+4`): it goes in as it was cut (oneTerm.ts pastePart). */
-  insertRecalled(latex: string, chips: ChipTable = {}, part = false): void {
-    this.insert(this.adopt(latex, chips), part ? "part" : "pick"); // R937: a whole entry is one term on a line that has text
+   *  into the table first and renumbered as `set` does, so a `\res{k}` in it never reads another value. */
+  insertRecalled(latex: string, chips: ChipTable = {}): void {
+    this.insert(this.adopt(latex, chips), "pick"); // R937: one term on a line that has text
   }
   private put(latex: string, term: Term = false, consts?: ChipTable): void {
     this.onLine?.(this, latex, term, consts);

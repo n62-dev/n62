@@ -5,6 +5,7 @@
 // its action on the entry line, the app or the app shell. Plain functions over a context object (RouteCtx) that
 // App.svelte gives them; this module draws nothing and holds no state of its own but its lazy part. R1113: what the start's
 // keys need is here (the queue, a digit, text on the line, Enter, Esc: `plain`); the rest is keyboard/routeMore.ts, a lazy chunk.
+import type { Pasted } from "../clipboard/ownType.ts";
 import type { AppShell } from "../apps/shell.svelte.ts";
 import type { ClipActions } from "../clipboard/actions.svelte.ts";
 import type { EntryController } from "../entry/controller.ts";
@@ -141,8 +142,8 @@ const runsAtOnce = (c: RouteCtx, name: string): boolean => AT_ONCE.includes(name
 
 /** R114: a system paste's text (Ctrl+V, Shift+Insert, the context menu) takes Paste's own path, and the keys pressed meanwhile
  *  wait for it as they do after Paste. No `text` (Shift + Deselect, R723): the clipboard's. */
-export function pasteText(c: RouteCtx, text?: string, own?: string): void {
-  c.withClip((x) => holdKeys(c, x.paste(text, own)));
+export function pasteText(c: RouteCtx, text?: string | Pasted): void {
+  c.withClip((x) => holdKeys(c, x.paste(text)));
 }
 
 /** The keys pressed while `job` runs (Paste reads the clipboard asynchronously) wait for it, as for a load (R8), so

@@ -5,7 +5,7 @@
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody, TypedCall } from "../keyboard/keyboard.ts";
 import { APPROX_TEMPLATE } from "./approx.ts";
-import { OWN_TYPE } from "../clipboard/ownType.ts";
+import { pasted, type Pasted } from "../clipboard/ownType.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
@@ -141,7 +141,7 @@ export interface FieldEvents {
   enter(repeat: boolean): void;
   escape(repeat: boolean): void;
   /** A system paste on the field (Ctrl+V, Shift+Insert, the context menu), with its text (R114) and our own type (R1107). */
-  paste(text: string, own: string): void;
+  paste(text: Pasted): void;
   /** R1107: a copy or cut of `latex`, the selection or the whole line (`part`: not all of it): writes it on `data`, the
    *  event's clipboard. */
   copy(data: DataTransfer, latex: string, part: boolean): void;
@@ -219,7 +219,7 @@ export async function makeField(Field: typeof MathfieldElement, host: HTMLElemen
       ev.preventDefault();
       ev.stopPropagation();
       if (on.sheet()) on.dead(); // R922 (F372): never through a sheet to the line
-      else on.paste(ev.clipboardData?.getData("text/plain") ?? "", ev.clipboardData?.getData(OWN_TYPE) ?? "");
+      else on.paste(pasted(ev.clipboardData));
     },
     { capture: true },
   );

@@ -10,7 +10,7 @@ import "../keyboard/routeMore.ts"; // R1113: the keys beyond the start's own, in
 import { makeField, putText } from "./field.ts";
 import { lineEdited } from "../units/kept.ts";
 import { entryText } from "../clipboard/plaintext.ts";
-import { OWN_TYPE, writeOwn } from "../clipboard/ownType.ts";
+import { OWN_TYPE, pasted, writeOwn } from "../clipboard/ownType.ts";
 export { Grown, putText, runOnField, SelectChain } from "./field.ts";
 
 type Kept = { latex: string; chips: ChipTable } | undefined;
@@ -39,7 +39,7 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     key: (ev) => c.hwKey?.(ev, c) ?? false,
     enter: (repeat) => c.onKey("enter", "primary", repeat),
     escape: (repeat) => c.onKey("esc", "primary", repeat),
-    paste: (text, own) => c.onPaste(text, own),
+    paste: (text) => c.onPaste(text),
     copy: (data, latex, part) => {
       data.setData("text/plain", entryText(latex, { decimalComma: c.decimalComma })); // R1107: what Shift + Select writes
       data.setData(OWN_TYPE, writeOwn(latex, c.table, c.decimalComma, part));
@@ -97,7 +97,7 @@ function keysFromPage(c: EntryController, mf: MathfieldElement): void {
     ev.preventDefault();
     mf.focus();
     if (c.shell?.sheet) c.onDead(false); // R922
-    else c.onPaste(ev.clipboardData?.getData("text/plain") ?? "", ev.clipboardData?.getData(OWN_TYPE) ?? "");
+    else c.onPaste(pasted(ev.clipboardData));
   });
 }
 
