@@ -8,12 +8,13 @@ import { APPROX_TEMPLATE } from "./approx.ts";
 import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
-import { bracketBack, emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp } from "./delete.ts";
+import { bracketBack, emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp, type KeyBack } from "./delete.ts";
+import { raiseChip } from "./chipBrackets.ts";
 import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alphaWord.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
 import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
-import { asOneTerm, asPick, beforeFraction, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
+import { asOneTerm, asPick, beforeFraction, chipNeedsBrackets, fracTimes, isPlainTerm, resultOnLine } from "./oneTerm.ts";
 import { withEntryMacros } from "../render/macros.ts";
 import { EMARK, isChipLatex } from "./macros.ts";
 import { lineTouch } from "./lineTouch.ts";
@@ -455,6 +456,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   const powers = grown?.fixed.count ?? 0; // R1068
   const stood = mf.position;
   if (a.kind === "insert" && a.latex.includes("#@")) selectENumber(mf);
+  let chip: KeyBack | undefined; // R1102: the brackets a key put round the chip it raised
   let inBase: number | undefined; // R1054: where the base of the power after the caret starts (expBase.ts)
   if (a.kind === "insert" && (isPower(a) || isDms(a)) && !mf.selectionIsCollapsed) {
     // R17: a selection is the base of a power key, in brackets unless it is one plain term (#@^{2} alone would raise
@@ -463,7 +465,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     const sel = mf.getValue(mf.selection, "latex");
     // R43b: DMS takes one lone □ bare (sin(□°□′□″): ▶ goes to the minutes), R1022: textbook's power keys too ((□⁻¹); a one-line ^
     // keeps the bracket, F502); not on the degrees □ of another DMS, where the bare form reads as a different number
-    const bare = isPlainTerm(sel) || ((isDms(a) || a.latex.startsWith("#@^")) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
+    const bare = (isPlainTerm(sel) && !chipNeedsBrackets(sel)) || ((isDms(a) || a.latex.startsWith("#@^")) && sel.trim() === "\\placeholder{}" && !beforeDegree(mf));
     apply(mf, { ...a, latex: sel.trim() === PLACEHOLDER && beforeScript(mf) ? baseForm(rest) : wrapForm(rest, bare) });
   } else if (a.kind === "insert" && isExpKeyInsert(a.latex) && !mf.selectionIsCollapsed && mf.getValue(mf.selection, "latex").trim() === PLACEHOLDER && beforeScript(mf)) {
     // R1051 (F577): eˣ and 10ˣ on a power's lone □ base fill it in the same bracket, (e^□)², never the double script e^□^2; a
@@ -475,8 +477,10 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     const latex = inBaseForm(mf, inBase, a.latex);
     mf.selection = { ranges: [[inBase, mf.position]] };
     apply(mf, { ...a, latex });
+  } else if ((chip = raiseChip(mf, a))) {
+    // R1102 (F681): x², xʸ, x⁻¹ and ! on a chip that is a negative, a sum or a product wrote it in brackets
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectChip(mf)) {
-    // a chip is one term: ÷, a/b, x², xʸ, x⁻¹ take all of it, and it draws as one box, so no brackets
+    // a chip is one term: ÷, a/b and the keys above take all of it
     apply(mf, a);
   } else if (a.kind === "insert" && a.latex.includes("#@") && selectAtom(mf)) {
     // R75 (F68): a matrix is one term, as a bracket group is: x², xʸ, x⁻¹ raise all of it and ÷ divides it, no brackets;
@@ -495,7 +499,8 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
   } else apply(mf, a);
   if (from !== undefined) ownBox(mf, from, mf.lastOffset - last);
   if (a.kind === "type" && word !== undefined) started(mf, a.text, word); // R358: a word's first letter
-  if (base !== undefined) keyDone(mf, { base }); // (R1056: DMS too: ⌫ takes back its brackets on a power's □ base with it)
+  if (chip) keyDone(mf, chip);
+  else if (base !== undefined) keyDone(mf, { base }); // (R1056: DMS too: ⌫ takes back its brackets on a power's □ base with it)
   else if (hole !== undefined) keyDone(mf, { hole, end: hole + 1 + mf.lastOffset - last });
   else if (isDms(a)) keyDone(mf, { dms: true });
   else if (at !== undefined) keyDone(mf, { before: at });

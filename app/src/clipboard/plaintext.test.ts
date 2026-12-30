@@ -372,3 +372,14 @@ describe("a picked chip keeps its brackets where something binds to it (F672)", 
     expect(entryText("\\sqrt[3]{3{,}375}", comma)).toBe("root(3, 3,375)");
   });
 });
+
+// R1102 (F681): a row whose key put the chip in brackets is exported with that one pair
+it.each([
+  ["\\left(\\res{1}{-1.5}\\right)^{2}", "(-1.5)^2", "\\left(-1.5\\right)^{2}"],
+  ["\\left(\\res{1}{-1.5}\\right)!", "(-1.5)!", "\\left(-1.5\\right)!"],
+  ["\\left(\\res{1}{3+4\\mathrm{i}}\\right)^{-1}", "(3+4i)^-1", "\\left(3+4\\mathrm{i}\\right)^{-1}"],
+  ["\\left(\\res{1}{-1.5}\\right)\\char\"5E 2", "(-1.5)^2", "\\left(-1.5\\right)\\char\"5E 2"],
+])("R1102: %s holds one pair", (latex, text, tex) => {
+  expect(entryText(latex)).toBe(text);
+  expect(exportLatex(latex)).toBe(tex);
+});
