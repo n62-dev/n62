@@ -1,5 +1,5 @@
 # Upstream: giac 2.1.0 moyal.cc, the distributions' entry functions (G939). A list mapped only as the last argument (patches 0007, 0038); in another place it went through the scalar formula, where Giac multiplies and divides lists as vectors or polynomials: poisson([1,2],1) and exponential([1,2],1) = 0.638550007645, normald(0,[1,2],2) = 0.119593415967, weibull_cdf(2,[1,2],1) = 0.181269246922, cauchy(0,[1,2],1) half its right values, binomial_cdf(10,[0.5,1.5],2) a list with a number for p = 1.5, and negbinomial(3,[1,2],0.5) a quotient of poly1[...]. Now exactly one list among the arguments of a call that has a value, in any place, is one value per element through the scalar call (patch 0111's checks meet each), of the list's type; two lists are refused in words. One helper, pas_map_list, replaces the last-argument maps of 0007 and 0038.
-# Changed by N62 contributors, 2026-12-30
+# Changed by Pascaline contributors, 2026-12-30
 --- a/src/moyal.cc
 +++ b/src/moyal.cc
 @@ -338,31 +338,46 @@
