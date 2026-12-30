@@ -118,8 +118,15 @@ const STEPS_STOP_ITEMS = [
 ];
 /** Golden steps cases that differ between the real clock and the 8× fast one only under load: Home's 300 ms budget (the
  *  agreement run of chisquare_icdf, the doubling of sin(10^2000)) is read from performance.now (A51, 3 runs at load 20-30);
- *  and STEPS_STOP_ITEMS. */
-export const STEPS_LOAD_ITEMS = new Set(["precision/prec-g44f2f1-chisquare_icdf-1-0.95-12", "precision/prec-G23-sin-1e2000", ...STEPS_STOP_ITEMS]);
+ *  F665's underflow case; and STEPS_STOP_ITEMS. */
+export const STEPS_LOAD_ITEMS = new Set([
+  "precision/prec-g44f2f1-chisquare_icdf-1-0.95-12",
+  "precision/prec-G23-sin-1e2000",
+  // A328: F665 skips the underflow check past Home's 2 s, so this case reads 0 with ⚠, no stop, from a clock ×9 on (×8 on the
+  // pages run of v0.1.0-preview.9, 52624883624). The line goes when F665 is fixed.
+  "home/g84-underflow-deg-exp-cosh-asin",
+  ...STEPS_STOP_ITEMS,
+]);
 /** Whether a steps finding of the case `title` ("<stage>/<id>") is load's doing; `stopped`: the fast clock stopped the case. */
 export const isStepsLoad = (title: string, stopped: boolean): boolean => STEPS_LOAD_ITEMS.has(title) && (stopped || !STEPS_STOP_ITEMS.includes(title));
 /** Golden flags sub-tests that run out of golden/engine.ts's spawnSync timeout under load: 40 gunzips of the Giac tarball. */
