@@ -13,6 +13,13 @@ let code: typeof import("./backLayer.ts") | undefined;
 let loading: Promise<unknown> | undefined;
 /** The layers opened before the code is in (their `close`), oldest first, while neither released nor closed by a back. */
 const waiting: (() => void)[] = [];
+// A reload keeps history.state, but this page starts with no layers, so the entry it starts on is depth 0 (R1115: else a
+// back onto it reads as a forward). Here, in the start chunk: before the guard and before anything imports backLayer.ts.
+try {
+  if ((history.state as { n62Layer?: number } | null)?.n62Layer !== undefined) history.replaceState(null, "");
+} catch {
+  // no history here (a sandboxed frame, a test without one)
+}
 /** A back popped the guard (the history leaves state 1; a back onto it from an entry over it does not: the tips' chunk imports
  *  backLayer.ts and pushes its own entries over the guard, R991f2): the newest layer closes, and while others wait the guard
  *  goes up again. Once the code is in, backLayer.ts has the backs. */

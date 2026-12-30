@@ -52,8 +52,9 @@ function validAns(x: unknown): AnsSnapshot | undefined {
 }
 
 /** Stored facts read back from IndexedDB, through the one mapping for stored facts (readValueFacts: an item stored
- *  before G76 says `exactRational`): kept when they have the shape, else dropped (the item then shows no mark). */
-function validFacts(x: unknown): ResultFacts | undefined {
+ *  before G76 says `exactRational`): kept when they have the shape, else dropped (the item then shows no mark). F677: a
+ *  list's braces are kept too; a row an older reader saved again has lost them, and its `full` still says `list[`. */
+function validFacts(x: unknown, full: unknown): ResultFacts | undefined {
   if (!x || typeof x !== "object") return undefined;
   const f = x as Record<string, unknown>;
   const exactKey = (o: Record<string, unknown>): boolean => typeof (o["exact"] ?? o["exactRational"]) === "boolean";
@@ -70,11 +71,13 @@ function validFacts(x: unknown): ResultFacts | undefined {
     if (!e || !ef) return undefined;
     els.push({ ...ef, ...(e["value"] ? { value: e["value"] as ComplexValue } : {}) });
   }
+  const braces = f["braces"] === true || (f["shape"] === undefined && typeof full === "string" && full.startsWith("list["));
   return {
     ...facts,
     ...(d !== undefined ? { digits: d } : {}),
     ...(Array.isArray(items) ? { items: els } : {}),
     ...(f["shape"] !== undefined ? { shape: f["shape"] as [number, number] } : {}),
+    ...(braces ? { braces: true as const } : {}),
   };
 }
 
@@ -95,7 +98,7 @@ export function restoredItem(i: HistoryItem, id: number): HistoryItem {
   if (w) out.word = w;
   if (typeof at === "number" && Number.isFinite(at)) out.at = at;
   if (isFormStep(form)) out.form = form;
-  const f = validFacts(facts);
+  const f = validFacts(facts, full);
   if (f) out.facts = f;
   if (asWritten === true) out.asWritten = true; // G914
   const c = validChips(chips);

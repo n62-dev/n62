@@ -32,6 +32,7 @@
     onrecall,
     oninsert,
     onpick,
+    onturn,
     oncancel,
     onhold,
     onswipe,
@@ -81,6 +82,11 @@
      *  else on it, the whole row (`part`), as ▲ does for the whole row; a tap that drops the pick, or on the history's empty part,
      *  gives null. */
     onpick: (index: number | null, part?: PickPart) => void;
+    /** G930: run a row tap in its turn: behind keys that wait for code (after a restart, the code the tap itself needs) it
+     *  waits with them, so a later key never overtakes it and an earlier one never drops its pick (R8; R917: behind the unit
+     *  view's load too, which takes the line as it was). A waiting tap whose
+     *  turn finds a unit pad or a name prompt up is dropped: a tap under those layers is dead (R918, R921f1). */
+    onturn: (run: () => void) => void;
     oncancel: () => void;
     /** R276: a hold (500 ms) on a finished row's input (`latex`: as drawn) or result copies that part (docs/04 2.6). */
     onhold?: (item: HistoryItem, part: "input" | "result", latex: string) => void;
@@ -100,14 +106,13 @@
   // R832: the whole row takes the tap and reads where it landed (its `.in`, its `.result`, else the row): the first tap lights that
   // part, the next acts on it, moves the light or drops the pick (rowTap). A scroll drag never reaches here: the browser cancels the
   // pointer and sends no click. A hold on the rest of the row picks nothing (rowSwipe.ts swallows its click).
-  function tapRowBody(e: MouseEvent, item: HistoryItem, at: number): void {
+  function tapRowBody(e: MouseEvent, item: HistoryItem): void {
     const target = e.target as Element;
     if (target.closest(".reason")) {
       reasonOpen = reasonOpen === item.id ? null : item.id; // R124: the line's text opens, nothing is picked
       return;
     }
     if (target.closest("button.cancel")) return; // Cancel keeps its own tap (D3)
-    if (item.app) return oninsert(item); // R368: an app's row is never picked: a tap puts its answer on the line, as To Home does
     // R859: the parts are the row's lines, full width: the input's line (its box's height) is the input, the result's line or lines
     // (the mark included) the result; the padding between and around the lines, the extra lines and an error's message are the row
     // (a keyboard click on a button, with no point, is that button's part). R1032: a line is its content box, as a scroller's
@@ -124,15 +129,20 @@
       return e.clientY >= r.top + parseFloat(s.paddingTop) && e.clientY <= r.bottom - parseFloat(s.paddingBottom);
     };
     const tapped: PickPart = (key && target.closest(".in")) || onLine(".in") ? "input" : target.closest(".result") || onLine(".out:has(.result)") ? "result" : "row";
-    const next = rowTap(selected, part, at, tapped);
-    if (next === "pick") {
-      if (at !== selected) sigmaOpen = sigma(item) ? item.id : null; // R40: the picking tap shows the σ line (a move of the light keeps it as it is)
-      onpick(at, tapped);
-      return;
-    }
-    sigmaOpen = null; // R40: the tap that acts or drops the pick hides the σ line
-    if (next === "act") (tapped === "input" ? onrecall : oninsert)(item);
-    else onpick(null);
+    onturn(() => {
+      if (item.app) return oninsert(item); // R368: an app's row is never picked: a tap puts its answer on the line, as To Home does
+      const at = items.indexOf(item); // its place when the turn comes
+      if (at < 0) return; // the row or its list has gone
+      const next = rowTap(selected, part, at, tapped);
+      if (next === "pick") {
+        if (at !== selected) sigmaOpen = sigma(item) ? item.id : null; // R40: the picking tap shows the σ line (a move of the light keeps it as it is)
+        onpick(at, tapped);
+        return;
+      }
+      sigmaOpen = null; // R40: the tap that acts or drops the pick hides the σ line
+      if (next === "act") (tapped === "input" ? onrecall : oninsert)(item);
+      else onpick(null);
+    });
   }
   /** A press on a row's button keeps the entry line's focus. */
   const noFocus = (e: Event): void => e.preventDefault();
@@ -286,7 +296,7 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (R40: the σ line is a touch extra; a picked row's why-line, R36, serves the keys) -->
     <article class="item" use:sized data-status={item.status} data-count={item.app && (item.app.kind === "solve" ? "solve-row" : "plot-row")}
       use:rowSwipe={{ enabled: onswipe !== undefined && item.status !== "pending", onswipe: () => onswipe?.(item) ?? false }}
-      onclick={(e) => tapRowBody(e, item, at)}
+      onclick={(e) => tapRowBody(e, item)}
       oncontextmenu={(e) => e.preventDefault()}
       data-alt={at % 2 === 1 ? "true" : undefined}
       data-selected={at === selected ? "true" : undefined}
@@ -413,7 +423,7 @@
   .item[data-status="pending"],
   .item[data-status="pending"] .in,
   .item[data-status="pending"] .out {
-    touch-action: auto;
+    touch-action: manipulation;
   }
   .item {
     position: relative;

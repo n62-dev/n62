@@ -4,7 +4,8 @@
 // `history.back()`) pops it and closes the layer. A layer closed any other way (Esc, ×, a pick, a tap in the viewport)
 // takes its entry back, so the history never grows and back with nothing open leaves the app. Layers can overlap (R53:
 // a sheet over the folded keypad): one closed under another stays on the stack, released, and its entry goes back with
-// the layer above it. The layers (R700 lists them; each is taken back when its state ends some other way): an open app
+// the layer above it. A step forward in the browser is no back press (R1115): an entry at or above the layers' count goes
+// back to where the app is, and no layer opens again. The layers (R700 lists them; each is taken back when its state ends some other way): an open app
 // (apps/shellOpen.ts, one per app session, released by AppShell.close: back closes it to Home or CAS; R926), a pick sheet
 // and Settings (App.svelte), the fold, a picked history row and an armed or locked Shift or Alpha (App.svelte), the
 // unit view (units/open.ts: its alternatives row first), the first-start tips (views/tipsHost.ts), a one-time hint (views/hintHost.ts, R882), a name prompt (askName in
@@ -73,14 +74,15 @@ let listening = false;
 /** backLayerFront.ts put a guard entry on the history before this code was in (adopt): see there. */
 let guard = false;
 
-/** Called once, when the code arrives, before the layers that waited open (backLayerFront.ts). If the front put a guard entry
+/** Called once, when the code arrives, before the layers that waited open (backLayerFront.ts). It listens from then on,
+ *  layers or none: a reload keeps the entries above, and a step forward onto one is to be seen (R1115). If the front put a guard entry
  *  on the history (state 1; it is the current entry unless a back has used it up), the first layer pushed replaces it, and
  *  when none is left to push it goes back (one traversal of ours, so onPop closes nothing). A task later, so those layers
  *  have opened. A guard left by a reload is taken the same way: it only goes back to the app's own entry. */
 export function adopt(): void {
+  listen();
   if (history.state !== 1) return; // (no guard, or a back before the code was in has used it up: the current entry is not it)
   guard = true;
-  listen();
   setTimeout(settle);
 }
 
@@ -100,6 +102,15 @@ function onPop(): void {
   if (popping) {
     popping = false;
     settle();
+    return;
+  }
+  // The entry's own depth says which way the step went (R1115): `{ n62Layer: k }` has k+1 layers under it, the front's
+  // guard (state 1) one, any other none. More than are open: a forward, taken back in a traversal of ours.
+  const state = history.state as 1 | { n62Layer?: number } | null;
+  const above = (state === 1 ? 1 : (state?.n62Layer ?? -1) + 1) - stack.length;
+  if (above > 0) {
+    popping = true;
+    history.go(-above);
     return;
   }
   changed();

@@ -8,6 +8,7 @@ import { chipOf, type CasIn, type HomeIn, type ItemResult } from "./results.ts";
 import { casItem, chipFactsOf, homeItem } from "./resultItem.ts";
 import { validChips } from "../input/chips.ts";
 import { restoredItem } from "./storedItem.ts";
+import type { ResultFacts } from "./fmtModes.ts";
 import type { HistoryItem } from "./session.svelte.ts";
 
 
@@ -175,5 +176,39 @@ describe("uncTerms (G274)", () => {
   it("restoredItem keeps them through a JSON round trip", () => {
     const item = { id: 1, view: "home", latex: "x", status: "done", result: "6", uncTerms: terms } as unknown as HistoryItem;
     expect(restoredItem(JSON.parse(JSON.stringify(item)) as HistoryItem, 5).uncTerms).toEqual(terms);
+  });
+});
+
+// F677: a stored row read back keeps its facts; validFacts dropped `braces`, so a Home list came back a vector
+describe("stored facts round trip (F677)", () => {
+  const row = (o: Partial<HistoryItem>): HistoryItem => ({ id: 1, view: "home", latex: "x", status: "done", resultLatex: "", text: "", approximate: false, ...o }) as HistoryItem;
+  const read = (o: Partial<HistoryItem>): ResultFacts | undefined => restoredItem(JSON.parse(JSON.stringify(row(o))) as HistoryItem, 2).facts;
+  const el = { exact: true, reliableDigits: null, value: dv("1", 0, false) };
+  // every field of ResultFacts: a new one does not type-check here until it is listed, and then the trip keeps it or
+  // names it in DROPPED
+  const EVERY: Required<ResultFacts> = {
+    exact: false, reliableDigits: 12, warn: "unaudited", why: { unaudited: ["foo"] }, inexact: true, uncDigits: 4, uncSigma: "0.5",
+    items: [el, el], shape: [1, 2], braces: true, digits: 7,
+  };
+  const DROPPED: (keyof ResultFacts)[] = [];
+  it("keeps every field", () => {
+    const want = Object.fromEntries(Object.entries(EVERY).filter(([k]) => !(DROPPED as string[]).includes(k)));
+    expect(read({ facts: EVERY })).toEqual(want);
+  });
+
+  const facts: ResultFacts = { exact: true, reliableDigits: null, items: [el, el] };
+  it("a list row that lost its braces takes them from `full` (exact, ≈, stored before G76)", () => {
+    expect(read({ facts, full: "list[1,2]", fullExact: true })).toEqual({ ...facts, braces: true });
+    const approx: ResultFacts = { exact: false, reliableDigits: 40, items: facts.items! };
+    expect(read({ facts: approx, full: "list[0.3333333333333,0.6666666666667]" })).toEqual({ ...approx, braces: true });
+    const old = { exactRational: true, reliableDigits: null, items: [{ exactRational: true, reliableDigits: null }] };
+    expect(read({ facts: old as never, full: "list[1]" })?.braces).toBe(true);
+    expect(read({ facts: old as never, full: "[1]" })).not.toHaveProperty("braces");
+  });
+  it("controls: a vector, a matrix and a row without `full` get none", () => {
+    expect(read({ facts, full: "[1,2]" })).toEqual(facts);
+    expect(read({ facts: { ...facts, shape: [1, 2] }, full: "[[1,2]]" })).toEqual({ ...facts, shape: [1, 2] });
+    expect(read({ facts })).toEqual(facts);
+    expect(read({ facts, full: "listx[1,2]" })).toEqual(facts);
   });
 });

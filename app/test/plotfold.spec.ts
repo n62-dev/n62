@@ -194,3 +194,26 @@ for (const fold of [false, true])
     await expect.poll(async () => { const c = (await win(page)).bb; return c[2] - c[0]; }).toBeLessThan(0.8 * (b[2] - b[0]));
     await isFolded(page, fold);
   });
+
+// R1116: the iPhone's zoom guard (input/noZoom.ts) cancels a two-finger touchmove; the plot's zoom takes pointer events.
+test("control: Plot's pinch works with the iPhone zoom guard on", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "ongesturestart", { value: null, writable: true, configurable: true });
+    // Chromium's touch events have no `scale`: two fingers get WebKit's, so the guard cancels them
+    addEventListener("touchmove", (e) => (e as TouchEvent).touches.length > 1 && Object.defineProperty(e, "scale", { value: 1.5 }), { capture: true });
+    addEventListener("touchmove", (e) => e.defaultPrevented && Object.assign(window, { zoomGuarded: true }));
+  });
+  await open(page, ""); // again: the script goes on at a load
+  await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+  await plot(page);
+  await expect.poll(async () => (await win(page)).h).toBe(await page.evaluate(() => document.querySelector(".board")?.clientHeight));
+  const b = (await win(page)).bb;
+  await expect.poll(() => page.evaluate(() => {
+    const e = new Event("gesturestart", { cancelable: true });
+    document.dispatchEvent(e);
+    return e.defaultPrevented;
+  })).toBe(true);
+  await fingers(page, [[0.4, 0.5], [0.6, 0.5]], [[0.2, 0.5], [0.8, 0.5]]);
+  await expect.poll(async () => { const c = (await win(page)).bb; return c[2] - c[0]; }).toBeLessThan(0.8 * (b[2] - b[0]));
+  expect(await page.evaluate(() => (window as unknown as { zoomGuarded?: boolean }).zoomGuarded)).toBe(true);
+});
