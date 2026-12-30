@@ -3281,4 +3281,4 @@ cases:
   - { id: "g939-keep-normald_icdf-sigma", input: "normald_icdf(0,[1,2],0.3)", oracle: "Bracket(sqrt(2)*mp.erfinv(-mpf(2)/5),2*sqrt(2)*mp.erfinv(-mpf(2)/5))", expect: "[-0.524400512708,-1.04880102542]", mark: "⚠", source: "oracle", note: "control: unchanged; a list in normald_icdf stays Giac's double with its ⚠" }
   - { id: "g939-cas-poisson-list", kind: "cas", input: "poisson(list[1,2],1)", oracle: "Braces(exp(-1),2*exp(-2))", expect: "{0.367879441171,0.270670566473}", source: "oracle", note: "CAS: a double as the scalar poisson(1,1) is; the answer keeps the list's type" }
   - { id: "g939-cas-uniform_cdf-a", kind: "cas", input: "uniform_cdf([1,2],4,3)", expect: "[2/3,1/2]", source: "derived", note: "CAS: (x-a)/(b-a) each" }
-  - { id: "g939-cas-keep-letters", kind: "cas", input: "exponential([qa,qb],1)", expect: "[qa*exp(-qa),qb*exp(-qb)]", source: "derived", note: "control: a letter is never refused; λ·e^-λ each" }
+  - { id: "g939-cas-letters", kind: "cas", input: "exponential([qa,qb],1)", expect: "[qa*exp(-qa),qb*exp(-qb)]", source: "derived", note: "a letter in the list is never refused; λ·e^-λ each" }
