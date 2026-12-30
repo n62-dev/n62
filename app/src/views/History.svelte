@@ -413,7 +413,7 @@
   .item[data-status="pending"],
   .item[data-status="pending"] .in,
   .item[data-status="pending"] .out {
-    touch-action: auto;
+    touch-action: manipulation;
   }
   .item {
     position: relative;

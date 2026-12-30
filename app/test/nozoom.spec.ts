@@ -51,45 +51,67 @@ test("control: without ongesturestart no page-wide touchmove listener is added",
   expect(await prevented(page, "touchmove", 1.2)).toBe(false);
 });
 
-/** The tappable controls on screen that keep the double-tap zoom: neither they nor an ancestor has a touch-action
- *  (the browser takes the intersection up the tree, so one ancestor's is enough). */
+/** The tappable controls on screen that keep the double-tap zoom. The browser intersects touch-action up the tree, but
+ *  WebKit starts again at `auto` at every scroller (overflow auto or scroll): only a value on the control, on an
+ *  ancestor up to the nearest scroller, or on that scroller counts (R1116 audit). */
 const zooming = (page: Page): Promise<{ checked: number; bad: string[] }> =>
   page.evaluate(() => {
     const sel = 'button, input, select, textarea, label, summary, a[href], [role^="menuitem"], [role="button"], [role="tab"], [role="switch"], [tabindex], [data-testid="bar"]';
+    const scrolls = (s: CSSStyleDeclaration): boolean => [s.overflowX, s.overflowY].some((o) => o === "auto" || o === "scroll");
     const bad: string[] = [];
     let checked = 0;
     for (const el of document.querySelectorAll<HTMLElement>(sel)) {
       if (!el.checkVisibility()) continue;
       checked++;
       let at: Element | null = el;
-      while (at && getComputedStyle(at).touchAction === "auto") at = at.parentElement;
-      if (!at) bad.push(`${el.tagName.toLowerCase()}.${el.className} ${el.dataset["testid"] ?? el.textContent?.trim().slice(0, 20)}`);
+      let covered = false;
+      while (at && !covered) {
+        const style = getComputedStyle(at);
+        covered = style.touchAction !== "auto";
+        at = scrolls(style) ? null : at.parentElement;
+      }
+      if (!covered) bad.push(`${el.tagName.toLowerCase()}.${el.className} ${el.dataset["testid"] ?? el.textContent?.trim().slice(0, 20)}`);
     }
     return { checked, bad };
   });
 
+const check = async (page: Page, screen: string): Promise<void> => {
+  const r = await zooming(page);
+  expect(r.checked, screen).toBeGreaterThan(5);
+  expect.soft(r.bad, screen).toEqual([]);
+};
+
 test("every tappable control has a touch-action without a double-tap zoom: start screen, Apps, Find, Settings", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await open(page);
-  const check = async (screen: string): Promise<void> => {
-    const r = await zooming(page);
-    expect(r.checked, screen).toBeGreaterThan(5);
-    expect(r.bad, screen).toEqual([]);
-  };
-  await check("start");
+  await check(page, "start");
   await tap(page, ["@place"]);
   await expect(page.getByTestId("apps")).toBeVisible();
-  await check("Apps");
+  await check(page, "Apps");
   await page.evaluate(() => history.back());
   await expect(page.getByTestId("apps")).toHaveCount(0);
   await tap(page, ["math"]);
   await expect(page.getByTestId("find")).toBeVisible();
-  await check("Find");
+  await check(page, "Find");
   await page.evaluate(() => history.back());
   await expect(page.getByTestId("find")).toHaveCount(0);
   await tap(page, ["help", "d3"]);
   await expect(page.getByTestId("menu")).toBeVisible();
-  await check("Settings");
+  await check(page, "Settings");
+});
+
+test("the same for a running history row and for the slots of an app (scrollers of their own)", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await open(page, "engine=fake&delay=3000");
+  await tap(page, ["d1", "add", "d2"]);
+  await tap(page, ["enter"], { busyEnter: true });
+  await expect(page.locator('article.item[data-status="pending"]')).toHaveCount(1);
+  await check(page, "pending row");
+  await expect(page.locator('article.item[data-status="pending"]')).toHaveCount(1); // checked while it still ran
+  await expect(page.locator('article.item[data-status="done"]')).toHaveCount(1, { timeout: 10_000 });
+  await tap(page, ["@symb"]);
+  await expect(page.locator('[data-slot="0"]')).toBeVisible();
+  await check(page, "Symb slots");
 });
 
 test("control: with the guard on, keys still type and the font scale still works", async ({ page }) => {

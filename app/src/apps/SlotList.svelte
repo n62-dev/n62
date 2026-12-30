@@ -104,6 +104,7 @@
     padding: var(--sp-1) var(--sp-2) var(--sp-1) 0;
     font-size: var(--fs-key);
     overflow-x: auto;
+    touch-action: manipulation; /* R1116: a scroller, and all: unset took style.css's */
     cursor: pointer;
   }
   .slot[data-on="false"] .body {
