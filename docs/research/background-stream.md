@@ -202,6 +202,7 @@
 ## Filed by Opus pass 381 (nightly 380, `.tasks/nightly-2026-12-30-380.md`; after the tag)
 - Sweep: a hang, `3·(2.5-10!)^(e^(2ᴇ8))` (F145); `linsolve(sin(approx([[1.05,10],[0,π]])),[2ᴇ3;7])` shows [[7E41, 2E41]] for a singular matrix (night 296's kind). Entry sweep: b2, a baseless `_` holding `3^-1 3`, one ⌫ empties it (F586's kind, not replayed).
 - View sweep, marks only, the digits agree: DEG `x^(7!)-sin(3)` and `sin(M/10^8)` ≈ in Home, ⚠ in CAS (F533's family); DEG `sin(e^M)` ⚠ in Home, ≈ in CAS, whose 12 digits are right (mpmath). Casback's `asinh(x-6020)` is the check's own cancelling: the identity holds.
+- `normald_icdf(0,1,0.2,0.9)` is ≈ -0.841621233573, the fourth argument ignored without a word; `poisson_icdf` and the others give icdf(b) − icdf(a) there. Find names the three-argument form only. Older than G934. Family 5.
 
 ## Moved from the backlog by Opus pass 381
 
