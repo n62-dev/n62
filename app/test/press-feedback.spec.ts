@@ -117,6 +117,8 @@ test("no element has a transition or an animation, sheets and tips included", as
   expect(await page.locator('[role="menu"] [role="menuitem"]').count()).toBeGreaterThan(0);
   expect(await scan()).toEqual([]);
   await tap(page, ["esc"]);
+  // Esc takes the menu's history entry back (history.go, asynchronous): a goto before it lands is aborted
+  await expect.poll(() => page.evaluate(() => history.state as unknown)).toBeNull();
   await open(page, "engine=fake&tips=on");
   await page.locator(".tips").first().waitFor();
   expect(await scan()).toEqual([]);
