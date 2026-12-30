@@ -1,7 +1,7 @@
-# Upstream: giac 2.1.0 moyal.cc, the distributions' entry functions (G934). No distribution checked its parameters, so an impossible one went through the formula: binomial_cdf(10,3,0.5) = 1024, geometric_cdf(2,3) = 2, exponential_cdf(-2,1) = 1-e^2, geometric_icdf(0.2,1.5) = 4-14i, cauchy_cdf(0,-1,1) = 1/4, fisher_cdf(3,5,-2) = Beta(3/2,5/2,6,1) (about 1), binomial(10,1,10) = -38742048900. A p or target probability outside [0,1], an n that is no whole number >= 0, a sigma, lambda, degrees of freedom, scale, shape or rate <= 0 and uniform a >= b are refused in words; F's cdf is 0 for x <= 0; a list of k is checked element by element; a number off the integers and outside [0,1] in the second place of binomial or negbinomial is refused beside a letter too; a 0 or 1 in the second place is p when the third is impossible as p or is 0 or 1 (binomial and negbinomial with p = 0 or 1, any k). A letter is never refused.
+# Upstream: giac 2.1.0 moyal.cc, the distributions' entry functions (G934). No distribution checked its parameters, so an impossible one went through the formula: binomial_cdf(10,3,0.5) = 1024, geometric_cdf(2,3) = 2, exponential_cdf(-2,1) = 1-e^2, geometric_icdf(0.2,1.5) = 4-14i, cauchy_cdf(0,-1,1) = 1/4, fisher_cdf(3,5,-2) = Beta(3/2,5/2,6,1) (about 1), binomial(10,1,10) = -38742048900. A p or target probability outside [0,1], an n that is no whole number >= 0, a sigma, lambda, degrees of freedom, scale, shape or rate <= 0 and uniform a >= b are refused in words, the one argument of cauchy_icdf(t) and uniform_icdf(t) included; F's cdf is 0 for x <= 0; a list of k is checked element by element; a number off the integers and outside [0,1] in the second place of binomial or negbinomial is refused beside a letter too; a 0 or 1 in the second place is p when the third is impossible as p or is 0 or 1 (binomial and negbinomial with p = 0 or 1, any k). A letter is never refused.
 # Changed by Pascaline contributors, 2026-12-30
 --- a/src/moyal.cc	2026-12-29 13:54:31.653984770 +0100
-+++ b/src/moyal.cc	2026-12-30 15:15:00.000000000 +0100
++++ b/src/moyal.cc	2026-12-30 16:30:00.000000000 +0100
 @@ -268,6 +268,76 @@
    static define_unary_function_eval (__Airy_Bi,&_Airy_Bi,_Airy_Bi_s);
    define_unary_function_ptr5( at_Airy_Bi ,alias_at_Airy_Bi,&__Airy_Bi,0,true);
@@ -182,10 +182,10 @@
 +      // patch 0111: two arguments that are each exactly 0 or 1 are read in the order (r,p,k)
 +      bool pas_keeps=pas_is_0_or_1(v[1],contextptr) && pas_is_0_or_1(v[2],contextptr);
 +      if (is_integral(p) && !pas_keeps)
- 	swapgen(k,p);
++	swapgen(k,p);
 +      // patch 0111: p = 0 or 1 in the order (n,p,k) was swapped away just above
 +      if (pas_swaps && pas_bad_prob(p,contextptr) && pas_is_0_or_1(k,contextptr))
-+	swapgen(k,p);
+ 	swapgen(k,p);
 +      // a p off the integers is the second argument, refused also beside a letter
 +      if (pas_bad_prob(p,contextptr) && (pas_sign(k,contextptr)!=2 || pas_off_integers(p,contextptr)))
 +	return gensizeerr(gettext("negbinomial: p must be between 0 and 1"));
@@ -375,8 +375,16 @@
      if (s==3)
        return cauchy_cdf(v[0],v[1],v[2],contextptr);
      if (s==4)
-@@ -2580,6 +2753,10 @@
+@@ -2576,10 +2749,17 @@
+   gen _cauchy_icdf(const gen & g,GIAC_CONTEXT){
+     if (pas_list_x(g)) return pas_map_x(g,_cauchy_icdf,contextptr);
+     if ( g.type==_STRNG && g.subtype==-1) return  g;
+-    if (g.type!=_VECT)
++    if (g.type!=_VECT){
++      if (pas_bad_prob(g,contextptr))
++        return gensizeerr(gettext("cauchy_icdf: the probability must be between 0 and 1"));
        return cauchy_icdf(0,1,g,contextptr);
++    }
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
 +    if ((s==3 || s==4) && pas_le0(v[1],contextptr))
@@ -386,7 +394,7 @@
      if (s==3)
        return cauchy_icdf(v[0],v[1],v[2],contextptr);
      if (s==4)
-@@ -2606,6 +2783,10 @@
+@@ -2606,6 +2786,10 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -397,7 +405,7 @@
      if (s==2)
        return symbolic(at_weibulld,g);
      if ((s==3 || s==4) && pas_last_list(v))
-@@ -2637,6 +2818,10 @@
+@@ -2637,6 +2821,10 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -408,7 +416,7 @@
      if ((s==3 || s==4) && pas_last_list(v))
        return pas_map_last(v,_weibull_cdf,contextptr);
      if (s==3)
-@@ -2667,6 +2852,12 @@
+@@ -2667,6 +2855,12 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -421,7 +429,7 @@
      if (s==3)
        return weibull_icdf(v[0],v[1],0,v[2],contextptr);
      if (s==4)
-@@ -2716,6 +2907,8 @@
+@@ -2716,6 +2910,8 @@
        return betad(0,1,g,contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -430,7 +438,7 @@
      if (s==2)
        return symbolic(at_betad,g);
      if (s==3 && pas_last_list(v))
-@@ -2736,6 +2929,8 @@
+@@ -2736,6 +2932,8 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -439,7 +447,7 @@
      if (s==3)
        return _Beta(makesequence(v[0],v[1],v[2],1),contextptr);
      if (s==4)
-@@ -2947,6 +3142,8 @@
+@@ -2947,6 +3145,8 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -448,7 +456,7 @@
      if (s==3)
        return betad_icdf(v[0],v[1],v[2],contextptr);
      if (s==4)
-@@ -2994,6 +3191,10 @@
+@@ -2994,6 +3194,10 @@
        return gammad(0,1,g,contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -459,7 +467,7 @@
      if (s==2)
        return symbolic(at_gammad,g);
      if (s==3 && pas_last_list(v))
-@@ -3014,6 +3215,10 @@
+@@ -3014,6 +3218,10 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -470,7 +478,7 @@
      if (s==3 && pas_last_list(v))
        return pas_map_last(v,_gammad_cdf,contextptr);
      if (s==3){
-@@ -3075,6 +3280,10 @@
+@@ -3075,6 +3283,10 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -481,7 +489,7 @@
      if (s==3)
        return gammad_icdf(v[0],v[1],v[2],contextptr);
      if (s==4)
-@@ -3291,6 +3500,8 @@
+@@ -3291,6 +3503,8 @@
  	return v[0]+(giac_rand(contextptr)/(rand_max2+1.0))*(v[1]-v[0]);
        return symbolic(at_uniformd,makesequence(v[0],v[1]));
      }
@@ -490,7 +498,7 @@
      if (s==3 && pas_last_list(v)){
        const vecteur xs=*v[2]._VECTptr;
        vecteur res;
-@@ -3325,6 +3536,8 @@
+@@ -3325,6 +3539,8 @@
        return g;
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -499,8 +507,16 @@
      if (s==3 && pas_last_list(v))
        return pas_map_last(v,_uniform_cdf,contextptr);
      if (s==3){
-@@ -3359,6 +3572,10 @@
+@@ -3355,10 +3571,17 @@
+   gen _uniform_icdf(const gen & g,GIAC_CONTEXT){
+     if (pas_list_x(g)) return pas_map_x(g,_uniform_icdf,contextptr);
+     if ( g.type==_STRNG && g.subtype==-1) return  g;
+-    if (g.type!=_VECT)
++    if (g.type!=_VECT){
++      if (pas_bad_prob(g,contextptr))
++        return gensizeerr(gettext("uniform_icdf: the probability must be between 0 and 1"));
        return g;
++    }
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
 +    if ((s==3 || s==4) && pas_le0(v[1]-v[0],contextptr))
@@ -510,7 +526,7 @@
      if (s==3)
        return v[0]+v[2]*(v[1]-v[0]);
      if (s==4)
-@@ -3378,6 +3595,8 @@
+@@ -3378,6 +3601,8 @@
        return symbolic(at_exponentiald,g);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -519,7 +535,7 @@
      if (s==2 && pas_last_list(v))
        return pas_map_last(v,_exponential,contextptr);
      if (s==2){
-@@ -3401,6 +3620,8 @@
+@@ -3401,6 +3626,8 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -528,7 +544,7 @@
      if (s==2 && pas_last_list(v))
        return pas_map_last(v,_exponential_cdf,contextptr);
      if (s==2){
-@@ -3433,6 +3654,10 @@
+@@ -3433,6 +3660,10 @@
        return gensizeerr(contextptr);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -539,7 +555,7 @@
      if (s==2)
        return -ln(1-v[1],contextptr)/v[0];
      if (s==3)
-@@ -3461,6 +3686,8 @@
+@@ -3461,6 +3692,8 @@
        return symbolic(at_geometric,g);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -548,7 +564,7 @@
      if (s==2)
        return geometric(v[0],v[1],contextptr);
      return gensizeerr(contextptr);
-@@ -3487,6 +3714,8 @@
+@@ -3487,6 +3720,8 @@
        return symbolic(at_geometric_cdf,g);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
@@ -557,7 +573,7 @@
      if (s==2)
        return geometric_cdf(v[0],v[1],contextptr);
      if (s==3){
-@@ -3512,6 +3741,10 @@
+@@ -3512,6 +3747,10 @@
        return symbolic(at_geometric_icdf,g);
      vecteur & v=*g._VECTptr;
      int s=int(v.size());
