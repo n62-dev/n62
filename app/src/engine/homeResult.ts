@@ -12,6 +12,7 @@ import { endsEarly, holdsRootof, valuePrecision, type ElementFacts, type Giac, t
 import { LIST_TYPE } from "./giacPrint.ts";
 import type { StoreRefusal } from "./stores.ts";
 import type { CaptureRefusal } from "./capture.ts";
+import type { NameUnit } from "./defs.ts";
 
 /** `numeric`: a value from a numeric method (Solve, Function analysis) at work precision, rounded for display. */
 export type HomePath = "exact" | "exact-big" | "float-big" | "float-timeout" | "float-error" | "numeric";
@@ -67,6 +68,9 @@ export interface HomeResult {
   /** G392: the stored variables the input reached (through a function too) whose entry holds a unit (DefEntry.unit):
    *  Home has no units, so the row says it was dropped. Absent when there is none. Set on a result only. */
   unitNames?: string[];
+  /** G932: the unit the name this input stored now holds (nameSigma.ts unitOfStore): that of a unit chip or of a stored
+   *  name, alone on the right. Absent when it holds none. Set on a result only. */
+  storedUnit?: NameUnit;
   /** R552f1: the stored functions the input reaches (through each other too), each one's definition as typed; the row tells from
    *  them whether a word op runs inside (state/resultItem.ts withJob). Absent when none. Set on a result only. */
   programs?: string[];

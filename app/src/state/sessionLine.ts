@@ -141,7 +141,7 @@ export function sessionLine(item: HistoryItem, o: LineOptions): string | undefin
     dim: str(u?.dim),
     sigma: str(u?.unc?.text),
     sigmaWhy: str(u?.unc?.why),
-    slots: u?.slots && typeof u.slots === "object" ? u.slots : undefined,
+    slots: u?.slots && typeof u.slots === "object" && Object.keys(u.slots).length ? u.slots : undefined, // (G932: a store row has none)
     slotNames: Array.isArray(u?.slotNames) && u.slotNames.length ? u.slotNames.filter((n): n is string => typeof n === "string") : undefined,
     formula: isFormulaRow(item) || undefined,
     row: a && item.app?.kind,
