@@ -165,6 +165,8 @@ test("a result chip cut before a reload pastes with its value", async ({ page })
   await expect.poll(() => entryValue(page)).toBe("");
   await page.reload();
   await ready(page);
+  await page.waitForFunction(() => window.n62.entry.field !== undefined && window.n62.entry.field !== null); // (the field loads after the engine can be ready)
+  await focusLine(page);
   await press(page, "ControlOrMeta+v");
   await expect.poll(() => entryValue(page)).toBe(line);
   await tap(page, ["mul", "d2", "enter"]);
@@ -348,3 +350,106 @@ for (const app of ["solve", "function"] as const) {
     expect(await entryValue(page)).toBe("");
   });
 }
+
+// R1107f1: a result chip pasted as a part gets a × beside a term, as a whole pick does: −1.5 after √16 was drawn √16−1.5
+/** A result, its chip cut out of "chip + 1" onto the clipboard, the line left empty. */
+async function chipPart(page: Page, keys: string[], value: string): Promise<string> {
+  await tap(page, [...keys, "enter"]);
+  await resultIs(page, value);
+  await tap(page, ["up", "enter"]);
+  await focusLine(page);
+  await expect.poll(() => entryValue(page)).toContain("\\res{");
+  const chip = await entryValue(page);
+  await tap(page, ["add", "d1"]);
+  await focusLine(page);
+  await select(page, chip);
+  await copied(page);
+  await clearLine(page);
+  return chip;
+}
+const copied = async (page: Page): Promise<void> => {
+  await setClipboard(page, "untouched");
+  await press(page, "ControlOrMeta+c");
+  await expect.poll(() => clipboard(page)).not.toBe("untouched");
+};
+const NEG = ["neg", "d1", "dot", "d5"];
+const POS = ["d2", "dot", "d5"];
+const ROOT = "\\sqrt{16}";
+const paste = async (page: Page): Promise<void> => {
+  await focusLine(page);
+  await press(page, "ControlOrMeta+v");
+};
+
+const AFTER = [
+  { name: "√16", keys: ["shift", "sq", "d1", "d6", "right"], before: ROOT, value: "-6" },
+  { name: "one half", keys: ["d1", "div", "d2", "right"], before: "\\frac12", value: "-0.75" },
+  { name: "(2)", keys: ["paren", "d2", "right"], before: "\\left(2\\right)", value: "-3" },
+  { name: "3!", keys: ["d3"], hw: "!", before: "3!", value: "-9" },
+  { name: "the digit 2", keys: ["d2"], before: "2", value: "-3" },
+  { name: "x", keys: ["x"], before: "x" },
+] as const;
+for (const a of AFTER) {
+  test(`a result's chip, a part, pasted after ${a.name} gets a ×`, async ({ page }) => {
+    const chip = await chipPart(page, NEG, "-1.5");
+    await typed(page, [...a.keys]);
+    if ("hw" in a) await page.keyboard.type(a.hw);
+    await expect.poll(() => entryValue(page)).toBe(a.before);
+    await paste(page);
+    await expect.poll(() => entryValue(page)).toBe(`${a.before}\\times${chip}`);
+    if (!("value" in a)) return;
+    await press(page, "Enter");
+    await resultIs(page, a.value, 2);
+  });
+}
+
+for (const b of [
+  { name: "x", keys: ["x", "add", "d1"], part: "x" },
+  { name: "(2)", keys: ["paren", "d2", "right", "add", "d1"], part: "\\left(2\\right)" },
+  { name: "√16", keys: ["shift", "sq", "d1", "d6", "right", "add", "d1"], part: ROOT },
+]) {
+  test(`${b.name}, a part, pasted before a result's chip gets a ×`, async ({ page }) => {
+    await typed(page, b.keys);
+    await select(page, b.part);
+    await copied(page);
+    await clearLine(page);
+    const chip = await negativeChip(page);
+    await caret(page, true);
+    await paste(page);
+    await expect.poll(() => entryValue(page)).toBe(`${b.part}\\times${chip}`);
+  });
+}
+
+test("a positive result's chip, a part, pasted after √16 gets a × too", async ({ page }) => {
+  const chip = await chipPart(page, POS, "2.5");
+  await typed(page, ["shift", "sq", "d1", "d6", "right"]);
+  await paste(page);
+  await expect.poll(() => entryValue(page)).toBe(`${ROOT}\\times${chip}`);
+  await press(page, "Enter");
+  await resultIs(page, "10", 2);
+});
+
+test("a chip pasted over the 3 of √16·3² gets the × and the brackets; one Undo takes it back", async ({ page }) => {
+  const chip = await chipPart(page, NEG, "-1.5");
+  const line = await typed(page, ["shift", "sq", "d1", "d6", "right", "d3", "sq"]);
+  await select(page, "3");
+  await paste(page);
+  await expect.poll(() => entryValue(page)).toBe(`${ROOT}\\times\\left(${chip}\\right)^2`);
+  await press(page, "ControlOrMeta+z");
+  await expect.poll(() => entryValue(page)).toBe(line);
+  await press(page, "ControlOrMeta+y");
+  await press(page, "Enter");
+  await resultIs(page, "9", 2);
+});
+
+test("control: a chip pasted after 3× gets no second ×, after 3− it keeps its brackets", async ({ page }) => {
+  const chip = await chipPart(page, NEG, "-1.5");
+  await typed(page, ["d3", "mul"]);
+  await paste(page);
+  await expect.poll(() => entryValue(page)).toBe(`3\\times${chip}`);
+  await clearLine(page);
+  await typed(page, ["d3", "sub"]);
+  await paste(page);
+  await expect.poll(() => entryValue(page)).toBe(`3-\\left(${chip}\\right)`);
+  await press(page, "Enter");
+  await resultIs(page, "4.5", 2);
+});

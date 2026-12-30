@@ -150,9 +150,16 @@ export function asPick(mf: Field, latex: string, paste = false): string | undefi
   return `${prev !== undefined && endsTerm(prev) ? TIMES : ""}${body()}${next !== undefined && startsTerm(next) ? TIMES : ""}`;
 }
 
+/** R1107f1: a history result's chip, also in the brackets mendEdge puts round it (R1102). */
+const isResultChip = (l: string): boolean => {
+  const chip = l.startsWith("\\left(") && l.endsWith("\\right)") ? l.slice("\\left(".length, -"\\right)".length) : l;
+  return chip.startsWith("\\res{") && isWholeChip(chip);
+};
+
 /** R1107: at the caret, where the atoms on its two sides would read as another value: R1102's brackets round a result chip
- *  that the other side would bind into (a power or `!` after it, `−`, ÷ or `^` before it), R985's × where a term would meet
- *  a stacked fraction (3 then ½ is 3×½, never drawn like 3½). */
+ *  that the other side would bind into (a power or `!` after it, `−`, ÷ or `^` before it); R1107f1: a × where one side ends a
+ *  term, the other starts one and one of them is a result chip (√16 then −1.5 is never drawn √16−1.5; none before a unit or
+ *  prefix chip); R985's × where a term would meet a stacked fraction (3 then ½ is 3×½, never drawn like 3½). */
 function mendEdge(mf: MathfieldElement): void {
   const { prev = "", next = "" } = around(mf);
   const bracket = (chip: string, to: "moveToPreviousChar" | "moveToNextChar"): void => {
@@ -161,9 +168,11 @@ function mendEdge(mf: MathfieldElement): void {
     mf.selection = { ranges: [[Math.min(at, mf.position), Math.max(at, mf.position)]] };
     mf.insert(`\\left(${chip}\\right)`, { format: "latex", selectionMode: "after" });
   };
+  const unit = next.startsWith("\\unit{") || next.startsWith("\\pfx{");
+  const chipBeside = (): boolean => (isResultChip(prev) || isResultChip(next)) && startsTerm(next) && !unit;
   if ((bindsAfter(next) || next === "!") && chipNeedsBrackets(prev)) bracket(prev, "moveToPreviousChar");
   else if (bindsBefore(prev) && chipNeedsBrackets(next)) bracket(next, "moveToNextChar");
-  else if (endsTerm(prev) && beforeFraction(mf)) mf.insert(TIMES, { format: "latex", selectionMode: "after" });
+  else if (endsTerm(prev) && (beforeFraction(mf) || chipBeside())) mf.insert(TIMES, { format: "latex", selectionMode: "after" });
 }
 
 /** R1107: a part of a line (cut or copied) pasted back: no term of its own, so it goes in as it was cut (`+4` stays `+4`);
