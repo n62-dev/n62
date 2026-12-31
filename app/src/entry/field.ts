@@ -10,7 +10,7 @@ import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { bracketBack, emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp, type KeyBack } from "./delete.ts";
-import { raiseChip } from "./chipBrackets.ts";
+import { mendChips, mendDelete, raiseChip } from "./chipBrackets.ts";
 import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alphaWord.ts";
 import { typedConst } from "./typedConst.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
@@ -45,7 +45,7 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
   if (!mf || l === undefined) return;
   c.grown?.fixed.refresh(mf); // R1068: a line cleared since the last key holds no key's exponent
   const put = l;
-  fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's base goes into it too
+  const back = mendChips(mf, () => fromBase(mf, "in", () => { // R1094: Ans, a pick or a Paste in a power's base goes into it too
     let l = put;
     if (kind === "expr" && l !== latex && typeof term !== "string") l = asOneTerm(mf, l); // (a pick: asPick adds its own ×)
     else if (!kind) Object.assign(c.table, consts);
@@ -54,7 +54,8 @@ export function putText(c: EntryController, latex: string, term: boolean | Chip 
     const at = term === "pick" || term === "paste" ? asPick(mf, l, term === "paste") : term ? resultOnLine(mf, l, term === true ? undefined : (s) => c.chip(s, term)) : l;
     if (at === undefined) return void c.onDead(false);
     mf.insert(at, { format: "latex", selectionMode: "after" });
-  });
+  }));
+  if (back) keyDone(mf, back);
   mf.focus();
 }
 
@@ -387,7 +388,14 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
   // MathLive typed itself) and after this key
   grown?.refresh(mf);
   const joining = a.kind === "type" && a.word !== undefined && isWordLetter(a.text) && joins(mf, a.word); // (a word stays one atom)
-  typedConst(mf, a, !!w?.prompt, () => fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma))); // R1094: a key in a power's base; R1110: pi, i
+  let back: KeyBack | undefined;
+  const key = (): void => fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma)); // R1094: a key in a power's base
+  // R1110 (pi, i) goes round R1124 (× or ÷ beside a picked sum): the line the word rule remembers holds the brackets
+  typedConst(mf, a, !!w?.prompt, () => void (back = a.kind === "cmd" ? void key() : mendChips(mf, key)));
+  if (back) {
+    keyDone(mf, back);
+    if (a.kind === "type" && a.word !== undefined && isWordLetter(a.text)) started(mf, a.text, a.word); // (the word's atom moved)
+  }
   grown?.refresh(mf, a.kind === "cmd" && (a.name === "undo" || a.name === "redo"));
 }
 
@@ -417,7 +425,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     if (back) return void mf.focus();
     // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
     // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step
-    undoStep(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)));
+    undoStep(mf, () => mendDelete(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)))); // R1124: × brought to a chip
     mf.focus();
     return;
   }

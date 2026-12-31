@@ -9,6 +9,7 @@ import type { ActionBody, Layer } from "../keyboard/keyboard.ts";
 import { APPROX_TEMPLATE } from "./approx.ts";
 import type { HistoryItem, Session } from "../state/session.svelte.ts";
 import { resChip } from "./macros.ts";
+import { bracketsBeside } from "./oneTerm.ts";
 import { arityOf, inputsOfAll, sameIdentity, sharesInput, type RpnLevel, type RpnStack } from "./rpn.ts";
 
 /** The keys and layers whose template has a `#0` or `#@` slot but no stack effect (arity 0), each with its reason; the
@@ -32,17 +33,27 @@ export interface Composed {
   units: boolean;
 }
 
+/** R1124 (F688): the operator right before and after a template's slot, which a chip's drawn value would be read with. */
+const BEFORE = ["\\times", "\\cdot", "\\div", "-"];
+const AFTER = ["\\times", "\\cdot", "\\div", "^", "!"];
+
 /** Fill the action's template: `#@` and `#0` with `first` (the operand before the key), `#?` with `second`. One pass,
- *  so a shown value that holds `#` is never read as a slot. */
-const fill = (t: string, first: string, second = ""): string => t.replace(/#[@0?]/g, (m) => (m === "#?" ? second : first));
+ *  so a shown value that holds `#` is never read as a slot. A chip the line would read as another value goes in brackets,
+ *  as on the typed line (R1102, R1124); in a unit row its slot goes in with it (slotFormula). */
+const fill = (t: string, first: string, second = ""): string =>
+  t.replace(/#[@0?]/g, (m: string, at: number) => {
+    const chip = m === "#?" ? second : first;
+    const [left, right] = [t.slice(0, at).trim(), t.slice(at + m.length).trim()];
+    return bracketsBeside(chip, BEFORE.find((o) => left.endsWith(o)) ?? "", AFTER.find((o) => right.startsWith(o)) ?? "") ? `\\left(${chip}\\right)` : chip;
+  });
 
 /** The line of an operation of arity 2 (A op B) by the key's action: a typed or inserted operator goes between them; a
  *  template with `#@` and `#?` (÷, xʸ) takes A and B in those slots. Else null. */
 function binary(a: ActionBody, A: string, B: string): string | null {
-  if (a.kind === "type") return `${A}${a.text}${B}`;
+  if (a.kind === "type") return fill(`#@${a.text}#?`, A, B);
   if (a.kind !== "insert") return null;
   const slots = a.latex.match(/#[@0?]/g) ?? [];
-  if (slots.length === 0) return `${A}${a.latex}${B}`;
+  if (slots.length === 0) return fill(`#@${a.latex}#?`, A, B);
   return slots.length === 2 && slots.includes("#@") && slots.includes("#?") ? fill(a.latex, A, B) : null;
 }
 

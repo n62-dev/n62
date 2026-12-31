@@ -3,7 +3,7 @@
 // lines are what MathLive's getElementInfo gave for offsets 0…lastOffset (latex and depth; an atom's parts come before it, one
 // level deeper, each box from its empty sentinel), the caret in `at` (a range: a selection). Expected strings are derived.
 import { describe, expect, test } from "vitest";
-import { asPick, resultOnLine } from "./oneTerm.ts";
+import { asPick, bracketsBeside, resultOnLine } from "./oneTerm.ts";
 import { putText } from "./field.ts";
 import type { EntryController } from "./controller.ts";
 
@@ -158,5 +158,28 @@ describe("putText on an app's line: a pick is not run through asOneTerm as well 
   });
   test("2 + a recalled input x+\\const chip: one bracket, one ×", () => {
     expect(run([["", 0], ["2", 0]], 1, "x+\\const{c}{c}")).toBe("\\times\\left(x+299792458\\right)");
+  });
+});
+
+// R1124 (F688): which chip beside which atoms is drawn in brackets
+describe("bracketsBeside", () => {
+  const SUM = "\\res{1}{3+4\\mathrm{i}}";
+  test.each(["\\times", "\\cdot", "\\div", "x", "\\right)"])("a sum after %s", (prev) => expect(bracketsBeside(SUM, prev, "")).toBe(true));
+  test.each(["\\lambda", "\\Delta", "\\Theta", "\\vartheta", "\\begin{pmatrix}1\\end{pmatrix}"])("a sum beside %s, a factor with no ×", (l) => {
+    expect(bracketsBeside(SUM, l, "")).toBe(true);
+    expect(bracketsBeside(SUM, "", l)).toBe(true);
+  });
+  test.each(["\\times", "\\div", "x", "\\left("])("a sum before %s", (next) => expect(bracketsBeside(SUM, "", next)).toBe(true));
+  test("a sum before ∫, which the parser multiplies it by; before ∫'s own d it is the integrand", () => {
+    expect(bracketsBeside(SUM, "", "\\int_{0}^{1}")).toBe(true);
+    expect(bracketsBeside(SUM, "", "\\mathrm{d}")).toBe(false);
+    expect(bracketsBeside(SUM, "\\int_{0}^{1}", "")).toBe(false);
+  });
+  test("a sum alone, beside + or =, or before %, stays bare", () => {
+    for (const [prev, next] of [["", ""], ["+", ""], ["", "+"], ["=", ""], ["", "\\%"]] as const) expect(bracketsBeside(SUM, prev, next)).toBe(false);
+  });
+  test("a negative, a ×10ⁿ, a number, a unit number, a constant and Ans stay bare beside ×", () => {
+    for (const chip of ["\\res{1}{-1.5}", "\\res{1}{2\\times10^{-10}}", "\\res{1}{2}", "\\res{1}{5\\,\\text{km}}", "\\const{const:c}{c}", "\\ans"])
+      expect(bracketsBeside(chip, "\\times", "\\times")).toBe(false);
   });
 });
