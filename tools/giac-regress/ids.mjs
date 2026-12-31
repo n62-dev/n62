@@ -723,6 +723,7 @@ export const CANCELS_IDS = new Set([
   // G928: Home's float path only; raw Giac cannot hold the exact 10^(10^8) these type (Exponent overflow), so pc() has nothing to compare
   ...["asinh-10pow2e8", "asinh-1e200000000", "asinh-neg-10pow2e8", "asinh-10pow17e7", "exp-asinh-10pow2e8", "keep-asinh-10pow16e7", "keep-acosh-10pow2e8"].flatMap((k) => [`g928-${k}-12`, `g928-${k}-30`]),
   "g928-keep-acosh-neg-10pow2e8-12", "g928-keep-asinh-tiny-12",
+  "g938f2-or-plus", // G938f2: the 921st line; its golden row stays
 ]);
 export const knownReason = (id) => (KNOWN_IDS.has(id) ? KNOWN_RULES.find(([re]) => re.test(id))?.[1] : undefined);
 

@@ -1,0 +1,85 @@
+# Upstream: giac 2.1.0 gen.cc operator && and operator ||, prog.cc piecewise_part and _convert (G938f2, backlog F669). 0118 evaluated a part of an and, or or not that is no test twice, so inside a function call the argument went in twice (f(x+1) tested x+1+1>3). 0118 gave the other side of false back for any name or expression, so 0 or pi was 3.14159265359; 1 and pi was the same in stock. Now only a side that holds a free name (or undef) comes back. convert(..,`+`) lost the == and != tests of a piecewise (stock rebuilds them false and true): held as for sincos and trig.
+# Changed by Pascaline contributors, 2026-12-31
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -10783,6 +10783,25 @@
+     return type==_SYMB && _SYMBptr->sommet==u;
+   }
+ 
++  bool is_constant_idnt(const gen & g); // N62 patch 0119 (prog.cc)
++  // N62 patch 0119 (G938f2): the other side of "false or b" and "true and b" comes back as it is only while it holds a free
++  // name (no constant such as pi, no unit) or is undef; pi or sqrt(2) is a number, so true by is_zero
++  static bool logic_side_stays(const gen & g){
++    if (g.type!=_IDNT && g.type!=_SYMB)
++      return false;
++    if (is_undef(g))
++      return true;
++    vecteur v(lidnt(g));
++    for (const_iterateur it=v.begin();it!=v.end();++it){
++      if (!is_constant_idnt(*it) && !(it->type==_IDNT && it->_IDNTptr->id_name[0]=='_'))
++        return true;
++    }
++    return false;
++  }
++  static bool logic_side_is_number(const gen & g){
++    return (g.type==_IDNT || g.type==_SYMB) && !logic_side_stays(g);
++  }
++
+   gen operator && (const gen & a,const gen & b){
+     if (a.type==_VECT && b.type==_VECT && (a.subtype==_SET__VECT || b.subtype==_SET__VECT))
+       return _intersect(makesequence(a,b),context0);
+@@ -10803,12 +10822,12 @@
+     if (a.type<=_CPLX || a.type==_FLOAT_ || a.type==_FRAC){
+       if (b.type<=_CPLX || b.type==_FLOAT_ || b.type==_FRAC)
+ 	return change_subtype(!is_zero(b),_INT_BOOLEAN);
+-      return b;
++      return logic_side_is_number(b)?change_subtype(!is_zero(b),_INT_BOOLEAN):b; // N62 patch 0119
+     }
+     if (b.type<=_CPLX || b.type==_FLOAT_ || b.type==_FRAC){
+       if (a.type<=_CPLX || a.type==_FLOAT_ || a.type==_FRAC)
+ 	return change_subtype(!is_zero(a),_INT_BOOLEAN);
+-      return a;
++      return logic_side_is_number(a)?change_subtype(!is_zero(a),_INT_BOOLEAN):a; // N62 patch 0119
+     }
+     if (a.is_symb_of_sommet(at_and)){
+       if (b.is_symb_of_sommet(at_and))
+@@ -10834,12 +10853,12 @@
+   gen operator || (const gen & a,const gen & b){
+     if (a.type==_VECT && b.type==_VECT && (a.subtype==_SET__VECT || b.subtype==_SET__VECT))
+       return _union(makesequence(a,b),context0);
+-    // N62 patch 0118 (G938f1): false or b is b while b is a name or an expression ((x>3) or false was true), as
+-    // operator && returns b for true and b
++    // N62 patch 0118 (G938f1): false or b is b while b holds a free name ((x>3) or false was true), as operator &&
++    // returns b for true and b; 0119: not for a number such as pi
+     if (is_zero(a,context0))
+-      return (b.type==_IDNT || b.type==_SYMB)?b:change_subtype(!is_zero(b),_INT_BOOLEAN);
++      return logic_side_stays(b)?b:change_subtype(!is_zero(b),_INT_BOOLEAN);
+     if (is_zero(b,context0))
+-      return (a.type==_IDNT || a.type==_SYMB)?a:change_subtype(!is_zero(a),_INT_BOOLEAN);
++      return logic_side_stays(a)?a:change_subtype(!is_zero(a),_INT_BOOLEAN);
+     if (a.is_symb_of_sommet(at_ou)){
+       if (b.is_symb_of_sommet(at_ou))
+ 	return new_ref_symbolic(symbolic(at_ou,gen(mergevecteur(*a._SYMBptr->feuille._VECTptr,*b._SYMBptr->feuille._VECTptr),_SEQ__VECT)));
+--- a/src/prog.cc
++++ b/src/prog.cc
+@@ -8911,10 +8911,10 @@
+   gen _convert(const gen & args,const context * contextptr){
+     if ( args.type==_STRNG &&  args.subtype==-1) return  args;
+     // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110); 0118: only for the targets that
+-    // rewrite, sincos and trig, since convert(..,string) printed the names
++    // rewrite, sincos and trig, since convert(..,string) printed the names; 0119 (G938f2): and +, which expands
+     if (args.type==_VECT && args._VECTptr->size()==2){
+       const gen & target=args._VECTptr->back();
+-      if (target.type==_INT_ && target.subtype==_INT_MAPLECONVERSION && target.val==_TRIG){
++      if ((target.type==_INT_ && target.subtype==_INT_MAPLECONVERSION && target.val==_TRIG) || (target.type==_FUNC && *target._FUNCptr==at_plus)){
+         gen held;
+         if (piecewise_held(args,_convert,held,contextptr))
+           return held;
+@@ -14712,7 +14712,6 @@
+     d=piecewise_test(c,open,contextptr);
+     if (d!=-2)
+       return d;
+-    c=equaltosame(c).eval(eval_level(contextptr),contextptr);
+     gen val=c.evalf_double(eval_level(contextptr),contextptr);
+     if (val.type!=_DOUBLE_ && val.type!=_CPLX){
+       open=c;
