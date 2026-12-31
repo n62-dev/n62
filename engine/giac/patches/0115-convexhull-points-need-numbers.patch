@@ -44,7 +44,7 @@
      }
 +    // N62 patch 0115 (G936): ls has no copy of zmin, so it is shorter than s-1 when the lowest point is repeated
 +    if (ls.empty())
-+      return gen(vecteur(1,zmin),g.subtype);
++      return vecteur(1,zmin);
      gen_sort_f(ls.begin(),ls.end(),graham_sort_function);
      vecteur res(makevecteur(zmin,ls[0][0]));
      int ress=2;

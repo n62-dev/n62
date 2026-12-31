@@ -23,7 +23,7 @@
        return gensizeerr(contextptr);
 +    // N62 patch 0114 (G936): of angle(A,B,C)'s three points a list [x,y] is the point (x,y). It was read as a
 +    // segment of the two affixes x and y: angle([0,0],[1,0],[1,1]) was 0, not pi/4
-+    if (v.size()==3){
++    if (v.size()>=3){
 +      for (int i=0;i<3;++i){
 +	if (!plain_pair(v[i]))
 +	  continue;
