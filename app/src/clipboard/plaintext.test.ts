@@ -373,8 +373,10 @@ describe("a picked chip keeps its brackets where something binds to it (F672)", 
   });
 });
 
-// R1102 (F681): a row whose key put the chip in brackets is exported with that one pair
+// R1102 (F681): a row whose key put the chip in brackets is exported with that one pair; R1124 (F688): beside × and ÷ too
 it.each([
+  ["2\\times\\left(\\res{1}{3+4\\mathrm{i}}\\right)", "2×(3+4i)", "2\\times\\left(3+4\\mathrm{i}\\right)"],
+  ["\\left(\\res{1}{3+4\\mathrm{i}}\\right)\\div2", "(3+4i)÷2", "\\left(3+4\\mathrm{i}\\right)\\div2"],
   ["\\left(\\res{1}{-1.5}\\right)^{2}", "(-1.5)^2", "\\left(-1.5\\right)^{2}"],
   ["\\left(\\res{1}{-1.5}\\right)!", "(-1.5)!", "\\left(-1.5\\right)!"],
   ["\\left(\\res{1}{3+4\\mathrm{i}}\\right)^{-1}", "(3+4i)^-1", "\\left(3+4\\mathrm{i}\\right)^{-1}"],

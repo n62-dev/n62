@@ -122,7 +122,8 @@ test("L5: tapping a result puts it on the entry line, in Home and CAS", async ({
   await expect(page.locator('[data-testid="result"]').last().locator(".math")).toHaveAttribute("data-latex", "x+1");
   await tap(page, ["d2", "mul"]);
   await tapTwice(lastResult(page));
-  expect(await entryValue(page)).toBe("2\\times\\res{2}{x+1}"); // the second chip of the session: the counter no longer restarts at Enter (R16)
+  // (R1124: the sum beside × is in brackets; the second chip of the session: the counter no longer restarts at Enter, R16)
+  expect(await entryValue(page)).toBe("2\\times\\left(\\res{2}{x+1}\\right)");
   await tap(page, ["enter"]);
   await expect(page.locator('[data-testid="result"]').last().locator(".math")).toHaveAttribute("data-latex", /2\\left\(x\+1\\right\)|2x\+2/);
 });
