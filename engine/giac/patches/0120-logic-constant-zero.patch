@@ -1,0 +1,79 @@
+# Upstream: giac 2.1.0 usual.cc _and and _ou, gen.cc logic_side_is_number (G940; after patches 0118 and 0119). A side of and/or that holds no free name went through operator && and operator ||, which ask is_zero: it sees a zero only when it is written as 0, so 1 and (sqrt(2)*sqrt(3)-sqrt(6)) was true, 0 or (ln(6)-ln(2)-ln(3)) was true, and beside an open test the constant stayed in the result. Such a side is now simplified first, in the context of the call (angle mode), as == does, and is the boolean it stands for; a quantity goes by its value; a list is taken element by element. Every other side is passed on as it is.
+# Changed by Pascaline contributors, 2026-12-31
+--- a/src/gen.cc
++++ b/src/gen.cc
+@@ -10801,7 +10801,7 @@
+     }
+     return false;
+   }
+-  static bool logic_side_is_number(const gen & g){
++  bool logic_side_is_number(const gen & g){ // N62 patch 0120: not static, usual.cc asks too
+     return (g.type==_IDNT || g.type==_SYMB) && !logic_side_stays(g);
+   }
+ 
+--- a/src/usual.cc
++++ b/src/usual.cc
+@@ -7173,20 +7173,40 @@
+   gen and2(const gen & a,const gen & b){
+     return a && b;
+   }
++  bool logic_side_is_number(const gen & g); // N62 patch 0119 (gen.cc)
++  // N62 patch 0120 (G940): a side of and/or with no free name is decided as == decides it, simplified first, in the
++  // angle mode of the call: is_zero alone saw ln(6)-ln(2)-ln(3) as true. A quantity goes by its value.
++  static gen logic_side(const gen & g,GIAC_CONTEXT){
++    if (!logic_side_is_number(g))
++      return g;
++    gen v(g);
++    if (v.is_symb_of_sommet(at_unit) && v._SYMBptr->feuille.type==_VECT)
++      v=v._SYMBptr->feuille._VECTptr->front();
++    return change_subtype(!is_zero(simplify(v,contextptr),contextptr),_INT_BOOLEAN);
++  }
++  // the same for each element of a list, which and/or take element by element (apply would end at an undef element)
++  static gen logic_sides(const gen & g,GIAC_CONTEXT){
++    if (g.type!=_VECT)
++      return logic_side(g,contextptr);
++    vecteur v(*g._VECTptr);
++    for (iterateur it=v.begin();it!=v.end();++it)
++      *it=logic_side(*it,contextptr);
++    return gen(v,g.subtype);
++  }
+   gen _and(const gen & arg,GIAC_CONTEXT){
+     if ( arg.type==_STRNG && arg.subtype==-1) return  arg;
+     if (arg.type==_VECT && arg.subtype==_SEQ__VECT && arg._VECTptr->size()==2 && arg._VECTptr->front().type==_VECT)
+-      return apply(equaltosame(arg._VECTptr->front()).eval(eval_level(contextptr),contextptr),equaltosame(arg._VECTptr->back()).eval(eval_level(contextptr),contextptr),and2);
++      return apply(logic_sides(equaltosame(arg._VECTptr->front()).eval(eval_level(contextptr),contextptr),contextptr),logic_sides(equaltosame(arg._VECTptr->back()).eval(eval_level(contextptr),contextptr),contextptr),and2); // N62 patch 0120
+     gen args=apply(arg,equaltosame);
+     if (arg.type!=_VECT || arg._VECTptr->empty())
+       return equaltosame(arg).eval(eval_level(contextptr),contextptr);
+     vecteur::const_iterator it=arg._VECTptr->begin(),itend=arg._VECTptr->end();
+-    gen res(eval(equaltosame(*it),eval_level(contextptr),contextptr));
++    gen res(logic_side(eval(equaltosame(*it),eval_level(contextptr),contextptr),contextptr)); // N62 patch 0120
+     ++it;
+     for (;it!=itend;++it){
+       if (res.type==_INT_ && res.val==0)
+ 	return res;
+-      res = res && eval(equaltosame(*it),eval_level(contextptr),contextptr);
++      res = res && logic_side(eval(equaltosame(*it),eval_level(contextptr),contextptr),contextptr);
+     }
+     return res;
+   }
+@@ -7217,16 +7237,16 @@
+     if ( arg.type==_STRNG && arg.subtype==-1) return  arg;
+     int el=eval_level(contextptr);
+     if (arg.type==_VECT && arg.subtype==_SEQ__VECT && arg._VECTptr->size()==2 && arg._VECTptr->front().type==_VECT)
+-      return apply(equaltosame(arg._VECTptr->front()).eval(el,contextptr),equaltosame(arg._VECTptr->back()).eval(el,contextptr),ou2);
++      return apply(logic_sides(equaltosame(arg._VECTptr->front()).eval(el,contextptr),contextptr),logic_sides(equaltosame(arg._VECTptr->back()).eval(el,contextptr),contextptr),ou2); // N62 patch 0120
+     if (arg.type!=_VECT || arg._VECTptr->empty())
+       return eval(equaltosame(arg),el,contextptr);
+     vecteur::const_iterator it=arg._VECTptr->begin(),itend=arg._VECTptr->end(); 
+-    gen res(eval(equaltosame(*it),el,contextptr));
++    gen res(logic_side(eval(equaltosame(*it),el,contextptr),contextptr)); // N62 patch 0120
+     ++it;
+     for (;it!=itend;++it){
+       if (res.type==_INT_ && res.val)
+ 	return res;
+-      res = res || eval(equaltosame(*it),el,contextptr);
++      res = res || logic_side(eval(equaltosame(*it),el,contextptr),contextptr);
+     }
+     return res;
+   }

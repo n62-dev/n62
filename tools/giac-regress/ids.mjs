@@ -695,6 +695,7 @@ export const WHOLE_TEXT_LEFT_OUT = new Set([
   // G905: as G857's, none of patch 0106's numeric rows is a line of it
   "g905-simplify-sqrt-e-minus-3-diff", "g905-simplify-sqrt-pi-minus-4-over-sqrt", "g905-piecewise-sqrt-pi-minus-4",
   ...["arg-1-plus-i-acos-pi", "im-ln-1-plus-i-acos-pi", "sqrt-ln-1-plus-i-acos-pi", "arg-noise-sin2-cos2", "arg-small-cos"].flatMap((k) => [`g926-${k}-12`, `g926-${k}-30`]), // patch 0108
+  "g940-if", // G940: as G857's, patch 0120's value row is no line of it
 ]);
 export const CANCELS_IDS = new Set([
   "g116-asin-cos-30!-12",

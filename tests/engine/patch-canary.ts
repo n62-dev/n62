@@ -475,6 +475,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   // G938f2, patch 0119: operator && gives 1 and pi as pi; convert(..,`+`) rebuilds a kept piecewise test (partfrac, tcollect)
   ["0119-cases-evaluated-once.patch", "giac-2.1.0/src/gen.cc", /if \(b\.type<=_CPLX \|\| b\.type==_FLOAT_ \|\| b\.type==_FRAC\)\s*return change_subtype\(!is_zero\(b\),_INT_BOOLEAN\);\s*return b;/, "gen operator && (const gen & a,const gen & b){"],
   ["0119-cases-evaluated-once.patch", "giac-2.1.0/src/prog.cc", /return partfrac\(tcollect\(g,contextptr\),true,contextptr\);/, "return halftan(g,contextptr);"],
+  // G940, patch 0120: and and or hand an unsimplified side to operator && and ||, which ask is_zero
+  ["0120-logic-constant-zero.patch", "giac-2.1.0/src/usual.cc", /res = res && eval\(equaltosame\(\*it\),eval_level\(contextptr\),contextptr\);/, "gen _and(const gen & arg,GIAC_CONTEXT){"],
+  ["0120-logic-constant-zero.patch", "giac-2.1.0/src/usual.cc", /res = res \|\| eval\(equaltosame\(\*it\),el,contextptr\);/, "gen _ou(const gen & arg,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
