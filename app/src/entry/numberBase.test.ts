@@ -75,7 +75,7 @@ describe("R1094: where a key goes from the base", () => {
     expect(baseKey({ kind: "cmd", name: "moveToNextChar" })).toBeUndefined();
   });
   test("an operator, a letter, a template and a power key go into the base", () => {
-    for (const text of ["+", "-", "x", "="]) expect(baseKey({ kind: "type", text })).toBe("in");
+    for (const text of ["+", "-", "x"]) expect(baseKey({ kind: "type", text })).toBe("in");
     for (const latex of ["\\times", "#@^{2}", "\\sin\\left(#0\\right)", "\\pi", "\\emark"]) expect(baseKey({ kind: "insert", latex })).toBe("in");
   });
   test("a typed function name's ( stays: it takes the name, whose digits (log10) are no number base", () => {
@@ -86,6 +86,10 @@ describe("R1094: where a key goes from the base", () => {
   test("a name's letter (a hardware keyboard) goes into a number base only", () => {
     expect(baseKey({ kind: "type", text: "s", name: true })).toBe("name");
     expect(baseKey({ kind: "type", text: "+", name: true })).toBe("in");
+  });
+  test("a relation goes after the power (R1123: x², x, =, 4 was (x=4)²)", () => {
+    for (const text of ["=", "<", ">"]) expect(baseKey({ kind: "type", text })).toBe("out");
+    for (const latex of ["<", ">", "\\le", "\\ge", "\\ne", "=="]) expect(baseKey({ kind: "insert", latex })).toBe("out");
   });
   test("a separator, : and Store ▶ go after the power", () => {
     for (const text of [",", ";", ":"]) expect(baseKey({ kind: "type", text })).toBe("out");

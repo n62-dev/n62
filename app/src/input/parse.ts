@@ -187,7 +187,7 @@ class Parser implements CalcParser, ValueParser, NameParser {
     return left;
   }
 
-  /** One comparison: a < b, a ≤ b, a = b (an equation), a == b (a test, R18), a ≠ b. */
+  /** One comparison: a < b, a ≤ b (R1123: typed `<=` too), a = b (an equation), a == b (a test, R18), a ≠ b. */
   private compare(): Json {
     const left = this.additive();
     if (this.isCh("=") && this.isCh("=", 1)) {
@@ -197,7 +197,12 @@ class Parser implements CalcParser, ValueParser, NameParser {
     const t = this.peek();
     if (t && (t.t === "ch" || t.t === "cmd") && t.v in RELATION) {
       this.pos++;
-      return [RELATION[t.v] as string, left, this.additive()];
+      let head = RELATION[t.v] as string;
+      if ((head === "Less" || head === "Greater") && this.isCh("=")) {
+        this.pos++;
+        head += "Equal";
+      }
+      return [head, left, this.additive()];
     }
     return left;
   }
