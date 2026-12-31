@@ -262,6 +262,8 @@ cases:
   - { id: "relations-09", latex: "x\\ge3", expect: "x>=3", source: "derived", group: "relations" }
   - { id: "relations-10", latex: "x\\ne3", expect: "'x!=3'", source: "derived", group: "relations", note: "R18f1: x free, stays as typed (Giac's own x!=3 gives true)" }
   - { id: "relations-11", latex: "2x+3=11", expect: "2*x+3=11", source: "derived", group: "relations" }
+  - { id: "relations-12", latex: "x<=3", expect: "x<=3", source: "derived", group: "relations", note: "R1123: <= as typed is ≤" }
+  - { id: "relations-13", latex: "x^2>=3", expect: "x^2>=3", source: "derived", group: "relations", note: "R1123: >= as typed is ≥" }
   # --- calculus
   - { id: "calculus-01", latex: "\\frac{d}{dx}x^2", expect: "2*x", source: "derived", group: "calculus" }
   - { id: "calculus-02", latex: "\\frac{d}{dx}\\sin x", expect: "cos(x)", source: "derived", group: "calculus" }

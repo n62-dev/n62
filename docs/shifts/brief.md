@@ -58,7 +58,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N127 | [R1123](packages/R1123.md) `=`, `<`, `>` leave a power: x², x, =4 read (x=4)² (owner 2026-12-30) | ron, Sonnet, audit Opus | `p1/ron-equalsleaves` | R1122 |
 | N128 | [R1124](packages/R1124.md) a picked sum beside × in brackets: 2×(3+4i) (F688; owner 2026-12-30) | ron, Sonnet, audit Opus | `p1/ron-chiptimes` | R1123 |
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
