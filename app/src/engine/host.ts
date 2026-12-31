@@ -641,7 +641,7 @@ export class EngineHost implements FactsHost {
   matrices(names: readonly string[], s: HomeSettings, cells: boolean | "typed", check?: string): MatrixRead[] {
     this.need([...names, check ?? ""].join("\n"));
     this.useHomeMode(s);
-    return readMatrices(this.giac, names, s.digits, cells, check === undefined ? undefined : { store: check, parse: (t) => this.bridge.parse(t) });
+    return readMatrices(this.giac, names, s.digits, s.angle, cells, check === undefined ? undefined : { store: check, parse: (t) => this.bridge.parse(t) });
   }
 
   /** R361: by Function definition's Giac text, the names its tree reads (R361f1, G99: not a bound k), less x, constants

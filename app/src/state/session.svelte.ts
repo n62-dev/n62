@@ -376,7 +376,7 @@ export class Session {
    * line, or a job is running); otherwise the history item exists at once and the promise settles when
    * the job has finished, failed or been cancelled.
    */
-  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit, refused?: () => void): Promise<void> | undefined {
+  submit(latex: string, giacOverride?: string, chips: ChipTable = {}, typedIn?: AngleUnit, refused?: () => void, keep?: (giac: string) => string): Promise<void> | undefined {
     if (latex.trim() === "" || this.busy || this.engineState === "failed") return undefined; // (R284: nothing would answer)
     const view = this.view;
     if (this.undoCopy) {
@@ -418,7 +418,7 @@ export class Session {
       this.saveHistory();
       return Promise.resolve();
     }
-    return (this.job = this.finish(live, lineView(view), latex, table, giacOverride, refused).finally(() => {
+    return (this.job = this.finish(live, lineView(view), latex, table, giacOverride, refused, keep).finally(() => {
       this.job = undefined;
       live.at = Date.now(); // G211: when it finished
       this.saveHistory();
@@ -451,7 +451,7 @@ export class Session {
     return item && this.chipFor(item);
   }
 
-  private async finish(live: HistoryItem, view: "home" | "cas", latex: string, chips: ChipTable, giacOverride?: string, refused?: () => void): Promise<void> {
+  private async finish(live: HistoryItem, view: "home" | "cas", latex: string, chips: ChipTable, giacOverride?: string, refused?: () => void, keep?: (giac: string) => string): Promise<void> {
     let giac: string;
     let defines: string | undefined;
     let named: ChipTable | undefined;
@@ -473,7 +473,7 @@ export class Session {
         const p = await entry.namedEntry(latex, view, { chips, names: this.userNames }, this.calc); // R356: new name tokens allocated first (a refusal still throws at once)
         if (live.status !== "pending") return;
         pairs = p.pairs;
-        giac = p.giac;
+        giac = keep ? keep(p.giac) : p.giac; // G937: the matrix grid's kept elements, by their stored text
         defines = p.defines;
         entry.parsedOnRow(live, p, chips, this.units.includes(live)); // R63, R1060: the inexact and unit-dropped notes; a Units row's chips drawn with their units
         named = p.named; // (G211: its facts are read in the item chunk, resultItem.ts chipFactsOf)
