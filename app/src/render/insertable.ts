@@ -33,8 +33,8 @@ function needsBrackets(s: string, sigma = false, sum = false): boolean {
       if (depth === 0) {
         const times = name === "times" || name === "cdot";
         if ((times && !sum) || (sigma && name === "pm")) return true;
-        // (in a sum, the − after ×, · or ∡ is that factor's sign)
-        if (BETWEEN.has(name) || times || (sum && name === "measuredangle")) last = "none";
+        // (in a sum, the − after ×, · or ∡, drawn `\mathbin{\measuredangle}`, is that factor's sign)
+        if (BETWEEN.has(name) || times || (sum && (name === "measuredangle" || name === "mathbin"))) last = "none";
         else if (!NO_FACTOR.has(name)) {
           const argument = last === "name" && name === "left";
           const mixed = last === "number" && /^[dt]?frac$/.test(name);

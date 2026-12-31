@@ -4,10 +4,11 @@
 // chipNeedsBrackets) puts real brackets round it, so every reader (the line, the row, the exports, speech) sees one form.
 import type { MathfieldElement } from "mathlive";
 import type { ActionBody } from "../keyboard/keyboard.ts";
-import { atomAfter, atomStart, isNumberPart, latexAt } from "./boxes.ts";
+import { GREEK } from "../input/insertSymbol.ts";
+import { atomAfter, atomStart, isName, isNumberPart, latexAt } from "./boxes.ts";
 import type { KeyBack } from "./delete.ts";
 import { linePowerStart } from "./linePower.ts";
-import { bracketsBeside, chipNeedsBrackets, readsAsDifference } from "./oneTerm.ts";
+import { bracketsBeside, chipNeedsBrackets, isNamed, readsAsDifference } from "./oneTerm.ts";
 import { CARET, isPowerInsert, wrapRest } from "./runtimeForms.ts";
 import { undoStep } from "./undoStep.ts";
 
@@ -45,8 +46,14 @@ export function raiseChip(mf: MathfieldElement, a: ActionBody): KeyBack | undefi
 
 /** A digit beside a chip is no product (Enter refuses the line), so a typed one brackets nothing. */
 const factor = (l: string): string => (isNumberPart(l) || l === "{,}" ? "" : l);
+/** A letter, a name, a subscripted one, Ans or a result chip: a bracket after it is a call or an index (f(3+4i), L(−1.5)).
+ *  π is a constant. */
+const takesBracket = (l: string): boolean =>
+  (l.length === 1 && l.toLowerCase() !== l.toUpperCase()) || l.startsWith("_") || l === "\\ans" || l.startsWith("\\res{") ||
+  (l !== "\\pi" && l.startsWith("\\") && Object.hasOwn(GREEK, l.slice(1))) || isName(l) || isNamed(l);
+/** R1124f1: after such an atom the chip stays bare, whatever follows it (a × there would break the next key: f+×…; F692). */
 const mustPair = (chip: string, prev: string, next: string): boolean =>
-  bracketsBeside(chip, factor(prev), factor(next)) || readsAsDifference(chip, factor(prev));
+  !takesBracket(prev) && (bracketsBeside(chip, factor(prev), factor(next)) || readsAsDifference(chip, factor(prev)));
 
 /** Brackets round the chip from `from` to `to`; the caret or selection stays on the atoms it was on. */
 function pair(mf: MathfieldElement, from: number, to: number): void {
@@ -62,7 +69,7 @@ function pair(mf: MathfieldElement, from: number, to: number): void {
 
 /**
  * R1124 (F688): do a key or an insert (`press`). A result chip at either end of what it wrote that the line would now read
- * as another value (2×3+4i; a letter or a fraction before −1.5; a sign or ÷ put before it) gets real brackets, in the same
+ * as another value (2×3+4i; a fraction before −1.5; a sign or ÷ put before it) gets real brackets (mustPair), in the same
  * Undo step. Returns what ⌫ right after takes back (the brackets and what was written, the bare chip left), else undefined.
  */
 export function mendChips(mf: MathfieldElement, press: () => void): KeyBack | undefined {
@@ -89,25 +96,21 @@ export function mendChips(mf: MathfieldElement, press: () => void): KeyBack | un
       pair(mf, q, r);
       paired = true;
     }
-    if (left && latexAt(mf, lo) === left) {
-      const n = atomAfter(mf, lo);
-      if (mustPair(left, "", n ? latexAt(mf, n) : "")) {
-        pair(mf, atomStart(mf, lo), lo);
-        paired = true;
-      }
-    }
+    if (left && latexAt(mf, lo) === left) paired = mendOne(mf, lo) || paired;
     if (paired && a === b) back = { bracket: from, atoms, tail, caret: lo };
   });
   return back;
 }
 
-/** The chip at offset `at`, if the atoms on its two sides read it as another value, goes in brackets. */
-function mendOne(mf: MathfieldElement, at: number): void {
+/** The chip at offset `at`, if the atoms on its two sides read it as another value, goes in brackets: true if it did. */
+function mendOne(mf: MathfieldElement, at: number): boolean {
   const chip = at > 0 ? latexAt(mf, at) : "";
-  if (!chipNeedsBrackets(chip)) return;
+  if (!chipNeedsBrackets(chip)) return false;
   const from = atomStart(mf, at);
   const next = atomAfter(mf, at);
-  if (mustPair(chip, from > 0 ? latexAt(mf, from) : "", next ? latexAt(mf, next) : "")) pair(mf, from, at);
+  if (!mustPair(chip, from > 0 ? latexAt(mf, from) : "", next ? latexAt(mf, next) : "")) return false;
+  pair(mf, from, at);
+  return true;
 }
 
 /**

@@ -214,16 +214,149 @@ test("Ans after a picked sum: the sum is in brackets", async ({ page }) => {
   expect(await entryValue(page)).toMatch(re(String.raw`${PAIRED}(\\times)?\\ans`));
 });
 
-// A negative chip is right as written after ×; drawn after a fraction or a letter it would read as a difference.
+// R1124f1: a bracket after a letter, a name, Ans or a chip is a call or an index, and a × written there breaks the next key
+// (f+×…): a chip such a thing is typed before stays bare, as on phase-1 (F692).
 for (const line of [false, true]) {
-  test(`${line ? "one-line" : "textbook"}: a letter typed before a negative chip brackets it`, async ({ page }) => {
+  test(`${line ? "one-line" : "textbook"}: a letter typed before a negative chip leaves it bare`, async ({ page }) => {
     if (line) await oneLine(page);
     await row(page, "3-4.5");
     await pickTop(page);
     await tap(page, ["left", "x"]);
-    expect(await entryValue(page)).toMatch(re(`x${PAIRED}`));
+    expect(await entryValue(page)).toMatch(re(`x${CHIP}`));
   });
 }
+
+/** The caret before the chip on the line, the hardware keyboard on the field. */
+async function before(page: Page): Promise<void> {
+  await tap(page, ["left"]);
+  await page.evaluate(() => window.n62.entry.focus());
+}
+
+for (const view of ["home", "cas"] as const)
+  for (const line of [false, true]) {
+    const mode = `${view === "home" ? "Home" : "CAS"}, ${line ? "one-line" : "textbook"}`;
+    const start = async (page: Page): Promise<void> => {
+      if (line) await oneLine(page);
+      await row(page, view === "home" ? COMPLEX : approx(COMPLEX), view);
+    };
+
+    test(`${mode}: f typed before a picked 3+4i is a product, not a call`, async ({ page }) => {
+      await start(page);
+      await pickTop(page);
+      await before(page);
+      await page.keyboard.type("f");
+      await enter(page, re(`f${CHIP}`), "f*(3+4*i)", null);
+    });
+
+    test(`${mode}: f+ typed before a picked 3+4i gets no × and no brackets`, async ({ page }) => {
+      await start(page);
+      await pickTop(page);
+      await before(page);
+      await page.keyboard.type("f+");
+      await enter(page, re(String.raw`f\+${CHIP}`), "f+3+4*i", null);
+    });
+
+    test(`${mode}: f+ and the pick, the + deleted, is the product`, async ({ page }) => {
+      await start(page);
+      await page.evaluate(() => window.n62.entry.focus());
+      await page.keyboard.type("f+");
+      await pickTop(page);
+      await tap(page, ["left", "bksp"]);
+      await enter(page, re(`f${CHIP}`), "f*(3+4*i)", null);
+    });
+  }
+
+const LIST = "\\left[5,6,7\\right]";
+const SCALED = "[-7.5,-9,-10.5]";
+for (const line of [false, true]) {
+  const mode = line ? "one-line" : "textbook";
+
+  test(`Home, ${mode}: a stored list L typed before a picked −1.5 is scaled, not indexed`, async ({ page }) => {
+    if (line) await oneLine(page);
+    await row(page, `${LIST}\\blacktriangleright L`);
+    await page.evaluate(() => window.n62.session.submit("3-4.5"));
+    await expect(done(page)).toHaveCount(2);
+    await pickTop(page);
+    await before(page);
+    await page.keyboard.type("L");
+    await enter(page, re(`L${CHIP}`), SCALED, "=", 3);
+  });
+
+  test(`Home, ${mode}: a list Ans typed before a picked −1.5 keeps its meaning`, async ({ page }) => {
+    if (line) await oneLine(page);
+    await row(page, "3-4.5");
+    await page.evaluate((l) => window.n62.session.submit(l), LIST);
+    await expect(done(page)).toHaveCount(2);
+    await tapTwice(results(page).first());
+    await tap(page, ["left", "shift", "add"]);
+    await enter(page, re(String.raw`\\ans(\\times)?${CHIP}`), SCALED, "=", 3);
+  });
+
+  test(`Home, ${mode}: a two-letter Alpha word typed before a picked 3+4i keeps its meaning`, async ({ page }) => {
+    if (line) await oneLine(page);
+    await row(page, COMPLEX);
+    await pickTop(page);
+    await tap(page, ["left", "alpha", "alpha", "x", "x"]);
+    await enter(page, re(String.raw`\\operatorname\{DD\}${CHIP}`), "DD*(3+4*i)", null);
+  });
+
+  // The rule holds whatever follows the chip too: brackets for a key after it would make the call.
+  test(`Home, ${mode}: f typed before the chip, then × 2 after it, is no call`, async ({ page }) => {
+    if (line) await oneLine(page);
+    await row(page, COMPLEX);
+    await pickTop(page);
+    await before(page);
+    await page.keyboard.type("f");
+    await tap(page, ["right", "mul", "d2"]);
+    expect(await entryValue(page)).not.toContain("\\left(");
+  });
+}
+
+// The other atoms that would call or index: a Greek letter and a subscripted name.
+for (const c of [
+  { name: "λ", latex: "\\lambda", line: String.raw`\\lambda` },
+  { name: "x₁", latex: "x_{1}", line: String.raw`x_\{?1\}?` },
+])
+  test(`${c.name} typed before a picked 3+4i leaves it bare`, async ({ page }) => {
+    await row(page, COMPLEX);
+    await pickTop(page);
+    await tap(page, ["left"]);
+    await page.evaluate((latex) => window.n62.entry.run({ kind: "insert", latex }), c.latex);
+    expect(await entryValue(page)).toMatch(re(`${c.line}${CHIP}`));
+  });
+
+// Controls: right as a product, so the brackets stay.
+for (const c of [
+  { name: "2×", keys: ["d2", "mul"], line: String.raw`2\\times` },
+  { name: "a minus sign", keys: ["sub"], line: "-" },
+  { name: "a closing bracket", keys: ["paren", "d2", "right"], line: String.raw`\\left\(2\\right\)` },
+  { name: "a fraction", keys: ["d1", "div", "d2", "right"], line: String.raw`\\frac\{?1\}?\{?2\}?` },
+  { name: "a root", keys: ["shift", "sq", "d4", "right"], line: String.raw`\\sqrt\{?4\}?` },
+  { name: "π", keys: ["shift", "d3"], line: String.raw`\\pi ?` },
+])
+  test(`control: ${c.name} typed before a picked 3+4i on the line brackets it`, async ({ page }) => {
+    await row(page, COMPLEX);
+    await pickTop(page);
+    await tap(page, ["left", ...c.keys]);
+    expect(await entryValue(page)).toMatch(re(`${c.line}${PAIRED}`));
+  });
+
+// A polar value is no sum: the app draws it with \mathbin round the angle sign, so × beside it is right as written.
+for (const c of [
+  { name: "a negative angle", input: "3-4\\imaginaryI" },
+  { name: "a positive angle", input: "3+4\\imaginaryI" },
+])
+  for (const line of [false, true])
+    test(`control: a polar pick with ${c.name} beside ×, ${line ? "one-line" : "textbook"}, stays bare`, async ({ page }) => {
+      if (line) await oneLine(page);
+      await row(page, c.input);
+      await tap(page, ["frac"]);
+      await expect(top(page)).toHaveAttribute("data-text", /^5∡/);
+      await tap(page, ["d2", "mul"]);
+      await pickTop(page);
+      await tap(page, ["mul", "d2"]);
+      expect(await entryValue(page)).toMatch(re(String.raw`2\\times\\res\{\d+\}\{.*measuredangle.*\}\\times ?2`));
+    });
 
 test("textbook: ÷ typed before a chip on the line brackets it", async ({ page }) => {
   await row(page, COMPLEX);
@@ -232,8 +365,8 @@ test("textbook: ÷ typed before a chip on the line brackets it", async ({ page }
   expect(await entryValue(page)).toMatch(re(String.raw`\\frac\{\\placeholder\{\}\}\{\\placeholder\{\}\}${PAIRED}`));
 });
 
-// R1110's word rule goes on with the caret before a chip: the letter i after 2 brackets the chip and becomes the unit, and
-// the next letter, ⌫ and Undo find the line as the key left it.
+// R1110's word rule goes on with the caret before a chip: the letters leave the chip bare (R1124f1), the i after 2 becomes
+// the unit, and the next letter, ⌫ and Undo find the line as the key left it.
 for (const c of [
   { name: "3+4i", input: COMPLEX },
   { name: "−1.5", input: "3-4.5" },
@@ -256,7 +389,7 @@ for (const c of [
 
       test("2in keeps the letters", async ({ page }) => {
         await page.keyboard.type("2in");
-        expect(await entryValue(page)).toMatch(re(`2in${PAIRED}`));
+        expect(await entryValue(page)).toMatch(re(`2in${CHIP}`));
       });
 
       test("2int( is the ∫ call", async ({ page }) => {
@@ -268,7 +401,7 @@ for (const c of [
 
       test("2i, then ⌫, gives the bare chip back", async ({ page }) => {
         await page.keyboard.type("2i");
-        expect(await entryValue(page)).toMatch(re(String.raw`2\\imaginaryI${PAIRED}`));
+        expect(await entryValue(page)).toMatch(re(String.raw`2\\imaginaryI${CHIP}`));
         await page.keyboard.press("Backspace");
         expect(await entryValue(page)).toBe(`2${bare}`);
       });
@@ -276,7 +409,7 @@ for (const c of [
       test("2i, then Undo, gives the letter i", async ({ page }) => {
         await page.keyboard.type("2i");
         await page.keyboard.press("Control+z");
-        expect(await entryValue(page)).toMatch(re(`2i${PAIRED}`));
+        expect(await entryValue(page)).toMatch(re(`2i${CHIP}`));
       });
     });
 

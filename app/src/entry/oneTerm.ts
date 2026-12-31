@@ -33,7 +33,7 @@ const ENDS_TERM = /^(?:[\d.]|[\^_].|\p{L}|\{,\}|[)\]!]|\\%|\\(?:res|ans|const|un
  *  constant, a fraction, a root. */
 const STARTS_TERM = /^(?:[\d.]|\p{L}|\{,\}|[([]|\\left(?![A-Za-z])|\\(?:res|ans|const|unit|pfx|pi|imaginaryI|exponentialE|infty|[dt]?frac|sqrt)(?![A-Za-z]))/u;
 /** A name that is no operator word and no ∫'s d: it ends and starts a term. A name of letters is boxes.ts's LETTERS (one copy). */
-const isNamed = (l: string): boolean => LETTERS.test(l) && !isInfixWord(l) && l !== DIFF;
+export const isNamed = (l: string): boolean => LETTERS.test(l) && !isInfixWord(l) && l !== DIFF;
 const endsTerm = (l: string): boolean => ENDS_TERM.test(l) || isNamed(l);
 const startsTerm = (l: string): boolean => STARTS_TERM.test(l) || isNamed(l) || isName(l);
 
