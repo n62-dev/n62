@@ -1,0 +1,19 @@
+# Upstream: giac 2.1.0 optimization.cc, _isolve (G936). Names given after the equation became the free whole numbers, also when they were its unknowns: isolve(5x+3y=1,{x,y}) wrote x=-1+3x, y=2-5x, which says x=1/2. An unknown is no longer taken as a free letter, and a letter given twice is taken once; Giac names the rest _Z0, _Z1.
+# Changed by Pascaline contributors, 2026-12-31
+--- a/src/optimization.cc
++++ b/src/optimization.cc
+@@ -9400,6 +9400,14 @@
+             }
+         }
+     }
++    /* N62 patch 0116 (G936): a name given for a free whole number is never an unknown, and each is used once:
++     * isolve(5x+3y=1,{x,y}) wrote x=-1+3x, y=2-5x */
++    vecteur free_names;
++    for (const_iterateur it=fvars.begin();it!=fvars.end();++it) {
++        if (!contains(vars,*it) && !contains(free_names,*it))
++            free_names.push_back(*it);
++    }
++    fvars=free_names;
+     /* solve equation(s) */
+     if (n==1) {
+         /* univariate case */
