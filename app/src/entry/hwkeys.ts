@@ -28,6 +28,7 @@
 // - R1108: `_` after a letter is part of the name (`x_1`, `student_cdf`). A typed subscript holds letters, digits and the
 //   decimal mark: another key ends it first (`x_1+2`), a second `_` stays in it (`number_of_edges`), and a `(` after a
 //   word that names no function stays in it (leaveSubscript). A typed `√` is the √ key.
+// - R1122: a dead `^` (German and Swiss boards) is `^`; where no event says so, a dead press (deadCaret.ts).
 // - R995: the number pad's decimal key (`code` NumpadDecimal) is the keypad's . key, the decimal mark, whatever character the
 //   layout sends (`,` on a German, French or Nordic layout), on the line and in the unit view (typedChar); every other key is its `ev.key`.
 // - Every other character (`\ ' " $ & ? @ ~` and the backtick) does nothing: no key types it (a dead press, R107).
@@ -55,6 +56,7 @@ import type { Where } from "./appValue.ts";
 import { numberRunStart } from "./numberRun.ts";
 import { depthAt, isPowerNode, latexAt, nodeAt, PLACEHOLDER } from "./boxes.ts";
 import { closeEmptyPair } from "./closeEmpty.ts";
+import { afterDeadCaret, deadCaret } from "./deadCaret.ts";
 import { EMARK } from "./macros.ts";
 import { scriptsEnd } from "./stops.ts";
 import { keyboard, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
@@ -75,6 +77,8 @@ export interface HwTarget {
   readonly stored?: readonly string[];
   /** R922: the shell, whose open sheet takes what follows the focus. */
   readonly shell?: Where | undefined;
+  /** R1122: a dead `^` was typed and the system may still hold it (deadCaret.ts, field.ts). */
+  deadHeld?: boolean;
   /** A palette symbol typed on the hardware keyboard (`<`, `>`, `!`): `latex`, the Shift palettes' own insert. */
   onSymbol(latex: string, repeat: boolean): void;
   /** Press a keypad key in a layer, as a tap would (the shell's path: Ans first, one-line forms, open sheets). `repeat`
@@ -230,14 +234,16 @@ export function unitViewKey(ev: KeyboardEvent, tg: HwTarget, sheet: boolean, pas
 
 /** Handle a keydown on the entry line. True: handled, and the caller stops the event. */
 export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
-  const ch = typedChar(ev);
   const mf = tg.field;
-  if (!mf || ev.isComposing) return false;
+  const held = afterDeadCaret(ev, tg); // R1122
+  if (!mf || (ev.isComposing && !held)) return false;
   const sheet = !!tg.shell?.sheet; // R922: a sheet takes what follows the focus
   // R119, R131: a chord the table names presses its key (Ctrl+Z, Alt+S); every other one stays MathLive's (copy, select all)
   if (isChord(ev)) return wordStep(ev, tg) || pressChord(ev, tg) || (sheet && lineChord(ev, tg));
+  const ch = deadCaret(ev, typedChar(ev), held, !sheet && !tg.shell?.prompt, tg); // R1122
+  if (ch === true) return true;
   // R1014: keys mode's places, Tab, type mode's Escape and the F row (keyboard/keysMode.ts); the rest types as below
-  if (keysModeKey(ev, tg)) return true;
+  if (!(ev.key === "Dead" && ch === "^") && keysModeKey(ev, tg)) return true;
   if (ch.length !== 1) {
     // a plain Enter or Escape: the field's own listener presses the same keys (EntryController: onKey, R45)
     if ((ch === "Enter" || ch === "Escape") && !ev.shiftKey) return false;

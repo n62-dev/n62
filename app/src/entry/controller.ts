@@ -69,6 +69,8 @@ export class EntryController {
   onDead: (repeat: boolean) => void = () => {};
   /** A hardware `)` or `|` that leaves its pair (R107f1): the cursor moves, App.svelte counts the press. */
   onPress: (repeat: boolean) => void = () => {};
+  /** R1122: hwkeys.ts HwTarget. (declared: no byte in the start chunk) */
+  declare deadHeld?: boolean;
   /** A system paste on the field (Ctrl+V, Shift+Insert, the context menu; R114): App.svelte runs the Paste key's path on its text. */
   onPaste: (text: Pasted) => void = () => {};
   /** The line was edited other than by a key of the keypad (R154): MathLive typing a character itself, a recalled row, an inserted result. */

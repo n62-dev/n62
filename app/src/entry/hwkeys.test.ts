@@ -10,6 +10,7 @@ import { makeIndex } from "../find/testIndex.ts";
 import type { IndexItem } from "../find/types.ts";
 import { FUNCS } from "../input/parseTables.ts";
 import { keyboard, type ActionBody } from "../keyboard/keyboard.ts";
+import { layoutMap } from "../keyboard/desktopKeys.ts";
 import { desk } from "../input/deskMode.svelte.ts";
 import { emptyPairBefore } from "./closeEmpty.ts";
 import { controlKey, hardwareKey, keypadKeyOf, unitViewKey, type HwTarget } from "./hwkeys.ts";
@@ -144,6 +145,13 @@ describe("R131: % and the desktop keys", () => {
     return counts;
   };
 
+  it("R1122: AltGr's dead key is no ^ and no dead press, though the map names a ^ there", async () => {
+    vi.stubGlobal("navigator", { keyboard: { getLayoutMap: async () => new Map([["Backquote", "^"]]) } });
+    await layoutMap();
+    vi.unstubAllGlobals();
+    expect(run(ev("Dead", "Backquote", { altGraph: true }))).toEqual({ handled: [false], got: [] });
+    expect(run(ev("Dead", "Backquote"))).toEqual({ handled: [true], got: ["pow:primary"] }); // (the map is in)
+  });
   it("% is Shift + 0 (R323), which inserts \\% as the Shift + 9 palette's % cell does; the unit view's field does not take it", () => {
     expect(run(ev("%", "Digit5", { shift: true }))).toEqual({ handled: [true], got: ["d0:shift"] });
     expect(countsOf(ev("%", "Digit5", { shift: true }))).toEqual(["d0:hw"]);
