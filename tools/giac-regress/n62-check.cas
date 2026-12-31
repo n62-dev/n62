@@ -1823,6 +1823,8 @@ Digits:=40:; pc("g934f1-keep-cauchy_icdf-one",'(cauchy_icdf((75/10^2)))',1,5/10^
 Digits:=40:; pc("g934f1-keep-uniform_icdf-half",'(uniform_icdf((5/10^1)))',(5/10^1),5/10^13);
 // g934f1-keep-uniform_icdf-one (precision.yaml, oracle)
 Digits:=40:; pc("g934f1-keep-uniform_icdf-one",'(uniform_icdf(1))',1,5/10^12);
+// g936-angle-home (precision.yaml, derived)
+Digits:=40:; pc("g936-angle-home",'(angle(list[0,0],list[1,0],list[1,1]))',(785398163397/10^12),5/10^13);
 // g793f1-keep-lcm-neg6-float4 (derived: Giac's own value, unchanged by patch 0065; at Digits 12, a double)
 Digits:=12:; pc("g793f1-keep-lcm-neg6-float4",'when(string(lcm(-6,approx(4)))=="-12.0",1,0)',1,1/10^30);
 // g553-keep-floor-pythagoras-minus-2-40 (derived: sin(1)^2+cos(1)^2 = 1)
