@@ -15,8 +15,7 @@ import { dropAngleFactor } from "./angles.ts";
 import type { GiacParse, GiacValue } from "./bridge.ts";
 import { ZERO_VALUE, type ComplexValue } from "./format.ts";
 import { floatsAsEvalf } from "./homeEval.ts";
-import { enEngine } from "../i18n/enEngine.ts";
-import { lostNumber } from "./novalue.ts";
+import { lostNumber, type NoValue } from "./novalue.ts";
 import { shownOf } from "./shownText.ts";
 import { mapNumbers, typedFromPrinted, unquote } from "./giacPrint.ts";
 import { DECIMAL_EMARK, decimalLatex } from "./decimalLatex.ts";
@@ -56,10 +55,12 @@ export interface ElementTex {
  *  ragged list), "value" an element is Giac's undef (a cell `0^0`), `words` Home's for it (G937). */
 export type Candidate = { readonly ok: true; readonly rows: number; readonly cols: number; readonly typed: readonly string[] } | { readonly ok: false; readonly why: "store" | "shape" } | { readonly ok: false; readonly why: "value"; readonly words: string };
 
-/** R189: the store to check (`name:=[[…]]`, the parser's text of the grid's line) and bridge-2's parse. */
+/** R189: the store to check (`name:=[[…]]`, the parser's text of the grid's line), bridge-2's parse and Home's words for
+ *  no value (G937; passed in: they are the i18n table's). */
 export interface StoreCheck {
   readonly store: string;
   readonly parse: (text: string) => GiacParse;
+  readonly words: (why: NoValue) => string;
 }
 
 const EXACT: ValueFacts = exactFacts();
@@ -135,7 +136,7 @@ function checkStore(giac: Giac, check: StoreCheck, name: string, digits: number)
   // G937: Home's words for no value (an undef element, which may collapse the whole to [undef])
   if (v.kind === "undef" || v.elements?.includes("undef")) {
     const why = lostNumber(giac, "pasfl", rhs, v.text, () => false, 0, () => false) ?? "noValue";
-    return { ok: false, why: "value", words: enEngine[`error.${why}`] };
+    return { ok: false, why: "value", words: check.words(why) };
   }
   const [r, c] = v.kind === "matrix" ? (v.shape ?? []) : [];
   if (!r || !c || v.elements?.length !== r * c) return { ok: false, why: "shape" };

@@ -165,3 +165,22 @@ describe.skipIf(!giacAvailable())("R189f1: elementTex from the bridge's kinds", 
     });
   });
 });
+
+// G937: the grid's store checked with a cell that has no value is refused in Home's words (Home's own answer to the same
+// cell), also where Giac collapses a one-row matrix to [undef].
+describe.skipIf(!giacAvailable())("G937: a cell with no value", () => {
+  let host: EngineHost;
+  beforeAll(async () => {
+    host = await nodeHost();
+    host.home("M:=[[1,2],[3,4]]", defaultHomeSettings);
+  });
+
+  it.each([
+    ["M:=[[0^0,2],[3,4]]", "No value found"],
+    ["M:=[[0/0,2],[3,4]]", "Division by zero"],
+    ["M:=[[cos(pasdeg*x),0^0]]", "No value found"],
+  ])("%s: %s", (store, words) => {
+    const [m] = host.matrices(["M"], { ...defaultHomeSettings, angle: "deg" }, "typed", store);
+    expect(m?.candidate).toEqual({ ok: false, why: "value", words });
+  });
+});
