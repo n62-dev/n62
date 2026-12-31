@@ -204,6 +204,9 @@
 - View sweep, marks only, the digits agree: DEG `x^(7!)-sin(3)` and `sin(M/10^8)` ≈ in Home, ⚠ in CAS (F533's family); DEG `sin(e^M)` ⚠ in Home, ≈ in CAS, whose 12 digits are right (mpmath). Casback's `asinh(x-6020)` is the check's own cancelling: the identity holds.
 - `normald_icdf(0,1,0.2,0.9)` is ≈ -0.841621233573, the fourth argument ignored without a word; `poisson_icdf` and the others give icdf(b) − icdf(a) there. Find names the three-argument form only. Older than G934. Family 5.
 
+## Filed by Opus pass 384 (nightly 382 and 383, seeds in `.tasks/nightly-2026-12-31-383.md`; after the tag)
+- Extremes: six hangs (F145), two crashes (`cosh(3!)^(1.5ᴇ8)`; RAD `linsolve(cos([[π,2.5],[2ᴇ-15,7]]),[10;e])`), two singular `linsolve`s (night 296's kind). Marks ≈ against ⚠, the digits right (F533). Entry: b6g ⌫ takes a neighbour (°′″, acos), b7, b3, t1 on a baseless ″, none replayed.
+
 ## Moved from the backlog by Opus pass 381
 
 - **F667 (G918's report; pass 368; no package, after the tag):** the name list's preview of a name that holds a DEG CAS integral still shows the exact form, e.g. `(-180*cos(pi)+180)/pi`, where the row draws the value.
