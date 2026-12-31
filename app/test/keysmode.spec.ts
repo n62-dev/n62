@@ -732,10 +732,12 @@ test.describe("R1122: a dead ^ types ^", () => {
   test("controls: an open sheet, a name prompt and a unit box take a dead ^ as they did", async ({ browser }) => {
     await board(browser, GERMAN);
     await page.evaluate(() => window.n62.shell.showMenu("Test", [{ id: "x", label: "x", run: () => {} }]));
+    await expect(page.getByTestId("menu")).toHaveCount(1); // the sheet's code loads first: the key is sent to an open sheet
     await sent([["Dead", "Backquote"]]);
     expect(await counted("hw:Backquote")).toBe(1);
     await line(page, "");
     await keys(page, "Escape");
+    await expect(page.getByTestId("menu")).toHaveCount(0);
     await page.evaluate(() => (window.n62.shell.prompt = { label: "Name", aside: { latex: "", chips: {} }, cancel: () => {}, key: () => true }));
     await sent([["Dead", "Backquote"]]); // a name's letters are text: nothing is pressed, no dead press
     expect(await counted("hw:Backquote")).toBe(1);
