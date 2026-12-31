@@ -9,6 +9,7 @@
   // leaving (the sheet closed or replaced) ends an edit, and the line that was there comes back.
   // R190: ☰ opens the grid's menu above the table, at its right (numbered 1 to 4 as a sheet's rows are; its keys are in
   // matrixGrid.svelte.ts); a tap on a row picks it.
+  // G937: a tap on a cell moves the highlight there.
   import { t } from "../i18n/index.ts";
   import { findText } from "../i18n/enFind.ts";
   import type { MatrixGrid } from "./matrixGrid.svelte.ts";
@@ -54,7 +55,8 @@
               {@const cell = cells[r * grid.cols + c]}
               {@const text = cell ? grid.text(cell) : ""}
               {@const mark = cell ? grid.mark(cell) : null}
-              <td data-cell="{r + 1},{c + 1}" data-text={text} data-active={r === grid.row && c === grid.col} data-editing={grid.editing?.row === r && grid.editing.col === c}>{#each grid.drawn(text).split("\u2009") as p, i (i)}{#if i > 0}<span class="gsep" aria-hidden="true"></span>{/if}{p}{/each}{#if mark === "⚠"}<span class="warn" data-testid="mark" title={t("mark.warn")}> ⚠</span>{:else if mark}<span class="approx" data-testid="mark" title={t("mark.approx")}> ≈</span>{/if}</td>
+              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (the arrow keys move the highlight) -->
+              <td onclick={() => grid.tap(r, c)} data-cell="{r + 1},{c + 1}" data-text={text} data-active={r === grid.row && c === grid.col} data-editing={grid.editing?.row === r && grid.editing.col === c}>{#each grid.drawn(text).split("\u2009") as p, i (i)}{#if i > 0}<span class="gsep" aria-hidden="true"></span>{/if}{p}{/each}{#if mark === "⚠"}<span class="warn" data-testid="mark" title={t("mark.warn")}> ⚠</span>{:else if mark}<span class="approx" data-testid="mark" title={t("mark.approx")}> ≈</span>{/if}</td>
             {/each}
           </tr>
         {/each}
