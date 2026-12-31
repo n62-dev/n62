@@ -104,8 +104,8 @@ describe("the matrix grid (R188)", () => {
 // R189: a cell is edited on the entry line and written back through the session's normal path as the line
 // `M:=\begin{pmatrix}…\end{pmatrix}` (fix round 2): the typed cell as typed, the other elements as the bridge's LaTeX
 // (engine/matrixRead.ts ElementTex, a float in approx()), the parser's store checked by the worker first (here a stand-in
-// that answers as told). G937: in that store, and in the one the session is to send (submit's `keep`), an untouched element
-// is its stored text (TYPED), not the line's reading of it. Expected texts by hand.
+// that answers as told). G937: in the store the session is to send (submit's `keep`), an untouched element is its stored
+// text (TYPED), not the line's reading of it. Expected texts by hand.
 describe("the matrix grid's cell edit (R189)", () => {
   const key = (id: string) => keyboard.byId.get(id) ?? (() => { throw new Error(`no key ${id}`); })();
   /** The bar's ☰ (StatusLine.svelte's MENU_KEY; R723 retired the ☰ key). */
@@ -172,8 +172,8 @@ describe("the matrix grid's cell edit (R189)", () => {
     await g.loading();
     // the row is LaTeX the line reads back (no override: the session parses it, as a recall does)
     expect(sent).toEqual(["M:=\\begin{pmatrix}1&2\\\\9&\\operatorname{approx}\\left(0.1\\right)\\end{pmatrix} | "]);
-    expect(checks).toEqual(["M:=[[1,2],[9,evalf(1/10,15)]]"]); // the parser's store, checked before it was sent
-    expect(kept[0]?.("M:=[[1,2],[9,approx(0.1)]]")).toBe(checks[0]); // G937: what the session sends is what was checked
+    expect(checks).toEqual(["M:=[[1,2],[9,approx(0.1)]]"]); // the parser's store, checked before it was sent
+    expect(kept[0]?.(checks[0]!)).toBe("M:=[[1,2],[9,evalf(1/10,15)]]"); // G937: what the session sends
     expect(g.editing).toBeNull();
     expect(entry.value).toBe("7");
   });
@@ -189,7 +189,7 @@ describe("the matrix grid's cell edit (R189)", () => {
     answer = { ok: false, why: "shape" }; // the worker's check: its row spreads (engine/matrixRead.test.ts, R189f1)
     g.key(line, key("enter"), undefined);
     await g.loading();
-    expect(checks).toEqual(["M:=[[1,2],[(1,2),evalf(1/10,15)]]"]);
+    expect(checks).toEqual(["M:=[[1,2],[(1,2),approx(0.1)]]"]);
     expect(g.refusal).toBe(findText("matrix.oneValue"));
     expect(sent).toEqual([]);
     expect(g.editing).toEqual({ row: 1, col: 0 });
@@ -205,7 +205,7 @@ describe("the matrix grid's cell edit (R189)", () => {
     await g.loading();
     expect([g.refusal, sent.length]).toEqual([null, 1]);
     expect(sent[0]).toContain("\\\\\\operatorname{max}\\left(1,2\\right)&");
-    expect(checks).toEqual(["M:=[[1,2],[max(1,2),evalf(1/10,15)]]"]);
+    expect(checks).toEqual(["M:=[[1,2],[max(1,2),approx(0.1)]]"]);
   });
 
   it("the worker's refusals: not a matrix of this size, a store in the cell, another element changed; nothing is sent", async () => {
@@ -292,7 +292,7 @@ describe("the matrix grid's cell edit (R189)", () => {
       g.key(line, key("enter"), undefined);
       await g.loading();
       expect(g.refusal).toBeNull();
-      expect(checks).toEqual(["M:=[[1,2],[DeltaT_,evalf(1/10,15)]]"]);
+      expect(checks).toEqual(["M:=[[1,2],[DeltaT_,approx(0.1)]]"]);
       expect(sent).toEqual(["M:=\\begin{pmatrix}1&2\\\\\\operatorname{\\Delta T}&\\operatorname{approx}\\left(0.1\\right)\\end{pmatrix} | "]);
       // a cell with a display the registry lacks (a fresh Δx) is refused before any check: the grid allocates no name
       g.key(line, key("d9"), undefined);
@@ -357,7 +357,7 @@ describe("the matrix grid's cell edit (R189)", () => {
       g.key(line, key("d1"), undefined);
       await g.loading();
       expect(sent).toEqual([`M:=\\begin{pmatrix}1&2\\\\3&${A}\\\\0&0\\end{pmatrix} | `]);
-      expect(checks).toEqual(["M:=[[1,2],[3,evalf(1/10,15)],[0,0]]"]);
+      expect(checks).toEqual(["M:=[[1,2],[3,approx(0.1)],[0,0]]"]);
       expect([g.menu, g.refusal]).toEqual([null, null]);
     });
 

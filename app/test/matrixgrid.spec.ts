@@ -168,6 +168,19 @@ test("a matrix stored in RAD is edited in DEG: its untouched cells keep their va
   await expect.poll(() => texts(page)).toEqual(values);
 });
 
+test("a matrix of x stored in RAD is edited in DEG, its row reading back in another form", async ({ page }) => {
+  await angle(page, "rad");
+  await line(page, "S:=\\begin{pmatrix}\\sin\\left(x\\right)&\\arctan\\left(x\\right)&1\\end{pmatrix}");
+  await angle(page, "deg");
+  await matrixKey(page, "matrix:S", "d0");
+  await expect(grid(page).locator("td[data-cell]")).toHaveCount(3);
+  await tap(page, ["right", "right"]);
+  await typeCell(page, ["d9"]);
+  await tap(page, ["esc", "esc"]);
+  await angle(page, "rad");
+  expect(await line(page, "S")).toBe("[[sin(x),atan(x),9]]");
+});
+
 test("DEG: a cell of x is drawn as its row draws it, and an edit beside it keeps it", async ({ page }) => {
   await angle(page, "deg");
   await line(page, "T:=\\begin{pmatrix}\\tan\\left(x\\right)&1\\\\\\arcsin\\left(x\\right)&\\sin\\left(x+1\\right)\\end{pmatrix}");
@@ -197,6 +210,19 @@ test("control, DEG: exact, decimal, complex and letter cells are kept", async ({
   await tap(page, ["esc"]);
   await page.evaluate(() => window.n62.session.setView("cas"));
   expect(await line(page, "K")).toBe(was.replace("1/3,", "").replace("]]", ",0]]"));
+});
+
+test("an element the line reads as another value (Γ(x), read as γ·x) still refuses the write", async ({ page }) => {
+  await angle(page, "deg");
+  await page.evaluate(() => window.n62.session.setView("cas"));
+  await store(page, "G:=[[gamma(x),1]]", "G");
+  await page.evaluate(() => window.n62.session.setView("home"));
+  await matrixKey(page, "matrix:G", "d0");
+  await expect(grid(page).locator("td[data-cell]")).toHaveCount(2);
+  const n = await page.evaluate(() => window.n62.session.items.length);
+  await tap(page, ["right", "d2", "enter"]);
+  await expect(page.getByTestId("matrix-refusal")).toHaveText("This matrix holds an element the line cannot write back");
+  expect(await page.evaluate(() => window.n62.session.items.length)).toBe(n);
 });
 
 for (const a of ["rad", "deg"] as const) {
