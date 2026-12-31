@@ -388,8 +388,10 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
   // MathLive typed itself) and after this key
   grown?.refresh(mf);
   const joining = a.kind === "type" && a.word !== undefined && isWordLetter(a.text) && joins(mf, a.word); // (a word stays one atom)
-  const key = (): void => typedConst(mf, a, !!w?.prompt, () => fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma))); // R1094: a key in a power's base; R1110: pi, i
-  const back = a.kind === "cmd" ? void key() : mendChips(mf, key); // R1124: × or ÷ beside a picked sum
+  let back: KeyBack | undefined;
+  const key = (): void => fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma)); // R1094: a key in a power's base
+  // R1110 (pi, i) goes round R1124 (× or ÷ beside a picked sum): the line the word rule remembers holds the brackets
+  typedConst(mf, a, !!w?.prompt, () => void (back = a.kind === "cmd" ? void key() : mendChips(mf, key)));
   if (back) {
     keyDone(mf, back);
     if (a.kind === "type" && a.word !== undefined && isWordLetter(a.text)) started(mf, a.text, a.word); // (the word's atom moved)

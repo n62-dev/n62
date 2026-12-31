@@ -232,6 +232,54 @@ test("textbook: ÷ typed before a chip on the line brackets it", async ({ page }
   expect(await entryValue(page)).toMatch(re(String.raw`\\frac\{\\placeholder\{\}\}\{\\placeholder\{\}\}${PAIRED}`));
 });
 
+// R1110's word rule goes on with the caret before a chip: the letter i after 2 brackets the chip and becomes the unit, and
+// the next letter, ⌫ and Undo find the line as the key left it.
+for (const c of [
+  { name: "3+4i", input: COMPLEX },
+  { name: "−1.5", input: "3-4.5" },
+])
+  for (const line of [false, true])
+    test.describe(`a hardware keyboard before a picked ${c.name}, ${line ? "one-line" : "textbook"}`, () => {
+      let bare = "";
+      test.beforeEach(async ({ page }) => {
+        if (line) await oneLine(page);
+        await row(page, c.input);
+        await page.evaluate(() => window.n62.entry.focus());
+        await page.keyboard.type("s"); // the first hardware letter asks for Find's index, which makes `int(` a call
+        await page.evaluate(() => (0, eval)('import("/src/find/finder.ts").then((m) => m.loadIndex(true))') as Promise<unknown>);
+        await page.evaluate(() => window.n62.entry.clear());
+        await pickTop(page);
+        bare = await entryValue(page);
+        await tap(page, ["left"]);
+        await page.evaluate(() => window.n62.entry.focus());
+      });
+
+      test("2in keeps the letters", async ({ page }) => {
+        await page.keyboard.type("2in");
+        expect(await entryValue(page)).toMatch(re(`2in${PAIRED}`));
+      });
+
+      test("2int( is the ∫ call", async ({ page }) => {
+        await page.keyboard.type("2int(");
+        const l = await entryValue(page);
+        expect(l).toMatch(/^2\\operatorname\{int\}\\left\(/);
+        expect(l).not.toContain("2\\imaginaryI");
+      });
+
+      test("2i, then ⌫, gives the bare chip back", async ({ page }) => {
+        await page.keyboard.type("2i");
+        expect(await entryValue(page)).toMatch(re(String.raw`2\\imaginaryI${PAIRED}`));
+        await page.keyboard.press("Backspace");
+        expect(await entryValue(page)).toBe(`2${bare}`);
+      });
+
+      test("2i, then Undo, gives the letter i", async ({ page }) => {
+        await page.keyboard.type("2i");
+        await page.keyboard.press("Control+z");
+        expect(await entryValue(page)).toMatch(re(`2i${PAIRED}`));
+      });
+    });
+
 // Controls: right as written, so bare.
 const BARE = [
   { name: "a single number beside ×", input: "3-1.5", keys: ["d2", "mul"], after: ["mul", "d2"] },
