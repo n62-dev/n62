@@ -4,11 +4,17 @@ import type { GiacValue, ParseNode } from "./bridge.ts";
 import type { Giac } from "./numeric.ts";
 
 const TEST_HEADS: ReadonlySet<string> = new Set(["==", "!="]);
+const LOGIC_HEADS: ReadonlySet<string> = new Set(["and", "or", "not"]);
+
+/** A condition is a test, or an and, or or not that holds one at any depth (patch 0118's rule). */
+function isTest(c: ParseNode): boolean {
+  return c[0] === 1 && (TEST_HEADS.has(c[1]) || (LOGIC_HEADS.has(c[1]) && c[3].some(isTest)));
+}
 
 /** A piecewise somewhere in bridge-3's tree has a test among its arguments. */
 function holdsOpenCase(t: ParseNode): boolean {
   if (t[0] === 0) return false;
-  if (t[0] === 1 && t[1] === "piecewise" && t[3].some((c) => c[0] === 1 && TEST_HEADS.has(c[1]))) return true;
+  if (t[0] === 1 && t[1] === "piecewise" && t[3].some(isTest)) return true;
   return (t[0] === 1 ? t[3] : t[1]).some(holdsOpenCase);
 }
 

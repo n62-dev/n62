@@ -467,6 +467,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0117-piecewise-test-rewrite.patch", "giac-2.1.0/src/subst.cc", /gen arg=subst\(e\._SYMBptr->feuille,v,w,e\._SYMBptr->sommet==at_of\?true:quotesubst,contextptr\);/, "gen subst(const gen & e,const vector<const unary_function_ptr *> & v,const vector< gen_op_context > & w,"],
   ["0117-piecewise-test-rewrite.patch", "giac-2.1.0/src/prog.cc", /gen g=subst\(v\[0\]\.eval\(eval_level\(contextptr\),contextptr\),w,w,false,contextptr\);/, "gen _unapply(const gen & args,GIAC_CONTEXT){"],
   ["0117-piecewise-test-rewrite.patch", "giac-2.1.0/src/subst.cc", /return apply_to_equal\(args,_sincos,contextptr\);\s*return sincos\(args,contextptr\);/, "gen _sincos(const gen & args,GIAC_CONTEXT){"],
+  // G938f1, patch 0118: false or b is true for an undecided b; whentosign reads an or of three parts as an and, and
+  // hands a not to when2sign as a list
+  ["0118-piecewise-joined-tests.patch", "giac-2.1.0/src/gen.cc", /if \(is_zero\(a,context0\)\)\s*return change_subtype\(!is_zero\(b\),_INT_BOOLEAN\);/, "gen operator || (const gen & a,const gen & b){"],
+  ["0118-piecewise-joined-tests.patch", "giac-2.1.0/src/prog.cc", /symbolic\(at_and,vor\),v\[1\],v\[2\]/, "gen whentosign(const gen & g,GIAC_CONTEXT){"],
+  ["0118-piecewise-joined-tests.patch", "giac-2.1.0/src/prog.cc", /return when2sign\(makevecteur\(v\[0\]\._SYMBptr->feuille,v\[2\],v\[1\]\),contextptr\);/, "gen whentosign(const gen & g,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
