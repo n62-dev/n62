@@ -2082,4 +2082,27 @@ cases:
   - { id: "g938f2-or-name", input: "0 or x", expect: "x", patch: "0119", source: "derived", note: "G938f2 control: a free name comes back" }
   - { id: "g938f2-or-ineq-pi", input: "0 or (x>pi)", expect: "x>pi", patch: "0119", source: "derived", note: "G938f2 control: a test with a free name and a constant comes back" }
   - { id: "g938f2-convert-plus", input: "convert(piecewise(x==2,5,x!=2,x*(x+1)),`+`)", expect: "piecewise((x==2),5,x<>2,x^2+x)", patch: "0119", source: "derived", note: "G938f2: convert with `+` keeps the point (showed x^2+x)" }
+  - { id: "g940-and-sqrt", input: "1 and (sqrt(2)*sqrt(3)-sqrt(6))", expect: "false", patch: "0120", source: "derived", note: "G940: the side is 0, so false (showed true)" }
+  - { id: "g940-or-ln", input: "0 or (ln(6)-ln(2)-ln(3))", expect: "false", patch: "0120", source: "derived", note: "G940: ln(6)=ln(2)+ln(3), so false (showed true)" }
+  - { id: "g940-xor-sqrt", input: "(1 or (sqrt(2)*sqrt(3)-sqrt(6))) and not(1 and (sqrt(2)*sqrt(3)-sqrt(6)))", expect: "true", patch: "0120", source: "derived", note: "G940: true XOR false, as the XOR key writes it (showed false)" }
+  - { id: "g940-if", input: "if 1 and (ln(6)-ln(2)-ln(3)) then 5 else 7 end", expect: "7", patch: "0120", source: "derived", note: "G940: the test is false (showed 5)" }
+  - { id: "g940-and-sqrt-key", latex: "1\\operatorname{AND}\\left(\\sqrt{2}\\cdot\\sqrt{3}-\\sqrt{6}\\right)", expect: "false", patch: "0120", source: "derived", note: "G940: the same with the operator AND (showed true)" }
+  - { id: "g940-or-ln-key", latex: "0\\operatorname{OR}\\left(\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)\\right)", expect: "false", patch: "0120", source: "derived", note: "G940: the same with the operator OR (showed true)" }
+  - { id: "g940-xor-sqrt-key", latex: "1\\operatorname{XOR}\\left(\\sqrt{2}\\cdot\\sqrt{3}-\\sqrt{6}\\right)", expect: "true", patch: "0120", source: "derived", note: "G940: the XOR key (showed false)" }
+  - { id: "g940-and-left", input: "(sqrt(2)*sqrt(3)-sqrt(6)) and 1", expect: "false", patch: "0120", source: "derived", note: "G940: the zero on the other side (showed true)" }
+  - { id: "g940-or-trig", input: "0 or (sin(1)^2+cos(1)^2-1)", expect: "false", patch: "0120", source: "derived", note: "G940: sin^2+cos^2 is 1 (showed true)" }
+  - { id: "g940-and-trig-deg", input: "1 and (sin(20)^2+cos(20)^2-1)", settings: { angle: "deg" }, expect: "false", patch: "0120", source: "derived", note: "G940: the same in DEG (showed true)" }
+  - { id: "g940-open-and-zero", input: "(x>0) and (ln(6)-ln(2)-ln(3))", own: true, expect: "false", patch: "0120", source: "derived", note: "G940: a zero beside an open test makes and false (came back whole)" }
+  - { id: "g940-open-or-zero", input: "(x>0) or (ln(6)-ln(2)-ln(3))", own: true, expect: "x>0", patch: "0120", source: "derived", note: "G940: a zero beside an open test drops out of or (came back whole)" }
+  - { id: "g940-open-and-pi", input: "(x>0) and pi", own: true, expect: "x>0", patch: "0120", source: "derived", note: "G940: pi is true (came back whole)" }
+  - { id: "g940-pi-and-pi", input: "pi and pi", expect: "true", patch: "0120", source: "derived", note: "G940: two constants (showed pi and pi)" }
+  - { id: "g940-list-and", input: "[1,1] and [(sqrt(2)*sqrt(3)-sqrt(6)),1]", expect: "[false,true]", patch: "0120", source: "derived", note: "G940: element by element, the same rule (showed [true,true])" }
+  - { id: "g940-list-or", input: "[0,0] or [(ln(6)-ln(2)-ln(3)),1]", expect: "[false,true]", patch: "0120", source: "derived", note: "G940: the same for or (showed [true,true])" }
+  - { id: "g940-keep-small", input: "1 and (pi*10^-30)", expect: "true", source: "derived", note: "G940 control: small is not zero" }
+  - { id: "g940-keep-ramanujan", input: "1 and (e^(pi*sqrt(163))-262537412640768744)", expect: "true", source: "derived", note: "G940 control: about -7.5E-13, not zero" }
+  - { id: "g940-keep-unit-zero", input: "1 and 0_m", expect: "false", source: "derived", note: "G940 control: a quantity goes by its value" }
+  - { id: "g940-keep-unit", input: "1 and 2_m", expect: "true", source: "derived", note: "G940 control: a quantity goes by its value" }
+  - { id: "g940-keep-or-undef", input: "0 or undef", expect: "No value found", source: "derived", note: "G940 control: undef stays" }
+  - { id: "g940-keep-and-undef", input: "1 and undef", expect: "No value found", source: "derived", note: "G940 control: undef stays" }
+  - { id: "g940-keep-name", input: "1 and x", own: true, expect: "x", source: "derived", note: "G940 control: a free name comes back" }
   - { id: "g938f1-int-param", input: "int(piecewise(a==1 and x>3,5,x),x,0,4)", own: true, expect: "integrate(piecewise((((a==1)) and (x>3)),5,x),x,0,4)", patch: "0118", source: "derived", note: "G938f1: an and that still tests a free parameter stays an integral (the quadrature said it does not converge)" }

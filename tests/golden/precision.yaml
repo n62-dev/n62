@@ -3473,3 +3473,26 @@ cases:
   - { id: "g938f2-cas-convert-plus", kind: "cas", input: "convert(piecewise(x==2,5,x!=2,x*(x+1)),`+`)", expect: "piecewise((x==2),5,x<>2,x^2+x)", patch: "0119", source: "derived", note: "G938f2: convert with `+` keeps the point (showed x^2+x)" }
   - { id: "g938f2-cas-or-unit", kind: "cas", input: "0 or 2_m", expect: "true", patch: "0119", source: "derived", note: "G938f2: a quantity is a number, so true (showed 2_m)" }
   - { id: "g938f2-cas-or-isolve-letter", kind: "cas", input: "size(lname(0 or (rhs(isolve(2*x+y=1,[x,y])[0])>3)))", expect: "1", patch: "0119", source: "derived", note: "G938f2 control: the letter isolve makes (_Z0) is a free name, so the test comes back, not true" }
+  - { id: "g940-cas-and-sqrt", kind: "cas", input: "1 and (sqrt(2)*sqrt(3)-sqrt(6))", expect: "false", patch: "0120", source: "derived", note: "G940: the side is 0, so false (showed true)" }
+  - { id: "g940-cas-or-ln", kind: "cas", input: "0 or (ln(6)-ln(2)-ln(3))", expect: "false", patch: "0120", source: "derived", note: "G940: ln(6)=ln(2)+ln(3), so false (showed true)" }
+  - { id: "g940-cas-xor-sqrt", kind: "cas", input: "(1 or (sqrt(2)*sqrt(3)-sqrt(6))) and not(1 and (sqrt(2)*sqrt(3)-sqrt(6)))", expect: "true", patch: "0120", source: "derived", note: "G940: true XOR false, as the XOR key writes it (showed false)" }
+  - { id: "g940-cas-if", kind: "cas", input: "if 1 and (ln(6)-ln(2)-ln(3)) then 5 else 7 end", expect: "7", patch: "0120", source: "derived", note: "G940: the test is false (showed 5)" }
+  - { id: "g940-cas-and-sqrt-key", kind: "cas", latex: "1\\operatorname{AND}\\left(\\sqrt{2}\\cdot\\sqrt{3}-\\sqrt{6}\\right)", expect: "false", patch: "0120", source: "derived", note: "G940: the same with the operator AND (showed true)" }
+  - { id: "g940-cas-or-ln-key", kind: "cas", latex: "0\\operatorname{OR}\\left(\\ln\\left(6\\right)-\\ln\\left(2\\right)-\\ln\\left(3\\right)\\right)", expect: "false", patch: "0120", source: "derived", note: "G940: the same with the operator OR (showed true)" }
+  - { id: "g940-cas-xor-sqrt-key", kind: "cas", latex: "1\\operatorname{XOR}\\left(\\sqrt{2}\\cdot\\sqrt{3}-\\sqrt{6}\\right)", expect: "true", patch: "0120", source: "derived", note: "G940: the XOR key (showed false)" }
+  - { id: "g940-cas-and-left", kind: "cas", input: "(sqrt(2)*sqrt(3)-sqrt(6)) and 1", expect: "false", patch: "0120", source: "derived", note: "G940: the zero on the other side (showed true)" }
+  - { id: "g940-cas-or-trig", kind: "cas", input: "0 or (sin(1)^2+cos(1)^2-1)", expect: "false", patch: "0120", source: "derived", note: "G940: sin^2+cos^2 is 1 (showed true)" }
+  - { id: "g940-cas-and-trig-deg", kind: "cas", input: "1 and (sin(20)^2+cos(20)^2-1)", settings: { angle: "deg" }, expect: "false", patch: "0120", source: "derived", note: "G940: the same in DEG (showed true)" }
+  - { id: "g940-cas-open-and-zero", kind: "cas", input: "(x>0) and (ln(6)-ln(2)-ln(3))", own: true, expect: "false", patch: "0120", source: "derived", note: "G940: a zero beside an open test makes and false (came back whole)" }
+  - { id: "g940-cas-open-or-zero", kind: "cas", input: "(x>0) or (ln(6)-ln(2)-ln(3))", own: true, expect: "x>0", patch: "0120", source: "derived", note: "G940: a zero beside an open test drops out of or (came back whole)" }
+  - { id: "g940-cas-open-and-pi", kind: "cas", input: "(x>0) and pi", own: true, expect: "x>0", patch: "0120", source: "derived", note: "G940: pi is true (came back whole)" }
+  - { id: "g940-cas-pi-and-pi", kind: "cas", input: "pi and pi", expect: "true", patch: "0120", source: "derived", note: "G940: two constants (showed pi and pi)" }
+  - { id: "g940-cas-list-and", kind: "cas", input: "[1,1] and [(sqrt(2)*sqrt(3)-sqrt(6)),1]", expect: "[false,true]", patch: "0120", source: "derived", note: "G940: element by element, the same rule (showed [true,true])" }
+  - { id: "g940-cas-list-or", kind: "cas", input: "[0,0] or [(ln(6)-ln(2)-ln(3)),1]", expect: "[false,true]", patch: "0120", source: "derived", note: "G940: the same for or (showed [true,true])" }
+  - { id: "g940-cas-keep-small", kind: "cas", input: "1 and (pi*10^-30)", expect: "true", source: "derived", note: "G940 control: small is not zero" }
+  - { id: "g940-cas-keep-ramanujan", kind: "cas", input: "1 and (e^(pi*sqrt(163))-262537412640768744)", expect: "true", source: "derived", note: "G940 control: about -7.5E-13, not zero" }
+  - { id: "g940-cas-keep-unit-zero", kind: "cas", input: "1 and 0_m", expect: "false", source: "derived", note: "G940 control: a quantity goes by its value" }
+  - { id: "g940-cas-keep-unit", kind: "cas", input: "1 and 2_m", expect: "true", source: "derived", note: "G940 control: a quantity goes by its value" }
+  - { id: "g940-cas-keep-or-undef", kind: "cas", input: "0 or undef", expect: "error: noValue", source: "derived", note: "G940 control: undef stays" }
+  - { id: "g940-cas-keep-and-undef", kind: "cas", input: "1 and undef", expect: "error: noValue", source: "derived", note: "G940 control: undef stays" }
+  - { id: "g940-cas-keep-name", kind: "cas", input: "1 and x", own: true, expect: "x", source: "derived", note: "G940 control: a free name comes back" }
