@@ -257,5 +257,107 @@ for (const entry of ["textbook", "line"] as const) {
     test("a word that goes on after the comma leaves the imaginary units, and the caret: max(2i+3i,4i,im", async ({ page }) => {
       expect(await typed(page, "max(2i+3i,4i,im")).toContain("2\\imaginaryI+3\\imaginaryI,4\\imaginaryI,im\\right)");
     });
+
+    // R1110f2: the variable box names the i as the comma does, an i named to the right of the caret counts, and a
+    // subscript's i is not the line's name.
+    /** A template from Tmpl on an empty line, its boxes typed in the order ▶ walks them. */
+    const template = async (page: Page, id: string, boxes: readonly string[]): Promise<string> => {
+      await page.evaluate(() => window.n62.entry.clear());
+      await tap(page, ["tmpl"]);
+      await page.getByTestId("menu").locator(`[data-id="${id}"]`).tap();
+      await expect(page.getByTestId("menu")).toBeHidden();
+      await page.evaluate(() => window.n62.entry.focus());
+      for (const [k, box] of boxes.entries()) {
+        if (k > 0) await page.keyboard.press("ArrowRight");
+        await page.keyboard.type(box);
+      }
+      return entryValue(page);
+    };
+    const back = async (page: Page, n: number): Promise<void> => {
+      for (let k = 0; k < n; k++) await page.keyboard.press("ArrowLeft");
+    };
+    const units = (line: string): number => line.split("\\imaginaryI").length - 1;
+
+    // ∫₀¹ 2i di = 1; ∂(2i)/∂i = 2; 2i at i = 3 is 6
+    const variable: readonly (readonly [string, readonly string[], string])[] = [
+      ["integral", ["0", "1", "2i", "i"], "1"],
+      ["deriv", ["2i", "i"], "2"],
+      ["evalat", ["2i", "i", "3"], "6"],
+    ];
+    for (const [id, boxes, result] of variable) {
+      test(`${id}: the variable box names the i, the result is ${result}`, async ({ page }) => {
+        expect(await template(page, id, boxes)).not.toContain("imaginaryI");
+        await run(page, id, result);
+      });
+    }
+    test("one Undo after the variable i gives the units back, and a word going on does too", async ({ page }) => {
+      expect(units(await template(page, "integral", ["0", "1", "2i+3i", "i"]))).toBe(0);
+      await page.keyboard.press("Control+z");
+      expect(units(await entryValue(page))).toBe(2);
+      expect(units(await template(page, "integral", ["0", "1", "2i+3i", "im"]))).toBe(2);
+      expect(await entryValue(page)).toContain("im");
+    });
+    // Σ walks variable, from, to, body: the body typed first leaves the units right of the variable's caret. 2+4+6+8 = 20
+    test("Σ: the variable i typed after the body turns the body's 2i", async ({ page }) => {
+      await template(page, "sum", ["k", "1", "4", "2i"]);
+      await page.evaluate(() => {
+        const mf = document.querySelector("math-field") as unknown as { position: number; getElementInfo(o: number): { latex?: string } | undefined };
+        let o = 0;
+        while (mf.getElementInfo(o)?.latex !== "k") o++;
+        mf.position = o;
+      });
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("i");
+      expect(units(await entryValue(page))).toBe(0);
+      await run(page, "Σ", "20");
+    });
+    // the i already named to the right of the caret: 2+4+6+8 = 20, ∂(2i)/∂i = 2
+    test("sum(k,i,1,4) with k replaced by 2i is 20", async ({ page }) => {
+      await typed(page, "sum(k,i,1,4)");
+      await back(page, 7);
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("2i");
+      expect(await entryValue(page)).not.toContain("imaginaryI");
+      await run(page, "sum(2i,i,1,4)", "20");
+    });
+    test("∂k/∂i with k replaced by 2i is 2", async ({ page }) => {
+      await template(page, "deriv", ["k", "i"]);
+      await back(page, 1);
+      await page.evaluate(() => {
+        const mf = document.querySelector("math-field") as unknown as { position: number; getElementInfo(o: number): { latex?: string } | undefined };
+        let o = 0;
+        while (mf.getElementInfo(o)?.latex !== "k") o++;
+        mf.position = o;
+      });
+      await page.keyboard.press("Backspace");
+      await page.keyboard.type("2i");
+      expect(await entryValue(page)).not.toContain("imaginaryI");
+      await run(page, "∂", "2");
+    });
+    for (const text of ["x_i", "V_i"]) {
+      test(`the i of ${text} is no name: the 2i after it is the imaginary unit`, async ({ page }) => {
+        await typed(page, text);
+        await page.keyboard.press("ArrowRight");
+        await page.keyboard.type(text === "x_i" ? "+2i" : "*(1+2i)");
+        expect(await entryValue(page)).toContain("2\\imaginaryI");
+      });
+    }
+    test("x_1+2i holds the imaginary unit", async ({ page }) => {
+      await typed(page, "x_1");
+      await page.keyboard.press("ArrowRight");
+      await page.keyboard.type("+2i");
+      expect(await entryValue(page)).toContain("2\\imaginaryI");
+    });
+    test("∫ with the variable x keeps the unit: ∫₀¹ 2i dx = 2i", async ({ page }) => {
+      expect(units(await template(page, "integral", ["0", "1", "2i", "x"]))).toBe(1);
+      await run(page, "∫", /^2\*?i$/);
+    });
+    test("∫ with the variable i keeps the unit in the upper bound", async ({ page }) => {
+      expect(units(await template(page, "integral", ["0", "2i", "k", "i"]))).toBe(1);
+    });
+    test("evaluate-at 2i with x = 3 keeps the unit", async ({ page }) => {
+      expect(units(await template(page, "evalat", ["2i", "x", "3"]))).toBe(1);
+      await run(page, "evalat", /^2\*?i$/);
+    });
   });
 }
