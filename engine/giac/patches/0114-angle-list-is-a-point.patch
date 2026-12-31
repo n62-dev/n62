@@ -1,0 +1,38 @@
+# Upstream: giac 2.1.0 plot.cc, _angle (G936). With three arguments angle(A,B,C) takes points, but a plain list of two was read as a segment of the two affixes x and y: angle([0,0],[1,0],[1,1]) = 0, not pi/4. Such a list is now the point (x,y), and one whose coordinates are not real is refused. Line, segment and vector objects and the two-argument forms are as before.
+# Changed by Pascaline contributors, 2026-12-31
+--- a/src/plot.cc
++++ b/src/plot.cc
+@@ -6574,6 +6574,14 @@
+     return acos(simplify(dotvecteur(v1,v2)/sqrt(dotvecteur(v1,v1)*dotvecteur(v2,v2),contextptr),contextptr),contextptr);
+   }
+ 
++  // N62 patch 0114 (G936): a list of two that is no line or vector object
++  static bool plain_pair(const gen & g){
++    if (g.type!=_VECT || (g.subtype!=0 && g.subtype!=_LIST__VECT) || g._VECTptr->size()!=2)
++      return false;
++    const gen & a=g._VECTptr->front(),&b=g._VECTptr->back();
++    return a.type!=_VECT && b.type!=_VECT && !a.is_symb_of_sommet(at_pnt) && !b.is_symb_of_sommet(at_pnt);
++  }
++
+   gen _angle(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
+     if ( (args.type!=_VECT) || args.subtype!=_SEQ__VECT || (args._VECTptr->size()<2))
+@@ -6593,6 +6601,18 @@
+     }
+     if (v.size()<2)
+       return gensizeerr(contextptr);
++    // N62 patch 0114 (G936): of angle(A,B,C)'s three points a list [x,y] is the point (x,y). It was read as a
++    // segment of the two affixes x and y: angle([0,0],[1,0],[1,1]) was 0, not pi/4
++    if (v.size()==3){
++      for (int i=0;i<3;++i){
++	if (!plain_pair(v[i]))
++	  continue;
++	gen x=v[i]._VECTptr->front(),y=v[i]._VECTptr->back();
++	if (!is_zero(im(x,contextptr)) || !is_zero(im(y,contextptr)))
++	  return gensizeerr(gettext("angle: a point needs two real coordinates"));
++	v[i]=x+cst_i*y;
++      }
++    }
+     gen e=v.front(),f=v[1],g;
+     e=remove_at_pnt(e);
+     f=remove_at_pnt(f);

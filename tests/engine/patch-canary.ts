@@ -457,6 +457,12 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0113-sqrfree-content-once-radicals.patch", "giac-2.1.0/src/misc.cc", /factorization f\(sqff\(\*g\._POLYptr\)\);/, "static gen sqrfree(const gen & g,const vecteur & l,GIAC_CONTEXT){"],
   ["0113-sqrfree-content-once-radicals.patch", "giac-2.1.0/src/misc.cc", /vecteur l\(alg_lvar\(args\)\);\s*gen g=e2r\(args,l,contextptr\);/, "gen _sqrfree(const gen & args_,GIAC_CONTEXT){"],
   ["0113-sqrfree-content-once-radicals.patch", "giac-2.1.0/src/misc.cc", /p=v\.front\(\);\s*\}\s*vecteur lv\(lvar\(p\)\);/, "gen _froot(const gen & args,GIAC_CONTEXT){"],
+  // G936, patch 0114: of three arguments of angle a list of two goes on as it is, so it is read as a segment
+  ["0114-angle-list-is-a-point.patch", "giac-2.1.0/src/plot.cc", /return gensizeerr\(contextptr\);\s*gen e=v\.front\(\),f=v\[1\],g;/, "gen _angle(const gen & args,GIAC_CONTEXT){"],
+  // G936, patch 0115: affix of two arguments is one number, taken for a list
+  ["0115-convexhull-points-need-numbers.patch", "giac-2.1.0/src/misc.cc", /vecteur l0\(\*_affixe\(g,contextptr\)\._VECTptr\),l;/, "gen _convexhull(const gen & g,GIAC_CONTEXT){"],
+  // G936, patch 0116: the names given are the free letters, the unknowns among them too
+  ["0116-isolve-free-letter-no-unknown.patch", "giac-2.1.0/src/optimization.cc", /\}\s*\/\* solve equation\(s\) \*\/\s*if \(n==1\) \{/, "gen _isolve(const gen &g,GIAC_CONTEXT) {"],
 ];
 
 const tar = tarball(SOURCES.giac);

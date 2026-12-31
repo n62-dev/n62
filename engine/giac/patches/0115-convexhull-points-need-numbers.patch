@@ -1,0 +1,56 @@
+# Upstream: giac 2.1.0 misc.cc, _convexhull (G936). affix reads two arguments as the coordinates of one point, one number, which _convexhull dereferenced as a list: convexhull(1,x), (x^2-1/4,x), (sqrt(2),pi) stopped the engine (memory access out of bounds). Two bare real numbers are now refused, two points [x,y] are two points (they were x and y lists: (1,3), (2,4) for (1,2), (3,4)), a point without numbers is refused, and a repeated lowest point no longer indexes past the list the scan walks.
+# Changed by Pascaline contributors, 2026-12-31
+--- a/src/misc.cc
++++ b/src/misc.cc
+@@ -5837,7 +5837,21 @@
+     if ( g.type==_STRNG && g.subtype==-1) return  g;
+     if (g.type!=_VECT)
+       return gensizeerr(contextptr); 
+-    vecteur l0(*_affixe(g,contextptr)._VECTptr),l;
++    // N62 patch 0115 (G936): affix reads two arguments as the coordinates of one point, which is one number
++    // (convexhull(1,x) took it for a list and stopped the engine), and two points [x,y] as a list of x and of y
++    const vecteur & w=*g._VECTptr;
++    vecteur l0,l;
++    if (w.size()==2 && !w.front().is_symb_of_sommet(at_pnt)){
++      const gen & a=w.front(),&b=w.back();
++      if (a.type!=_VECT && b.type!=_VECT && !b.is_symb_of_sommet(at_pnt) && is_zero(im(a,contextptr)) && is_zero(im(b,contextptr)))
++	return gensizeerr(gettext("convexhull expects a list of points"));
++      if (a.type==_VECT && b.type==_VECT && a._VECTptr->size()>2 && a._VECTptr->size()==b._VECTptr->size())
++	l0=gen2vecteur(_affixe(g,contextptr)); // the list of x and the list of y
++      else
++	l0=makevecteur(_affixe(a,contextptr),_affixe(b,contextptr));
++    }
++    else
++      l0=gen2vecteur(_affixe(g,contextptr));
+     int s=int(l0.size());
+     for (int i=0;i<s;++i){
+       if (l0[i].type==_VECT)
+@@ -5846,6 +5860,12 @@
+ 	l.push_back(l0[i]);
+     }
+     s=int(l.size());
++    // N62 patch 0115 (G936): the scan compares coordinates, so each point needs numbers
++    for (int i=0;i<s;++i){
++      gen d;
++      if (l[i].type==_VECT || !has_evalf(l[i],d,1,contextptr) || (d.type!=_DOUBLE_ && d.type!=_FLOAT_ && d.type!=_CPLX && d.type!=_REAL))
++	return gensizeerr(gettext("convexhull: every point needs numbers"));
++    }
+     if (s<=3){
+ #if 0
+       if (abs_calc_mode(contextptr)==38)
+@@ -5869,11 +5889,14 @@
+ 	ls.push_back(makevecteur(zcur,arg(zcur-zmin,contextptr),(zcur-zmin)*conj(zcur-zmin,contextptr)));
+       }
+     }
++    // N62 patch 0115 (G936): ls has no copy of zmin, so it is shorter than s-1 when the lowest point is repeated
++    if (ls.empty())
++      return gen(vecteur(1,zmin),g.subtype);
+     gen_sort_f(ls.begin(),ls.end(),graham_sort_function);
+     vecteur res(makevecteur(zmin,ls[0][0]));
+     int ress=2;
+     gen o;
+-    for (int j=1;j<s-1;++j){
++    for (int j=1;j<int(ls.size());++j){
+       zcur=ls[j][0];
+       o=cross_prod(res[ress-2],res[ress-1],zcur,contextptr);
+       if (is_zero(o))
