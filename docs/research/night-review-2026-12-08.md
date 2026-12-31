@@ -6,39 +6,17 @@ Written 2026-12-08 by Claude (Opus, the coordinator) on `phase-1` `c68f690f4`; i
 
 ## 1. The hunts
 
-| hunt | found | confirmed | refuted | unsure | verifier's new |
-|---|---|---|---|---|---|
-| ca structure | 1 S1, 2 S2, 6 S3 | 8 | 0 | 1 (ca-9) | 0 |
-| fh features | 5 S2, 3 S3 | 4 (fh-3 S2; fh-2, -5, -6 S3) | 4 (held list, R720) | 0 | 0 |
-| be maths | 3 S1, 2 S2, 1 S3 | 6 | 0 | 0 | 1 S2 (vbe-1) |
-| bu app | 1 S1, 2 S2, 1 S3 | 4 (bu-4 to S3) | 0 (bu-1's matrix part) | 0 | 0 |
-| dc declutter | 1 S2, 9 S3 | 10 | 0 | 0 | 0 |
-| vr ron merges | 1 S1, 1 S2, 3 S3 | 4 | 0 | 1 (vr-5) | 0 |
-| vg gorge merges | 1 S1, 2 S2, 2 S3 | 5 (vg-1 to S3) | 0 | 0 | 0 |
-| lo leftovers | 11 S3 | 10 | 1 (lo-2) | 0 | 1 S3 |
-
-The six S1 root causes: section 3. host-cpu was held for most of the run: engine claims were rerun by the verifiers where the lock allowed (build `_out/gsl` of 2026-12-08 12:41).
+The table of finds per hunt is in this file's history. The six S1 root causes: section 3. host-cpu was held for most of the run: engine claims were rerun by the verifiers where the lock allowed (build `_out/gsl` of 2026-12-08 12:41).
 
 ## 2. The queue past the brief
 
-In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's A295) and N46–N49 (R993, R994, R1001, R1002), lane B B70q–B70t (G850 to G853), lane C D10 (A253; A204's kill switch is pass 312's A296, merged in run 2123). The rest, as merges free room (agent, model, branch, After):
+In the brief (owner, 2026-12-09): lane A N36b, N36c (R1003, R992, after coord's A295) and N46–N49 (R993, R994, R1001, R1002), lane B B70q–B70t (G850 to G853), lane C D10 (A253; A204's kill switch is pass 312's A296, merged in run 2123). The rest, as merges free room (agent, model, branch, After); N50 to N52, B96, B98 to B100 and C57 to C60 are merged (their rows: this file's history):
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| N50 | R995 the numpad's decimal key types the decimal mark | ron, Opus | `p1/ron-numpaddecimal` | – |
-| N51 | R996 log with three values is refused, not cut | ron, Opus | `p1/ron-logarity` | – |
-| N52 | R997 names outside Home's Enter join the registry | ron, Opus | `p1/ron-namesdrawn` | R1003 |
-| B96 | G854 a later pole of a singular family refuses the integral | gorge, Opus | `p1/gorge-trigfamily` | – |
 | B97 | [G855](../shifts/packages/G855.md) a double at a zero of Bessel, Airy or ψ draws the mark alone | gorge, Opus | `p1/gorge-doublemark` | – |
-| B98 | G856 Γ next to a pole gets its value at the digits asked | gorge, Opus | `p1/gorge-gammapole` | – |
-| B99 | G857 Ci, Ei and ψ near their singular points | gorge, Opus | `p1/gorge-cieinear0` | – |
-| B100 | G858 gcd, pow10 and scaled written once | gorge, Opus | `p1/gorge-numhelpers` | – |
 | B101 | [G859](../shifts/packages/G859.md) split units/build.ts and units/evaluate.ts | gorge, Opus | `p1/gorge-splitunits` | G508, G500, G388, R502 |
 | B102 | [G860](../shifts/packages/G860.md) the engine's extra requests named on the port | gorge, Opus | `p1/gorge-porttyped` | G829, R993 |
 | B103 | [G862](../shifts/packages/G862.md) the exact discrete icdfs start their walk at the mode | gorge, Opus | `p1/gorge-icdfmode` | – |
-| C57 | A297 gc's merged list uses the pipeline's merge rule | annabell, Sonnet | `p1/annabell-gcmerged` | – |
-| C58 | R998 a sheet's refusal line clears on the next press | ron, Sonnet | `p1/ron-saidline` | – |
-| C59 | R999 PFX draws σ past 12 digits in its own prefix | ron, Sonnet | `p1/ron-pfxsigma` | – |
-| C60 | R1000 one plain-object guard, one group-end scanner | ron, Opus | `p1/ron-dupguards` | – |
 | C61 | [G861](../shifts/packages/G861.md) a quantity's name puts its unit category first | gorge, Sonnet | `p1/gorge-quantitywords` | – |
 
 Amendments, written into the package files: G395 (lane B B83, now Opus) gains ca-1's worker-side name table; G406 the in-hunk "Pascaline patch" comments of 0075 and 0089 (vg-5).

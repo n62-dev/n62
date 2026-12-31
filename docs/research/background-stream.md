@@ -207,7 +207,18 @@
 ## Filed by Opus pass 384 (nightly 382 and 383, seeds in `.tasks/nightly-2026-12-31-383.md`; after the tag)
 - Extremes: six hangs (F145), two crashes (`cosh(3!)^(1.5ᴇ8)`; RAD `linsolve(cos([[π,2.5],[2ᴇ-15,7]]),[10;e])`), two singular `linsolve`s (night 296's kind). Marks ≈ against ⚠, the digits right (F533). Entry: b6g ⌫ takes a neighbour (°′″, acos), b7, b3, t1 on a baseless ″, none replayed.
 
+## Filed by Opus pass 387 (nightly 386, seeds in `.tasks/nightly-2026-12-31-386.md`; after the tag)
+- Sweep, all flagged ⚠: a hang, `(ln(2ᴇ-8))^(e^(10!))` (F145; Home stops it in words); `inv(approx(M))·v` of a singular M shows ⚠ 14 numbers to 6E48 (night 296's kind); `linsolve(e^(approx([[5!,π],[1.5ᴇ-15,3!]])),[3!;7])` ⚠ 14, 9 right (nightly 352's (2)); DEG `cos(e^(approx(M)))` ⚠ 1 0.03, right -0.0529 (F687's kind). The view sweep's four are nightly 383's (the same seed, 20818).
+- Entry, not replayed: b6g, `x⁻¹`, mixed fraction, ⌫ takes the ^-1 (F586's kind); c2, ▶ ◀ on a baseless `_` holding log(7) goes 1 → 2 → 0.
+
 ## Moved from the backlog by Opus pass 381
 
 - **F667 (G918's report; pass 368; no package, after the tag):** the name list's preview of a name that holds a DEG CAS integral still shows the exact form, e.g. `(-180*cos(pi)+180)/pi`, where the row draws the value.
 - **R504's words (pass 353):** a function defined with a constant or a result chip keeps no line, so the Plot says it "was imported"; say what it is.
+
+## Moved from the backlog by Opus pass 387
+
+- **F686 (pass 374; older than G929; after the tag, no package):** a function that calls itself in a cases row with an `=` or `≠` test never answers, only Cancel ends it: `f(n):=piecewise(n==0,1,n*f(n-1))`, then `f(0)` or `f(5)` (raw Giac too, cause not traced). With `n<=0`, or with `when(n==0,…)`, `f(5)` is 120. Families 5, 6.
+- **F649 (pass 360, R1070's rest; no package, after the tag):** a measured constant on Solve's line goes in as its digits (R747), so its mark is lost: `x = G×10^15` (G = 6.6743ᴇ-11) reads `x = 66743` with `=`, where Home marks a row from G. Family 1.
+- **F656 (G873f1's rest; owner 2026-12-27: after the tag):** `solve(sin(x)=cos(2*x) && x>3,x)` is `[]`, unmarked, though 3π/2 is a root: the condition filters G873's period set (−π, π]; a half-line no root of the set reaches needs the set taken one period further.
+- **R1100's rest (after the tag):** ∡, ▶ or AND typed on a one-line power's empty base may still leave a bare `^` (not tried; sweep b9 would report it).
