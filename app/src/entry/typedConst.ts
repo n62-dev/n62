@@ -14,7 +14,9 @@ import { undoStep } from "./undoStep.ts";
 
 const LETTERS: ReadonlySet<string> = new Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
 const DIGITS: ReadonlySet<string> = new Set("0123456789");
-const SEPARATOR = /^[,;]$/;
+const isSeparator = (l: string): boolean => l === "," || l === ";";
+/** The operators whose first box is their variable's. */
+const BOUNDED = ["\\lim", "\\sum", "\\prod"] as const;
 /** What goes on with a word: a digit, `_` (Store in replays them as a name's too), a letter typed on a hardware keyboard. */
 const goesOn = (a: ActionBody): boolean => a.kind === "type" && (DIGITS.has(a.text) || a.text === "_" || (!!a.name && LETTERS.has(a.text)));
 
@@ -50,10 +52,12 @@ type Scope = { from: number; to: number };
 /** The template's variable box and main box, if the atom at `q` is ∫, the derivative, evaluate-at, lim, Σ or Π. */
 function variableOf(mf: MathfieldElement, q: number): { v: Box; main: Box } | undefined {
   const l = latexAt(mf, q);
-  if (!/^\\(?:int|lim|sum|prod|frac|left\.)/.test(l)) return undefined;
+  const integral = l.startsWith("\\int");
+  const second = l.startsWith("\\frac") || l.startsWith("\\left."); // (the derivative, evaluate-at)
+  if (!integral && !second && !BOUNDED.some((n) => l.startsWith(n))) return undefined;
   const t = boxTemplate(mf, q);
   if (t?.main === undefined) return undefined;
-  const k = l.startsWith("\\int") ? t.boxes.length - 1 : /^\\(?:frac|left)/.test(l) ? 1 : 0; // (∫'s after its d; lim's, Σ's and Π's first)
+  const k = integral ? t.boxes.length - 1 : second ? 1 : 0; // (∫'s after its d; lim's, Σ's and Π's first)
   const v = t.boxes[k];
   if (!v || k === t.main || (l.startsWith("\\frac") && v.s === v.from)) return undefined; // (a fraction without ∂ has no variable)
   return { v, main: t.boxes[t.main]! };
@@ -72,7 +76,7 @@ function scopeOf(mf: MathfieldElement, o: number): Scope | undefined {
   const d = depthAt(mf, o);
   const sep = atomStart(mf, o);
   const next = atomAfter(mf, o);
-  if (d === 0 || !SEPARATOR.test(latexAt(mf, sep)) || (next && !SEPARATOR.test(latexAt(mf, next)))) return undefined;
+  if (d === 0 || !isSeparator(latexAt(mf, sep)) || (next && !isSeparator(latexAt(mf, next)))) return undefined;
   let close = sep;
   while (close <= mf.lastOffset && depthAt(mf, close) >= d) close++;
   if (!isPair(mf, close)) return undefined;
