@@ -126,8 +126,7 @@ async function typeCell(page: Page, ids: string[]): Promise<void> {
 
 test("DEG: a rotation matrix typed into a new matrix, then a column added", async ({ page }) => {
   await angle(page, "deg");
-  await tap(page, ["shift", "d4"]);
-  await sheetKey(page, ["d9"]);
+  await matrixKey(page, "matrix:new", "d9");
   await expect(grid(page).locator("td[data-cell]")).toHaveCount(4);
   await typeCell(page, ["cos", "d4", "d0"]);
   await tap(page, ["right"]);
