@@ -28,7 +28,7 @@
      factorization::const_iterator it=f.begin(),itend=f.end();
      for (;it!=itend;++it)
        res=res*pow(r2e(it->fact,l,contextptr),it->mult);
-@@ -1208,15 +1208,12 @@
+@@ -1208,15 +1208,19 @@
        return vecteur(1,makevecteur(r2sym(g,l,contextptr),mult));
      }
      polynome p=*g._POLYptr;
@@ -39,16 +39,21 @@
 -      res=sqrfree(c.trunc1(),vecteur(l.begin()+1,l.end()),mult,contextptr);
 -    }
 -    if (l.size()==1 && l[0].type==_VECT && l[0]._VECTptr->size()>1){ // recursive call on content
--      polynome c=lgcd(p);
--      p=p/c;
--      res=sqrfree(c.trunc1(),vecteur(1,vecteur(l[0]._VECTptr->begin()+1,l[0]._VECTptr->end())),mult,contextptr);
 +      vecteur lr(l);
 +      lr.front()=vecteur(l.front()._VECTptr->begin()+1,l.front()._VECTptr->end());
 +      res=sqrfree(c.trunc1(),lr,mult,contextptr);
++    }
++    // N62 patch 0113 (G935): solve_ineq calls this with a flat list of names, one per variable of p: the content drops
++    // the first name. Without it sqff loses the content and solve([x^2-x^2*y^2>0],[x,y]) finds no solution
++    else if (l.front().type!=_VECT && l.size()>1){
+       polynome c=lgcd(p);
+       p=p/c;
+-      res=sqrfree(c.trunc1(),vecteur(1,vecteur(l[0]._VECTptr->begin()+1,l[0]._VECTptr->end())),mult,contextptr);
++      res=sqrfree(c.trunc1(),vecteur(l.begin()+1,l.end()),mult,contextptr);
      }
      factorization f(sqff(p));
      factorization::const_iterator it=f.begin(),itend=f.end();
-@@ -1251,6 +1248,10 @@
+@@ -1251,6 +1255,10 @@
      if (is_algebraic_program(args,a,b)) // fixme take care of factors
        return symbolic(at_program,makesequence(a,0,_sqrfree(b,contextptr)));
      vecteur l(alg_lvar(args));
@@ -59,7 +64,7 @@
      gen g=e2r(args,l,contextptr);
      if (g.type==_FRAC){
        fraction f=*g._FRACptr;
-@@ -1435,6 +1436,13 @@
+@@ -1435,6 +1443,13 @@
  	return gensizeerr(gettext("2nd arg"));
        p=v.front();
      }

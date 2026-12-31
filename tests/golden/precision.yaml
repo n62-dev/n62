@@ -3303,3 +3303,5 @@ cases:
   - { id: "g935-keep-factor-2x-4y", kind: "cas", input: "factor(2*x/(4*y))", expect: "x/(2*y)", source: "derived", note: "control: factor of the same quotient" }
   - { id: "g935-keep-factor-x-4y", kind: "cas", input: "factor(x/(4*y))", expect: "x/(4*y)", source: "derived", note: "control" }
   - { id: "g935-keep-factor-6x-8y", kind: "cas", input: "factor(6*x/(8*y))", expect: "3*x/(4*y)", source: "derived", note: "control" }
+  - { id: "g935-keep-solve-ineq-content", kind: "cas", input: "solve([x^2-x^2*y^2>0],[x,y])", expect: "[[-5,0],\"Certificate of existence, more solutions may exist\"]", source: "derived", note: "control: solve_ineq's sqrfree on a flat list of names; x^2(1-y^2) = 25 > 0 at (-5,0); without the content x^2 the factors looked all even and the answer was []" }
+  - { id: "g935-keep-solve-ineq-content-ge", kind: "cas", input: "solve([x^2-x^2*y^2>=0],[x,y])", expect: "[[-5,-1],\"Certificate of existence, more solutions may exist\"]", source: "derived", note: "control: x^2(1-y^2) = 0 >= 0 at (-5,-1); without the content only x = 0 was left" }
