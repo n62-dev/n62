@@ -528,3 +528,10 @@ it("R1102: a bracketed chip is one pair in Python", () => {
   const out = py([row("\\left(\\res{1}{-1.5}\\right)^{2}", { exact: "9/4", chips })]);
   expect(out).toContain("_1 = (-Rational(3, 2))**2 ");
 });
+
+// R1124 (F688): the chip is one name or one bracketed value in Python, whatever the line's pair: never two
+it("R1124: a bracketed sum beside × is one pair in Python", () => {
+  const chips = { "res:1": { value: "7/2", exact: true } };
+  const out = py([row("2\\times\\left(\\res{1}{3+0.5}\\right)", { exact: "7", chips })]);
+  expect(out).toContain("_1 = 2*Rational(7, 2) ");
+});

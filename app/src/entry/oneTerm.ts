@@ -10,7 +10,7 @@
 // a store's value part only.
 import type { MathfieldElement } from "mathlive";
 import { exactMaths } from "../render/exactMaths.ts";
-import { moreThanOneTerm, resultToEntry } from "../render/insertable.ts";
+import { drawnSum, moreThanOneTerm, resultToEntry } from "../render/insertable.ts";
 import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.ts";
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
@@ -40,17 +40,36 @@ const startsTerm = (l: string): boolean => STARTS_TERM.test(l) || isNamed(l) || 
  *  reads as −(1.5²), `6.67×10⁻¹⁰` under a power as the power of ten's alone, so what binds to it needs real brackets. A unit
  *  result's label is no second factor: `5 km` reads as its number does, `−5 km` needs them. */
 export function chipNeedsBrackets(latex: string): boolean {
+  const v = chipValue(latex);
+  return v !== undefined && moreThanOneTerm(v);
+}
+
+/** The drawn value, unit labels off, of a history result's chip; undefined where `latex` is no such chip. */
+function chipValue(latex: string): string | undefined {
   const l = latex.trim();
-  if (!l.startsWith("\\res{")) return false;
+  if (!l.startsWith("\\res{")) return undefined;
   const one = groupEnd(l, "\\res".length);
   const two = one > 0 ? groupEnd(l, one) : -1;
-  return two === l.length && moreThanOneTerm(bareChips(l.slice(one + 1, two - 1)));
+  return two === l.length ? bareChips(l.slice(one + 1, two - 1)) : undefined;
 }
 
 /** R1102: what binds tighter to a value than its own sum or minus: `−`, ÷ and one-line's `^` before it, a power after it. */
 const LINE_CARET = '\\char"5E';
 const bindsBefore = (l: string): boolean => l === "-" || l === "\\div" || l.startsWith(LINE_CARET);
 const bindsAfter = (l: string): boolean => l.startsWith("^") || l.startsWith(LINE_CARET);
+const TIMES_SIGN = /^\\(?:times|cdot|div)(?![A-Za-z])/;
+
+/** R1102, R1124 (F688): a result chip between the atoms `prev` and `next` ("": none) is drawn in brackets: something there
+ *  binds into its drawn value, or × or ÷, written or not, stands beside a sum (`2×3+4i` reads 6+4i). */
+export function bracketsBeside(chip: string, prev: string, next: string): boolean {
+  const v = chipValue(chip);
+  if (v === undefined) return false;
+  if ((bindsBefore(prev) || bindsAfter(next) || next === "!") && moreThanOneTerm(v)) return true;
+  return (TIMES_SIGN.test(prev) || TIMES_SIGN.test(next) || endsTerm(prev) || startsTerm(next)) && drawnSum(v);
+}
+
+/** R1124: a negative chip right after a term, with no × between them, reads as a difference: `x−1.5` is x×(−1.5). */
+export const readsAsDifference = (chip: string, prev: string): boolean => endsTerm(prev) && !!chipValue(chip)?.startsWith("-");
 
 /** R937f1: the text is exactly one chip: `\ans`, or `\res`, `\const`, `\unit` or `\pfx` with its two groups and nothing after
  *  (tokenize.ts's group reader: no second brace walk, P20). `\res{1}{36}+1` starts with a chip but is not one. */
@@ -135,9 +154,8 @@ export function asPick(mf: Field, latex: string, paste = false): string | undefi
   const { prev, next, depth, root } = around(mf);
   const alone = (prev === undefined || prev === "") && next === undefined;
   let l = latex.trim();
-  // R1102: a chip is one plain term, but in brackets where the line would take part of its drawn value
-  const bound = (): boolean => bindsBefore(prev ?? "") || bindsAfter(next ?? "");
-  const body = (): string => ((isPlainTerm(l) && !(bound() && chipNeedsBrackets(l))) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
+  // R1102, R1124: a chip is one plain term, but in brackets where the line would read its drawn value as another
+  const body = (): string => ((isPlainTerm(l) && !bracketsBeside(l, prev ?? "", next ?? "")) || NUMBER.test(l) ? l : `\\left(${l}\\right)`);
   const term = (): string => (isList(l) || isMatrix(l) || l === I ? l : body()); // alone in its box: i, a list and a matrix bare too (R983)
   if (alone && depth === root) return paste ? term() : l; // an empty line: a recall as it is, a store's ▶ name too
   const at = l.indexOf(STORE);
@@ -157,22 +175,24 @@ const isResultChip = (l: string): boolean => {
 };
 
 /** R1107: at the caret, where the atoms on its two sides would read as another value: R1102's brackets round a result chip
- *  that the other side would bind into (a power or `!` after it, `−`, ÷ or `^` before it); R1107f1: a × where one side ends a
- *  term, the other starts one and one of them is a result chip (√16 then −1.5 is never drawn √16−1.5; none before a unit or
- *  prefix chip); R985's × where a term would meet a stacked fraction (3 then ½ is 3×½, never drawn like 3½). */
+ *  that the other side would bind into or cut (bracketsBeside); R1107f1: a × where one side ends a term, the other starts one
+ *  and one of them is a result chip (√16 then −1.5 is never drawn √16−1.5; none before a unit or prefix chip); R985's ×
+ *  where a term would meet a stacked fraction (3 then ½ is 3×½, never drawn like 3½). */
 function mendEdge(mf: MathfieldElement): void {
-  const { prev = "", next = "" } = around(mf);
   const bracket = (chip: string, to: "moveToPreviousChar" | "moveToNextChar"): void => {
     const at = mf.position;
     mf.executeCommand(to); // (a chip is one step)
     mf.selection = { ranges: [[Math.min(at, mf.position), Math.max(at, mf.position)]] };
     mf.insert(`\\left(${chip}\\right)`, { format: "latex", selectionMode: "after" });
+    if (to === "moveToNextChar") mf.position = at;
   };
+  const { prev: left = "", next: right = "" } = around(mf);
+  if (bracketsBeside(right, left, "")) bracket(right, "moveToNextChar");
+  if (bracketsBeside(left, "", right)) bracket(left, "moveToPreviousChar");
+  const { prev = "", next = "" } = around(mf);
   const unit = next.startsWith("\\unit{") || next.startsWith("\\pfx{");
   const chipBeside = (): boolean => (isResultChip(prev) || isResultChip(next)) && startsTerm(next) && !unit;
-  if ((bindsAfter(next) || next === "!") && chipNeedsBrackets(prev)) bracket(prev, "moveToPreviousChar");
-  else if (bindsBefore(prev) && chipNeedsBrackets(next)) bracket(next, "moveToNextChar");
-  else if (endsTerm(prev) && (beforeFraction(mf) || chipBeside())) mf.insert(TIMES, { format: "latex", selectionMode: "after" });
+  if (endsTerm(prev) && (beforeFraction(mf) || chipBeside())) mf.insert(TIMES, { format: "latex", selectionMode: "after" });
 }
 
 /** R1107: a part of a line (cut or copied) pasted back: no term of its own, so it goes in as it was cut (`+4` stays `+4`);

@@ -453,3 +453,53 @@ test("control: a chip pasted after 3× gets no second ×, after 3− it keeps it
   await press(page, "Enter");
   await resultIs(page, "4.5", 2);
 });
+
+// R1124: a sum chip's part pasted beside × is bracketed, and pasted beside a term gets the × too
+const SUM = ["d3", "add", "d4", "shift", "d2"]; // 3+4i
+for (const b of [
+  { name: "2×", keys: ["d2", "mul"], before: "2\\times" },
+  { name: "the digit 2", keys: ["d2"], before: "2" },
+]) {
+  test(`a sum chip, a part, pasted after ${b.name} is in brackets`, async ({ page }) => {
+    const chip = await chipPart(page, SUM, "3+4*i");
+    await typed(page, b.keys);
+    await paste(page);
+    await expect.poll(() => entryValue(page)).toBe(`2\\times\\left(${chip}\\right)`);
+    await press(page, "ControlOrMeta+z");
+    await expect.poll(() => entryValue(page)).toBe(b.before);
+    await press(page, "ControlOrMeta+y");
+    await press(page, "Enter");
+    await resultIs(page, "6+8*i", 2);
+  });
+}
+
+test("a sum chip, a part, pasted after x gets a × and the brackets", async ({ page }) => {
+  const chip = await chipPart(page, SUM, "3+4*i");
+  await typed(page, ["x"]);
+  await paste(page);
+  await expect.poll(() => entryValue(page)).toBe(`x\\times\\left(${chip}\\right)`);
+});
+
+test("×2, a part, pasted after a sum chip brackets the chip", async ({ page }) => {
+  await typed(page, ["d5", "mul", "d2"]);
+  await select(page, "\\times2");
+  await copied(page);
+  await clearLine(page);
+  await tap(page, [...SUM, "enter"]);
+  await resultIs(page, "3+4*i");
+  await tap(page, ["up", "enter"]);
+  await focusLine(page);
+  await expect.poll(() => entryValue(page)).toContain("\\res{");
+  const chip = await entryValue(page);
+  await paste(page);
+  await expect.poll(() => entryValue(page)).toBe(`\\left(${chip}\\right)\\times2`);
+  await press(page, "Enter");
+  await resultIs(page, "6+8*i", 2);
+});
+
+test("control: a sum chip, a part, pasted after 3+ stays bare", async ({ page }) => {
+  const chip = await chipPart(page, SUM, "3+4*i");
+  await typed(page, ["d3", "add"]);
+  await paste(page);
+  await expect.poll(() => entryValue(page)).toBe(`3+${chip}`);
+});

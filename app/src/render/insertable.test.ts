@@ -5,7 +5,7 @@ import { latexToGiac } from "../input/latex-to-giac.ts";
 import { exactMaths } from "./exactMaths.ts";
 import { chipNeedsBrackets } from "../entry/oneTerm.ts";
 import { unitLatex } from "../input/chipUnit.ts";
-import { resultToEntry } from "./insertable.ts";
+import { drawnSum, resultToEntry } from "./insertable.ts";
 import { tidyGiacLatex } from "./tidy.ts";
 
 const cases: [string, string, string][] = [
@@ -109,4 +109,14 @@ describe("chipNeedsBrackets", () => {
     it(`${shown} reads as one term`, () => expect(chipNeedsBrackets(chip(shown))).toBe(false));
   for (const other of ["\\const{G}{G}", "\\ans", "\\unit{m}{\\mathrm{m}}", "-", "7", `${chip("-1")}+1`])
     it(`${other} is no result chip`, () => expect(chipNeedsBrackets(other)).toBe(false));
+});
+
+// R1124 (F688): what × or ÷ beside a chip would cut
+describe("drawnSum", () => {
+  it.each(["3+4\\mathrm{i}", "-1.5\\pm0.1", "1.5\\pm0.1", "x+1", "\\frac{1}{2}-\\sqrt{2}", "2\\times10^{-10}+1", "-3+4\\,\\mathrm{i}"])("%s is a sum", (s) => {
+    expect(drawnSum(s)).toBe(true);
+  });
+  it.each(["-1.5", "2\\times10^{-10}", "2\\times-3", "3\\sqrt{2}", "\\mathrm{-5}", "\\frac{1+x}{2}", "\\left(1+x\\right)^{2}", "5\\measuredangle-0.9", "10^{-7}"])("%s is no sum", (s) => {
+    expect(drawnSum(s)).toBe(false);
+  });
 });
