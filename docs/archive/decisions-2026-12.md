@@ -60,3 +60,8 @@ Moved here as they stood, still binding unless a later entry of [../decisions.md
 ## Moved by Opus pass 385 (settled two weeks ago, for S55's target)
 
 - **G507's `src` (pass 340):** `validDefs` drops a stored `src` longer than 2,000 characters; it does not cut it. The host never writes one that long, and a cut line could parse as another function. A missing `src` claims nothing. Would change if: the Plot gets a way to mark a cut line.
+
+## Moved by Opus pass 387 (settled two weeks ago, for S55's target)
+
+- **One chip, the split a Mode switch (owner, 2026-12-15, R1039):** `STD 12 ▾` is one target; by default the chip is one button that opens Mode on Format (`chip-format`, spoken whole); Settings › Mode › "Digits as their own button" (`chipSplit`, off, schema 8, data version 11) gives R977's split (run 2126): the ▾ goes with the number (`12 ▾`, `chip-digits`, the list a tap opens), the word alone opens Mode on Format; the chip keeps its width (4 px more overflows at 360 with the unit view and the ⇧ α slot), so the word's touch box reaches 12 px over the free stretch (not beside the ⇧ α sign, nor with Hand = Left) and the angle word's 4 px over the number's end margin, not 8 (the floors: R708's line above; touchboxes.spec FLOOR). Would change if: the owner wants the ▾ to open Format (a third target) or a wider number.
+- **Units' glyph (owner, 2026-12-15, R1040):** a small ruler drawn as inline SVG, as Home's house, on the bar and in the Apps row (docs/05 3.2). Would change if: the owner picks another.
