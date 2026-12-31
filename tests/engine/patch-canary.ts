@@ -472,6 +472,9 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0118-piecewise-joined-tests.patch", "giac-2.1.0/src/gen.cc", /if \(is_zero\(a,context0\)\)\s*return change_subtype\(!is_zero\(b\),_INT_BOOLEAN\);/, "gen operator || (const gen & a,const gen & b){"],
   ["0118-piecewise-joined-tests.patch", "giac-2.1.0/src/prog.cc", /symbolic\(at_and,vor\),v\[1\],v\[2\]/, "gen whentosign(const gen & g,GIAC_CONTEXT){"],
   ["0118-piecewise-joined-tests.patch", "giac-2.1.0/src/prog.cc", /return when2sign\(makevecteur\(v\[0\]\._SYMBptr->feuille,v\[2\],v\[1\]\),contextptr\);/, "gen whentosign(const gen & g,GIAC_CONTEXT){"],
+  // G938f2, patch 0119: operator && gives 1 and pi as pi; convert(..,`+`) rebuilds a kept piecewise test (partfrac, tcollect)
+  ["0119-cases-evaluated-once.patch", "giac-2.1.0/src/gen.cc", /if \(b\.type<=_CPLX \|\| b\.type==_FLOAT_ \|\| b\.type==_FRAC\)\s*return change_subtype\(!is_zero\(b\),_INT_BOOLEAN\);\s*return b;/, "gen operator && (const gen & a,const gen & b){"],
+  ["0119-cases-evaluated-once.patch", "giac-2.1.0/src/prog.cc", /return partfrac\(tcollect\(g,contextptr\),true,contextptr\);/, "return halftan(g,contextptr);"],
 ];
 
 const tar = tarball(SOURCES.giac);
