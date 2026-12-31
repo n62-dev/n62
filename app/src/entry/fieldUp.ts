@@ -48,6 +48,11 @@ export async function fieldFor(c: EntryController, Field: typeof MathfieldElemen
     cut: () => c.run({ kind: "cmd", name: "deleteBackward" }), // ⌫'s own delete of a selection, one Undo step
     sheet: () => !!c.shell?.sheet, // R922
     dead: () => c.onDead(false),
+    held: (end) => {
+      const held = c.deadHeld === true; // R1122
+      if (end) c.deadHeld = false;
+      return held;
+    },
   });
   c.mf = mf;
   setStored(mf, () => c.stored); // R1110: a stored pi or i stays letters
