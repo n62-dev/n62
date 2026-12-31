@@ -104,7 +104,8 @@ describe("the matrix grid (R188)", () => {
 // R189: a cell is edited on the entry line and written back through the session's normal path as the line
 // `M:=\begin{pmatrix}…\end{pmatrix}` (fix round 2): the typed cell as typed, the other elements as the bridge's LaTeX
 // (engine/matrixRead.ts ElementTex, a float in approx()), the parser's store checked by the worker first (here a stand-in
-// that answers as told). Expected texts by hand.
+// that answers as told). G937: in the store the session is to send (submit's `keep`), an untouched element is its stored
+// text (TYPED), not the line's reading of it. Expected texts by hand.
 describe("the matrix grid's cell edit (R189)", () => {
   const key = (id: string) => keyboard.byId.get(id) ?? (() => { throw new Error(`no key ${id}`); })();
   /** The bar's ☰ (StatusLine.svelte's MENU_KEY; R723 retired the ☰ key). */
@@ -115,6 +116,7 @@ describe("the matrix grid's cell edit (R189)", () => {
   /** The worker's answer to a check (`candidate`): by default a matrix of the same size whose other elements are as they were. */
   let answer: MatrixRead["candidate"];
   const checks: string[] = [];
+  const kept: (((giac: string) => string) | undefined)[] = [];
   const typed = (cells: true | "typed", check?: string): Promise<MatrixRead> => {
     if (check !== undefined) checks.push(check);
     const candidate = answer ?? { ok: true as const, rows: 2, cols: 2, typed: ["1", "2", "?", TYPED[3] as string] };
@@ -124,10 +126,11 @@ describe("the matrix grid's cell edit (R189)", () => {
   async function at21(): Promise<{ g: MatrixGrid; line: CellLine; entry: { value: string }; session: { shift: boolean }; shell: CellLine["shell"]; sent: string[]; dead: { n: number } }> {
     answer = undefined;
     checks.length = 0;
+    kept.length = 0;
     const sent: string[] = [];
     const dead = { n: 0 };
     const entry = { value: "7", chips: {}, clear: () => void (entry.value = ""), set: (l: string) => void (entry.value = l) };
-    const session = { shift: false, alpha: false, userNames: [], submit: (l: string, g?: string) => (sent.push(`${l} | ${g ?? ""}`), Promise.resolve()) };
+    const session = { shift: false, alpha: false, userNames: [], submit: (l: string, g?: string, _c?: unknown, _t?: unknown, _r?: unknown, keep?: (giac: string) => string) => (sent.push(`${l} | ${g ?? ""}`), kept.push(keep), Promise.resolve()) };
     const shell: CellLine["shell"] = { editAside: null };
     const g = new MatrixGrid("M", () => SETTINGS, homeM, typed);
     g.open();
@@ -170,6 +173,7 @@ describe("the matrix grid's cell edit (R189)", () => {
     // the row is LaTeX the line reads back (no override: the session parses it, as a recall does)
     expect(sent).toEqual(["M:=\\begin{pmatrix}1&2\\\\9&\\operatorname{approx}\\left(0.1\\right)\\end{pmatrix} | "]);
     expect(checks).toEqual(["M:=[[1,2],[9,approx(0.1)]]"]); // the parser's store, checked before it was sent
+    expect(kept[0]?.(checks[0]!)).toBe("M:=[[1,2],[9,evalf(1/10,15)]]"); // G937: what the session sends
     expect(g.editing).toBeNull();
     expect(entry.value).toBe("7");
   });

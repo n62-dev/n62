@@ -8,11 +8,15 @@
 // R189: for the grid's write-back, each element as the definitions log types a stored value (host.ts snapshot) and as
 // LaTeX the entry line reads back (ElementTex), and the check of the store the grid built from them (checkStore): a
 // matrix of the same size, no other store, every element but the edited one as it was.
+// G937: what is drawn is drawn as Home's row draws it (shownText.ts: in DEG, `tan(x)` for the stored `tan(pi/180*x)`);
+// the stored text stays radian (`typed`), and the grid stores an untouched element by it, never by what is drawn.
 // Runs in the worker in Home's mode (host.ts matrices); the client is calc/matrices.ts.
 import { dropAngleFactor } from "./angles.ts";
 import type { GiacParse, GiacValue } from "./bridge.ts";
 import { ZERO_VALUE, type ComplexValue } from "./format.ts";
 import { floatsAsEvalf } from "./homeEval.ts";
+import { lostNumber, type NoValue } from "./novalue.ts";
+import { shownOf } from "./shownText.ts";
 import { mapNumbers, typedFromPrinted, unquote } from "./giacPrint.ts";
 import { DECIMAL_EMARK, decimalLatex } from "./decimalLatex.ts";
 import { DOUBLE_DIGITS, floatsAtDigits, floatsShown, hasFloat, partValue, valuePrecision, withDigits, type Giac } from "./numeric.ts";
@@ -48,21 +52,24 @@ export interface ElementTex {
 /** R189: the grid's store checked before it is sent. `ok`: its value's size and elements as typed text (as `typed`; R190:
  *  the grid compares the size with the one it meant, as a new row or column changes it); else why not: "store" it stores
  *  into another name or purges one (a cell `a:=5`), "shape" its value is not a matrix (a cell `M` or `[1,2]` makes a
- *  ragged list). */
-export type Candidate = { readonly ok: true; readonly rows: number; readonly cols: number; readonly typed: readonly string[] } | { readonly ok: false; readonly why: "store" | "shape" };
+ *  ragged list), "value" an element is Giac's undef (a cell `0^0`), `words` Home's for it (G937). */
+export type Candidate = { readonly ok: true; readonly rows: number; readonly cols: number; readonly typed: readonly string[] } | { readonly ok: false; readonly why: "store" | "shape" } | { readonly ok: false; readonly why: "value"; readonly words: string };
 
-/** R189: the store to check (`name:=[[…]]`, the parser's text of the grid's line) and bridge-2's parse. */
+/** R189: the store to check (`name:=[[…]]`, the parser's text of the grid's line), bridge-2's parse and Home's words for
+ *  no value (G937; passed in: they are the i18n table's). */
 export interface StoreCheck {
   readonly store: string;
   readonly parse: (text: string) => GiacParse;
+  readonly words: (why: NoValue) => string;
 }
 
 const EXACT: ValueFacts = exactFacts();
 const UNCHECKED: ValueFacts = unchecked();
 
 /** The names of `names` (the definitions log's variables) that hold a matrix, in that order, with their sizes; `cells`:
- *  with their elements too (`"typed"`: as typed text, R189). `giac` in Home's mode, its Digits the display digits `digits`. */
-export function readMatrices(giac: Giac, names: readonly string[], digits: number, cells: boolean | "typed", check?: StoreCheck): MatrixRead[] {
+ *  with their elements too (`"typed"`: as typed text, R189). `giac` in Home's mode, its Digits the display digits `digits`,
+ *  drawn in the angle mode `angle`. */
+export function readMatrices(giac: Giac, names: readonly string[], digits: number, angle: "rad" | "deg", cells: boolean | "typed", check?: StoreCheck): MatrixRead[] {
   const P = valuePrecision(digits);
   return names.flatMap((name) => {
     // the elements printed at P, so a float keeps its digits for its value
@@ -74,11 +81,11 @@ export function readMatrices(giac: Giac, names: readonly string[], digits: numbe
       const pv = withDigits(giac, DOUBLE_DIGITS, digits, () => giac.value(name, []));
       const p = pv.elements;
       if (!p || p.length !== rows * cols) return [];
-      const latex = withDigits(giac, DOUBLE_DIGITS, digits, () => p.map((_, k) => elementTex(giac, pv, k)));
+      const latex = withDigits(giac, DOUBLE_DIGITS, digits, () => p.map((_, k) => elementTex(giac, pv, k, angle)));
       const candidate = check ? checkStore(giac, check, name, digits) : undefined;
       return [{ name, rows, cols, typed: p.map(typedText), latex, ...(candidate ? { candidate } : {}) }];
     }
-    const read = cellsOf(giac, v, P, digits);
+    const read = cellsOf(giac, v, P, digits, angle);
     return read && read.length === rows * cols ? [{ name, rows, cols, cells: read }] : [];
   });
 }
@@ -93,10 +100,11 @@ function typedText(t: string): string {
  *  the entry line types it, its kind from the bridge (R189f1, P20: never read from the printed text): an integer or a
  *  rational from its exact pair (a frac with its sign before it), a float as its decimal with the exponent after the
  *  mark ᴇ (engine/decimalLatex.ts, the Solve app's rule; Giac's latex() writes `\mathrm{-3}` and `1.5e-20`, which the
- *  parser does not read), any other element through Giac's latex() with the degree factor dropped (as homeEval.ts latexShown draws it)
+ *  parser does not read), any other element through Giac's latex() with the degree factor dropped (as homeEval.ts latexShown draws it),
+ *  in DEG as a DEG engine prints it (G937, shownText.ts: `cos(40)` for the stored `cos(2*pi/9)`, so the line reads it back),
  *  and each float literal's exponent after the mark (R308: `1.5e-20+2.0\cdot i`, which the parser read as the letter e
  *  minus 20, is `1.5\emark-20+2.0\cdot i`). */
-export function elementTex(giac: Giac, v: GiacValue, k: number): ElementTex {
+export function elementTex(giac: Giac, v: GiacValue, k: number, angle: "rad" | "deg" = "rad"): ElementTex {
   const text = v.elements?.[k] ?? "";
   const q = v.exact?.[k];
   if (q) {
@@ -105,7 +113,8 @@ export function elementTex(giac: Giac, v: GiacValue, k: number): ElementTex {
     return { tex: den === "1" ? num : `${neg}\\frac{${num.slice(neg.length)}}{${den}}` };
   }
   if (v.kinds?.[k] === "float") return { tex: decimalLatex(text), float: true };
-  const tex = unquote(giac.eval(`latex(quote(${dropAngleFactor(text, "printed")}))`));
+  const plain = dropAngleFactor(text, "printed");
+  const tex = unquote(giac.eval(`latex(quote(${shownOf(giac, plain, angle).deg ?? plain}))`));
   return hasFloat(text) ? { tex: exponentsMarked(tex), giac: true, float: true } : { tex, giac: true };
 }
 
@@ -117,18 +126,24 @@ function exponentsMarked(tex: string): string {
 }
 
 /** R189: the grid's store `check.store` for `name`: no store but into `name` and no purge (bridge-2, not evaluated),
- *  then its value (not stored) a matrix, its size and elements as typed text. */
+ *  then its value (not stored) a matrix with no undef element, its size and elements as typed text. */
 function checkStore(giac: Giac, check: StoreCheck, name: string, digits: number): Candidate {
   const head = `${name}:=`;
   const p = check.parse(check.store);
   if (!check.store.startsWith(head) || !p.ok || p.top.join(",") !== name || p.targets.some((t) => t !== name) || p.heads.includes("purge")) return { ok: false, why: "store" };
-  const v = withDigits(giac, DOUBLE_DIGITS, digits, () => giac.value(check.store.slice(head.length), []));
+  const rhs = check.store.slice(head.length);
+  const v = withDigits(giac, DOUBLE_DIGITS, digits, () => giac.value(rhs, []));
+  // G937: Home's words for no value (an undef element, which may collapse the whole to [undef])
+  if (v.kind === "undef" || v.elements?.includes("undef")) {
+    const why = lostNumber(giac, "pasfl", rhs, v.text, () => false, 0, () => false) ?? "noValue";
+    return { ok: false, why: "value", words: check.words(why) };
+  }
   const [r, c] = v.kind === "matrix" ? (v.shape ?? []) : [];
   if (!r || !c || v.elements?.length !== r * c) return { ok: false, why: "shape" };
   return { ok: true, rows: r, cols: c, typed: v.elements.map(typedText) };
 }
 
-function cellsOf(giac: Giac, v: GiacValue, P: number, digits: number): MatrixCell[] | null {
+function cellsOf(giac: Giac, v: GiacValue, P: number, digits: number, angle: "rad" | "deg"): MatrixCell[] | null {
   const { elements, kinds } = v;
   if (!elements || !kinds || kinds.length !== elements.length) return null;
   return elements.map((text, k) => {
@@ -141,10 +156,10 @@ function cellsOf(giac: Giac, v: GiacValue, P: number, digits: number): MatrixCel
       const im = at && partValue(at[1], P);
       if (re && im) return { value: { re, im }, facts: hasFloat(text) ? UNCHECKED : EXACT };
     }
-    if (!hasFloat(text)) return { text };
+    if (!hasFloat(text)) return { text: shownOf(giac, text, angle).shown };
     // as Home's symbolic path (homeEval.ts): its floats at the display digits, in Giac's order of them (x+1.414)
     const shown = floatsShown(giac, text, digits, "pasfl") ?? floatsAtDigits(giac, text, digits);
     giac.eval("purge(pasfl)");
-    return { text: shown, unchecked: true };
+    return { text: shownOf(giac, shown, angle).shown, unchecked: true };
   });
 }

@@ -12,6 +12,9 @@
 // reads the grid again. Before that the worker checks the parser's store (matrixRead.ts checkStore): a matrix of the
 // same size, no other store, every other element as it was. A refusal shows under the grid and sends nothing; Esc ends
 // the edit and the old value stays.
+// G937: the row's LaTeX holds every element as the row draws it (in DEG `cos(40)` for the stored `cos(2*pi/9)`), but an
+// untouched element is stored by its stored text, never by what the line reads (spliceKept); the line's reading must
+// still be its value, for a recall (commit). A tap on a cell moves the highlight there; a half-typed cell is entered first.
 // R190 (docs/04 5.3): ☰ opens the grid's menu (1 Add a row, 2 Add a column at the end, with zeros; 3 Delete the row, 4 the
 // column under the highlight; a matrix keeps one cell at least), and a pick writes the matrix back as a cell does: its
 // elements as LaTeX the line reads back, the store checked by the worker, one history row. `createMatrix` (the sheet's
@@ -23,6 +26,7 @@ import { engineFormat, type HomeOutcome } from "../calc/port.ts";
 import type { EntryController } from "../entry/controller.ts";
 import { t } from "../i18n/index.ts";
 import { findText } from "../i18n/enFind.ts";
+import { topLevelArgs } from "../engine/giacPrint.ts";
 import type { ChipTable } from "../input/chips.ts";
 import { parseFailText } from "../input/errors.ts";
 import { STORE_ARROW, type ActionBody, type Key, type Layer, type Special } from "../keyboard/keyboard.ts";
@@ -149,6 +153,24 @@ export class MatrixGrid {
     if (!Array.isArray(this.cells)) return;
     this.row = Math.max(0, Math.min(this.rows - 1, this.row + dr));
     this.col = Math.max(0, Math.min(this.cols - 1, this.col + dc));
+  }
+
+  /** G937: a tap on the cell (`r`, `c`) moves the highlight there; a half-typed cell is entered first, and when it is
+   *  refused the highlight stays on it. An edit with nothing typed ends. */
+  tap(r: number, c: number): void {
+    if (!Array.isArray(this.cells) || this.pending) return;
+    this.refusal = null;
+    this.menu = null;
+    const go = (): void => void ((this.row = r), (this.col = c));
+    const line = this.saved?.line;
+    if (!this.editing || !line) return go();
+    if (this.editing.row === r && this.editing.col === c) return;
+    const typed = line.entry.value;
+    if (typed.trim() === "") {
+      this.end();
+      return go();
+    }
+    this.pending = this.write(line, typed, line.entry.chips).then(() => void (this.editing || go())).finally(() => (this.pending = null));
   }
 
   /**
@@ -298,10 +320,11 @@ export class MatrixGrid {
   }
 
   /** The matrix of `rows` × `cols` elements `tex` (each as LaTeX the line reads back): refused when the parser refuses
-   *  it; else the line of the whole store, checked by the worker (refused when it is not a matrix of that size, as a cell
-   *  of more than one value makes it, stores or purges another name, or changes an element that `from` keeps: the old
-   *  index of the new element i, or -1 for one that is new or typed), sent through the session's normal path, and the
-   *  grid read again. */
+   *  it; else the line of the whole store, its reading checked by the worker (refused when an element has no value, when
+   *  it is not a matrix of that size, as a cell of more than one value makes it, stores or purges another name, or reads
+   *  an element that `from` keeps (the old index of the new element i, or -1 for one that is new or typed) as another
+   *  value: `normal` of the difference, where the texts differ), sent through the session's normal path with each kept
+   *  element by its stored text (G937, spliceKept), and the grid read again. */
   private async commit(line: CellLine, chips: ChipTable, m: MatrixRead, tex: readonly string[], rows: number, cols: number, from: (i: number) => number): Promise<void> {
     const names = line.session.userNames;
     let entry: typeof import("../input/entry.ts");
@@ -321,11 +344,17 @@ export class MatrixGrid {
     if (!store.startsWith(`${this.name}:=`)) return void (this.refusal = findText("matrix.notKept"));
     const c = await this.elements("typed", store).catch(() => null);
     if (!c?.candidate || !c.typed) return void (this.refusal = findText("matrix.unread"));
-    if (!c.candidate.ok) return void (this.refusal = findText(c.candidate.why === "store" ? "matrix.noStore" : "matrix.oneValue"));
+    if (!c.candidate.ok) return void (this.refusal = c.candidate.why === "value" ? c.candidate.words : findText(c.candidate.why === "store" ? "matrix.noStore" : "matrix.oneValue"));
     if (c.candidate.rows !== rows || c.candidate.cols !== cols) return void (this.refusal = findText("matrix.oneValue"));
     const was = c.typed;
-    if (c.candidate.typed.some((t, i) => from(i) >= 0 && t !== was[from(i)])) return void (this.refusal = findText("matrix.notKept"));
-    const job = line.session.submit(row, undefined, chips);
+    // G937: the line's reading of a kept element may print otherwise (cos(pi/180*180*x/pi) for cos(x) stored in RAD)
+    const differ = c.candidate.typed.flatMap((t, i) => (from(i) >= 0 && t !== was[from(i)] ? [`normal((${t})-(${was[from(i)]}))`] : []));
+    if (differ.length) {
+      const d = (await this.elements("typed", `${this.name}:=[[${differ.join(",")}]]`).catch(() => null))?.candidate;
+      if (!d?.ok || d.typed.some((t) => t !== "0")) return void (this.refusal = findText("matrix.notKept"));
+    }
+    const keep = (giac: string): string => spliceKept(giac, this.name, rows, cols, (i) => was[from(i)]);
+    const job = line.session.submit(row, undefined, chips, undefined, undefined, keep);
     if (!job) return void (this.refusal = t("status.busy")); // a job runs: the edit stays, Enter again later
     this.end();
     await job;
@@ -370,6 +399,16 @@ export class MatrixGrid {
 function actionIn(key: Key, layer: Layer | undefined, s: CellLine["session"]): ActionBody | undefined {
   const k = key.actions;
   return (layer === undefined ? s.alpha : layer === "alpha") ? (k.alpha ?? k.primary) : (layer === undefined ? s.shift : layer === "shift") ? k.shift : k.primary;
+}
+
+/** G937: the parser's store `name:=[[…]]` with element i (row by row) replaced by `kept(i)`, the stored text of an
+ *  untouched element, where it gives one. A text of another shape is left as it is: checkStore refuses what differs. */
+function spliceKept(giac: string, name: string, rows: number, cols: number, kept: (i: number) => string | undefined): string {
+  const head = `${name}:=`;
+  const list = (t: string): string[] => (t.startsWith("[") && t.endsWith("]") ? topLevelArgs(t.slice(1, -1), "typed") : []);
+  const lines = giac.startsWith(head) ? list(giac.slice(head.length).trim()).map((l) => list(l.trim())) : [];
+  if (lines.length !== rows || lines.some((l) => l.length !== cols)) return giac;
+  return `${head}[${lines.map((l, r) => `[${l.map((e, c) => kept(r * cols + c) ?? e).join(",")}]`).join(",")}]`;
 }
 
 /** R300: a dead press in the grid (the double haptic), used up. */
