@@ -2,21 +2,24 @@
 # Changed by Pascaline contributors, 2026-12-31
 --- a/src/gen.cc
 +++ b/src/gen.cc
-@@ -10783,6 +10783,25 @@
+@@ -10783,6 +10783,28 @@
      return type==_SYMB && _SYMBptr->sommet==u;
    }
  
 +  bool is_constant_idnt(const gen & g); // N62 patch 0119 (prog.cc)
 +  // N62 patch 0119 (G938f2): the other side of "false or b" and "true and b" comes back as it is only while it holds a free
-+  // name (no constant such as pi, no unit) or is undef; pi or sqrt(2) is a number, so true by is_zero
++  // name (no constant such as pi) or is undef; pi or sqrt(2) is a number, so true by is_zero, and 2_m goes by its value 2
 +  static bool logic_side_stays(const gen & g){
 +    if (g.type!=_IDNT && g.type!=_SYMB)
 +      return false;
 +    if (is_undef(g))
 +      return true;
++    // lidnt lists a unit's name too, so a quantity is looked at by its value; _Z0 of isolve is a free name
++    if (g.is_symb_of_sommet(at_unit) && g._SYMBptr->feuille.type==_VECT)
++      return logic_side_stays(g._SYMBptr->feuille._VECTptr->front());
 +    vecteur v(lidnt(g));
 +    for (const_iterateur it=v.begin();it!=v.end();++it){
-+      if (!is_constant_idnt(*it) && !(it->type==_IDNT && it->_IDNTptr->id_name[0]=='_'))
++      if (!is_constant_idnt(*it))
 +        return true;
 +    }
 +    return false;
@@ -28,7 +31,7 @@
    gen operator && (const gen & a,const gen & b){
      if (a.type==_VECT && b.type==_VECT && (a.subtype==_SET__VECT || b.subtype==_SET__VECT))
        return _intersect(makesequence(a,b),context0);
-@@ -10803,12 +10822,12 @@
+@@ -10803,12 +10825,12 @@
      if (a.type<=_CPLX || a.type==_FLOAT_ || a.type==_FRAC){
        if (b.type<=_CPLX || b.type==_FLOAT_ || b.type==_FRAC)
  	return change_subtype(!is_zero(b),_INT_BOOLEAN);
@@ -43,7 +46,7 @@
      }
      if (a.is_symb_of_sommet(at_and)){
        if (b.is_symb_of_sommet(at_and))
-@@ -10834,12 +10853,12 @@
+@@ -10834,12 +10856,12 @@
    gen operator || (const gen & a,const gen & b){
      if (a.type==_VECT && b.type==_VECT && (a.subtype==_SET__VECT || b.subtype==_SET__VECT))
        return _union(makesequence(a,b),context0);

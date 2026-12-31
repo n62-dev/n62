@@ -3471,3 +3471,5 @@ cases:
   - { id: "g938f2-cas-and-pi", kind: "cas", input: "1 and pi", expect: "true", patch: "0119", source: "derived", note: "G938f2: true (stock gave pi)" }
   - { id: "g938f2-cas-false-or", kind: "cas", input: "false or (x>3)", expect: "x>3", patch: "0119", source: "derived", note: "G938f2 control: a test with a free name comes back" }
   - { id: "g938f2-cas-convert-plus", kind: "cas", input: "convert(piecewise(x==2,5,x!=2,x*(x+1)),`+`)", expect: "piecewise((x==2),5,x<>2,x^2+x)", patch: "0119", source: "derived", note: "G938f2: convert with `+` keeps the point (showed x^2+x)" }
+  - { id: "g938f2-cas-or-unit", kind: "cas", input: "0 or 2_m", expect: "true", patch: "0119", source: "derived", note: "G938f2: a quantity is a number, so true (showed 2_m)" }
+  - { id: "g938f2-cas-or-isolve-letter", kind: "cas", input: "size(lname(0 or (rhs(isolve(2*x+y=1,[x,y])[0])>3)))", expect: "1", patch: "0119", source: "derived", note: "G938f2 control: the letter isolve makes (_Z0) is a free name, so the test comes back, not true" }
