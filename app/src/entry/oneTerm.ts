@@ -15,6 +15,7 @@ import { DIFF, LETTERS, atomAfter, isInfixWord, isName, latexAt } from "./boxes.
 import { EMARK } from "./macros.ts";
 import { groupEnd } from "../input/tokenize.ts";
 import { bareChips } from "../input/unitCarry.ts";
+import { GREEK } from "../input/insertSymbol.ts";
 import { undoStep } from "./undoStep.ts";
 
 type Field = Pick<MathfieldElement, "getElementInfo" | "selection" | "position" | "lastOffset">;
@@ -59,9 +60,9 @@ const bindsBefore = (l: string): boolean => l === "-" || l === "\\div" || l.star
 const bindsAfter = (l: string): boolean => l.startsWith("^") || l.startsWith(LINE_CARET);
 const isTimesSign = (l: string): boolean => l === TIMES || l === "\\cdot" || l === "\\div";
 
-/** A Greek letter (Shift + 9) and a matrix are factors with no × too, which the term patterns above do not hold. */
-const GREEK: ReadonlySet<string> = new Set("alpha beta gamma Gamma delta Delta epsilon varepsilon zeta eta theta iota kappa lambda Lambda mu nu xi Xi Pi rho sigma Sigma tau upsilon phi varphi Phi chi psi Psi omega Omega".split(" ").map((n) => `\\${n}`));
-const unmarked = (l: string): boolean => GREEK.has(l) || l.startsWith("\\begin{");
+/** A Greek letter (Shift + 9) and a matrix are factors with no × too, which the term patterns above do not hold; nor do
+ *  they hold ∫ after a chip (below; Σ, Π and lim are names, startsTerm's). */
+const unmarked = (l: string): boolean => (l.startsWith("\\") && Object.hasOwn(GREEK, l.slice(1))) || l.startsWith("\\begin{");
 
 /** R1102, R1124 (F688): a result chip between the atoms `prev` and `next` ("": none) is drawn in brackets: something there
  *  binds into its drawn value, or × or ÷, written or not, stands beside a sum (`2×3+4i` reads 6+4i). */
@@ -69,7 +70,7 @@ export function bracketsBeside(chip: string, prev: string, next: string): boolea
   const v = chipValue(chip);
   if (v === undefined) return false;
   if ((bindsBefore(prev) || bindsAfter(next) || next === "!") && moreThanOneTerm(v)) return true;
-  return (isTimesSign(prev) || isTimesSign(next) || endsTerm(prev) || startsTerm(next) || unmarked(prev) || unmarked(next)) && drawnSum(v);
+  return (isTimesSign(prev) || isTimesSign(next) || endsTerm(prev) || startsTerm(next) || unmarked(prev) || unmarked(next) || next.startsWith("\\int")) && drawnSum(v);
 }
 
 /** R1124: a negative chip right after a term, with no × between them, reads as a difference: `x−1.5` is x×(−1.5). */

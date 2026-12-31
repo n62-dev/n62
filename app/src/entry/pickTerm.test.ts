@@ -165,11 +165,16 @@ describe("putText on an app's line: a pick is not run through asOneTerm as well 
 describe("bracketsBeside", () => {
   const SUM = "\\res{1}{3+4\\mathrm{i}}";
   test.each(["\\times", "\\cdot", "\\div", "x", "\\right)"])("a sum after %s", (prev) => expect(bracketsBeside(SUM, prev, "")).toBe(true));
-  test.each(["\\lambda", "\\Delta", "\\begin{pmatrix}1\\end{pmatrix}"])("a sum beside %s, a factor with no ×", (l) => {
+  test.each(["\\lambda", "\\Delta", "\\Theta", "\\vartheta", "\\begin{pmatrix}1\\end{pmatrix}"])("a sum beside %s, a factor with no ×", (l) => {
     expect(bracketsBeside(SUM, l, "")).toBe(true);
     expect(bracketsBeside(SUM, "", l)).toBe(true);
   });
   test.each(["\\times", "\\div", "x", "\\left("])("a sum before %s", (next) => expect(bracketsBeside(SUM, "", next)).toBe(true));
+  test("a sum before ∫, which the parser multiplies it by; before ∫'s own d it is the integrand", () => {
+    expect(bracketsBeside(SUM, "", "\\int_{0}^{1}")).toBe(true);
+    expect(bracketsBeside(SUM, "", "\\mathrm{d}")).toBe(false);
+    expect(bracketsBeside(SUM, "\\int_{0}^{1}", "")).toBe(false);
+  });
   test("a sum alone, beside + or =, or before %, stays bare", () => {
     for (const [prev, next] of [["", ""], ["+", ""], ["", "+"], ["=", ""], ["", "\\%"]] as const) expect(bracketsBeside(SUM, prev, next)).toBe(false);
   });

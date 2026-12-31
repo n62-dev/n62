@@ -73,6 +73,14 @@ describe("compose: the forms of the binary keys", () => {
     expect(run(two, "add")?.latex).toBe("\\res{1}{3+4i}+\\res{2}{1+i}");
     expect(run(two, "div")?.latex).toBe("\\frac{\\res{1}{3+4i}}{\\res{2}{1+i}}");
   });
+  it("a unit row's chip is paired the same way: x² on −1.5 m, 5.0±1.0 km × 2", () => {
+    const [m, km] = ["-1.5\\,\\mathrm{m}", "5.0\\pm1.0\\,\\mathrm{km}"];
+    const unit = (text: string) => ({ text, dim: "m1", slot: { tokens: [{ unit: text }] } });
+    const sq = run([L("u1", m, [], { unit: unit("m") })], "sq");
+    expect(sq?.latex).toBe(`${paired(1, m)}^{2}`);
+    expect(sq?.units).toBe(true);
+    expect(run([L("u2", km, [], { unit: unit("km") }), L("u1", "2")], "mul")?.latex).toBe(`\\res{1}{2}\\times${paired(2, km)}`);
+  });
   it("x² on −1.5 is in brackets", () => {
     expect(run([L("u1", "-1.5")], "sq")?.latex).toBe(`${paired(1, "-1.5")}^{2}`);
   });

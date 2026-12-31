@@ -10,7 +10,7 @@ import { appAction, appText, lineKind, type Where } from "./appValue.ts";
 import type { Chip, ChipTable } from "../input/chips.ts";
 import type { EntryController } from "./controller.ts";
 import { bracketBack, emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp, type KeyBack } from "./delete.ts";
-import { mendChips, raiseChip } from "./chipBrackets.ts";
+import { mendChips, mendDelete, raiseChip } from "./chipBrackets.ts";
 import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alphaWord.ts";
 import { typedConst } from "./typedConst.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
@@ -423,7 +423,7 @@ function onField(mf: MathfieldElement, a: ActionBody, grown: Grown | undefined, 
     if (back) return void mf.focus();
     // R186: ⌫ in an empty last row or column of Shift + 5's matrix takes it back; R945: every other ⌫ and Del press on the line
     // is ours (entry/delete.ts, rules 1-4), MathLive's own delete is not reached. R987: each press is its own Undo step
-    undoStep(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)));
+    undoStep(mf, () => mendDelete(mf, () => void ((dir < 0 && grown?.back(mf)) || press(mf, dir)))); // R1124: × brought to a chip
     mf.focus();
     return;
   }

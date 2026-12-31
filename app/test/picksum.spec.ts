@@ -279,3 +279,62 @@ test("control: textbook ÷ needs none, the fraction brackets", async ({ page }) 
   await tap(page, ["div"]);
   expect(await entryValue(page)).toMatch(re(String.raw`\\frac\{${CHIP}\}\{\\placeholder\{\}\}`));
 });
+
+// The ∫ template after the pick is a factor with no × too: (3+4i)·∫₀¹x dx = 1.5+2i.
+test("the pick, then ∫", async ({ page }) => {
+  await row(page, COMPLEX);
+  await pickTop(page);
+  await page.evaluate(() => window.n62.entry.run({ kind: "insert", latex: "\\int_{0}^{1}x\\,\\mathrm{d}x" }));
+  await enter(page, re(String.raw`${PAIRED}\\int.*`), "1.5+2*i", "=");
+});
+
+// A ⌫ or Del (a cut: lineclip.spec.ts) that brings × up to a bare chip: `2×5+` and the pick, the `5+` taken out, is 2(3+4i) = 6+8i.
+async function fivePlus(page: Page): Promise<string> {
+  await row(page, COMPLEX);
+  await tap(page, ["d2", "mul", "d5", "add"]);
+  await pickTop(page);
+  const line = await entryValue(page);
+  expect(line).not.toContain("\\left(");
+  return line;
+}
+const TAKEN = [
+  { name: "⌫ ⌫", run: (page: Page) => tap(page, ["left", "bksp", "bksp"]) },
+  {
+    name: "Del Del",
+    run: async (page: Page) => {
+      await tap(page, ["left", "left", "left"]);
+      await page.evaluate(() => window.n62.entry.focus());
+      await page.keyboard.press("Delete");
+      await page.keyboard.press("Delete");
+    },
+  },
+];
+for (const t of TAKEN)
+  for (const line of [false, true])
+    test(`${t.name} beside a picked sum, ${line ? "one-line" : "textbook"}: the chip gets its brackets`, async ({ page }) => {
+      if (line) await oneLine(page);
+      await fivePlus(page);
+      await t.run(page);
+      await enter(page, re(String.raw`2\\times${PAIRED}`), "6+8*i", "=");
+    });
+
+test("the last ⌫ that brackets the chip is one Undo step", async ({ page }) => {
+  await fivePlus(page);
+  await tap(page, ["left", "bksp"]);
+  const before = await entryValue(page);
+  await tap(page, ["bksp"]);
+  expect(await entryValue(page)).toMatch(re(String.raw`2\\times${PAIRED}`));
+  await tap(page, ["undo"]);
+  expect(await entryValue(page)).toBe(before);
+});
+
+test("⌫ at the start of the bracket keeps it, and the next one takes the ×", async ({ page }) => {
+  await row(page, COMPLEX);
+  await tap(page, ["d2", "mul"]);
+  await pickTop(page);
+  const paired = await entryValue(page);
+  await tap(page, ["left", "left", "bksp"]);
+  expect(await entryValue(page)).toBe(paired);
+  await tap(page, ["bksp"]);
+  await enter(page, re(String.raw`2${PAIRED}`), "6+8*i", "=");
+});

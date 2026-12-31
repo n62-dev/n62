@@ -503,3 +503,16 @@ test("control: a sum chip, a part, pasted after 3+ stays bare", async ({ page })
   await paste(page);
   await expect.poll(() => entryValue(page)).toBe(`3+${chip}`);
 });
+
+// R1124: the cut is ⌫'s delete of the selection: a cut that brings × up to a bare chip brackets it
+test("a cut of 5+ between 2× and a sum chip puts the chip in brackets", async ({ page }) => {
+  await tap(page, [...SUM, "enter"]);
+  await resultIs(page, "3+4*i");
+  await tap(page, ["d2", "mul", "d5", "add", "up", "enter"]);
+  await focusLine(page);
+  await expect.poll(() => entryValue(page)).toContain("\\res{");
+  await press(page, "ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft", "ControlOrMeta+x");
+  await expect.poll(() => entryValue(page)).toMatch(/^2\\times\\left\(\\res\{\d+\}\{.*\}\\right\)$/);
+  await press(page, "Enter");
+  await resultIs(page, "6+8*i", 2);
+});

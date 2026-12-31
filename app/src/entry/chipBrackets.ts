@@ -100,3 +100,26 @@ export function mendChips(mf: MathfieldElement, press: () => void): KeyBack | un
   });
   return back;
 }
+
+/** The chip at offset `at`, if the atoms on its two sides read it as another value, goes in brackets. */
+function mendOne(mf: MathfieldElement, at: number): void {
+  const chip = at > 0 ? latexAt(mf, at) : "";
+  if (!chipNeedsBrackets(chip)) return;
+  const from = atomStart(mf, at);
+  const next = atomAfter(mf, at);
+  if (mustPair(chip, from > 0 ? latexAt(mf, from) : "", next ? latexAt(mf, next) : "")) pair(mf, from, at);
+}
+
+/**
+ * R1124: do a ⌫, Del or cut (`press`, in its own Undo step). It can bring × beside a chip no key wrote one beside (`2×5+`
+ * and a picked 3+4i, the `5+` taken out), or take its brackets away: a chip then at the caret gets them (mendOne).
+ */
+export function mendDelete(mf: MathfieldElement, press: () => void): void {
+  const line = mf.getValue();
+  press();
+  if (mf.getValue() === line) return;
+  const [a, b] = mf.selection.ranges[0] ?? [mf.position, mf.position];
+  const after = atomAfter(mf, Math.max(a, b));
+  if (after) mendOne(mf, after); // (the one after first: its brackets leave the offsets before it)
+  mendOne(mf, Math.min(a, b));
+}

@@ -38,30 +38,30 @@ const BEFORE = ["\\times", "\\cdot", "\\div", "-"];
 const AFTER = ["\\times", "\\cdot", "\\div", "^", "!"];
 
 /** Fill the action's template: `#@` and `#0` with `first` (the operand before the key), `#?` with `second`. One pass,
- *  so a shown value that holds `#` is never read as a slot. `pair`: a chip the line would read as another value goes in
- *  brackets, as on the typed line (R1102, R1124). */
-const fill = (t: string, pair: boolean, first: string, second = ""): string =>
+ *  so a shown value that holds `#` is never read as a slot. A chip the line would read as another value goes in brackets,
+ *  as on the typed line (R1102, R1124); in a unit row its slot goes in with it (slotFormula). */
+const fill = (t: string, first: string, second = ""): string =>
   t.replace(/#[@0?]/g, (m: string, at: number) => {
     const chip = m === "#?" ? second : first;
     const [left, right] = [t.slice(0, at).trim(), t.slice(at + m.length).trim()];
-    return pair && bracketsBeside(chip, BEFORE.find((o) => left.endsWith(o)) ?? "", AFTER.find((o) => right.startsWith(o)) ?? "") ? `\\left(${chip}\\right)` : chip;
+    return bracketsBeside(chip, BEFORE.find((o) => left.endsWith(o)) ?? "", AFTER.find((o) => right.startsWith(o)) ?? "") ? `\\left(${chip}\\right)` : chip;
   });
 
 /** The line of an operation of arity 2 (A op B) by the key's action: a typed or inserted operator goes between them; a
  *  template with `#@` and `#?` (÷, xʸ) takes A and B in those slots. Else null. */
-function binary(a: ActionBody, pair: boolean, A: string, B: string): string | null {
-  if (a.kind === "type") return fill(`#@${a.text}#?`, pair, A, B);
+function binary(a: ActionBody, A: string, B: string): string | null {
+  if (a.kind === "type") return fill(`#@${a.text}#?`, A, B);
   if (a.kind !== "insert") return null;
   const slots = a.latex.match(/#[@0?]/g) ?? [];
-  if (slots.length === 0) return fill(`#@${a.latex}#?`, pair, A, B);
-  return slots.length === 2 && slots.includes("#@") && slots.includes("#?") ? fill(a.latex, pair, A, B) : null;
+  if (slots.length === 0) return fill(`#@${a.latex}#?`, A, B);
+  return slots.length === 2 && slots.includes("#@") && slots.includes("#?") ? fill(a.latex, A, B) : null;
 }
 
 /** The line of an operation of arity 1 (op B): the one `#0` or `#@` slot of the key's template, no `#?`. Else null. */
-function unary(a: ActionBody, pair: boolean, B: string): string | null {
+function unary(a: ActionBody, B: string): string | null {
   if (a.kind !== "insert") return null;
   const slots = a.latex.match(/#[@0?]/g) ?? [];
-  return slots.length === 1 && slots[0] !== "#?" ? fill(a.latex, pair, B) : null;
+  return slots.length === 1 && slots[0] !== "#?" ? fill(a.latex, B) : null;
 }
 
 /**
@@ -84,9 +84,8 @@ export function compose(levels: readonly RpnLevel[], keyId: string, layer: Layer
     return resChip(k, l.shown);
   };
   const parts = ops.map(chip);
-  const units = ops.some((l) => l.chip.unit !== undefined); // (the unit view puts its slots after each chip: no pair there)
-  const latex = n === 2 ? binary(action, !units, parts[0] as string, parts[1] as string) : unary(action, !units, parts[0] as string);
-  return latex === null ? null : { latex, chips, units };
+  const latex = n === 2 ? binary(action, parts[0] as string, parts[1] as string) : unary(action, parts[0] as string);
+  return latex === null ? null : { latex, chips, units: ops.some((l) => l.chip.unit !== undefined) };
 }
 
 /** What `applyOp` reaches the row and the stack through: Session's own parts, unchanged (R254 supplies the real port). */
