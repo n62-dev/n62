@@ -152,6 +152,9 @@ export interface FieldEvents {
   sheet(): boolean;
   /** R922: the dead press (docs/05 3.7), a press all the same (R107). */
   dead(): void;
+  /** R1122: a dead `^` was typed and the system may still hold it: what it composes is no text of the line's. `end`: the
+   *  composition is over, and the hold with it. */
+  held(end?: boolean): boolean;
 }
 
 /**
@@ -260,10 +263,12 @@ function typedRoot(mf: MathfieldElement, on: FieldEvents): void {
  * come with the next character typed once the sheet is closed. The dead press once per character or composition.
  * Not MathLive's read-only mode: it blocks our own edits made through executeCommand (an `insert` command left the line empty,
  * measured 2026-11-24; runOnField types and deletes that way), while a sheet's pick may still have to edit the line.
+ * R1122: after a dead `^` typed as `^` the system's own composition (the `^` or `ê` it makes of the held key) is shut out
+ * the same way, with no dead press.
  */
 function sheetShut(mf: MathfieldElement, on: FieldEvents): void {
-  const shut = (ev: Event): boolean => {
-    if (ev.composedPath()[0] === mf || !on.sheet()) return false;
+  const shut = (ev: Event, held = false): boolean => {
+    if (ev.composedPath()[0] === mf || !(held || on.sheet())) return false;
     ev.preventDefault();
     ev.stopPropagation();
     return true;
@@ -274,11 +279,11 @@ function sheetShut(mf: MathfieldElement, on: FieldEvents): void {
   };
   const capture = { capture: true };
   mf.addEventListener("cut", (ev) => void (shut(ev) && on.dead()), capture);
-  mf.addEventListener("beforeinput", (ev) => void (shut(ev) && !ev.isComposing && on.dead()), capture);
-  mf.addEventListener("input", (ev) => void (shut(ev) && empty(ev)), capture);
-  mf.addEventListener("compositionstart", (ev) => void shut(ev), capture);
-  mf.addEventListener("compositionupdate", (ev) => void shut(ev), capture);
-  mf.addEventListener("compositionend", (ev) => void (shut(ev) && (empty(ev), on.dead())), capture);
+  mf.addEventListener("beforeinput", (ev) => void (shut(ev, on.held()) && !ev.isComposing && on.sheet() && on.dead()), capture);
+  mf.addEventListener("input", (ev) => void (shut(ev, on.held()) && empty(ev)), capture);
+  mf.addEventListener("compositionstart", (ev) => void shut(ev, on.held()), capture);
+  mf.addEventListener("compositionupdate", (ev) => void shut(ev, on.held()), capture);
+  mf.addEventListener("compositionend", (ev) => void (shut(ev, on.held(true)) && (empty(ev), on.sheet() && on.dead())), capture);
 }
 
 /**

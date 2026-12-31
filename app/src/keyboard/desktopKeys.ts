@@ -156,6 +156,20 @@ export function readDesktop(doc: unknown): DesktopMap {
 /** The shipped table (in dev and tests the import is the whole file; in the build, `desktop` alone). */
 export const desktop: DesktopMap = readDesktop((raw as { desktop?: unknown }).desktop);
 
+/** What the board types unshifted at each place, a dead key's sign too: Chromium's layout map (Firefox, Safari and
+ *  Android's WebView have none; an embedded page is refused one). */
+let layout: ReadonlyMap<string, string> = new Map();
+let asked: Promise<ReadonlyMap<string, string>> | undefined;
+
+/** R1122: the layout map, asked once (deskDraw.svelte.ts, with the field); empty where there is none. */
+export function layoutMap(): Promise<ReadonlyMap<string, string>> {
+  const board = (globalThis.navigator as (Navigator & { keyboard?: { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> } }) | undefined)?.keyboard;
+  return (asked ??= Promise.resolve(board?.getLayoutMap?.()).then((m) => (layout = m ?? layout), () => layout));
+}
+
+/** The layout map's sign for a place, once it is in. */
+export const layoutSign = (code: string): string | undefined => layout.get(code);
+
 /** The base of an Alt or Ctrl chord: a digit by its place (Alt + Shift + 1 is `!` on most layouts), a letter by the
  *  layout's letter, else by its place (a Mac's Option gives another character: Option + S is ß). */
 function chordBase(ev: Pick<KeyboardEvent, "key" | "code">): string | undefined {

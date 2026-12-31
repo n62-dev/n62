@@ -5,7 +5,7 @@
 // the mode (keys: clear; type: back to keys mode). A session starts in keys mode where no coarse pointer exists and in
 // type mode on a touch device with a keyboard (desk-1). Key sequences; expected values are derived (what the keys type),
 // the walk-through's by the oracle (mpmath, 30 digits: 2*sin(pi/6)+sqrt(2) = 2.41421356237309504880168872421).
-import { devices, expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { devices, expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { backOnView, entryValue, inUnits, lastResult, open, tapCounts } from "./helpers.ts";
 
 const DESKTOP = { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false };
@@ -581,5 +581,172 @@ test.describe("R1014: Esc in an app view, type mode", () => {
     await line(page, "x"); // nothing wiped: keys mode
     await keys(page, "Digit7");
     await line(page, "x7");
+  });
+});
+
+// R1122: `^` is a dead key on the default German (Backquote) and Swiss German (Equal) layouts: its keydown has `key:
+// "Dead"` and no character. The layout map (stubbed here; Chromium's gives the dead key's sign) says what it is. 2^10 =
+// 1024 is derived (integer arithmetic). Synthetic events hold no dead state in the system.
+type Pressed = Typed | readonly [key: "Dead", code: string, shift?: boolean];
+type LayoutMap = readonly (readonly [code: string, sign: string])[];
+const GERMAN: LayoutMap = [["Backquote", "^"], ["Equal", "´"], ["Digit6", "6"]];
+const SWISS: LayoutMap = [["Equal", "^"], ["BracketRight", "¨"]];
+const US: LayoutMap = [["Backquote", "`"], ["Equal", "="], ["Digit6", "6"]];
+const BEPO: LayoutMap = [["KeyY", "^"]]; // French BÉPO: the dead ^ on a letter's place
+const X: Typed = ["x", "KeyR"];
+
+test.describe("R1122: a dead ^ types ^", () => {
+  let ctx: BrowserContext;
+  let page: Page;
+  test.afterEach(async () => {
+    await ctx.close();
+  });
+  /** A page whose `navigator.keyboard` gives `map` (null: none, as Firefox and Safari). */
+  async function board(browser: Browser, map: LayoutMap | null, typeMode = false): Promise<void> {
+    ctx = await browser.newContext({ ...DESKTOP, baseURL: base() });
+    page = await ctx.newPage();
+    await page.addInitScript((entries) => {
+      Object.defineProperty(navigator, "keyboard", { configurable: true, value: entries ? { getLayoutMap: async () => new Map(entries) } : undefined });
+    }, map);
+    await open(page, "");
+    await page.waitForFunction(() => window.n62.session.engineState === "ready", undefined, { timeout: 20_000 });
+    await focus(page);
+    if (typeMode) await keys(page, "Tab");
+  }
+  /** Events as a board sends them: a dead key is a `rawKeyDown` with no text. */
+  async function sent(events: readonly Pressed[], alt = 0): Promise<void> {
+    const cdp = await ctx.newCDPSession(page);
+    for (const [key, code, shift] of events) {
+      const modifiers = (shift ? 8 : 0) | alt;
+      await cdp.send("Input.dispatchKeyEvent", key === "Dead" ? { type: "rawKeyDown", key, code, modifiers } : { type: "keyDown", key, code, text: key, modifiers });
+      await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code, modifiers });
+    }
+    await cdp.detach();
+  }
+  const counted = async (name: string): Promise<number> => (await tapCounts(page)).keys[name] ?? 0;
+  /** The keypad's Esc: it clears the line in either mode, and the mode stays. */
+  async function wipe(): Promise<void> {
+    await page.locator('[data-key="esc"]').click();
+    await line(page, "");
+    await focus(page);
+  }
+
+  for (const [layout, map, code] of [["German", GERMAN, "Backquote"], ["Swiss", SWISS, "Equal"], ["BÉPO", BEPO, "KeyY"]] as const) {
+    for (const mode of ["keys", "type"] as const) {
+      test(`${layout}, ${mode} mode: 2^10 is 1024 and x^2 is typed`, async ({ browser }) => {
+        await board(browser, map, mode === "type");
+        await sent([d(2), ["Dead", code], d(1), d(0)]);
+        await keys(page, "Enter");
+        await done(page, 1);
+        await expect(lastResult(page)).toHaveAttribute("data-text", "1024");
+        await sent([mode === "keys" ? X : ["x", "KeyX"], ["Dead", code], d(2)]);
+        await line(page, /^x\^\{?2\}?$/);
+      });
+    }
+  }
+
+  for (const mode of ["keys", "type"] as const) {
+    test(`${mode} mode: the system's ^ or ê on the next key gives no second ^ and no accent`, async ({ browser }) => {
+      await board(browser, GERMAN, mode === "type");
+      await sent([d(2), ["Dead", "Backquote"], ["^", "Backquote"], d(3)]);
+      await line(page, /^2\^\{?3\}?$/);
+      await wipe();
+      // Space is the system's way to the sign alone: it adds no space
+      await sent([d(2), ["Dead", "Backquote"], [" ", "Space"], d(3)]);
+      await line(page, /^2\^\{?3\}?$/);
+    });
+  }
+
+  test("type mode: a composed ê is the letter e, ² is the digit 2", async ({ browser }) => {
+    await board(browser, GERMAN, true);
+    await sent([d(2), ["Dead", "Backquote"], ["ê", "KeyE"]]);
+    await line(page, /^2\^\{?e\}?$/);
+    await wipe();
+    await sent([d(2), ["Dead", "Backquote"], ["²", "Digit2"]]);
+    await line(page, /^2\^\{?2\}?$/);
+  });
+
+  test("a system that still composes the dead key puts no text on the line, and the next composition is the line's", async ({ browser }) => {
+    await board(browser, GERMAN, true);
+    await sent([d(2), ["Dead", "Backquote"]]);
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", { text: "^", selectionStart: 1, selectionEnd: 1 });
+    await cdp.send("Input.insertText", { text: "ê" });
+    await sent([d(3)]);
+    await line(page, /^2\^\{?3\}?$/);
+    await cdp.send("Input.imeSetComposition", { text: "µ", selectionStart: 1, selectionEnd: 1 });
+    await cdp.send("Input.insertText", { text: "µ" });
+    await line(page, /µ|\\mu/);
+    await cdp.detach();
+  });
+
+  for (const [name, map] of [["no layout map (Firefox, Safari)", null], ["a shifted dead ^ (US International)", US]] as const) {
+    test(`${name}: a dead press, not another key's action`, async ({ browser }) => {
+      await board(browser, map);
+      const [code, shift] = map ? (["Digit6", true] as const) : (["Backquote", false] as const);
+      for (const mode of ["keys", "type"]) {
+        const before = await tapCounts(page);
+        await sent([d(2), ["Dead", code, shift]]);
+        await line(page, mode === "keys" ? "2" : "22");
+        const after = await tapCounts(page);
+        expect(after.presses - before.presses, mode).toBe(2);
+        expect(after.keys[`hw:${code}`] ?? 0, mode).toBe(0);
+        await expect(page.getByTestId("menu"), mode).toHaveCount(0);
+        await keys(page, "Tab");
+      }
+      // a ^ that arrives as a character is certain
+      await sent([["^", code, shift], d(3)]);
+      await line(page, /\^\{?3\}?$/);
+    });
+  }
+
+  test("type mode, no layout map: a dead key on a letter's place (BÉPO's ^) is a dead press", async ({ browser }) => {
+    await board(browser, null, true);
+    const before = await tapCounts(page);
+    await sent([d(2), ["Dead", "KeyY"]]);
+    await line(page, "2");
+    expect((await tapCounts(page)).presses - before.presses).toBe(2);
+  });
+
+  test("controls: another accent's dead key, a US Backquote and Alt stay as they were", async ({ browser }) => {
+    await board(browser, GERMAN);
+    await sent([d(2), ["Dead", "Equal"], d(3)]); // the acute: no key at that place
+    await line(page, "23");
+    await sent([["Dead", "Backquote"]], 1); // Alt
+    await line(page, "23");
+    await keys(page, "Escape");
+    await sent([d(5), ["`", "Backquote"]]); // a US board's Backquote: Fmt
+    expect(await counted("hw:Backquote")).toBe(1);
+    await line(page, "5");
+    await sent([["Dead", "KeyA"]]); // no ^ on a letter's place: the key there
+    await line(page, /^5.*\\sin/);
+  });
+
+  test("controls: a US International grave at Backquote presses its place, as before", async ({ browser }) => {
+    await board(browser, US);
+    await sent([d(5), ["Dead", "Backquote"]]);
+    expect(await counted("hw:Backquote")).toBe(1);
+    await line(page, "5");
+  });
+
+  test("controls: an open sheet, a name prompt and a unit box take a dead ^ as they did", async ({ browser }) => {
+    await board(browser, GERMAN);
+    await page.evaluate(() => window.n62.shell.showMenu("Test", [{ id: "x", label: "x", run: () => {} }]));
+    await expect(page.getByTestId("menu")).toHaveCount(1); // the sheet's code loads first: the key is sent to an open sheet
+    await sent([["Dead", "Backquote"]]);
+    expect(await counted("hw:Backquote")).toBe(1);
+    await line(page, "");
+    await keys(page, "Escape");
+    await expect(page.getByTestId("menu")).toHaveCount(0);
+    await page.evaluate(() => (window.n62.shell.prompt = { label: "Name", aside: { latex: "", chips: {} }, cancel: () => {}, key: () => true }));
+    await sent([["Dead", "Backquote"]]); // a name's letters are text: nothing is pressed, no dead press
+    expect(await counted("hw:Backquote")).toBe(1);
+    await line(page, "");
+    await page.evaluate(() => (window.n62.shell.prompt = null));
+    await focus(page);
+    await keys(page, "Digit7", "Digit2", "Shift+KeyE");
+    await inUnits(page);
+    await sent([["Dead", "Backquote"]]);
+    expect(await counted("hw:Backquote")).toBe(2);
   });
 });

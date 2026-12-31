@@ -9,7 +9,7 @@ import { enDesk } from "../i18n/enDesk.ts";
 import { desk, type DeskMode } from "../input/deskMode.svelte.ts";
 import { hw } from "../input/hwSeen.svelte.ts";
 import CSS from "./deskDraw.css?inline";
-import { desktop } from "./desktopKeys.ts";
+import { desktop, layoutMap } from "./desktopKeys.ts";
 import { fitLegends } from "./fit.ts";
 import { openKeysHelp, watchKeysHelp } from "./keysHelp.ts";
 
@@ -114,8 +114,7 @@ export function showDesk(field: HTMLElement): void {
     if (ev.isTrusted && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !ev.shiftKey && !ev.getModifierState?.("AltGraph")) learn([[ev.code, ev.key]]);
   }, true);
   watchKeysHelp(capOf); // R1016: after `learn`, so the key that opens the help has taught its cap
-  const layout = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<ReadonlyMap<string, string>> } }).keyboard;
-  void layout?.getLayoutMap?.().then((m) => learn(m), () => {}); // (refused in an embedded page: QWERTY's)
+  void layoutMap().then(learn); // (none, as refused in an embedded page: QWERTY's)
   $effect.root(() => {
     $effect(() => {
       const on = hw.keys;
