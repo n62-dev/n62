@@ -64,7 +64,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B136 | [G938](packages/G938.md) a kept cases test survives unapply, evalc, trigexpand and the other rewrite commands (F669's rest; pass 374) | gorge, Sonnet, audit Opus | `p1/gorge-casesrewrite` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
