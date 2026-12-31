@@ -38,7 +38,7 @@
 // - Counting (R127, R131's removal test): a key the table adds (an Alt chord, Home, F1, Shift+Enter, `{`, `[`) goes to
 //   onDesk with its desktop name, counted `hw:<name>`; the keys R31, R45 and R119 had before it keep onKey (`<key id>:hw`).
 // R1095 (the owner, 2026-12-28): `=` and the argument separator typed directly in a power's exponent leave it first
-// (`leaveExponent`), so `solve(x^2=4,x)` can be typed.
+// (`leaveExponent`), so `solve(x^2=4,x)` can be typed; R1123: `<` and `>` too (`x^2>=4`).
 // Loaded with MathLive (EntryController.load), outside the start chunk; R198's names load on the first letter (askIndex).
 // R1014: in keys mode (a desktop's start mode; Tab switches) a key presses the keypad key at its place instead, and a physical
 // Esc's last step depends on the mode (keyboard/keysMode.ts): what this header says of typed characters is type mode.
@@ -281,7 +281,7 @@ export function hardwareKey(ev: KeyboardEvent, tg: HwTarget): boolean {
     else tg.onDead(ev.repeat);
     return true;
   }
-  if (!sheet && (ch === "=" || ch === (tg.decimalComma ? ";" : ","))) leaveExponent(mf); // R1095
+  if (!sheet && ("=<>".includes(ch) || ch === (tg.decimalComma ? ";" : ","))) leaveExponent(mf); // R1095, R1123
   // R57: with the decimal comma both `.` and `,` type the decimal mark (the keypad's `.` key); `;` stays the separator
   const k = KEYS.get(tg.decimalComma && ch === "," ? "." : ch);
   const sym = PALETTE[ch];
