@@ -592,6 +592,7 @@ type LayoutMap = readonly (readonly [code: string, sign: string])[];
 const GERMAN: LayoutMap = [["Backquote", "^"], ["Equal", "´"], ["Digit6", "6"]];
 const SWISS: LayoutMap = [["Equal", "^"], ["BracketRight", "¨"]];
 const US: LayoutMap = [["Backquote", "`"], ["Equal", "="], ["Digit6", "6"]];
+const BEPO: LayoutMap = [["KeyY", "^"]]; // French BÉPO: the dead ^ on a letter's place
 const X: Typed = ["x", "KeyR"];
 
 test.describe("R1122: a dead ^ types ^", () => {
@@ -630,7 +631,7 @@ test.describe("R1122: a dead ^ types ^", () => {
     await focus(page);
   }
 
-  for (const [layout, map, code] of [["German", GERMAN, "Backquote"], ["Swiss", SWISS, "Equal"]] as const) {
+  for (const [layout, map, code] of [["German", GERMAN, "Backquote"], ["Swiss", SWISS, "Equal"], ["BÉPO", BEPO, "KeyY"]] as const) {
     for (const mode of ["keys", "type"] as const) {
       test(`${layout}, ${mode} mode: 2^10 is 1024 and x^2 is typed`, async ({ browser }) => {
         await board(browser, map, mode === "type");
@@ -699,7 +700,15 @@ test.describe("R1122: a dead ^ types ^", () => {
     });
   }
 
-  test("controls: another accent's dead key, a US Backquote and AltGr stay as they were", async ({ browser }) => {
+  test("type mode, no layout map: a dead key on a letter's place (BÉPO's ^) is a dead press", async ({ browser }) => {
+    await board(browser, null, true);
+    const before = await tapCounts(page);
+    await sent([d(2), ["Dead", "KeyY"]]);
+    await line(page, "2");
+    expect((await tapCounts(page)).presses - before.presses).toBe(2);
+  });
+
+  test("controls: another accent's dead key, a US Backquote and Alt stay as they were", async ({ browser }) => {
     await board(browser, GERMAN);
     await sent([d(2), ["Dead", "Equal"], d(3)]); // the acute: no key at that place
     await line(page, "23");

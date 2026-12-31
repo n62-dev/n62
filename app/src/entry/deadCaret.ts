@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // R1122: `^` is a dead key on the default German and Swiss German layouts: its keydown has `key: "Dead"` and no
 // character. Keys mode pressed the key at its place (German: Fmt) and type mode lost it, so `2^10` typed 210. The layout
-// map says which dead key it is: the `^` is typed as one (R1109's path, hwkeys.ts). Where the event does not say (no map,
-// as in Firefox, Safari and Android's WebView; a shifted dead key, as US International's) it is a dead press. A letter's
-// place has no dead `^` on any board and another accent's dead key is as before. The system may go on holding the dead
-// key, so the next key, and a composition, give no second `^` and no accent (field.ts drops the composition).
+// map says which dead key it is: the `^` is typed as one (R1109's path, hwkeys.ts), on any place (French BÉPO: KeyY).
+// Where the event does not say (no map, as in Firefox, Safari and Android's WebView; a shifted dead key, as US
+// International's) it is a dead press; keys mode still presses a letter's place (R1014). Another accent's dead key is as
+// before. The system may go on holding the dead key, so the next key, and a composition, give no second `^` and no accent
+// (field.ts drops the composition).
 // Loaded with hwkeys.ts: nothing here is in the start chunk.
 import type { HwTarget } from "./hwkeys.ts";
+import { desk } from "../input/deskMode.svelte.ts";
 import { layoutSign } from "../keyboard/desktopKeys.ts";
 
 /** A dead `^` as the layout maps write it: the ASCII caret, the modifier letter, the combining mark. */
@@ -34,12 +36,15 @@ function plain(ch: string): string {
 /** A keydown on the line that is no chord and under no sheet or name prompt (`line`), before anything else reads it:
  *  `^` for a dead `^`, else the character to go on with (`ch`, without a held accent); true: used up here. */
 export function deadCaret(ev: KeyboardEvent, ch: string, held: boolean, line: boolean, tg: HwTarget): string | true {
-  if (line && ev.key === "Dead" && !ev.code.startsWith("Key") && !ev.getModifierState?.("AltGraph")) {
+  if (line && ev.key === "Dead" && !ev.getModifierState?.("AltGraph")) {
     const sign = ev.shiftKey ? undefined : layoutSign(ev.code);
-    if (sign === undefined) return tg.onDead(ev.repeat), true;
-    if (!CARETS.has(sign)) return ch;
-    tg.deadHeld = true;
-    return ev.repeat ? true : "^"; // (one press, one ^)
+    if (sign !== undefined && CARETS.has(sign)) {
+      tg.deadHeld = true;
+      return ev.repeat ? true : "^"; // (one press, one ^)
+    }
+    // another accent, or a letter's place in keys mode, is as before; an unnamed dead key may be a ^
+    if (sign !== undefined || (ev.code.startsWith("Key") && desk.mode === "keys")) return ch;
+    return tg.onDead(ev.repeat), true;
   }
   const left = held ? plain(ch) : ch;
   if (left !== "") return left;
