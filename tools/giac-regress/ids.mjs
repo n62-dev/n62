@@ -686,6 +686,8 @@ export const WHOLE_TEXT_LEFT_OUT = new Set([
   "g934-negbinomial-p1-k0", "g934-negbinomial-p0-k1", "g934-binomial-n0-p0-k1", "g934-binomial-n0-p1-k0",
   // G929: as G857's, none of patch 0110's rows is a line of it
   ...["subst-raw", "proved", "subst-gt", ...["simplify", "normal", "expand", "texpand"].flatMap((k) => [k, `cas-${k}`])].map((k) => `g929-${k}`),
+  // G938f1: as G857's, none of patch 0118's rows is a line of it
+  ...["int-and", "int-not", "int-or", "limit", "limit-not", "limit-or3", "limit-or3-test", "subst", "subst-and"].map((k) => `g938f1-${k}`),
   // G902: as G857's, none of patch 0105's rows is a line of it
   ...["1e-13", "5e-13", "neg-1e-13", "i-1e-13", "1e-13-1i-13"].map((k) => `g902-si-${k}-30`),
   // G856f1: as G857's, none of patch 0104's rows is a line of it

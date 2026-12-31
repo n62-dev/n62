@@ -725,33 +725,6 @@ Digits:=40:; pc("g872f1-subst-tsimplify-exp-half-ln-sin-minus-2-1",'(subst(tsimp
 // patch 0098-tsimplify-root-branch.patch
 // g872f1-subst-tsimplify-ln-x-three-halves-neg1 (home.yaml, oracle)
 Digits:=40:; pc("g872f1-subst-tsimplify-ln-x-three-halves-neg1",'(subst(tsimplify(ln(x^(3/2))),x=-1))',-(157079632679/10^11)*i,5/10^12);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-subst (home.yaml, derived)
-Digits:=40:; pc("g938f1-subst",'(subst(piecewise(x==2 or x>3,5,x),x=1))',1,5/10^12);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-limit (home.yaml, derived)
-Digits:=40:; pc("g938f1-limit",'(limit(piecewise(x>3 or x==2,5,x),x,1))',1,5/10^12);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-int-and (home.yaml, derived)
-Digits:=40:; pc("g938f1-int-and",'(int(piecewise(x>1 and x!=2,5,x),x,0,4))',(155/10^1),5/10^11);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-int-or (home.yaml, derived)
-Digits:=40:; pc("g938f1-int-or",'(int(piecewise(x>3 or x<1,5,x),x,0,4))',14,5/10^11);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-limit-or3 (home.yaml, derived)
-Digits:=40:; pc("g938f1-limit-or3",'(limit(piecewise(x>3 or x<0 or x>10,5,x),x,4))',5,5/10^12);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-limit-or3-test (home.yaml, derived)
-Digits:=40:; pc("g938f1-limit-or3-test",'(limit(piecewise(x==2 or x>3 or x<0,5,x),x,4))',5,5/10^12);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-limit-not (home.yaml, derived)
-Digits:=40:; pc("g938f1-limit-not",'(limit(piecewise(not(x==2),x^2,0),x,2))',4,5/10^12);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-int-not (home.yaml, derived)
-Digits:=40:; pc("g938f1-int-not",'(int(piecewise(not(x==2),5,x),x,0,4))',20,5/10^11);
-// patch 0118-piecewise-joined-tests.patch
-// g938f1-subst-and (home.yaml, derived)
-Digits:=40:; pc("g938f1-subst-and",'(subst(piecewise(x!=2 and x>0,5,x),x=2))',2,5/10^12);
 // patch 0003-complex-tanh-mpfr.patch
 // prec-g50-tanh(i)-12 (precision.yaml, oracle)
 Digits:=40:; pc("prec-g50-tanh(i)-12",'(tanh(i))',(155740772465/10^11)*i,5/10^12);
