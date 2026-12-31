@@ -1,0 +1,80 @@
+# Upstream: giac 2.1.0 misc.cc, _sqrfree, its two sqrfree helpers and _froot (G935). The helpers took the content of a polynomial in several variables out recursively and then factored the whole polynomial again, so the content was written twice: sqrfree(2x/(4y)) = x/(4y), sqrfree(x/(4y)) = x/(16y), sqrfree(6xy+6y) = 36y(x+1), sqrfree(-x*y) = x*y. With a radical of a name the recursion handed the radicals' lines to coefficients of the first line: sqrfree(x*sqrt(y)) printed sqrt(%%%{1,[1]%%%}), sqrfree(x*sqrt(x)), sqrfree(sqrt(x)) and froot of them stopped the engine. Now the content-free part alone is factored, the recursion keeps the radicals' lines, sqrfree returns an argument with no name outside a radical as it is, and froot refuses a radical of its variable in words.
+# Changed by Pascaline contributors, 2026-12-30
+--- a/src/misc.cc
++++ b/src/misc.cc
+@@ -1184,17 +1184,17 @@
+       return r2sym(g,l,contextptr);
+     polynome p=*g._POLYptr;
+     gen res(plus_one);
+-    if (l.size()>1){ // recursive call on content
++    // N62 patch 0113 (G935): l is alg_lvar's matrix: its first line holds the variables of p, the other lines those of the
++    // radicals in p's coefficients. The content drops the first variable alone, and sqff sees the rest:
++    // on all of p it wrote the content a second time.
++    if (l.front().type==_VECT && l.front()._VECTptr->size()>1){ // recursive call on content
+       polynome c=lgcd(p);
+       p=p/c;
+-      res=sqrfree(c.trunc1(),vecteur(l.begin()+1,l.end()),contextptr);
++      vecteur lr(l);
++      lr.front()=vecteur(l.front()._VECTptr->begin()+1,l.front()._VECTptr->end());
++      res=sqrfree(c.trunc1(),lr,contextptr);
+     }
+-    if (l.size()==1 && l[0].type==_VECT && l[0]._VECTptr->size()>1){ // recursive call on content
+-      polynome c=lgcd(p);
+-      p=p/c;
+-      res=sqrfree(c.trunc1(),vecteur(1,vecteur(l[0]._VECTptr->begin()+1,l[0]._VECTptr->end())),contextptr);
+-    }
+-    factorization f(sqff(*g._POLYptr));
++    factorization f(sqff(p));
+     factorization::const_iterator it=f.begin(),itend=f.end();
+     for (;it!=itend;++it)
+       res=res*pow(r2e(it->fact,l,contextptr),it->mult);
+@@ -1208,15 +1208,19 @@
+       return vecteur(1,makevecteur(r2sym(g,l,contextptr),mult));
+     }
+     polynome p=*g._POLYptr;
+-    if (l.size()>1){ // recursive call on content
++    if (l.front().type==_VECT && l.front()._VECTptr->size()>1){ // recursive call on content
+       polynome c=lgcd(p);
+       p=p/c;
+-      res=sqrfree(c.trunc1(),vecteur(l.begin()+1,l.end()),mult,contextptr);
+-    }
+-    if (l.size()==1 && l[0].type==_VECT && l[0]._VECTptr->size()>1){ // recursive call on content
++      vecteur lr(l);
++      lr.front()=vecteur(l.front()._VECTptr->begin()+1,l.front()._VECTptr->end());
++      res=sqrfree(c.trunc1(),lr,mult,contextptr);
++    }
++    // N62 patch 0113 (G935): solve_ineq calls this with a flat list of names, one per variable of p: the content drops
++    // the first name. Without it sqff loses the content and solve([x^2-x^2*y^2>0],[x,y]) finds no solution
++    else if (l.front().type!=_VECT && l.size()>1){
+       polynome c=lgcd(p);
+       p=p/c;
+-      res=sqrfree(c.trunc1(),vecteur(1,vecteur(l[0]._VECTptr->begin()+1,l[0]._VECTptr->end())),mult,contextptr);
++      res=sqrfree(c.trunc1(),vecteur(l.begin()+1,l.end()),mult,contextptr);
+     }
+     factorization f(sqff(p));
+     factorization::const_iterator it=f.begin(),itend=f.end();
+@@ -1251,6 +1255,10 @@
+     if (is_algebraic_program(args,a,b)) // fixme take care of factors
+       return symbolic(at_program,makesequence(a,0,_sqrfree(b,contextptr)));
+     vecteur l(alg_lvar(args));
++    // N62 patch 0113 (G935): no name outside a radical (x*sqrt(x), 1+sqrt(x)): nothing to decompose, and lgcd on such a
++    // polynomial with no variable stops the engine
++    if (l.front().type==_VECT && l.front()._VECTptr->empty())
++      return factors?gen(vecteur(1,makevecteur(args,1))):args;
+     gen g=e2r(args,l,contextptr);
+     if (g.type==_FRAC){
+       fraction f=*g._FRACptr;
+@@ -1435,6 +1443,13 @@
+ 	return gensizeerr(gettext("2nd arg"));
+       p=v.front();
+     }
++    // N62 patch 0113 (G935): a radical of x is no rational function of x: sqrfree may hand it back whole, and each "factor"
++    // would then be solved (sqrt(x) has no root of multiplicity 1)
++    vecteur la(alg_lvar(p));
++    for (unsigned i=1;i<la.size();++i){
++      if (equalposcomp(lidnt(la[i]),x))
++	return gensizeerr(gettext("froot: not a rational function"));
++    }
+     vecteur lv(lvar(p));
+     gen aa=e2r(p,lv,contextptr),aan,aad;
+     fxnd(aa,aan,aad);
