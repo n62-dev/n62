@@ -1,7 +1,7 @@
-# Upstream: giac 2.1.0 gen.cc operator || and prog.cc piecewise, _convert and whentosign (G938f1, backlog F669). operator || gave true for false or b with an undecided b ((x>3) or false was true), where && gives b. A condition of piecewise that is an and, or or not holding an == or != was evaluated whole, x==2 false before the rest ({5 if x=2 or x>3; x if x<=3} was 5 for a free x): it is now decided part by part, diff and int take its points as they take a bare one (0110), and the walks of 0110 and 0117 hold it. convert holds the tests for sincos and trig only (to string it printed their names). whentosign read an or of three or more parts as the first ones and-ed (limit at a point of one of them gave the other case) and gave a list of its three arguments for a not (limit of cases with not(x==2)).
+# Upstream: giac 2.1.0 gen.cc operator || and prog.cc piecewise, _convert and whentosign (G938f1, backlog F669). operator || gave true for false or b with an undecided b ((x>3) or false was true), where && gives b. A condition of piecewise that is an and, or or not holding an == or != was evaluated whole, x==2 false before the rest ({5 if x=2 or x>3; x if x<=3} was 5 for a free x): it is now decided part by part, diff and int take its points as they take a bare one (0110), and the walks of 0110 and 0117 hold it. convert holds the tests for sincos and trig only (to string it printed their names). whentosign read an or of three or more parts as the first ones and-ed (limit at a point of one of them gave the other case) and gave a list of its three arguments for a not (limit of cases with not(x==2)). An and, or or not that still tests a free parameter keeps the definite integral unevaluated.
 # Changed by Pascaline contributors, 2026-12-31
 --- a/src/gen.cc	2026-12-31 15:02:28.699631371 +0100
-+++ b/src/gen.cc	2026-12-31 15:08:19.262706865 +0100
++++ b/src/gen.cc	2026-12-31 15:37:59.106077835 +0100
 @@ -10834,10 +10834,12 @@
    gen operator || (const gen & a,const gen & b){
      if (a.type==_VECT && b.type==_VECT && (a.subtype==_SET__VECT || b.subtype==_SET__VECT))
@@ -18,7 +18,7 @@
        if (b.is_symb_of_sommet(at_ou))
  	return new_ref_symbolic(symbolic(at_ou,gen(mergevecteur(*a._SYMBptr->feuille._VECTptr,*b._SYMBptr->feuille._VECTptr),_SEQ__VECT)));
 --- a/src/prog.cc	2026-12-31 15:02:28.702692226 +0100
-+++ b/src/prog.cc	2026-12-31 15:08:19.273366070 +0100
++++ b/src/prog.cc	2026-12-31 15:37:59.127300008 +0100
 @@ -8910,9 +8910,16 @@
    bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
    gen _convert(const gen & args,const context * contextptr){
@@ -238,7 +238,7 @@
      }
      if (is_equal(v[0]) || v[0].is_symb_of_sommet(at_same)){
 --- a/src/subst.cc	2026-12-31 15:02:28.705755261 +0100
-+++ b/src/subst.cc	2026-12-31 15:08:19.274543950 +0100
++++ b/src/subst.cc	2026-12-31 15:37:59.129550814 +0100
 @@ -893,12 +893,13 @@
    }
  
@@ -256,16 +256,17 @@
  
    gen subst(const gen & e,const vector<const unary_function_ptr *> & v,const vector< gen_op_context > & w,bool quotesubst,GIAC_CONTEXT){
 --- a/src/intg.cc	2026-12-31 15:02:28.708569208 +0100
-+++ b/src/intg.cc	2026-12-31 15:08:19.275685300 +0100
-@@ -3658,6 +3658,7 @@
++++ b/src/intg.cc	2026-12-31 15:37:59.134053990 +0100
+@@ -3658,6 +3658,8 @@
    }
  
    gen piecewise_without_points_in(const gen & e,const gen & x,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
 +  gen piecewise_without_point_tests(const gen & c,const gen & x); // N62 patch 0118 (prog.cc)
++  bool piecewise_is_test(const gen & c); // N62 patch 0118 (prog.cc)
    gen linear_integrate(const gen & e,const gen & x,gen & remains_to_integrate,int intmode,GIAC_CONTEXT){
      // N62 patch 0110 (G929): first, since the linearity steps read piecewise((x==a),5,3) as a constant factor
      gen ee(normalize_sqrt(piecewise_without_points_in(e,x,contextptr),contextptr));
-@@ -4613,7 +4614,7 @@
+@@ -4613,7 +4615,7 @@
  	int vs=int(piecev.size());
  	for (int i=0;i<vs/2;++i){
  	  bool unable=true;
@@ -274,3 +275,14 @@
  	  if (is_zero(cond))
  	    continue;
  	  if (is_one(cond)){
+@@ -4640,6 +4642,10 @@
+ 	    unable=false;
+ 	  }
+ 	  gen a,b,l;
++	  // N62 patch 0118 (G938f1): an and, or or not that still tests a free parameter (a==1 and x>3) stays an integral;
++	  // the quadrature below cannot take the parameter and said it does not converge
++	  if (unable && piecewise_is_test(cond))
++	    return symbolic(at_integrate,gen(makevecteur(v0orig,x,aorig,borig),_SEQ__VECT));
+ 	  if (unable || !is_linear_wrt(cond,x,a,b,contextptr)){
+ 	    *logptr(contextptr) << gettext("Piecewise definite integration: can only handle linear < or > condition") << '\n';
+ 	    if (!tegral(v0orig,x,aorig,borig,1e-12,(1<<10),res,true,contextptr))
