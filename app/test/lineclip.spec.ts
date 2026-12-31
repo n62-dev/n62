@@ -5,7 +5,7 @@
 // from outside is never read as LaTeX. Key sequences on the real engine; expected values are derived (34 × 2 = 68,
 // √16 + 1 = 5, 12 ÷ 4 = 3, 1,5 + 2 = 3,5).
 import { expect, test, type Page } from "@playwright/test";
-import { entryValue, KEYCOPY, lastResult, open, setClipboard, tap, useClipboardLock } from "./helpers.ts";
+import { entryValue, KEYCOPY, lastResult, open, setClipboard, tap, tapTwice, useClipboardLock } from "./helpers.ts";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 // The system clipboard is one for the whole browser: these tests run one after another.
@@ -508,7 +508,8 @@ test("control: a sum chip, a part, pasted after 3+ stays bare", async ({ page })
 test("a cut of 5+ between 2× and a sum chip puts the chip in brackets", async ({ page }) => {
   await tap(page, [...SUM, "enter"]);
   await resultIs(page, "3+4*i");
-  await tap(page, ["d2", "mul", "d5", "add", "up", "enter"]);
+  await tap(page, ["d2", "mul", "d5", "add"]);
+  await tapTwice(lastResult(page)); // (the pick: ▲ on a half-typed line moves in it)
   await focusLine(page);
   await expect.poll(() => entryValue(page)).toContain("\\res{");
   await press(page, "ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft", "ControlOrMeta+x");
