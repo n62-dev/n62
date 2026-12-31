@@ -57,7 +57,7 @@ function chipValue(latex: string): string | undefined {
 const LINE_CARET = '\\char"5E';
 const bindsBefore = (l: string): boolean => l === "-" || l === "\\div" || l.startsWith(LINE_CARET);
 const bindsAfter = (l: string): boolean => l.startsWith("^") || l.startsWith(LINE_CARET);
-const TIMES_SIGN = /^\\(?:times|cdot|div)(?![A-Za-z])/;
+const isTimesSign = (l: string): boolean => l === TIMES || l === "\\cdot" || l === "\\div";
 
 /** R1102, R1124 (F688): a result chip between the atoms `prev` and `next` ("": none) is drawn in brackets: something there
  *  binds into its drawn value, or × or ÷, written or not, stands beside a sum (`2×3+4i` reads 6+4i). */
@@ -65,7 +65,7 @@ export function bracketsBeside(chip: string, prev: string, next: string): boolea
   const v = chipValue(chip);
   if (v === undefined) return false;
   if ((bindsBefore(prev) || bindsAfter(next) || next === "!") && moreThanOneTerm(v)) return true;
-  return (TIMES_SIGN.test(prev) || TIMES_SIGN.test(next) || endsTerm(prev) || startsTerm(next)) && drawnSum(v);
+  return (isTimesSign(prev) || isTimesSign(next) || endsTerm(prev) || startsTerm(next)) && drawnSum(v);
 }
 
 /** R1124: a negative chip right after a term, with no × between them, reads as a difference: `x−1.5` is x×(−1.5). */

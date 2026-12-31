@@ -175,6 +175,20 @@ test("the pick, then a letter", async ({ page }) => {
   expect(await entryValue(page)).toMatch(re(`${PAIRED}x`));
 });
 
+test("an Alpha-lock word after the pick: the first letter brackets, the next ones join, ⌫ takes them back", async ({ page }) => {
+  await row(page, COMPLEX);
+  await pickTop(page);
+  const bare = await entryValue(page);
+  await tap(page, ["alpha", "alpha", "x"]);
+  expect(await entryValue(page)).toMatch(re(`${PAIRED}D`));
+  await tap(page, ["bksp"]);
+  expect(await entryValue(page)).toBe(bare);
+  await tap(page, ["x", "x"]);
+  expect(await entryValue(page)).toMatch(re(String.raw`${PAIRED}\\operatorname\{DD\}`));
+  await tap(page, ["bksp"]);
+  expect(await entryValue(page)).toMatch(re(`${PAIRED}D`));
+});
+
 test("a second pick after a sum brackets the first one too", async ({ page }) => {
   await row(page, COMPLEX);
   await pickTop(page);

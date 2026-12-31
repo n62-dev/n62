@@ -58,8 +58,23 @@ describe("compose: the forms of the binary keys", () => {
     expect(c?.latex).toBe("\\res{1}{x}\\times\\res{1}{x}");
     expect(Object.keys(c?.chips ?? {})).toEqual(["res:1"]);
   });
-  it("a negative base takes the whole chip, no bracket", () => {
-    expect(run([L("u2", "2"), L("u1", "-3")], "pow")?.latex).toBe("\\res{1}{-3}^{\\res{2}{2}}");
+  // R1124 (F688, F681): the chip is drawn bare only where the row reads as what it computes
+  const paired = (k: number, v: string): string => `\\left(\\res{${k}}{${v}}\\right)`;
+  it("a negative base is in brackets, and a negative after −; after + and × it stays bare", () => {
+    expect(run([L("u2", "2"), L("u1", "-3")], "pow")?.latex).toBe(`${paired(1, "-3")}^{\\res{2}{2}}`);
+    const two = [L("u2", "-1.5"), L("u1", "2")];
+    expect(run(two, "sub")?.latex).toBe(`\\res{1}{2}-${paired(2, "-1.5")}`);
+    expect(run(two, "add")?.latex).toBe("\\res{1}{2}+\\res{2}{-1.5}");
+    expect(run(two, "mul")?.latex).toBe("\\res{1}{2}\\times\\res{2}{-1.5}");
+  });
+  it("a sum beside × is in brackets on both sides; a fraction and + need none", () => {
+    const two = [L("u2", "1+i"), L("u1", "3+4i")];
+    expect(run(two, "mul")?.latex).toBe(`${paired(1, "3+4i")}\\times${paired(2, "1+i")}`);
+    expect(run(two, "add")?.latex).toBe("\\res{1}{3+4i}+\\res{2}{1+i}");
+    expect(run(two, "div")?.latex).toBe("\\frac{\\res{1}{3+4i}}{\\res{2}{1+i}}");
+  });
+  it("x² on −1.5 is in brackets", () => {
+    expect(run([L("u1", "-1.5")], "sq")?.latex).toBe(`${paired(1, "-1.5")}^{2}`);
   });
 });
 
