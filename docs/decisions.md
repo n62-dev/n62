@@ -16,6 +16,7 @@ The owner's other open items are in [backlog.md](backlog.md), "Needs the user". 
 - **A317, `/dev/kvm` and who starts the emulator:** the mode 666 is lost at each distro restart, and no lane starts the emulator (`tools/emulator.sh start` by hand, before them). Recommended: add `command = chmod 666 /dev/kvm` under `[boot]` in win99's `/etc/wsl.conf` (needs root; check it after the next restart), and start by hand until a restart has shown it holds.
 - **R1105, core case c45 changed (the list changes with the owner):** the roots of x²−5x+6 now read `x ≈ 2`, `x ≈ 3`, not `=`: the list follows To Home, which writes ≈ for every polynomial root until after the tag (your answers 2026-12-26). Recommended: keep it; c45 goes back to `=` with the after-tag package that proves exact roots.
 - **G932, Copy as Python on a Units store row:** it now reads NOT TRANSLATED with `# n62: = 1 km`, where it wrote `A = 1` and dropped the unit, so a later line that reads A is not translated either. Recommended: keep it for the tag, then a small package that writes `A = Q_(1, 'km')`. Would change if: your scripts need such rows now.
+- **G937, ▶ on a half-typed matrix cell:** it only moves the caret (the package read it as entering the cell); a tap on another cell enters it first. Recommended: keep ▶ as it is, so it can edit inside the cell. Would change if: ▶ at the line's end should enter the cell and move right.
 
 ## Decided proposals
 
