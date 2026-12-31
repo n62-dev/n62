@@ -323,7 +323,7 @@ test("a key right after Paste waits for the pasted number: ÷ with a slow clipbo
 
 // G784: Copy writes the names the screen shows. The letters i and β are names the parser stores as the stand-ins i_ and
 // beta_ (engine/standIns.ts, R58b); Giac prints those, the screen draws the letters, and Copy writes the letters too.
-/** The line typed on the hardware keyboard (its i is the letter, a name), then Enter. The word is rainbows: rainbow itself is
+/** The line typed on the hardware keyboard (its i is the letter, a name, except right after a number: R1110), then Enter. The word is rainbows: rainbow itself is
  *  the R881 egg (Enter turns the colour mode on, no row), so the product of names this test needs has one letter more. */
 async function typed(page: Page, s: string, n: number): Promise<void> {
   await page.locator("math-field").first().focus();
@@ -332,8 +332,8 @@ async function typed(page: Page, s: string, n: number): Promise<void> {
   await done(page, n);
 }
 
-test("G784: 2i and rainbows (hardware i) copy as 2*i and r*a*i*n*b*o*w*s; β·2 (Chars) as β*2; As shown and Exact the same names", async ({ page }) => {
-  await typed(page, "2i", 1);
+test("G784: 2·i and rainbows (hardware i) copy as 2*i and r*a*i*n*b*o*w*s; β·2 (Chars) as β*2; As shown and Exact the same names", async ({ page }) => {
+  await typed(page, "2*i", 1); // (R1110: 2i would be the imaginary unit)
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
   await expect(page.getByTestId("notice")).toHaveText("Copied: 2*i");
@@ -371,8 +371,8 @@ test("G784 controls: 2+3·i with Shift + 2 (the constant) and e² from the eˣ k
 // another value: `2*i` from the name i would paste as the constant i (principle 3). The copy is remembered across a reload.
 const NAME_NOTICE = "Paste: the copy holds a name, not a number";
 
-test("G784f1: Paste of 2i (hardware i) copied by n62 is refused, the line stays empty; after a reload too", async ({ page }) => {
-  await typed(page, "2i", 1);
+test("G784f1: Paste of 2·i (hardware i) copied by n62 is refused, the line stays empty; after a reload too", async ({ page }) => {
+  await typed(page, "2*i", 1);
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
   await tap(page, KEYPASTE);
@@ -388,8 +388,8 @@ test("G784f1: Paste of 2i (hardware i) copied by n62 is refused, the line stays 
   expect(await entryValue(page)).toBe("");
 });
 
-test("G784f1: a hold on the 2i row's result and Copy as › As shown, Exact are refused too; a Copy with no name clears it", async ({ page }) => {
-  await typed(page, "2i", 1);
+test("G784f1: a hold on the 2·i row's result and Copy as › As shown, Exact are refused too; a Copy with no name clears it", async ({ page }) => {
+  await typed(page, "2*i", 1);
   for (const what of ["As shown", "Exact"]) {
     await setClipboard(page, "");
     await pickCopyAs(page, what);
@@ -408,6 +408,14 @@ test("G784f1: a hold on the 2i row's result and Copy as › As shown, Exact are 
   // 2 × the constant i (Shift + 2) copies the same text with no name: the next Copy without one, so it pastes as the constant
   await tap(page, ["d2", "mul", "shift", "d2", "enter"]);
   await done(page, 2);
+  await tap(page, KEYCOPY);
+  await expect.poll(() => clipboard(page)).toBe("2*i");
+  await tap(page, KEYPASTE);
+  await expect.poll(() => entryValue(page)).toBe("\\left(2\\imaginaryI\\right)"); // R988: one term on the empty line
+});
+
+test("R1110: a typed 2i is the imaginary unit, no name: copied, it pastes back", async ({ page }) => {
+  await typed(page, "2i", 1);
   await tap(page, KEYCOPY);
   await expect.poll(() => clipboard(page)).toBe("2*i");
   await tap(page, KEYPASTE);

@@ -24,10 +24,8 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 22. **R706** (decisions.md): the first start's two cards and the five notes on the phone; shorter note words, one line each?
 23. **A stronger charger for the Tab One** (A294): on USB its battery fell from 17 to 11 % in a run; device steps stop at 10 %, A300's map run needs 50 %.
 24. **`/dev/kvm` for the emulator** (A317; decisions.md): the boot line in win99's `/etc/wsl.conf`; start the emulator by hand until it holds.
-24a. **`=` in a power's base** (decisions.md): should it leave, so x², x, =4 reads x²=4?
 25. **The pre-push hook (A252) is installed in no clone:** run `tools/hooks/install.sh` in the main checkout (at a phase-1 commit) and on lin99; until then a hand push is unguarded.
-26. **R1105, R1111, R1109** (decisions.md): keep c45's ≈; the removal tests' counts in the export; a dead `^` key?
-27. **R1102's rest, F688** (decisions.md): brackets round a picked sum beside × too, before the tag?
+26. **R1105, R1111** (decisions.md): keep c45's ≈; the removal tests' counts in the export?
 
 ### Upstream reports (owner; drafts in `../outreach/upstream-reports.md`)
 - **MathLive:** #3122 to #3125 are fixed in 0.112.0 (2026-12-29), which comes with [R1112](shifts/packages/R1112.md); M5, M7 (`isImplicitArg` takes no matrix, F68, nor i or e, F184) drafted by R75, R334; M6 (no public sideways scroll) drafted by R277.
@@ -62,7 +60,7 @@ Where we are and what is left, one or two lines per open item. Package order: [s
 - **F680 (its rest; after the tag; no package):** a stats pick goes in as text; `e_`, `i_` in Store in, Vars, the Work report; Find's preview of °C, psi; Base ignores the picked row; CAS ∛8; a web reload loses the half-typed line, a new Android navigation mode too; Solve silent when its job throws; split screen hides the line (`App.svelte`, R1089's aspect rule); a job running at a kill is lost; 16 S4s.
 - **F685 (UI test round 3's rest, verified 2026-12-28; after the tag; no package):** CAS forms: `powexpand` merged back, a DEG solve list unsimplified, `texpand(sin(2x))` in DEG, `inv(e^…)`; `makelist(k^2,k,1,5)` is [], Find's `union(` form, `rand(0,1)`, `surd(-16,4)`, `linear_regression` over equal x; `pasdeg` in a copied `mult_c_conjugate(sin(x))`; Find's long titles, Symb labels, sheet titles and the Library clash's names cut; the comma missing in the CAS stored-name note; a mouse drag does not pan the plot; a nightly crash sweep of every Find command (`app/scripts/findcensus.ts`).
 - **F669's rest ([G938](shifts/packages/G938.md); pass 374):** `unapply`, `evalc`, `trigexpand` and about 14 more rewrite commands still drop such a point, unmarked. No package, after the tag: `diff` and the indefinite `int` drop a test that holds on an interval (`floor(x)=1`), unmarked, as stock does.
-- **F688 (R1102's rest, pass 380; the owner's word first, decisions.md):** beside × a picked sum is drawn bare: 2, ×, the pick 3+4i reads `2×3+4i` = 6+8i. Read, not run: a ± chip there, a sign or ÷ typed before a chip, R254's RPN rows (x² on −1.5). Family 7.
+- **F688 ([R1124](shifts/packages/R1124.md)):** beside × a picked sum is drawn bare: 2, ×, the pick 3+4i reads `2×3+4i` = 6+8i. Family 7.
 - **F689 (pass 380; older, R16; after the tag, no package):** `controller.ts` `adopt` takes two result chips for one when value, exactness and σ agree: 5 m then 5 s on one key both read s (probed by a direct call; by keys: two rows with one chip number). Compare the whole chip. Family 1.
 - **F690 (G932's report; after the tag, no package):** in Units a name with a unit and no σ, stored alone into another (A = 1 km, A ▶ C), loses its unit: C holds 1; the row says the unit was dropped (`engine/host.ts` `homeTabled` returns before `unitOfStore`). Read, not run: a stored row whose σ is 0 with a ⚠ (a jump) shows neither.
 - **R1115's rest (web only; after the tag, no package):** after a reload standing on a layer's entry one back does nothing; a long press on back over several entries closes one layer only.

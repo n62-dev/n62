@@ -12,6 +12,7 @@ import type { EntryController } from "./controller.ts";
 import { bracketBack, emptyBase, keyDone, lineHole, press, signBeforeBase, signIntoBase, wholeOp, type KeyBack } from "./delete.ts";
 import { raiseChip } from "./chipBrackets.ts";
 import { endWord, isWordLetter, joins, joinWord, started, wordBack } from "./alphaWord.ts";
+import { typedConst } from "./typedConst.ts";
 import { contentBase, inBaseForm } from "./expBase.ts";
 import { baseKey, fromBase } from "./numberBase.ts";
 import { ownBox } from "./keyCaret.ts";
@@ -381,7 +382,7 @@ export function runOnField(mf: MathfieldElement, a: ActionBody, grown?: Grown, d
   // MathLive typed itself) and after this key
   grown?.refresh(mf);
   const joining = a.kind === "type" && a.word !== undefined && isWordLetter(a.text) && joins(mf, a.word); // (a word stays one atom)
-  fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma)); // R1094: a key in a power's base
+  typedConst(mf, a, !!w?.prompt, () => fromBase(mf, joining ? undefined : baseKey(a), () => onField(mf, a, grown, decimalComma))); // R1094: a key in a power's base; R1110: pi, i
   grown?.refresh(mf, a.kind === "cmd" && (a.name === "undo" || a.name === "redo"));
 }
 
