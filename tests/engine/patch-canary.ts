@@ -463,6 +463,10 @@ const CANARIES: [string, string, RegExp, string][] = [
   ["0115-convexhull-points-need-numbers.patch", "giac-2.1.0/src/misc.cc", /vecteur l0\(\*_affixe\(g,contextptr\)\._VECTptr\),l;/, "gen _convexhull(const gen & g,GIAC_CONTEXT){"],
   // G936, patch 0116: the names given are the free letters, the unknowns among them too
   ["0116-isolve-free-letter-no-unknown.patch", "giac-2.1.0/src/optimization.cc", /\}\s*\/\* solve equation\(s\) \*\/\s*if \(n==1\) \{/, "gen _isolve(const gen &g,GIAC_CONTEXT) {"],
+  // G938, patch 0117: the rewrite commands rebuild every operator of a kept piecewise, so x==2 is evaluated false
+  ["0117-piecewise-test-rewrite.patch", "giac-2.1.0/src/subst.cc", /gen arg=subst\(e\._SYMBptr->feuille,v,w,e\._SYMBptr->sommet==at_of\?true:quotesubst,contextptr\);/, "gen subst(const gen & e,const vector<const unary_function_ptr *> & v,const vector< gen_op_context > & w,"],
+  ["0117-piecewise-test-rewrite.patch", "giac-2.1.0/src/prog.cc", /gen g=subst\(v\[0\]\.eval\(eval_level\(contextptr\),contextptr\),w,w,false,contextptr\);/, "gen _unapply(const gen & args,GIAC_CONTEXT){"],
+  ["0117-piecewise-test-rewrite.patch", "giac-2.1.0/src/subst.cc", /return apply_to_equal\(args,_sincos,contextptr\);\s*return sincos\(args,contextptr\);/, "gen _sincos(const gen & args,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
