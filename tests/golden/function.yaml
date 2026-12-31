@@ -101,3 +101,4 @@ cases:
   - { id: "hunt-6.12", kind: "area", f: "sqrt(x)", a: "0", b: "2", oracle: "2*sqrt(2)*2/3", expect: "1.88561808316", source: "oracle" }
   - { id: "hunt-6.15", kind: "extremum", f: "sin(x)/x", x0: "4.5", lo: "3", hi: "6", oracle: "[findroot(lambda x: tan(x)-x, mpf('4.5')), sin(findroot(lambda x: tan(x)-x, mpf('4.5')))/findroot(lambda x: tan(x)-x, mpf('4.5')), S('min')]", expect: ["4.49340945791", "-0.217233628211", "min"], source: "oracle", note: "sin(x)/x is negative between pi and 2*pi, -0.217 at its turning point: a minimum" }
   - { id: "g929-table-jump", kind: "table", f: ["piecewise(x==2,5,x!=2,x^2-1)"], xs: ["1", "2"], expect: [["0"], ["5"]], source: "derived", note: "G929: the table showed 3 at the point the cases give 5" }
+  - { id: "g938f1-table-or", kind: "table", f: ["piecewise(x==2 or x>3,5,x)"], xs: ["1", "2", "4"], expect: [["1"], ["5"], ["5"]], source: "derived", note: "G938f1 control: the table takes the point and the interval of an or" }

@@ -1,0 +1,288 @@
+# Upstream: giac 2.1.0 gen.cc operator || and prog.cc piecewise, _convert and whentosign (G938f1, backlog F669). operator || gave true for false or b with an undecided b ((x>3) or false was true), where && gives b. A condition of piecewise that is an and, or or not holding an == or != was evaluated whole, x==2 false before the rest ({5 if x=2 or x>3; x if x<=3} was 5 for a free x): it is now decided part by part, diff and int take its points as they take a bare one (0110), and the walks of 0110 and 0117 hold it. convert holds the tests for sincos and trig only (to string it printed their names). whentosign read an or of three or more parts as the first ones and-ed (limit at a point of one of them gave the other case) and gave a list of its three arguments for a not (limit of cases with not(x==2)). An and, or or not that still tests a free parameter keeps the definite integral unevaluated.
+# Changed by Pascaline contributors, 2026-12-31
+--- a/src/gen.cc	2026-12-31 15:02:28.699631371 +0100
++++ b/src/gen.cc	2026-12-31 15:37:59.106077835 +0100
+@@ -10834,10 +10834,12 @@
+   gen operator || (const gen & a,const gen & b){
+     if (a.type==_VECT && b.type==_VECT && (a.subtype==_SET__VECT || b.subtype==_SET__VECT))
+       return _union(makesequence(a,b),context0);
++    // N62 patch 0118 (G938f1): false or b is b while b is a name or an expression ((x>3) or false was true), as
++    // operator && returns b for true and b
+     if (is_zero(a,context0))
+-      return change_subtype(!is_zero(b),_INT_BOOLEAN);
++      return (b.type==_IDNT || b.type==_SYMB)?b:change_subtype(!is_zero(b),_INT_BOOLEAN);
+     if (is_zero(b,context0))
+-      return change_subtype(!is_zero(a),_INT_BOOLEAN);
++      return (a.type==_IDNT || a.type==_SYMB)?a:change_subtype(!is_zero(a),_INT_BOOLEAN);
+     if (a.is_symb_of_sommet(at_ou)){
+       if (b.is_symb_of_sommet(at_ou))
+ 	return new_ref_symbolic(symbolic(at_ou,gen(mergevecteur(*a._SYMBptr->feuille._VECTptr,*b._SYMBptr->feuille._VECTptr),_SEQ__VECT)));
+--- a/src/prog.cc	2026-12-31 15:02:28.702692226 +0100
++++ b/src/prog.cc	2026-12-31 15:37:59.127300008 +0100
+@@ -8910,9 +8910,16 @@
+   bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _convert(const gen & args,const context * contextptr){
+     if ( args.type==_STRNG &&  args.subtype==-1) return  args;
+-    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
+-    if (piecewise_held(args,_convert,held,contextptr))
+-      return held;
++    // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110); 0118: only for the targets that
++    // rewrite, sincos and trig, since convert(..,string) printed the names
++    if (args.type==_VECT && args._VECTptr->size()==2){
++      const gen & target=args._VECTptr->back();
++      if (target.type==_INT_ && target.subtype==_INT_MAPLECONVERSION && target.val==_TRIG){
++        gen held;
++        if (piecewise_held(args,_convert,held,contextptr))
++          return held;
++      }
++    }
+     if (args.type!=_VECT){
+       if (args.type==_POLY)
+ 	return _convert(vecteur(1,args),contextptr);
+@@ -14671,12 +14678,83 @@
+     }
+     return false;
+   }
++  // N62 patch 0118 (G938f1, F669): a condition is a test when it is == or !=, or an and, or or not that holds one at any
++  // depth (there = counts too, which and, or and not read as ==). One rule for piecewise_test, piecewise_tests_in and
++  // subst.cc's piecewise_test_at.
++  static bool piecewise_logic(const gen & c){
++    return c.type==_SYMB && (c._SYMBptr->sommet==at_and || c._SYMBptr->sommet==at_ou || c._SYMBptr->sommet==at_not);
++  }
++  static bool piecewise_part_holds_test(const gen & c){
++    if (c.type==_VECT){
++      for (const_iterateur it=c._VECTptr->begin();it!=c._VECTptr->end();++it){
++        if (piecewise_part_holds_test(*it))
++          return true;
++      }
++      return false;
++    }
++    if (c.is_symb_of_sommet(at_same) || c.is_symb_of_sommet(at_different) || is_equal(c))
++      return true;
++    return piecewise_logic(c) && piecewise_part_holds_test(c._SYMBptr->feuille);
++  }
++  bool piecewise_is_test(const gen & c){
++    if (c.is_symb_of_sommet(at_same) || c.is_symb_of_sommet(at_different))
++      return true;
++    return piecewise_logic(c) && piecewise_part_holds_test(c._SYMBptr->feuille);
++  }
++  static int piecewise_test(const gen & t,gen & open,GIAC_CONTEXT);
++  // A part of and, or or not, decided as a condition is: 1, 0, or -1 with the part that stays in open.
++  static int piecewise_part(const gen & t,gen & open,GIAC_CONTEXT){
++    int d=piecewise_test(t,open,contextptr);
++    if (d!=-2)
++      return d;
++    // an equation is a test here: evaluated as written, 2=2 (f(2) of a stored u==2) stays an equation
++    gen c=equaltosame(t).eval(eval_level(contextptr),contextptr);
++    d=piecewise_test(c,open,contextptr);
++    if (d!=-2)
++      return d;
++    c=equaltosame(c).eval(eval_level(contextptr),contextptr);
++    gen val=c.evalf_double(eval_level(contextptr),contextptr);
++    if (val.type!=_DOUBLE_ && val.type!=_CPLX){
++      open=c;
++      return -1;
++    }
++    return is_zero(val)?0:1;
++  }
++  // and, or, not of a test, part by part: evaluated whole, x==2 would be false before x>3 is looked at. A deciding part
++  // decides the whole, a neutral one drops out, and what is left stays open.
++  static int piecewise_logic_test(const gen & t,gen & open,GIAC_CONTEXT){
++    const gen & f=t._SYMBptr->feuille;
++    if (t._SYMBptr->sommet==at_not){
++      gen part;
++      int d=piecewise_part(f,part,contextptr);
++      if (d>=0)
++        return !d;
++      open=symbolic(at_not,part);
++      return -1;
++    }
++    int deciding=t._SYMBptr->sommet==at_ou?1:0;
++    vecteur args=f.type==_VECT?*f._VECTptr:vecteur(1,f),kept;
++    for (const_iterateur it=args.begin();it!=args.end();++it){
++      gen part;
++      int d=piecewise_part(*it,part,contextptr);
++      if (d==deciding)
++        return d;
++      if (d<0)
++        kept.push_back(part);
++    }
++    if (kept.empty())
++      return !deciding;
++    open=kept.size()==1?kept.front():gen(symbolic(t._SYMBptr->sommet,gen(kept,_SEQ__VECT)));
++    return -1;
++  }
+   // t: a condition of piecewise, as written or as its evaluation left it (the app's value test leaves a!=b). -2: no such
+-  // test with a free name in a side, Giac decides it as before; 1 or 0: true or false, the sides are proved equal;
+-  // -1: open, and open is the test with its sides evaluated.
++  // test with a free name in a side, Giac decides it as before; 1 or 0: true or false (an == whose sides are proved equal,
++  // or an and, or or not decided by its parts); -1: open, and open is the test with its sides evaluated.
+   static int piecewise_test(const gen & t,gen & open,GIAC_CONTEXT){
+     if (t.type!=_SYMB)
+       return -2;
++    if (piecewise_logic(t)) // N62 patch 0118
++      return piecewise_is_test(t)?piecewise_logic_test(t,open,contextptr):-2;
+     bool ne=t._SYMBptr->sommet==at_different;
+     if (!ne && t._SYMBptr->sommet!=at_same && !is_equal(t))
+       return -2;
+@@ -14893,6 +14971,46 @@
+     */
+   }
+ 
++  // N62 patch 0118 (G938f1): the condition c with its tests in x dropped: == false, != true, in and, or and not too.
++  // 0 or 1 where that decides it; c itself where it holds no test in x.
++  gen piecewise_without_point_tests(const gen & c,const gen & x){
++    if (c.type!=_SYMB || !contains(c,x))
++      return c;
++    if (c._SYMBptr->sommet==at_same || is_equal(c))
++      return change_subtype(gen(0),_INT_BOOLEAN);
++    if (c._SYMBptr->sommet==at_different)
++      return change_subtype(gen(1),_INT_BOOLEAN);
++    if (!piecewise_logic(c) || !piecewise_part_holds_test(c._SYMBptr->feuille))
++      return c;
++    const gen & f=c._SYMBptr->feuille;
++    if (c._SYMBptr->sommet==at_not){
++      gen a=piecewise_without_point_tests(f,x);
++      if (a==f)
++        return c;
++      if (a.type==_INT_)
++        return change_subtype(gen(a.val?0:1),_INT_BOOLEAN);
++      return symbolic(at_not,a);
++    }
++    int deciding=c._SYMBptr->sommet==at_ou?1:0;
++    vecteur args=f.type==_VECT?*f._VECTptr:vecteur(1,f),kept;
++    bool changed=false;
++    for (const_iterateur it=args.begin();it!=args.end();++it){
++      gen part=piecewise_without_point_tests(*it,x);
++      if (part!=*it)
++        changed=true;
++      if (part.type==_INT_){
++        if ((part.val!=0)==(deciding!=0))
++          return change_subtype(gen(deciding),_INT_BOOLEAN);
++        continue;
++      }
++      kept.push_back(part);
++    }
++    if (!changed)
++      return c;
++    if (kept.empty())
++      return change_subtype(gen(1-deciding),_INT_BOOLEAN);
++    return kept.size()==1?kept.front():gen(symbolic(c._SYMBptr->sommet,gen(kept,_SEQ__VECT)));
++  }
+   // N62 patch 0110 (G929): a test is one point of its variable, which changes no integral. A piecewise kept with such a
+   // test in x is taken by diff and the indefinite int as Giac took it before: x==a never, x!=a always. A test without
+   // x (a==1 with a free a) stays. Returns piece itself where there is nothing to drop.
+@@ -14904,14 +15022,19 @@
+     vecteur w;
+     bool changed=false,last=false;
+     for (int j=0;j+1<s && !last;j+=2){
+-      const gen & c=v[j];
+-      if ((c.is_symb_of_sommet(at_same) || c.is_symb_of_sommet(at_different)) && contains(c,x)){
+-        changed=true;
+-        if (c.is_symb_of_sommet(at_different)){
+-          w.push_back(v[j+1]);
+-          last=true;
++      gen c=v[j];
++      if (piecewise_is_test(c)){ // N62 patch 0118
++        c=piecewise_without_point_tests(c,x);
++        if (c!=v[j]){
++          changed=true;
++          if (c.type==_INT_){
++            if (c.val){
++              w.push_back(v[j+1]);
++              last=true;
++            }
++            continue;
++          }
+         }
+-        continue;
+       }
+       w.push_back(c);
+       w.push_back(v[j+1]);
+@@ -14943,7 +15066,7 @@
+   }
+ 
+   // N62 patch 0110 (G929): normal, simplify, expand and texpand rebuild every operator of their argument, which makes a
+-  // kept x==a false (x!=a true) again. So each == or != condition of a piecewise goes through them under a name of its own.
++  // kept x==a false (x!=a true) again. So each test condition of a piecewise (0118) goes through them under a name of its own.
+   static void piecewise_tests_in(const gen & e,vecteur & tests){
+     if (e.type==_VECT){
+       for (const_iterateur it=e._VECTptr->begin();it!=e._VECTptr->end();++it)
+@@ -14956,7 +15079,7 @@
+     if (e._SYMBptr->sommet==at_piecewise && f.type==_VECT){
+       const vecteur & v=*f._VECTptr;
+       for (int j=0;j+1<int(v.size());j+=2){
+-        if ((v[j].is_symb_of_sommet(at_same) || v[j].is_symb_of_sommet(at_different)) && !equalposcomp(tests,v[j]))
++        if (piecewise_is_test(v[j]) && !equalposcomp(tests,v[j]))
+           tests.push_back(v[j]);
+       }
+     }
+@@ -14989,7 +15112,8 @@
+       return gensizeerr(contextptr);
+     vecteur v = *g._VECTptr;
+     if (v[0].is_symb_of_sommet(at_not))
+-      return when2sign(makevecteur(v[0]._SYMBptr->feuille,v[2],v[1]),contextptr);
++      // N62 patch 0118 (G938f1): whentosign; when2sign left the three arguments as a list, which was the value
++      return whentosign(makevecteur(v[0]._SYMBptr->feuille,v[2],v[1]),contextptr);
+     if (v[0].is_symb_of_sommet(at_and) && v[0]._SYMBptr->feuille.type==_VECT){
+       vecteur vand=*v[0]._SYMBptr->feuille._VECTptr;
+       if (vand.size()==2)
+@@ -15007,7 +15131,8 @@
+       if (vor.size()>2){
+ 	gen vorlast=vor.back();
+ 	vor.pop_back();
+-	return whentosign(makevecteur(vorlast,v[1],whentosign(makevecteur(symbolic(at_and,vor),v[1],v[2]),contextptr)),contextptr);
++	// N62 patch 0118 (G938f1): the others are an or too, not an and
++	return whentosign(makevecteur(vorlast,v[1],whentosign(makevecteur(symbolic(at_ou,gen(vor,_SEQ__VECT)),v[1],v[2]),contextptr)),contextptr);
+       }
+     }
+     if (is_equal(v[0]) || v[0].is_symb_of_sommet(at_same)){
+--- a/src/subst.cc	2026-12-31 15:02:28.705755261 +0100
++++ b/src/subst.cc	2026-12-31 15:37:59.129550814 +0100
+@@ -893,12 +893,13 @@
+   }
+ 
+   // N62 patch 0117 (G938, F669): a walk over an operator table rebuilds each operator, and a rebuilt x==2 is false, x!=2
+-  // true. So it leaves a condition of piecewise that is == or != as it is; the piecewise it rebuilds keeps the test (0110).
++  // true. So it leaves a test condition of piecewise (0118) as it is; the piecewise it rebuilds keeps the test (0110).
++  bool piecewise_is_test(const gen & c); // N62 patch 0118 (prog.cc)
+   static bool piecewise_cases(const gen & e){
+     return e._SYMBptr->sommet==at_piecewise && e._SYMBptr->feuille.type==_VECT;
+   }
+   static bool piecewise_test_at(const vecteur & v,int j){
+-    return j%2==0 && j+1<int(v.size()) && (v[j].is_symb_of_sommet(at_same) || v[j].is_symb_of_sommet(at_different));
++    return j%2==0 && j+1<int(v.size()) && piecewise_is_test(v[j]);
+   }
+ 
+   gen subst(const gen & e,const vector<const unary_function_ptr *> & v,const vector< gen_op_context > & w,bool quotesubst,GIAC_CONTEXT){
+--- a/src/intg.cc	2026-12-31 15:02:28.708569208 +0100
++++ b/src/intg.cc	2026-12-31 15:37:59.134053990 +0100
+@@ -3658,6 +3658,8 @@
+   }
+ 
+   gen piecewise_without_points_in(const gen & e,const gen & x,GIAC_CONTEXT); // N62 patch 0110 (prog.cc)
++  gen piecewise_without_point_tests(const gen & c,const gen & x); // N62 patch 0118 (prog.cc)
++  bool piecewise_is_test(const gen & c); // N62 patch 0118 (prog.cc)
+   gen linear_integrate(const gen & e,const gen & x,gen & remains_to_integrate,int intmode,GIAC_CONTEXT){
+     // N62 patch 0110 (G929): first, since the linearity steps read piecewise((x==a),5,3) as a constant factor
+     gen ee(normalize_sqrt(piecewise_without_points_in(e,x,contextptr),contextptr));
+@@ -4613,7 +4615,7 @@
+ 	int vs=int(piecev.size());
+ 	for (int i=0;i<vs/2;++i){
+ 	  bool unable=true;
+-	  gen cond=piecev[2*i];
++	  gen cond=piecewise_without_point_tests(piecev[2*i],x); // N62 patch 0118 (G938f1): one point changes no integral
+ 	  if (is_zero(cond))
+ 	    continue;
+ 	  if (is_one(cond)){
+@@ -4640,6 +4642,10 @@
+ 	    unable=false;
+ 	  }
+ 	  gen a,b,l;
++	  // N62 patch 0118 (G938f1): an and, or or not that still tests a free parameter (a==1 and x>3) stays an integral;
++	  // the quadrature below cannot take the parameter and said it does not converge
++	  if (unable && piecewise_is_test(cond))
++	    return symbolic(at_integrate,gen(makevecteur(v0orig,x,aorig,borig),_SEQ__VECT));
+ 	  if (unable || !is_linear_wrt(cond,x,a,b,contextptr)){
+ 	    *logptr(contextptr) << gettext("Piecewise definite integration: can only handle linear < or > condition") << '\n';
+ 	    if (!tegral(v0orig,x,aorig,borig,1e-12,(1<<10),res,true,contextptr))
