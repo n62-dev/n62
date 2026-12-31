@@ -3283,3 +3283,25 @@ cases:
   - { id: "g939-cas-uniform_cdf-a", kind: "cas", input: "uniform_cdf([1,2],4,3)", expect: "[2/3,1/2]", source: "derived", note: "CAS: (x-a)/(b-a) each" }
   - { id: "g939-cas-letters", kind: "cas", input: "exponential([qa,qb],1)", expect: "[qa*exp(-qa),qb*exp(-qb)]", source: "derived", note: "a letter in the list is never refused; λ·e^-λ each" }
   - { id: "g939-binomial-p-list", input: "binomial(10,[0.5,0.3])", expect: "error: No value found", source: "derived", note: "two arguments with a p between 0 and 1 name a distribution, no value, as the scalar binomial(10,0.5); was ≈ 1.94E-13+1.94E-13*i" }
+  # --- G935: sqrfree writes a quotient's number content once, and an argument that is no rational function never stops the engine (patch 0113) ---
+  - { id: "g935-sqrfree-2x-4y", kind: "cas", input: "sqrfree(2*x/(4*y))", expect: "x/(2*y)", source: "derived", note: "2x/(4y) = x/(2y); was x/(4*y): the denominator's 2 written twice" }
+  - { id: "g935-sqrfree-x-4y", kind: "cas", input: "sqrfree(x/(4*y))", expect: "x/(4*y)", source: "derived", note: "was x/(16*y)" }
+  - { id: "g935-sqrfree-6x-8y", kind: "cas", input: "sqrfree(6*x/(8*y))", expect: "3*x/(4*y)", source: "derived", note: "6x/(8y) = 3x/(4y); was 9x/(16y)" }
+  - { id: "g935-sqrfree-poly-content", kind: "cas", input: "sqrfree(6*x*y+6*y)", expect: "6*y*(x+1)", source: "derived", note: "6y(x+1) = 6xy+6y; was 6*y*(6*x+6) = 36y(x+1)" }
+  - { id: "g935-sqrfree-neg", kind: "cas", input: "sqrfree(-x*y)", expect: "-y*x", source: "derived", note: "was y*x: the sign written twice" }
+  - { id: "g935-sqrfree-x-sqrtx", kind: "cas", input: "sqrfree(x*sqrt(x))", expect: "x*sqrt(x)", source: "derived", note: "no name outside the radical: unchanged; stopped the engine" }
+  - { id: "g935-sqrfree-sqrtx", kind: "cas", input: "sqrfree(sqrt(x))", expect: "sqrt(x)", source: "derived", note: "unchanged; stopped the engine" }
+  - { id: "g935-sqrfree-1-sqrtx", kind: "cas", input: "sqrfree(1+sqrt(x))", expect: "1+sqrt(x)", source: "derived", note: "unchanged; stopped the engine" }
+  - { id: "g935-froot-x-sqrtx", kind: "cas", input: "froot(x*sqrt(x))", expect: "error: engine", source: "derived", note: "a radical of x is no rational function of x; stopped the engine" }
+  - { id: "g935-froot-sqrtx", kind: "cas", input: "froot(sqrt(x))", expect: "error: engine", source: "derived", note: "a radical of x is no rational function of x; stopped the engine" }
+  - { id: "g935-sqrfree-x-sqrty", kind: "cas", input: "sqrfree(x*sqrt(y))", expect: "sqrt(y)*x", source: "derived", note: "was sqrt(%%%{1,[1]%%%})*sqrt(y)*x" }
+  - { id: "g935-keep-sqrfree-square", kind: "cas", input: "sqrfree(x^4-2*x^2+1)", expect: "(x^2-1)^2", source: "derived", note: "control: x^4-2x^2+1 = (x^2-1)^2" }
+  - { id: "g935-keep-sqrfree-quotient", kind: "cas", input: "sqrfree((x-1)^2/(y+1)^3)", expect: "(x-1)^2/(y+1)^3", source: "derived", note: "control: no number content" }
+  - { id: "g935-keep-froot-quotient", kind: "cas", input: "froot((x^2-1)/(x^2-4*x+4))", expect: "[1,1,-1,1,2,-2]", source: "derived", note: "control: roots 1 and -1 of the numerator, the double pole 2" }
+  - { id: "g935-keep-sqrfree-radical-y", kind: "cas", input: "sqrfree(x^2-2*x*sqrt(y)+y)", expect: "(x-sqrt(y))^2", source: "derived", note: "control: (x-sqrt(y))^2 = x^2-2x sqrt(y)+y; a radical of another name stays decomposed" }
+  - { id: "g935-keep-froot-radical-y", kind: "cas", input: "froot(sqrt(y)*x-1,x)", expect: "[1/sqrt(y),1]", source: "derived", note: "control: a radical of another name is a constant in x" }
+  - { id: "g935-keep-factor-2x-4y", kind: "cas", input: "factor(2*x/(4*y))", expect: "x/(2*y)", source: "derived", note: "control: factor of the same quotient" }
+  - { id: "g935-keep-factor-x-4y", kind: "cas", input: "factor(x/(4*y))", expect: "x/(4*y)", source: "derived", note: "control" }
+  - { id: "g935-keep-factor-6x-8y", kind: "cas", input: "factor(6*x/(8*y))", expect: "3*x/(4*y)", source: "derived", note: "control" }
+  - { id: "g935-keep-solve-ineq-content", kind: "cas", input: "solve([x^2-x^2*y^2>0],[x,y])", expect: "[[-5,0],\"Certificate of existence, more solutions may exist\"]", source: "derived", note: "control: solve_ineq's sqrfree on a flat list of names; x^2(1-y^2) = 25 > 0 at (-5,0); without the content x^2 the factors looked all even and the answer was []" }
+  - { id: "g935-keep-solve-ineq-content-ge", kind: "cas", input: "solve([x^2-x^2*y^2>=0],[x,y])", expect: "[[-5,-1],\"Certificate of existence, more solutions may exist\"]", source: "derived", note: "control: x^2(1-y^2) = 0 >= 0 at (-5,-1); without the content only x = 0 was left" }

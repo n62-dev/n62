@@ -452,6 +452,11 @@ const CANARIES: [string, string, RegExp, string][] = [
   // cauchy(0,[1,2],1) halved): a density's and a cdf's entry hand their arguments over with no loop over one
   ["0112-distribution-list-any-place.patch", "giac-2.1.0/src/moyal.cc", /^gen _poisson\(const gen & g,GIAC_CONTEXT\)\{(?![\s\S]{0,500}(for |pas_map))[\s\S]{0,500}return poisson\(v\[0\],v\[1\],contextptr\);/, "gen _poisson(const gen & g,GIAC_CONTEXT){"],
   ["0112-distribution-list-any-place.patch", "giac-2.1.0/src/moyal.cc", /^gen _cauchy\(const gen & g,GIAC_CONTEXT\)\{(?![\s\S]{0,500}(for |pas_map))[\s\S]{0,500}return cauchy\(v\[0\],v\[1\],v\[2\],contextptr\);/, "gen _cauchy(const gen & g,GIAC_CONTEXT){"],
+  // G935, patch 0113: sqff on all of g writes the content the recursion took out a second time; a radical of a name
+  // reaches lgcd with no variable (x*sqrt(x) stops the engine); froot takes one as if it were rational
+  ["0113-sqrfree-content-once-radicals.patch", "giac-2.1.0/src/misc.cc", /factorization f\(sqff\(\*g\._POLYptr\)\);/, "static gen sqrfree(const gen & g,const vecteur & l,GIAC_CONTEXT){"],
+  ["0113-sqrfree-content-once-radicals.patch", "giac-2.1.0/src/misc.cc", /vecteur l\(alg_lvar\(args\)\);\s*gen g=e2r\(args,l,contextptr\);/, "gen _sqrfree(const gen & args_,GIAC_CONTEXT){"],
+  ["0113-sqrfree-content-once-radicals.patch", "giac-2.1.0/src/misc.cc", /p=v\.front\(\);\s*\}\s*vecteur lv\(lvar\(p\)\);/, "gen _froot(const gen & args,GIAC_CONTEXT){"],
 ];
 
 const tar = tarball(SOURCES.giac);
