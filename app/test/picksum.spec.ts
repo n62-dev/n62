@@ -189,6 +189,17 @@ test("an Alpha-lock word after the pick: the first letter brackets, the next one
   expect(await entryValue(page)).toMatch(re(`${PAIRED}D`));
 });
 
+for (const f of [
+  { name: "a Greek letter", latex: "\\lambda", line: String.raw`\\lambda` },
+  { name: "a matrix", latex: "\\begin{pmatrix}1\\end{pmatrix}", line: String.raw`\\begin\{pmatrix\}1\\end\{pmatrix\}` },
+])
+  test(`the pick, then ${f.name}`, async ({ page }) => {
+    await row(page, COMPLEX);
+    await pickTop(page);
+    await page.evaluate((latex) => window.n62.entry.run({ kind: "insert", latex }), f.latex);
+    expect(await entryValue(page)).toMatch(re(`${PAIRED}${f.line}`));
+  });
+
 test("a second pick after a sum brackets the first one too", async ({ page }) => {
   await row(page, COMPLEX);
   await pickTop(page);
