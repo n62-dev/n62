@@ -1,0 +1,264 @@
+# Upstream: giac 2.1.0 subst.cc, lin.cc, maple.cc and prog.cc (G938, backlog F669). Rewrite commands rebuild every operator, so the x==2 of a kept piecewise (patch 0110) became false and x!=2 true: evalc, trigexpand, tlin, sincos, pow2exp and others gave the second case alone, and unapply made a function without the point. The three subst walks over an operator table now leave a == or != condition of a piecewise as it is; evalc, tlin, tcollect, tcollectsin, trigsimplify, tsimplify, sincos, lncollect, pow2exp, convert and unapply, which rebuild on their own, hold each such condition under a name of its own, as simplify does since 0110.
+# Changed by Pascaline contributors, 2026-12-31
+--- a/src/prog.cc	2026-12-31 10:36:27.257969751 +0100
++++ b/src/prog.cc	2026-12-31 10:54:37.865276048 +0100
+@@ -8907,8 +8907,12 @@
+   }
+ #endif
+   
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _convert(const gen & args,const context * contextptr){
+     if ( args.type==_STRNG &&  args.subtype==-1) return  args;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(args,_convert,held,contextptr))
++      return held;
+     if (args.type!=_VECT){
+       if (args.type==_POLY)
+ 	return _convert(vecteur(1,args),contextptr);
+@@ -10357,6 +10361,7 @@
+   static define_unary_function_eval2 (__nodisp,(const gen_op_context)_nodisp,_nodisp_s,&printasnodisp);
+   define_unary_function_ptr5( at_nodisp ,alias_at_nodisp,&__nodisp,0,true);
+ 
++  static void piecewise_tests_held(gen & e,vecteur & tests,vecteur & names,GIAC_CONTEXT); // N62 patch 0117
+   gen _unapply(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG &&  args.subtype==-1) return  args;
+     if ( (args.type!=_VECT) || args._VECTptr->empty() )
+@@ -10371,7 +10376,14 @@
+       else
+ 	w=vecteur(v.begin()+1,v.end());
+     }
+-    gen g=subst(v[0].eval(eval_level(contextptr),contextptr),w,w,false,contextptr);
++    // N62 patch 0117 (G938): the subst rebuilds every operator, so a piecewise's == and != tests go through it under
++    // a name of their own, as through simplify (0110)
++    gen g=v[0].eval(eval_level(contextptr),contextptr);
++    vecteur tests,names;
++    piecewise_tests_held(g,tests,names,contextptr);
++    g=subst(g,w,w,false,contextptr);
++    if (!tests.empty())
++      g=subst(g,names,tests,true,contextptr);
+     if (g.type==_VECT && !g.subtype)
+       g=makevecteur(g);
+     return symbolic(at_program,gen(makevecteur(gen(w,_SEQ__VECT),w*zero,g),_SEQ__VECT));
+@@ -14950,16 +14962,24 @@
+     }
+     piecewise_tests_in(f,tests);
+   }
++  // N62 patch 0117 (G938): e with each such condition replaced by the name in the same place of names.
++  static void piecewise_tests_held(gen & e,vecteur & tests,vecteur & names,GIAC_CONTEXT){
++    piecewise_tests_in(e,tests);
++    if (tests.empty())
++      return;
++    for (int i=0;i<int(tests.size());++i)
++      names.push_back(identificateur(" n62test"+print_INT_(i)));
++    e=subst(e,tests,names,true,contextptr);
++  }
+   // False where e has no such condition. Otherwise res is command(e) with the conditions held: the call with the names
+   // finds none, so it runs as stock.
+   bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT){
+     vecteur tests,names;
+-    piecewise_tests_in(e,tests);
++    gen held(e);
++    piecewise_tests_held(held,tests,names,contextptr);
+     if (tests.empty())
+       return false;
+-    for (int i=0;i<int(tests.size());++i)
+-      names.push_back(identificateur(" n62test"+print_INT_(i)));
+-    res=command(subst(e,tests,names,true,contextptr),contextptr);
++    res=command(held,contextptr);
+     res=subst(res,names,tests,true,contextptr);
+     return true;
+   }
+--- a/src/subst.cc	2026-12-31 10:36:27.267888631 +0100
++++ b/src/subst.cc	2026-12-31 10:54:37.858879316 +0100
+@@ -892,6 +892,15 @@
+     return sortsubst(e,sorti,sortnewi,quotesubst,contextptr);
+   }
+ 
++  // N62 patch 0117 (G938, F669): a walk over an operator table rebuilds each operator, and a rebuilt x==2 is false, x!=2
++  // true. So it leaves a condition of piecewise that is == or != as it is; the piecewise it rebuilds keeps the test (0110).
++  static bool piecewise_cases(const gen & e){
++    return e._SYMBptr->sommet==at_piecewise && e._SYMBptr->feuille.type==_VECT;
++  }
++  static bool piecewise_test_at(const vecteur & v,int j){
++    return j%2==0 && j+1<int(v.size()) && (v[j].is_symb_of_sommet(at_same) || v[j].is_symb_of_sommet(at_different));
++  }
++
+   gen subst(const gen & e,const vector<const unary_function_ptr *> & v,const vector< gen_op_context > & w,bool quotesubst,GIAC_CONTEXT){
+     if (v.empty())
+       return e;
+@@ -907,7 +916,17 @@
+       return e;
+     if (e._SYMBptr->sommet==at_entry || e._SYMBptr->sommet==at_ans)
+       return gensizeerr(contextptr);
+-    gen arg=subst(e._SYMBptr->feuille,v,w,e._SYMBptr->sommet==at_of?true:quotesubst,contextptr);
++    gen arg;
++    if (piecewise_cases(e)){ // N62 patch 0117 (G938)
++      vecteur c(*e._SYMBptr->feuille._VECTptr);
++      for (int j=0;j<int(c.size());++j){
++        if (!piecewise_test_at(c,j))
++          c[j]=subst(c[j],v,w,quotesubst,contextptr);
++      }
++      arg=gen(c,e._SYMBptr->feuille.subtype);
++    }
++    else
++      arg=subst(e._SYMBptr->feuille,v,w,e._SYMBptr->sommet==at_of?true:quotesubst,contextptr);
+     int n=equalposcomp(v,&e._SYMBptr->sommet);
+     if (!n){
+       if (quotesubst){
+@@ -970,7 +989,15 @@
+       return e;
+     // recursive call only for rational operators
+     gen arg=e._SYMBptr->feuille; int pos=-1;
+-    if (recursive_nonrat || ((pos= equalposcomp(analytic_sommets,e._SYMBptr->sommet)) && (pos<=4 || (pos==5 && is_integer(e._SYMBptr->feuille[1])))))
++    if (recursive_nonrat && piecewise_cases(e)){ // N62 patch 0117 (G938)
++      vecteur c(*arg._VECTptr);
++      for (int j=0;j<int(c.size());++j){
++        if (!piecewise_test_at(c,j))
++          c[j]=subst(c[j],v,w,quotesubst,contextptr,recursive_nonrat);
++      }
++      arg=gen(c,arg.subtype);
++    }
++    else if (recursive_nonrat || ((pos= equalposcomp(analytic_sommets,e._SYMBptr->sommet)) && (pos<=4 || (pos==5 && is_integer(e._SYMBptr->feuille[1])))))
+       arg=subst(arg,v,w,quotesubst,contextptr,recursive_nonrat);
+     int n=equalposcomp(v,e._SYMBptr->sommet);
+     if (!n){
+@@ -998,7 +1025,17 @@
+     }
+     if (e.type!=_SYMB)
+       return e;
+-    gen arg=subst(e._SYMBptr->feuille,v,w,quotesubst,contextptr);
++    gen arg;
++    if (piecewise_cases(e)){ // N62 patch 0117 (G938)
++      vecteur c(*e._SYMBptr->feuille._VECTptr);
++      for (int j=0;j<int(c.size());++j){
++        if (!piecewise_test_at(c,j))
++          c[j]=subst(c[j],v,w,quotesubst,contextptr);
++      }
++      arg=gen(c,e._SYMBptr->feuille.subtype);
++    }
++    else
++      arg=subst(e._SYMBptr->feuille,v,w,quotesubst,contextptr);
+     int n=equalposcomp(v,&e._SYMBptr->sommet);
+     if (!n){
+       if (quotesubst){
+@@ -1104,8 +1141,12 @@
+     else
+       return e;
+   }
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _sincos(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(args,_sincos,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_sincos(res,contextptr)));
+@@ -1745,8 +1786,12 @@
+   }
+ 
+ 
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _pow2exp(const gen & e,GIAC_CONTEXT){
+     if ( e.type==_STRNG && e.subtype==-1) return  e;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(e,_pow2exp,held,contextptr))
++      return held;
+     if (e.type==_VECT){
+       const_iterateur it=e._VECTptr->begin(),itend=e._VECTptr->end();
+       vecteur v;
+@@ -2228,8 +2273,12 @@
+     }
+     return g;
+   }
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _tsimplify(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(args,_tsimplify,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_tsimplify(res,contextptr)));
+@@ -3257,8 +3306,12 @@
+   gen tcollect(const gen & args,GIAC_CONTEXT){
+     return tcollect(args,true,contextptr);
+   }
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _tcollect(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(args,_tcollect,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_tcollect(res,contextptr)));
+@@ -3273,8 +3326,12 @@
+   gen tcollectsin(const gen & args,GIAC_CONTEXT){
+     return tcollect(args,false,contextptr);
+   }
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _tcollectsin(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(args,_tcollectsin,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_tcollectsin(res,contextptr)));
+@@ -3396,8 +3453,12 @@
+     }
+     return res;
+   }
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _lncollect(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(args,_lncollect,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_lncollect(res,contextptr)));
+@@ -3957,8 +4018,12 @@
+     return simplest;
+   }
+ #else
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _trigsimplify(const gen & g,GIAC_CONTEXT) {
+     if (g.type==_STRNG && g.subtype==-1) return g;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(g,_trigsimplify,held,contextptr))
++      return held;
+     gen res(g),cur;
+     vecteur v(lvar(res)),vcur;
+     if (v.empty())
+--- a/src/lin.cc	2026-12-31 10:36:27.267004650 +0100
++++ b/src/lin.cc	2026-12-31 10:54:37.859730551 +0100
+@@ -481,8 +481,12 @@
+   }
+ 
+   // "unary" version
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _tlin(const gen & args,GIAC_CONTEXT){
+     if ( args.type==_STRNG && args.subtype==-1) return  args;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(args,_tlin,held,contextptr))
++      return held;
+     gen var,res;
+     if (is_algebraic_program(args,var,res))
+       return symbolic(at_program,makesequence(var,0,_tlin(res,contextptr)));
+--- a/src/maple.cc	2026-12-31 10:36:26.588994502 +0100
++++ b/src/maple.cc	2026-12-31 10:54:37.861243217 +0100
+@@ -1427,8 +1427,12 @@
+   static define_unary_function_eval4 (__div,&_iquo,_div_s,&printsommetasoperator,&texprintsommetasoperator);
+   define_unary_function_ptr5( at_div ,alias_at_div,&__div,0,T_MOD);
+ 
++  bool piecewise_held(const gen & e,const gen_op_context command,gen & res,GIAC_CONTEXT); // N62 patch 0117 (prog.cc)
+   gen _evalc(const gen & g,GIAC_CONTEXT){
+     if ( g.type==_STRNG && g.subtype==-1) return  g;
++    gen held; // N62 patch 0117 (G938): the tests of a piecewise go through under names (0110)
++    if (piecewise_held(g,_evalc,held,contextptr))
++      return held;
+     if (g.type==_VECT)
+       return apply(g,_evalc,contextptr);
+     gen tmp(_exp2pow(_lin(recursive_normal(g,contextptr),contextptr),contextptr));
