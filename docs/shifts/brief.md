@@ -61,10 +61,12 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 ### Lane B queue (gorge's rows, wrong answers first; owner, 2026-12-24)
 **B139 waits for the Opus pass on G940:** once G940 has merged, run that pass first, and its FIX lines, then B139.
+**B140 waits for the Opus pass on G941:** once G941 has merged, run that pass first, and its FIX lines, then B140.
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
 | B139 | [G941](packages/G941.md) a stored equation inside a joined cases test puts the argument in once (F696; owner 2026-12-31) | gorge, Sonnet, audit Opus | `p1/gorge-casesstored` | G940 |
+| B140 | [G942](packages/G942.md) a stored inequality as a cases condition gets the call's argument (F697; owner 2027-01-01) | gorge, Sonnet, audit Opus | `p1/gorge-casesnamed` | G941 |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
