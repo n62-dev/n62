@@ -56,3 +56,7 @@ Moved here as they stood, still binding unless a later entry of [../decisions.md
 
 - **R1034's legends (pass 334):** under 1000 px tall a key's legend line stays `--sp-25` (10 px; R1034 scales no spacing), so legends stay 11 px at 1280 × 800 and 1600 × 900 while faces grow: a taller line would not fit the 43 px key (R722). Would change if: the owner wants larger legends there, and the short keys grow with them.
 - **A240's partial map (pass 317):** the weekly night walks the tablet profile only, on the committed partial map (741 edges, 741 as mapped on the Tab One); the roots still left (home-rows, home-line, cas, function, function-num, solve, units, folded, then home's destination-only states) are mapped one piece a run by `tools/uiwalk-device.sh --map-next` (A300, owner 2026-12-10); the phone part waits for the Fairphone or an emulator once the release candidate's UI is fixed. Would change if: the owner wants the whole map before the walk counts.
+
+## Moved by Opus pass 385 (settled two weeks ago, for S55's target)
+
+- **G507's `src` (pass 340):** `validDefs` drops a stored `src` longer than 2,000 characters; it does not cut it. The host never writes one that long, and a cut line could parse as another function. A missing `src` claims nothing. Would change if: the Plot gets a way to mark a cut line.
