@@ -63,7 +63,6 @@ Start from the phase-1 worktree: `setsid nohup systemd-run --user --scope --unit
 
 | Step | What | Agent, model | Branch | After |
 |---|---|---|---|---|
-| B138 | [G940](packages/G940.md) a constant beside AND or OR counts as false when it is zero, however it is written (G938f2's follow-up; pass 388) | gorge, Sonnet, audit Opus | `p1/gorge-logiczero` | – |
 
 ### Lane C queue (tooling and ron's Sonnet rows; owner, 2026-12-24)
 
